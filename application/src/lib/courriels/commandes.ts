@@ -276,7 +276,9 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     const apres = [...detail].reverse().find((d) => d.total_apres !== undefined)?.total_apres;
     // Corrigée par lui, et rien d'autre : une confirmation, pas « la boutique a modifié votre commande ».
     const lui = detail.length > 0 && detail.every((d) => d.par === "client");
-    const texte = !lui ? x.texte(n, marque) : detail.some((d) => d.voie === "suivi") ? x.parLui.suivi(n) : x.parLui.texte(n);
+    // Une remise accordée colis en route (…_un_geste_en_route) : « avant qu'elle parte » viendrait trop tard.
+    const partie = c.statut === "expediee" || c.statut === "livree";
+    const texte = !lui ? x.texte(n, marque, partie) : detail.some((d) => d.voie === "suivi") ? x.parLui.suivi(n) : x.parLui.texte(n);
     const dit = lui ? x.parLui : x;
     return rendre(m, {
       sujet: dit.sujet(n, marque), apercu: dit.apercu, titre: dit.titre, paragraphes: [texte], ...commun,

@@ -6,7 +6,7 @@ import { formateMontant } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { MOYENS, parMoyen } from "@/lib/reglement";
 import { pasUnMontant } from "@/lib/gestion/encaissements";
-import { CLASSES_ECHEANCE, ditFerme, etatEcheance, type CommandeDue, type JoursSansLivraison } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, ditDeTrop, ditFerme, etatEcheance, type CommandeDue, type JoursSansLivraison } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    NOTER LE RÈGLEMENT REÇU D'UN CLIENT PROFESSIONNEL — son chèque, son
@@ -37,6 +37,7 @@ export function FormReglement({ action, commandes, base, jour, fermes, cle, tout
   const [montant, setMontant] = useState<string | null>(null);
   const [moyen, setMoyen] = useState<string>(commandes[0]?.moyen ?? "cheque");
   const du = commandes.filter((c) => coches.has(c.numero)).reduce((s, c) => s + c.reste_millimes, 0);
+  const timbres = commandes.filter((c) => coches.has(c.numero)).reduce((s, c) => s + (c.timbre_en_plus_millimes ?? 0), 0);
   const texte = montant ?? (du ? formateMontant(du) : "");
   const m = texte.trim() ? millimes(texte) : null;
   const lisible = m !== null && !Number.isNaN(m) && m > 0;
@@ -110,7 +111,7 @@ export function FormReglement({ action, commandes, base, jour, fermes, cle, tout
           <p className="ec-bilan" aria-live="polite">
             <span>{toutes ? "Reste dû" : `${n} commande${n > 1 ? "s" : ""}`} <b className="tabular-nums">{formateMontant(du)}</b></span>
             {refus ? <span className="ec-refus">{refus}</span> : <span className="ec-ecart" data-sens={n === 0 || reste === null ? "attente" : reste === 0 ? "nul" : reste > 0 ? "plus" : "moins"}>
-              {n === 0 ? "Cochez ce que ce règlement paie" : reste === null ? "Tapez le montant reçu" : reste === 0 ? "Tout sera réglé" : reste > 0 ? `Il restera ${formateMontant(reste)} TND` : `${formateMontant(-reste)} TND de trop`}
+              {n === 0 ? "Cochez ce que ce règlement paie" : reste === null ? "Tapez le montant reçu" : reste === 0 ? "Tout sera réglé" : reste > 0 ? `Il restera ${formateMontant(reste)} TND` : ditDeTrop(-reste, du, timbres)}
             </span>}
           </p>
           <button type="submit" className="btn btn-primaire" disabled={n === 0 || !lisible || (reste ?? 0) < 0}>Noter le règlement</button>

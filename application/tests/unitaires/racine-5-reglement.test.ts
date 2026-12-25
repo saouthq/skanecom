@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ECHEANCES, MOYENS, PAYE_PAR, aLaLivraison, choixDe, direReglement, ditPayePar, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, ouEnEstSaCommande, parMoyen, resteDe } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, aLuiEcrire, ditEcheanceFermee, ditFerme, ditRappels, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, aLuiEcrire, ditDeTrop, ditEcheanceFermee, ditFerme, ditRappels, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
 import { JETON_DEVIS, STATUTS_LIEN, finProche } from "@/lib/devis-lien";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { t } from "@/lib/i18n";
@@ -214,4 +214,13 @@ test("les rappels envoyés, dans l'ordre", () => {
   const r = { evenement: "echeance_bientot" as const, echeance: "2027-03-10", le: "2027-03-05T09:10:00Z" };
   expect(ditRappels([r])).toBe("Échéance rappelée au client par e-mail le 5 mars 2027.");
   expect(ditRappels([r, { ...r, evenement: "echeance_passee", le: "2027-03-11T09:10:00Z" }])).toBe("Échéance rappelée au client par e-mail le 5 mars 2027, puis le 11 mars 2027.");
+});
+
+test("un chèque du montant de sa facture, timbre compris : d'où vient le dinar de trop (alpha, Mourad N099, dernier tour)", () => {
+  const dit = (...x: Parameters<typeof ditDeTrop>) => ditDeTrop(...x).replace(/[\u00a0\u202f]/g, " ");
+  expect(dit(1_000, 972_000, 1_000)).toBe("1,000 TND de trop : le timbre écrit sur sa facture, qui est à votre charge. Notez 972,000.");
+  // Deux factures d'avant dans le même chèque ; pas de timbre en plus ; une autre somme.
+  expect(dit(2_000, 4_362_000, 2_000)).toContain("Notez 4 362,000.");
+  expect(dit(1_000, 972_000, 0)).toBe("1,000 TND de trop");
+  expect(dit(28_000, 972_000, 1_000)).toBe("28,000 TND de trop");
 });

@@ -17,7 +17,9 @@ export type IncidentAlerte = {
   echecs: number;
   ouvert_le: string;
   clos_le: string | null;
-  boutique: { nom: string; slug: string } | null;
+  /** Commandes : ce qui attend encore, à confirmer ou à préparer. */
+  restent?: number | null;
+  boutique: { nom: string; slug: string; fermee?: boolean } | null;
 };
 
 const QUOI: Record<IncidentAlerte["genre"], string> = {
@@ -38,6 +40,14 @@ const RETOUR: Record<IncidentAlerte["genre"], string> = {
   erreurs: "Les erreurs de l'application ont cessé",
   commandes: "Les commandes sont de nouveau traitées",
 };
+
+/** Une vitrine, des commandes : fermer la boutique clôt l'incident sans rien
+ *  rétablir. Et un seul geste de l'équipe le clôt, quand le reste attend. */
+const fermee = (i: IncidentAlerte) => Boolean(i.boutique?.fermee) && (i.genre === "page" || i.genre === "commandes");
+const retour = (i: IncidentAlerte) =>
+  fermee(i) ? "La boutique est fermée, plus rien à surveiller"
+    : i.genre === "commandes" && i.restent ? `L'équipe s'y est remise, ${i.restent} commande${i.restent > 1 ? "s attendent" : " attend"} encore`
+      : RETOUR[i.genre];
 
 const jour = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis", day: "2-digit", month: "2-digit" });
 const heureSeule = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
@@ -65,7 +75,7 @@ const apresDeuxPoints = (phrase: string) => `${phrase.charAt(0).toLowerCase()}${
 function sujet(ouverts: IncidentAlerte[], retablis: IncidentAlerte[]): string {
   if (ouverts.length === 1 && !retablis.length) return `Alerte · ${qui(ouverts[0])} : ${apresDeuxPoints(QUOI[ouverts[0].genre])}`;
   if (ouverts.length) return `Alerte · ${ouverts.length} incident${ouverts.length > 1 ? "s" : ""}${retablis.length ? `, ${retablis.length} rétabli${retablis.length > 1 ? "s" : ""}` : ""}`;
-  if (retablis.length === 1) return `Rétabli · ${qui(retablis[0])} : ${apresDeuxPoints(RETOUR[retablis[0].genre])}`;
+  if (retablis.length === 1) return `${fermee(retablis[0]) ? "Fin d'alerte" : "Rétabli"} · ${qui(retablis[0])} : ${apresDeuxPoints(retour(retablis[0]))}`;
   return `Rétabli · ${retablis.length} incidents`;
 }
 
@@ -77,14 +87,16 @@ export function courrielAlerte(ouverts: IncidentAlerte[], retablis: IncidentAler
     `Depuis le ${heure(i.ouvert_le)}${i.genre === "page" ? ` · ${i.echecs} passages sans réponse` : ""}`,
   ].filter((x): x is string => Boolean(x));
   const lignesRetabli = (i: IncidentAlerte) => [
-    `${RETOUR[i.genre]}${i.genre === "page" || i.genre === "domaine_envoi" ? ` (${i.cible})` : ""}.`,
+    `${retour(i)}${i.genre === "page" || i.genre === "domaine_envoi" ? ` (${i.cible})` : ""}.`,
     `${i.genre === "commandes" ? "Laissées" : "En panne"} ${duree(i.ouvert_le, i.clos_le ?? maintenant)}, ${periode(i.ouvert_le, i.clos_le ?? maintenant)}.`,
   ];
   const s = sujet(ouverts, retablis);
   return rendre(MARQUE_PLATEFORME, {
     sujet: essai ? `[Essai] ${s}` : s,
-    apercu: ouverts.length ? `${qui(ouverts[0])} : ${apresDeuxPoints(QUOI[ouverts[0].genre])}.` : "Tout ce qui était cassé répond de nouveau.",
-    titre: ouverts.length ? (ouverts.length > 1 ? "Des incidents sur la plateforme" : "Un incident sur la plateforme") : "C'est rétabli",
+    apercu: ouverts.length ? `${qui(ouverts[0])} : ${apresDeuxPoints(QUOI[ouverts[0].genre])}.`
+      : retablis.some((i) => fermee(i) || i.genre === "commandes") ? (retablis.length > 1 ? "Ces alertes sont levées." : "L'alerte est levée.")
+        : "Tout ce qui était cassé répond de nouveau.",
+    titre: ouverts.length ? (ouverts.length > 1 ? "Des incidents sur la plateforme" : "Un incident sur la plateforme") : retablis.every(fermee) ? "L'alerte est levée" : "C'est rétabli",
     paragraphes: [
       essai ? "Ceci est un essai : rien n'est cassé. Voici à quoi ressemble une alerte de la surveillance." : null,
       ouverts.length
@@ -93,7 +105,7 @@ export function courrielAlerte(ouverts: IncidentAlerte[], retablis: IncidentAler
     ].filter((x): x is string => Boolean(x)),
     encarts: [
       ...ouverts.map((i) => ({ titre: qui(i), lignes: lignesOuvert(i) })),
-      ...retablis.map((i) => ({ titre: `${qui(i)} · rétabli`, lignes: lignesRetabli(i) })),
+      ...retablis.map((i) => ({ titre: `${qui(i)} · ${fermee(i) ? "fermée" : "rétabli"}`, lignes: lignesRetabli(i) })),
     ],
     bouton: lienEtat ? { libelle: "Ouvrir l'état technique", url: lienEtat } : undefined,
     notes: [],

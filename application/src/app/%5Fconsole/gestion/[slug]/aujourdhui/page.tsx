@@ -25,7 +25,7 @@ import { PEUT_PREVENIR } from "@/lib/gestion/reassort";
 import { PEUT_RELANCER } from "@/lib/gestion/paniers";
 import { duMois, enTnd, PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
-import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages";
+import { pastilleArrivage, type EcranArrivages } from "@/lib/gestion/arrivages";
 import { argentDesLivreurs, type Encaissements, type MaCaisse } from "@/lib/gestion/encaissements";
 import { VotreCaisse } from "@/components/console/CaisseDuSoir";
 import { formateMontant } from "@/lib/prix";
@@ -536,7 +536,9 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
             </span>
           </div>
           <ul className="jd-pieces" role="list">
-            {e.stock.pieces.map((p) => (
+            {e.stock.pieces.map((p) => {
+              const arrive = arrivePar.has(p.sku) ? pastilleArrivage(arrivePar.get(p.sku)!) : null;
+              return (
               <li key={p.sku}>
                 <Link href={`${base}/produits/${p.produit_id}`} className="jd-piece">
                   <span className="jd-piece-nom">
@@ -544,8 +546,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
                     <span className="discret">{[p.declinaison, p.sku].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="ui-etats">
-                    {arrivePar.has(p.sku) ? (
-                      <span className="ui-etat ui-etat-bleu"><Icone nom="calendrier" taille={12} /> Arrive le {jourArrivageCourt(arrivePar.get(p.sku)!)}</span>
+                    {arrive ? (
+                      <span className={arrive.enRetard ? "ui-etat ui-etat-ambre" : "ui-etat ui-etat-bleu"}><Icone nom="calendrier" taille={12} /> {arrive.texte}</span>
                     ) : null}
                     <span className={p.stock <= 0 ? "ui-etat ui-etat-rouge" : "ui-etat ui-etat-ambre"}>
                       {p.stock <= 0 ? "Épuisée" : `${p.stock} en stock`}
@@ -553,7 +555,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
                   </span>
                 </Link>
               </li>
-            ))}
+              );
+            })}
           </ul>
           <div className="jd-stock-gestes">
             <Link className="btn btn-primaire btn-petit" href={`${base}/stock#a-commander`}>

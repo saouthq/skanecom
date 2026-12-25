@@ -810,6 +810,8 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
           <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.remboursee ? ` · ${t.compte.payeePuisRemboursee}` : c.reglement && c.total_millimes > 0 && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}` : null}</span>
         </span>
       </div>
+      {/* Un cadeau qu'il a dit payer lui-même : la page de fin et l'e-mail le lui rappellent, « Mes commandes » aussi. */}
+      {c.je_paie ? <p className="compte-suite" data-genre="changement">{t.cadeau.suiteJePaie(formatePrix(c.total_millimes))}</p> : null}
       <DetailCommande c={c} recu={recu} facture={facture} />
       {(c.remboursements ?? []).map((r, i) => <p key={i} className="compte-suite" data-genre="changement">{phraseRemboursement(r)}</p>)}
       {destination || suivi ? (
@@ -920,7 +922,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>
       <ResumeCommande c={c} recu={aUnRecu(c) ? `/compte/recu?n=${encodeURIComponent(c.numero)}` : null} facture={peutDemander ? () => commencer(t.compte.detail.factureAmorce) : null} fermee={joindre?.fermee} />
       {c.corrigeable ? (
-        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} convenu={Boolean(c.reglement)} chezLui={chezLui} surCorrection={surCorrection} />
+        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} convenu={Boolean(c.reglement)} luiPaie={c.je_paie} chezLui={chezLui} surCorrection={surCorrection} />
       ) : null}
       {c.annulable ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} /> : null}
       <JoindreBoutique c={c} joindre={joindre} />

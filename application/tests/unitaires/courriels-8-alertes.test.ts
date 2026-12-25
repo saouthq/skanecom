@@ -161,6 +161,28 @@ describe("courrielAlerte — les encarts, heures à Tunis", () => {
     const { texte } = courrielAlerte([], [incident({ clos_le: null })], null);
     expect(texte).toContain("En panne 35 min, le 12/10, de 15:06 à 15:41.");
   });
+  // Une cliente de plus servie, onze qui attendent : l'incident est clos, tout n'est pas traité (alpha, Dar Rim).
+  test("des commandes reprises : combien attendent encore, sinon « de nouveau traitées »", () => {
+    const repris = (restent: number | null) => courrielAlerte([], [incident({ genre: "commandes", cible: "commandes à traiter", restent, clos_le: "2026-10-12T15:10:00Z" })], null);
+    expect(repris(12).sujet).toBe("Rétabli · Maymar : l'équipe s'y est remise, 12 commandes attendent encore");
+    expect(repris(12).texte).toContain("Maymar · rétabli :\nL'équipe s'y est remise, 12 commandes attendent encore.\nLaissées 1 h 04, le 12/10, de 15:06 à 16:10.\n");
+    expect(repris(12).html).toContain("L&#39;alerte est levée.");
+    expect(repris(1).sujet).toBe("Rétabli · Maymar : l'équipe s'y est remise, 1 commande attend encore");
+    for (const restent of [0, null]) expect(repris(restent).sujet).toBe("Rétabli · Maymar : les commandes sont de nouveau traitées");
+  });
+  test("une boutique fermée n'est pas « rétablie » : ni ses commandes traitées, ni sa vitrine revenue", () => {
+    const ferme = (genre: IncidentAlerte["genre"]) => incident({ genre, restent: 3, boutique: { nom: "Librairie", slug: "librairie", fermee: true }, clos_le: "2026-10-12T15:10:00Z" });
+    const seule = courrielAlerte([], [ferme("commandes")], null);
+    expect(seule.sujet).toBe("Fin d'alerte · Librairie : la boutique est fermée, plus rien à surveiller");
+    expect(seule.texte).toContain("\nL'alerte est levée\n");
+    expect(seule.texte).toContain("Librairie · fermée :\nLa boutique est fermée, plus rien à surveiller.\n");
+    const deux = courrielAlerte([], [ferme("page"), incident({ id: 2, clos_le: "2026-10-12T15:10:00Z" })], null);
+    expect(deux.texte).toContain("Librairie · fermée :\nLa boutique est fermée, plus rien à surveiller (maymar.tn).\n");
+    expect(deux.texte).toContain("\nC'est rétabli\n");
+    expect(deux.html).toContain("Ces alertes sont levées.");
+    // Ses e-mails, eux, partent encore : la file se dit comme avant.
+    expect(courrielAlerte([], [ferme("courriels")], null).sujet).toBe("Rétabli · Librairie : les e-mails de commande repartent");
+  });
   test("les ouverts viennent avant les rétablis", () => {
     const { texte } = courrielAlerte([incident({ boutique: { nom: "Dar Alia", slug: "dar-alia" } })], [incident({ clos_le: "2026-10-12T15:00:00Z" })], null);
     expect(texte.indexOf("Dar Alia :")).toBeLessThan(texte.indexOf("Maymar · rétabli :"));

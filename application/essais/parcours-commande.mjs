@@ -2146,7 +2146,7 @@ if (joue("suites")) {
       await geste.getByLabel("Livraison offerte").check();
       await capture(gerante, `suites-${vue}-remise-en-route`);
       await envoie(gerante, geste.getByRole("button", { name: "Changer le prix" }));
-      verifie(/Dites-le au livreur : \d+,\d{3} TND, plus \d+,\d{3} TND/.test(await plat(gerante.locator(".bo-geste-dire"))), `le prix change, et quoi dire au livreur : « ${await plat(gerante.locator(".bo-geste-dire"))} »`);
+      verifie(/Dites-le au livreur : \d+,\d{3} TND, et non plus \d+,\d{3} TND/.test(await plat(gerante.locator(".bo-geste-dire"))), `le prix change, et quoi dire au livreur : « ${await plat(gerante.locator(".bo-geste-dire"))} »`);
       await capture(gerante, `suites-${vue}-remise-au-livreur`);
       await sansDebord(gerante, "la fiche en route");
       await selma("gestion_livrer", { p_boutique_id: SELMA, p_numero: m, p_statut_attendu: "expediee" });

@@ -6,12 +6,14 @@ import { Icone } from "@/components/console/Icone";
    téléphone, dans une note, on le lui a dit (…_cadeau ; alpha, Nadia N106).
    ========================================================================== */
 
-export function Cadeau({ action, cadeau, mot, jePaie, recu, parLivreur, parti, peutChanger }: {
+export function Cadeau({ action, cadeau, mot, jePaie, aEncaisser, recu, parLivreur, parti, peutChanger }: {
   action: string;
   cadeau: boolean;
   mot: string | null;
   /** « C'est moi qui paie », coché à la commande, et rien n'est encore reçu : son prénom (…_c_est_moi_qui_paie). */
   jePaie: string | null;
+  /** Le livreur encaisse à la porte ; déjà payée, ou rien à payer, il n'a pas de montant à lire (alpha, Nadia N106 et N113). */
+  aEncaisser: boolean;
   /** L'adresse du reçu : sans les prix, c'est le papier à mettre dans le colis. */
   recu: string;
   /** Un livreur porte le colis : il y a une étiquette, et une tournée. */
@@ -25,9 +27,9 @@ export function Cadeau({ action, cadeau, mot, jePaie, recu, parLivreur, parti, p
       {cadeau ? (
         <div className="bo-note-client bo-cadeau">
           <strong>C&apos;est un cadeau</strong>
-          <p>{parLivreur ? "L'étiquette ne dit ni le prix, ni ce qu'il y a dans le colis. Le livreur lit le montant sur sa tournée." : "Remettez-le avec le papier sans prix."}</p>
+          <p>{parLivreur ? `L'étiquette ne dit ni le prix, ni ce qu'il y a dans le colis. ${aEncaisser ? "Le livreur lit le montant sur sa tournée." : "Le livreur n'a rien à demander."}` : "Remettez-le avec le papier sans prix."}</p>
           {jePaie ? (
-            <p className="bo-cadeau-paie"><b>« C&apos;est moi qui paie »</b> : {jePaie} l&apos;a coché, il veut payer avant l&apos;envoi, à la boutique ou comme vous en conviendrez au téléphone. Rien n&apos;est encore reçu{peutChanger && !parti ? <> : <a className="lien" href="#deja-paye">notez-le quand il a payé</a></> : ""}. Sinon le livreur fera payer la personne qui reçoit.</p>
+            <p className="bo-cadeau-paie"><b>« C&apos;est moi qui paie »</b> : {jePaie} l&apos;a coché et veut payer avant l&apos;envoi, à la boutique ou comme vous en conviendrez au téléphone. Rien n&apos;est encore reçu{peutChanger && !parti ? <> : <a className="lien" href="#deja-paye">notez-le quand il a payé</a></> : ""}. Sinon le livreur fera payer la personne qui reçoit.</p>
           ) : null}
           {mot ? <p className="bo-cadeau-mot">{`Mot à joindre : «\u00a0${mot}\u00a0»`}</p> : null}
           <Link href={`${recu}?prix=non`} className="lien"><Icone nom="fichier" taille={14} /> Imprimer le papier sans prix</Link>
@@ -45,7 +47,7 @@ export function Cadeau({ action, cadeau, mot, jePaie, recu, parLivreur, parti, p
               <p id="cadeau-aide" className="aide">
                 {parti ? "Le colis est déjà parti avec son étiquette : appelez le livreur."
                   : cadeau ? "Il s'imprime sur le papier sans prix, à mettre dans le colis."
-                  : parLivreur ? "L'étiquette ne dira ni le prix, ni ce qu'il y a dans le colis. Le livreur aura le montant sur sa tournée."
+                  : parLivreur ? `L'étiquette ne dira ni le prix, ni ce qu'il y a dans le colis.${aEncaisser ? " Le livreur aura le montant sur sa tournée." : ""}`
                   : "Le papier à joindre n'aura pas de prix."}
               </p>
             </div>

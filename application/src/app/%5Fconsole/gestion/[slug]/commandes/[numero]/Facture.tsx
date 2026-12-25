@@ -5,7 +5,7 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { ChampsSiege, type AdresseSociete } from "@/components/console/ChampsSiege";
 import { Icone } from "@/components/console/Icone";
 import { jourFacture, netAPayer, type FactureLue } from "@/lib/factures";
-import { aideDuSiege, ceQuiManque, sansTvaDit, type FactureDeCommande } from "@/lib/gestion/factures";
+import { aideDuSiege, ceQuiManque, sansTvaDit, timbreCompris, type FactureDeCommande } from "@/lib/gestion/factures";
 import { jourDit } from "@/lib/suites";
 import { quand } from "@/lib/gestion/libelles";
 import { deNom } from "@/lib/de-nom";
@@ -209,7 +209,7 @@ function SansTva({ s, slug, regler }: { s: FactureDeCommande; slug: string; regl
 
 function ditsDocument(d: FactureLue, maintenant: Date): (string | null)[] {
   const suite = d.annulee_par ? `Annulée par l'avoir ${d.annulee_par}` : d.envoyee_le ? `Envoyée à ${d.envoyee_a} ${quand(d.envoyee_le, maintenant)}` : d.genre === "avoir" ? d.motif : null;
-  return [jourFacture(d.emise_le), suite];
+  return [timbreCompris(d), jourFacture(d.emise_le), suite];
 }
 
 /** L'adresse écrite sur la facture. D'une société : son siège s'il est connu ; sinon celle de la livraison, et on le dit.

@@ -1,6 +1,7 @@
 import type { Role } from "@/lib/console/session";
 import type { Moyen, MoyenRecu, Reglement } from "@/lib/reglement";
 import { jourLong } from "@/lib/reglement";
+import { formateMontant } from "@/lib/prix";
 import { fermetureLe, jourTunis, lisFermetures } from "@/lib/jours";
 
 /* ============================================================================
@@ -13,6 +14,8 @@ export type CommandeDue = {
   numero: string; statut: string; total_millimes: number; regle_millimes: number; reste_millimes: number;
   moyen: Moyen; delai: number | null; echeance_le: string | null; livree_le: string | null; cree_le: string;
   mode_livraison: string; retard_jours: number | null;
+  /** Le timbre que sa facture ajoute au total : une facture d'avant …136200 (0, ou rien : aucun). */
+  timbre_en_plus_millimes?: number;
 };
 export type ClientQuiDoit = {
   client_id: string | null; nom: string; raison_sociale: string | null; telephone: string;
@@ -58,6 +61,7 @@ export type ReglementDeCommande = {
   /** Les e-mails qui lui ont rappelé son échéance (…_rappel_echeance). */
   rappels?: RappelEnvoye[];
   jours_fermes?: JoursSansLivraison;
+  timbre_en_plus_millimes?: number;
 };
 export type RappelEnvoye = { evenement: "echeance_bientot" | "echeance_passee"; echeance: string | null; le: string };
 /** « Échéance rappelée au client par e-mail le 5 mars 2027, puis le 11 mars 2027. » */
@@ -202,4 +206,12 @@ export function messageDejaPaye(indice: string | undefined, message: string): st
   if (indice === "role") return "Ce geste est à qui a noté ce paiement, ou à la direction.";
   if (indice === "moyen" || indice === "deja") return messageReglement(undefined, message);
   return messageReglement(indice === "echeance" ? "echeance_avance" : indice, message);
+}
+
+/** Il a payé plus que ce que ses commandes demandent. Le chèque suit sa facture, et une ancienne ajoutait le timbre : 973,000
+ *  reçus pour 972,000. « 1,000 de trop » ne disait pas pourquoi, et le bouton restait éteint (alpha, Mourad N099, dernier tour). */
+export function ditDeTrop(trop: number, du: number, timbres: number): string {
+  return trop === timbres
+    ? `${formateMontant(trop)} TND de trop : le timbre écrit sur sa facture, qui est à votre charge. Notez ${formateMontant(du)}.`
+    : `${formateMontant(trop)} TND de trop`;
 }

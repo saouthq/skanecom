@@ -1938,7 +1938,7 @@ export default async function FicheCommande({
               ) : null}
               {!f.sur_place && !["annulee", "refusee"].includes(f.statut) ? (
                 <Cadeau action={action} cadeau={Boolean(f.cadeau)} mot={f.cadeau_mot ?? null} recu={`/gestion/${slug}/commandes/${f.numero}/recu`}
-                  jePaie={f.cadeau_je_paie ? prenom : null} parLivreur={!retrait} parti={colisParti && !retrait} peutChanger={peut(role, CONSIGNER) && f.statut !== "livree"} />
+                  jePaie={f.cadeau_je_paie ? prenom : null} aEncaisser={f.mode_paiement === "cod" && f.total_millimes > 0} parLivreur={!retrait} parti={colisParti && !retrait} peutChanger={peut(role, CONSIGNER) && f.statut !== "livree"} />
               ) : null}
             </section>
 

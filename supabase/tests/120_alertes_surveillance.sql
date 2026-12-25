@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(24);
+select plan(28);
 
 reset role;
 -- Partir d'une plateforme sans réglage ni incident (dans la transaction : rien ne reste).
@@ -108,7 +108,21 @@ select public.surveillance_incidents((public.surveillance_noter(null, 'heure', n
 reset role;
 select ok(not exists (select 1 from plateforme.incidents where cible = 'alerte-a.essai.tn' and clos_le is null),
   'boutique fermée : l''incident de sa vitrine se clôt (plus rien à surveiller)');
+-- L'e-mail dit pourquoi : la boutique a fermé, sa vitrine n'est pas revenue (alpha).
+create function pg_temp.dit(p_genre text) returns jsonb language sql security definer as $$
+  select private.incident_json(i) from plateforme.incidents i where i.genre = p_genre and i.boutique_id = tests.id('A') order by i.id desc limit 1 $$;
+select is(pg_temp.dit('page') #> '{boutique,fermee}', 'true'::jsonb, 'l''incident clos dit que la boutique est fermée');
 update plateforme.boutiques set statut = 'active' where id = tests.id('A');
+select is(pg_temp.dit('page') #> '{boutique,fermee}', 'false'::jsonb, 'rouverte, il ne le dit plus');
+
+-- 5 bis. L'équipe a touché une commande : ce qui attend encore se compte.
+insert into plateforme.incidents (cle, genre, boutique_id, cible, detail, clos_le) values ('essai-commandes', 'commandes', tests.id('A'), 'commandes à traiter', '3 à confirmer', now());
+update public.commandes set statut = 'annulee' where boutique_id = tests.id('A') and statut in ('a_arbitrer', 'recue', 'confirmee');
+select is(pg_temp.dit('commandes') -> 'restent', '0'::jsonb, 'plus rien n''attend : « de nouveau traitées »');
+insert into public.commandes (boutique_id, client_id, statut, en_attente_arrivage, contact_nom, contact_telephone, livraison_ligne1, livraison_ville, livraison_gouvernorat, sous_total_millimes, frais_livraison_millimes, total_millimes)
+select tests.id('A'), (select id from public.clients where boutique_id = tests.id('A') limit 1), x.statut::public.statut_commande, x.arrivage, 'Client', '+21698700222', 'Rue 1', 'Tunis', 'Tunis', 10000, 0, 10000
+  from (values ('recue', false), ('recue', false), ('confirmee', false), ('confirmee', true)) x (statut, arrivage);
+select is(pg_temp.dit('commandes') -> 'restent', '3'::jsonb, 'deux à confirmer, une à préparer ; celle qui attend l''arrivage n''en est pas');
 
 -- 6. Le réglage : super-administrateur, adresses lisibles, au journal.
 select tests.service();

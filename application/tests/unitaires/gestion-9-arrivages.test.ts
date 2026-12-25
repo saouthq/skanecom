@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { jourArrivage, jourArrivageCourt, joursAvant, messageArrivage } from "@/lib/gestion/arrivages";
+import { jourArrivage, jourArrivageCourt, joursAvant, messageArrivage, pastilleArrivage } from "@/lib/gestion/arrivages";
 
 /* Les arrivages annoncés : les dates (à Tunis) et les mots des refus. */
 
@@ -31,6 +31,16 @@ describe("jourArrivageCourt : « 17 oct. », pour une pastille", () => {
 
   test("la même date que la forme longue", () => {
     expect(jourArrivageCourt("2026-12-05T23:59:00Z")).toBe("5 déc.");
+  });
+});
+
+describe("pastilleArrivage : un article à réassortir", () => {
+  test("le jour passé, il se fait attendre : « Arrive le 15 févr. » se lisait encore le 1er mars (alpha, dernier tour)", () => {
+    const le = (jour: string) => pastilleArrivage("2027-02-15", new Date(`${jour}T09:00:00Z`));
+    expect(le("2027-02-12")).toEqual({ texte: "Arrive le 15 févr.", enRetard: false });
+    expect(le("2027-02-15")).toEqual({ texte: "Arrive le 15 févr.", enRetard: false });
+    expect(le("2027-03-01")).toEqual({ texte: "Attendu depuis le 15 févr.", enRetard: true });
+    expect(pastilleArrivage("2020-01-02").enRetard).toBe(true);
   });
 });
 

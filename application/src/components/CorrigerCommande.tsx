@@ -105,7 +105,7 @@ function Suite({ c, onRevenir, livrer = false, demande = false, total }: { c: Co
   return null;
 }
 
-export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: auMagasin, livrable = false, convenu = false, chezLui, carnet = false, surCorrection }: {
+export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: auMagasin, livrable = false, convenu = false, luiPaie = false, chezLui, carnet = false, surCorrection }: {
   numero: string;
   /** Le suivi sans compte : le téléphone qui a retrouvé la commande. */
   telephone?: string;
@@ -119,6 +119,8 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
   livrable?: boolean;
   /** Un virement, une échéance : personne ne paie au livreur. */
   convenu?: boolean;
+  /** Un cadeau qu'il a dit payer lui-même, avant l'envoi. */
+  luiPaie?: boolean;
   /** Son adresse habituelle, déjà écrite quand il la fait livrer. */
   chezLui?: AdresseCommande | null;
   /** Il a un compte : une adresse corrigée peut l'être aussi dans son carnet, s'il le demande (H033). */
@@ -255,7 +257,7 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
           )}
         </>
       )}
-      <Suite c={c} livrer={livrer} demande={Boolean(telephone)} total={(n) => phraseNouveauTotal(n, { connu: Boolean(adresse), autre, convenu })} onRevenir={livrer ? () => { c.reprendre(); setOuvert(false); } : c.reprendre} />
+      <Suite c={c} livrer={livrer} demande={Boolean(telephone)} total={(n) => phraseNouveauTotal(n, { connu: Boolean(adresse), autre, convenu, luiPaie })} onRevenir={livrer ? () => { c.reprendre(); setOuvert(false); } : c.reprendre} />
       {etat.nom === "accord" ? null : (
         <div className="compte-supprimer-actions">
           <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}>{livrer ? t.corriger.voirFrais : envoi ? t.corriger.envoi : telephone ? t.corriger.demander : t.corriger.enregistrer}</button>
