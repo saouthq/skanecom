@@ -2507,7 +2507,7 @@ if (joue("suites")) {
       await change(`sav_demandes?numero=eq.${sav}&boutique_id=eq.${QUINC}`, { created_at: new Date(Date.now() - 21 * 86_400_000).toISOString() });
       await gerante.goto(`${C}/gestion/quincaillerie-demo/aujourdhui`, { waitUntil: "networkidle" });
       const attend = gerante.locator(".jd-carte", { hasText: "SAV" }).first();
-      verifie(/attend votre appel depuis 21 jours/.test(await plat(attend)), `Aujourd'hui : « ${await plat(attend)} »`);
+      verifie(/attend votre appel depuis 21 jours/i.test(await plat(attend)), `Aujourd'hui : « ${await plat(attend)} »`);
       await capture(gerante, `suites-${vue}-sav-attend`, true);
       await sansDebord(gerante, "Aujourd'hui");
       await gerante.goto(`${C}/gestion/quincaillerie-demo/sav`, { waitUntil: "networkidle" });

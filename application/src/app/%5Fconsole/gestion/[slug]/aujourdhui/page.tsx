@@ -8,6 +8,7 @@ import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
 import { resteDuStock, type ArticlesEnAlerte } from "@/lib/gestion/stock";
 import { depuis, lesPlusVieuxDabord, phraseAttente } from "@/lib/gestion/attente";
+import { ATTEND_UNE_REPONSE, detailSuite, titreSuite, type CleSuite, type Suite } from "@/lib/gestion/suites-du-jour";
 import { LIBELLES_RESULTAT, PEUT_REPONDRE, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -37,7 +38,6 @@ import { dateFr } from "@/lib/dates";
 import { contenuDe } from "@/lib/apparence";
 import { dernierJourDe } from "@/lib/jours";
 import { phraseDepasse, textesDepasses, type TexteDepasse } from "@/lib/gestion/promo-finie";
-import { typographie } from "@/lib/typographie";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -125,33 +125,24 @@ type Tache = {
   roles?: Role[];
 };
 
-/** Les suites où un client attend qu'on lui réponde. */
-const ATTEND_UNE_REPONSE = new Set<string>(["non_recue", "retard", "plus_voulue", "echange", "message", "a_corriger", "a_annuler"]);
-
-/** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
-type CleSuite = "relance" | "non_recue" | "retard" | "plus_voulue" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "avance_a_rendre" | "facture";
-const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, string]; detail: string; alerte?: boolean; ancre?: string }][] = [
-  ["relance", { icone: "telephone", roles: PEUT_REPONDRE, alerte: true, titres: ["Client qui vous relance", "Clients qui vous relancent"], detail: "Il attend de vos nouvelles depuis des jours : appelez-le, ou répondez-lui. Sans réponse d'ici un jour, il peut annuler." }],
-  ["non_recue", { icone: "camion", roles: PEUT_REPONDRE, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
-  ["retard", { icone: "camion", roles: PEUT_REPONDRE, titres: ["Client qui attend son colis", "Clients qui attendent leur colis"], detail: "Il trouve que son colis tarde : relancez le livreur, puis répondez-lui." }],
-  ["plus_voulue", { icone: "croix", roles: PEUT_REPONDRE, alerte: true, titres: ["Client qui ne veut plus de son colis", "Clients qui ne veulent plus de leur colis"], detail: "Il a trop attendu : arrêtez le colis chez le livreur, ou appelez le client pour le garder." }],
-  ["echange", { icone: "echange", roles: PEUT_REPONDRE, titres: ["Échange demandé", "Échanges demandés"], detail: "Enregistrez l'échange, ou répondez-lui." }],
-  ["message", { icone: "message", roles: PEUT_REPONDRE, alerte: true, titres: ["Message d'un client", "Messages de clients"], detail: "Lisez-le avant d'appeler le client ou d'envoyer le colis." }],
-  ["correction", { icone: "crayon", roles: PEUT_REPONDRE, titres: ["Commande corrigée par le client", "Commandes corrigées par le client"], detail: "Adresse, téléphone ou articles : relisez-la avant de l'appeler." }],
-  ["a_annuler", { icone: "croix", roles: CONFIRMER, alerte: true, titres: ["Annulation demandée au suivi", "Annulations demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant d'annuler." }],
-  ["a_corriger", { icone: "crayon", roles: CONFIRMER, alerte: true, titres: ["Correction demandée au suivi", "Corrections demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant de l'appliquer." }],
-  ["a_prevenir", { icone: "cloche", roles: LIVRER, titres: ["Client à prévenir : c'est prêt", "Clients à prévenir : c'est prêt"], detail: "Sa commande l'attend au magasin, et personne ne le lui a dit." }],
-  ["piece_attendue", { icone: "echange", roles: LIVRER, titres: ["Pièce échangée à récupérer", "Pièces échangées à récupérer"], detail: "Le client a la nouvelle : l'ancienne doit encore vous revenir." }],
-  ["reprise", { icone: "camion", roles: LIVRER, ancre: "#reprise", titres: ["Pièce à reprendre chez un client", "Pièces à reprendre chez des clients"], detail: "Le livreur doit y passer : donnez-lui le bordereau, puis enregistrez le retour quand la pièce arrive." }],
-  ["echange_a_regler", { icone: "echange", roles: PEUT_SAISIR, titres: ["Échange arrêté à régler", "Échanges arrêtés à régler"], detail: "La nouvelle pièce n'a pas été remise, l'ancienne est chez vous : rendez-la, ou remboursez." }],
-  ["avance_a_rendre", { icone: "billet", roles: FACTURER, alerte: true, ancre: "#deja-paye", titres: ["Client à rembourser", "Clients à rembourser"], detail: "Il avait payé d'avance, et la commande est annulée, refusée ou moins chère : rendez-lui la somme, puis « C'est rendu »." }],
-  ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
+/** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe (les phrases : lib/gestion/suites-du-jour.ts). */
+const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; alerte?: boolean; ancre?: string }][] = [
+  ["relance", { icone: "telephone", roles: PEUT_REPONDRE, alerte: true }],
+  ["non_recue", { icone: "camion", roles: PEUT_REPONDRE, alerte: true }],
+  ["retard", { icone: "camion", roles: PEUT_REPONDRE }],
+  ["plus_voulue", { icone: "croix", roles: PEUT_REPONDRE, alerte: true }],
+  ["echange", { icone: "echange", roles: PEUT_REPONDRE }],
+  ["message", { icone: "message", roles: PEUT_REPONDRE, alerte: true }],
+  ["correction", { icone: "crayon", roles: PEUT_REPONDRE }],
+  ["a_annuler", { icone: "croix", roles: CONFIRMER, alerte: true }],
+  ["a_corriger", { icone: "crayon", roles: CONFIRMER, alerte: true }],
+  ["a_prevenir", { icone: "cloche", roles: LIVRER }],
+  ["piece_attendue", { icone: "echange", roles: LIVRER }],
+  ["reprise", { icone: "camion", roles: LIVRER, ancre: "#reprise" }],
+  ["echange_a_regler", { icone: "echange", roles: PEUT_SAISIR }],
+  ["avance_a_rendre", { icone: "billet", roles: FACTURER, alerte: true, ancre: "#deja-paye" }],
+  ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre" }],
 ];
-
-/** Écrit au suivi, sans se connecter : on le sait avant d'ouvrir la commande (Nadia N114). Les demandes à appliquer le disent déjà. */
-const sansSeConnecter = (cle: CleSuite, nombre: number, auSuivi: number): string =>
-  auSuivi === 0 || cle === "a_annuler" || cle === "a_corriger" ? ""
-    : `${nombre === 1 ? "Écrit au suivi, sans se connecter" : auSuivi === nombre ? "Tous écrits au suivi, sans se connecter" : `Dont ${auSuivi} au suivi, sans se connecter`} : vérifiez avec le client avant de vous y fier. `;
 
 const JOUR = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
@@ -300,12 +291,10 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   // Une promotion finie que l'accueil ou l'annonce dit encore : les clients demandent un prix qui n'existe plus (alpha, Nadia N104).
   const perimes = PEUT_PROMOUVOIR.includes(boutique.role) && boutique.statut === "active" ? await depasses(sb, boutique.boutique_id, maintenant) : [];
   // Ce qui suit la commande : la carte mène à la plus ancienne, sur sa fiche.
-  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string; depuis?: string | null; /** Combien, écrites au suivi (…_la_voie_se_dit_partout). */ au_suivi?: number }>>;
+  const suites = (lues ?? {}) as Partial<Record<CleSuite, Suite>>;
   const tachesSuites: Tache[] = SUITES.flatMap(([cle, x]) => {
     const s = suites[cle];
-    return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: s.nombre > 1 ? x.titres[1] : x.titres[0],
-      // Ce qu'un client a écrit dit sa voie et porte son âge ; une pièce à récupérer ou une facture à remettre, non.
-      detail: typographie([`${sansSeConnecter(cle, s.nombre, s.au_suivi ?? 0)}${x.detail}`, s.depuis && ATTEND_UNE_REPONSE.has(cle) ? phraseAttente(s.nombre, s.depuis, "une réponse", maintenant) : ""].filter(Boolean).join(" ")),
+    return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: titreSuite(cle, s.nombre), detail: detailSuite(cle, s, maintenant),
       attend: ATTEND_UNE_REPONSE.has(cle) ? s.depuis : null,
       href: `${base}/commandes/${encodeURIComponent(s.numero)}${x.ancre ?? ""}` }] : [];
   });
@@ -317,8 +306,9 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       cle: "a_confirmer", nombre: c.a_confirmer, icone: "telephone", href: `${base}?etape=a_confirmer`,
       titre: c.a_confirmer > 1 ? "Commandes à confirmer" : "Commande à confirmer",
       detail: c.a_confirmer
-        ? [c.a_rappeler ? `dont ${c.a_rappeler} à rappeler` : null, c.attente_depuis ? `la plus ancienne attend depuis ${depuis(c.attente_depuis, maintenant)}` : null]
-            .filter(Boolean).join(" · ")
+        ? [c.a_rappeler ? (c.a_confirmer > 1 ? `Dont ${c.a_rappeler} à rappeler.` : "À rappeler.") : null,
+           c.attente_depuis ? `${c.a_confirmer > 1 ? "La plus ancienne attend" : "Attend"} depuis ${depuis(c.attente_depuis, maintenant)}.` : null]
+            .filter(Boolean).join(" ")
         : "Tous les appels sont faits.",
     },
     {

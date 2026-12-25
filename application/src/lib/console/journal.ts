@@ -423,6 +423,23 @@ export function changementsJournal(
       if (typeof r?.montant === "number") dits.push(`${l.cible ?? ""} · ${formateMontant(r.montant)} TND ${parMoyen(r.moyen)}${r.reference ? ` (${r.reference})` : ""}`);
       break;
     }
+    // Les gestes du dernier tour : leur ligne ne disait que le geste (une cible sans sens, ou un numéro).
+    case "arrivage.prix": {
+      const prix = (Array.isArray(apres?.prix) ? apres.prix : []) as { avant?: number | null; apres?: number | null }[];
+      dits.push(...(apres?.nom ? [String(apres.nom)] : []), ...prix.map((x) => `${prixDit(x.avant, "sans prix")} → ${prixDit(x.apres, "sans prix")}`));
+      break;
+    }
+    case "equipe.nommer": {
+      const dit = (e: Etat) => (e?.nom ? String(e.nom) : "sans nom");
+      dits.push(`${l.cible ? `${l.cible} · ` : ""}${dit(avant)} → ${dit(apres)}`);
+      break;
+    }
+    case "commande.jour_livraison": {
+      const jour = (e: Etat, cle: string) => (e?.[cle] ? jourLisible(String(e[cle])) : null);
+      if (jour(avant, "livree_le") && jour(apres, "livree_le")) dits.push(`${l.cible ? `${l.cible} · ` : ""}${jour(avant, "livree_le")} → ${jour(apres, "livree_le")}`);
+      if (dits.length && jour(avant, "echeance_le") && jour(apres, "echeance_le")) dits.push(`échéance ${jour(avant, "echeance_le")} → ${jour(apres, "echeance_le")}`);
+      break;
+    }
     case "clients.siege": {
       const dit = (e: Etat) => (e?.ligne1 ? `${String(e.ligne1)}, ${String(e.ville ?? "")}` : "aucun");
       dits.push(`${dit(avant)} → ${dit(apres)}`);

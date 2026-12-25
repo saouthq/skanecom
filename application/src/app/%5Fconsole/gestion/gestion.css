@@ -4908,3 +4908,4 @@ form.jd-option > span:first-child { flex: 1 1 18rem; }
   border-radius: var(--ui-r); background: var(--ui-ambre-fond); color: #78350F; font-size: .8125rem;
 }
 .bo-geste-dire svg { flex: none; margin-block-start: .15rem; }
+.bo-geste-dire:not(:last-child) { margin-block-end: .875rem; }

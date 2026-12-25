@@ -342,7 +342,7 @@ export function champDuRefus(message: string, valeurs: Record<string, unknown>, 
   const MOTS: [RegExp, string][] = [
     [/rétractation/i, "legal.retractation_jours"], [/électronique/i, "legal.email"], [/matricule/i, "legal.matricule_fiscal"], [/RNE/, "legal.identifiant_rne"],
     [/dernier jour de l'annonce/i, "vitrine.annonce_jusquau"], [/annonce/i, "vitrine.annonce"], [/horaires d'une période/i, "contact.periode_horaires"], [/horaires/i, "contact.horaires"], [/objets/i, "vitrine.contact_sujets"], [/garantie/i, "sav.garantie_mois"],
-    [/échange demandé en ligne/i, "commande.echange_client_jours"], [/sans livraison/i, "livraison.jours_fermes"], [/temps de préparation/i, "retrait.delai_heures"], [/pixel Meta/i, "pub.pixel_meta"], [/pixel TikTok/i, "pub.pixel_tiktok"],
+    [/échange demandé en ligne/i, "commande.echange_client_jours"], [/rappel de l'échéance/i, "paiement.rappel_echeance_jours"], [/sans livraison/i, "livraison.jours_fermes"], [/temps de préparation/i, "retrait.delai_heures"], [/pixel Meta/i, "pub.pixel_meta"], [/pixel TikTok/i, "pub.pixel_tiktok"],
     [/validation Google/i, "seo.google_verification"], [/validation Bing/i, "seo.bing_verification"], [/titre pour Google/i, "seo.titre"],
     [/description pour Google/i, "seo.description"], [/Search Console/i, "seo.search_console_propriete"], [/alerte de stock/i, "stock.seuil_alerte"],
     [/remise de fidélité/i, "fidelite.remise_pourcentage"], [/palier de fidélité/i, "fidelite.palier_millimes"], [/moyen de paiement/i, "paiement.cod_actif"],

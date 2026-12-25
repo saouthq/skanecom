@@ -69,14 +69,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     return vers(`/gestion/${slug}/reglages/donnees?${new URLSearchParams({ erreur: message, dans: "donnees" })}#t-donnees`);
   }
   const jour = new Intl.DateTimeFormat("fr-CA", { timeZone: "Africa/Tunis" }).format(new Date());
-  // Le comptable lit un nom, pas une adresse e-mail.
-  if (quoi === "inventaire") {
-    const nomDe = await nomsEquipe(boutique.boutique_id);
-    for (const l of (data ?? []) as { compte_par: string | null }[]) l.compte_par = nomDe(l.compte_par);
-  }
   const csv = quoi === "catalogue"
     ? catalogueCsv(data as ExportCatalogue, (chemin) => new URL(urlFichier(chemin), req.url).href)
-    : versCsv(quoi, (data ?? []) as Record<string, unknown>[]);
+    : versCsv(quoi, (data ?? []) as Record<string, unknown>[], await nomsEquipe(boutique.boutique_id));
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",

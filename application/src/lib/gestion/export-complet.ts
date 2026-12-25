@@ -90,6 +90,9 @@ const leve = (r: { data: unknown; error: { message: string; hint?: string } | nu
 /** Tout sauf les photos. `rpc` lit avec les droits de la personne : la base revérifie son rôle à chaque appel. */
 export async function* toutExporter(ajoute: Ajoute, o: { rpc: Rpc; boutiqueId: string; nom: string; le: string; adressePhoto: (chemin: string) => string; fini?: () => PromiseLike<unknown> }): AsyncGenerator<void> {
   const lisibles: { titre: string; aide: string; lignes: number }[] = [];
+  // Qui a fait quoi, par son nom comme à l'écran ; les noms illisibles, l'adresse reste.
+  const { data: noms } = await o.rpc("gestion_noms_equipe", { p_boutique_id: o.boutiqueId });
+  const nomDe = (qui: string) => (noms as Record<string, string> | null)?.[qui.toLowerCase()] ?? qui;
   for (const [cle, x] of Object.entries(EXPORTS)) {
     // Un export d'un mois à la fois (la TVA) ou à une date (le stock) n'a pas sa place ici : chaque commande porte
     // déjà la sienne. Les factures, elles, se lisent année par année, plus bas.
@@ -100,7 +103,7 @@ export async function* toutExporter(ajoute: Ajoute, o: { rpc: Rpc; boutiqueId: s
       lignes = c.lignes.length; csv = catalogueCsv(c, o.adressePhoto);
     } else {
       const l = (leve(await o.rpc("gestion_export", { p_boutique_id: o.boutiqueId, p_quoi: cle })) ?? []) as Record<string, unknown>[];
-      lignes = l.length; csv = versCsv(cle, l);
+      lignes = l.length; csv = versCsv(cle, l, nomDe);
     }
     lisibles.push({ titre: x.titre, aide: x.aide, lignes });
     if (lignes > 0) { ajoute(`${x.titre}.csv`, csv); yield; }

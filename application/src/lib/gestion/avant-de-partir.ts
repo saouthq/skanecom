@@ -12,7 +12,7 @@ export type AvantDePartir = {
   numero: string; nom: string;
   /** Ce que l'écran a montré : renvoyé avec le geste, pour voir ce qui est arrivé entre-temps. */
   cle: string;
-  genre: "message" | "relance" | "retard" | "non_recue" | "plus_voulue" | "echange" | "correction" | "a_corriger" | "a_annuler" | "appel";
+  genre: "message" | "relance" | "retard" | "non_recue" | "plus_voulue" | "echange" | "correction" | "a_corriger" | "a_annuler" | "appel" | /** « C'est moi qui paie », coché sur un cadeau, et rien de reçu. */ "cadeau";
   /** « suivi » : écrit sans se connecter ; ce n'est peut-être pas lui (…_la_voie_se_dit_partout). */
   voie?: "compte" | "suivi" | null;
   message: string | null; le: string;
@@ -48,6 +48,7 @@ export function phraseAvant(x: AvantDePartir, maintenant: Date): string {
           : x.au_livreur ? "C'est dit au livreur." : "Aucun appel n'est noté depuis."}`);
     case "a_annuler": return typographie(`${p} demande d'annuler cette commande.`);
     case "a_corriger": return typographie(`${p} demande de corriger cette commande : rien n'est encore changé.`);
+    case "cadeau": return typographie(`${p} veut payer ce cadeau avant l'envoi, et rien n'est encore reçu. Sinon, le livreur fera payer la personne qui reçoit le colis.`);
     case "correction": return typographie(`${p} a corrigé sa commande : vérifiez l'étiquette du colis.`);
     default: return typographie(`${p} vous a écrit, et personne ne lui a répondu.`);
   }
@@ -55,7 +56,8 @@ export function phraseAvant(x: AvantDePartir, maintenant: Date): string {
 
 /** Ce qui est arrivé depuis que l'écran s'est ouvert : à lire avant que ça parte. Null si tout a été montré. */
 export function arriveDepuis(tout: AvantDePartir[], vus: string[]): string | null {
-  const neufs = tout.filter((x) => attendEncore(x) && !vus.includes(x.cle));
+  // (un cadeau redevenu à payer n'est pas un message : personne ne vient d'écrire)
+  const neufs = tout.filter((x) => x.genre !== "cadeau" && attendEncore(x) && !vus.includes(x.cle));
   if (!neufs.length) return null;
   const qui = [...new Set(neufs.map((x) => `${x.nom} (${x.numero})`))];
   return qui.length === 1
