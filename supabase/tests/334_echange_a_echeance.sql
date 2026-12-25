@@ -167,7 +167,7 @@ select throws_ok($$ insert into public.commande_remboursements (boutique_id, com
 select pg_temp.vendre('k', 'echeance');
 select tests.connecte('proprio_a');
 select pg_temp.echange('k', 'deduit'); select pg_temp.regle('k', 50000); select pg_temp.rapporte('k_e', 50000, 'especes');
-select is(pg_temp.rendre('k'), '{"du_millimes": 0, "dettes": [], "recu_millimes": 0, "argent_millimes": 0, "plafond_millimes": 50000}'::jsonb, 'ses 50 lui sont rendus : la vente d''origine n''a plus rien à rendre non plus');
+select is(pg_temp.rendre('k'), '{"du_millimes": 0, "dettes": [], "recu_millimes": 0, "argent_millimes": 0, "plafond_millimes": 0}'::jsonb, 'ses 50 lui sont rendus : la vente d''origine n''a plus rien à rendre non plus');
 reset role;
 
 -- L'échange annulé, la pièce gardée, après son règlement : ses 50 lui reviennent en argent, une fois.
