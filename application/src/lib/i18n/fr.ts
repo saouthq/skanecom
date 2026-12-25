@@ -1503,6 +1503,18 @@ export const fr = {
       repondu: "Réponse reçue", attend: "Pas encore de réponse", traite: "Traité",
     },
     /** Annulée : quand, par qui, et ce que ça change (bêta, Hajer H026). */
+    /** Annulée après son départ (alpha, clients N066, nadia N108) : une phrase par cause ; jamais « refusée », ni « revenue ». */
+    annuleePartie: {
+      cause: {
+        jamais_arrivee: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : le colis n'est jamais arrivé.`,
+        perdue: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : le livreur a perdu le colis.`,
+        plus_voulue: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme vous l'avez demandé.`,
+        autre: (le: string | null) => `La boutique l'a annulée${le ? ` le ${le}` : ""}, après son départ.`,
+      } as Record<string, (le: string | null) => string>,
+      payee: "Elle est déjà payée : la boutique vous rembourse.",
+      siIlArrive: "Si le colis arrive quand même, refusez-le.",
+      motif: (motif: string) => `Motif : ${motif.replace(/[.\s]+$/, "")}.`,
+    },
     etatAnnulee: {
       client: (le: string | null) => `Annulée par vous${le ? ` le ${le}` : ""} : rien ne vous sera livré ni demandé.`,
       appel: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme convenu au téléphone : rien ne vous sera livré ni demandé.`,
@@ -1513,6 +1525,18 @@ export const fr = {
     },
     /** La date que la fiche annonçait, redite tant que le colis est attendu (bêta, Hajer H011). */
     prevue: (fenetre: string) => `Livraison prévue ${fenetre}`,
+    /** La date annoncée est passée : elle reste, et le retard se dit (alpha, clients N071). */
+    enRetard: {
+      expediee: (jour: string) => `Ce colis devait arriver le ${jour} : il est en retard.`,
+      confirmee: (jour: string) => `Cette commande devait arriver le ${jour} : elle est en retard, et pas encore partie.`,
+    } as Record<string, (jour: string) => string>,
+    /** Ce qui s'est passé après « La boutique vous appelle », sans reproche (alpha, clients N072). */
+    confirmation: {
+      appel: (jour: string) => `Confirmée par téléphone le ${jour}.`,
+      whatsapp: (jour: string) => `Confirmée sur WhatsApp le ${jour}.`,
+      sms: (jour: string) => `Confirmée par SMS le ${jour}.`,
+      sans: (jour: string) => `Expédiée sans appel, le ${jour}.`,
+    } as Record<string, (jour: string) => string>,
     /** Notée livrée par la boutique, et le client dit que non. */
     etatNonRecue: "La boutique l'a notée livrée ; vous lui avez dit ne pas l'avoir reçue.",
     /** Des jours sans nouvelles : la page ne répète plus « la boutique vous appelle » (…_relance_boutique). */
@@ -1525,15 +1549,23 @@ export const fr = {
      *  qu'il n'a pas fait. La pastille dit « Non livrée », sauf s'il l'a refusée. */
     nonLivree: "Non livrée",
     etatRefus: {
-      client: "Vous l'avez refusée à la remise : le colis est revenu à la boutique.",
-      injoignable: "Le livreur n'a pas pu vous joindre : le colis est revenu à la boutique.",
-      livreur: "Le colis n'a pas pu vous être livré : il est revenu à la boutique.",
-      autre: "Le colis n'a pas été livré : il est revenu à la boutique.",
+      client: "Vous l'avez refusée à la remise.",
+      injoignable: "Le livreur n'a pas pu vous joindre.",
+      livreur: "Le livreur n'a pas pu vous la livrer.",
+      autre: "Elle n'a pas été livrée.",
       /** Il ne reviendra pas (clients N066, nadia N095). */
       perdu: "Le livreur a perdu votre colis : vous n'avez rien à payer. La boutique vous propose la suite.",
       clientPerdu: "Vous l'avez refusée à la remise.",
       perduPaye: "Le livreur a perdu votre colis. Il est déjà payé : la boutique vous le remplace ou vous rembourse.",
     } as Record<string, string>,
+    /** Et le colis ? « Revenu » seulement si l'équipe l'a noté (« Colis revenu ») : sinon, il est en chemin. */
+    colisRefuse: {
+      revenu: "Le colis est revenu à la boutique.",
+      enChemin: "Le colis retourne à la boutique.",
+      rienDu: "Vous ne devez rien.",
+      payee: "Elle est déjà payée : la boutique vous la renvoie, ou vous rembourse.",
+      payeeRefusee: "Elle est déjà payée : demandez à la boutique quand elle vous rembourse.",
+    },
     etatRetrait: {
       confirmee: "Confirmée : la boutique la prépare.",
       expediee: "Prête : elle vous attend au magasin.",
@@ -2576,12 +2608,12 @@ export const fr = {
       },
       /** Ce que le client a dit, tel que l'équipe et lui le lisent. */
       demandes: {
-        relance: "« La boutique tarde : la relancer »", non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", echange: "Un échange", retractation: "Une rétractation", message: "Son message",
+        relance: "« La boutique tarde : la relancer »", non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", plus_voulue: "« Je n'en veux plus »", echange: "Un échange", retractation: "Une rétractation", message: "Son message",
         a_corriger: "La correction demandée", a_annuler: "L'annulation demandée",
       } as Record<string, string>,
       equipeDemande: {
         sujet: (numero: string, quoi: string) => `Commande ${numero} : ${quoi}`,
-        quoi: { relance: "le client attend votre appel", non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte", message: "le client vous écrit", a_corriger: "une correction demandée au suivi", a_annuler: "l'annulation demandée au suivi" } as Record<string, string>,
+        quoi: { relance: "le client attend votre appel", non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", plus_voulue: "le client n'en veut plus", echange: "un échange demandé", retractation: "le client se rétracte", message: "le client vous écrit", a_corriger: "une correction demandée au suivi", a_annuler: "l'annulation demandée au suivi" } as Record<string, string>,
         apercu: (qui: string) => `${qui} attend votre réponse.`,
         titre: "Un client attend votre réponse",
         texte: (qui: string, quoi: string) => `${qui}, à propos de sa commande : ${quoi}. Répondez-lui depuis la commande : il lit votre réponse, et la reçoit s'il a une adresse e-mail.`,
@@ -2795,6 +2827,7 @@ export const fr = {
       annulableIci: (seul: boolean) => `La boutique ne vous a pas répondu : vous pouvez ${seul ? "l'annuler vous-même" : "demander l'annulation"}.`,
       non_recue: (le: string) => `Le ${le}, vous avez dit ne pas avoir reçu ce colis.`,
       retard: (le: string) => `Le ${le}, vous avez dit que ce colis tarde.`,
+      plus_voulue: (le: string) => `Le ${le}, vous avez dit que vous n'en voulez plus.`,
       echange: (piece: string, voulue: string | null, le: string) => `Le ${le}, vous avez demandé un échange : ${piece}${voulue ? `, contre ${voulue}` : ""}.`,
       message: (le: string) => `Le ${le}, vous avez écrit à la boutique.`,
       correction: (le: string) => `Le ${le}, vous avez corrigé votre commande.`,
@@ -2820,6 +2853,8 @@ export const fr = {
       relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
       non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "Dites-le à la boutique : elle verra avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
       retard: { bouton: "Mon colis tarde, ou je l'ai manqué", titre: "Votre colis tarde, ou vous étiez absent ?", texte: "Dites-le à la boutique : elle relancera le livreur, ou lui demandera de repasser.", mot: "Ce qu'il faut savoir", exemple: "Il est passé pendant mon absence ; je suis chez moi mardi après 14 h 30…", envoyer: "Prévenir la boutique" },
+      /** Une demande, pas une annulation : le colis est dehors, la boutique le rappelle (alpha, clients N071). */
+      plus_voulue: { bouton: "Je n'en veux plus", titre: "Vous n'en voulez plus ?", texte: "Votre demande part à la boutique : c'est elle qui arrête la livraison et qui annule. En attendant, si le colis arrive, vous pouvez le refuser.", mot: "Un mot pour la boutique", exemple: "J'ai trop attendu, je l'ai achetée ailleurs…", envoyer: "Le dire à la boutique" },
       /** Au suivi, la réponse ne se lit pas sous la commande (clients N062) : où elle arrivera. */
       auSuivi: {
         relance: {
@@ -2861,7 +2896,8 @@ export const fr = {
       refus: {
         etape: "Votre commande a changé entre-temps : rechargez la page.",
         delai: "Le délai est passé : écrivez à la boutique ou appelez-la.",
-        tot: "Votre colis vient de partir : laissez-lui un jour.",
+        tot: "C'est trop tôt pour le dire : laissez encore un peu de temps au livreur.",
+        autre: "Vous avez déjà dit que vous n'en voulez plus : écrivez un message.",
         version: "Cette version vient de partir : choisissez-en une autre, ou écrivez ce que vous aimeriez.",
         contre: "Dites contre quoi : une version, ou quelques mots.",
         mot: "Écrivez votre message.",
@@ -2898,7 +2934,7 @@ export const fr = {
     contact: "Un message sur la vitrine",
     sav: "Une demande de service après-vente",
     /** Ce qu'un client dit de sa commande (…_demandes_client). */
-    demande: { relance: "Un client vous relance", non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé", message: "Un client vous écrit", correction: "Un client a corrigé sa commande", a_corriger: "Une correction demandée au suivi", a_annuler: "Une annulation demandée au suivi" } as Record<string, string>,
+    demande: { relance: "Un client vous relance", non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", plus_voulue: "Un client ne veut plus de son colis", echange: "Un échange demandé", message: "Un client vous écrit", correction: "Un client a corrigé sa commande", a_corriger: "Une correction demandée au suivi", a_annuler: "Une annulation demandée au suivi" } as Record<string, string>,
     demandeTexte: "Il attend votre réponse",
     demandeALire: "À lire sur sa commande",
     demandeAVerifier: "Appelez le client avant de l'appliquer",

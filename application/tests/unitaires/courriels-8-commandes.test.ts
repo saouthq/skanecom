@@ -421,6 +421,11 @@ describe("courrielCommande — au client, étape par étape", () => {
     expect(c.texte).not.toContain("rien à payer");
     expect(courrielCommande(maymar, du("annulee", { payee_en_ligne: true, annulation: { par: "appel" } }), liens).texte).toContain("Comme convenu au téléphone, votre commande CMD-2026-00042 est annulée");
   });
+  test("annulée après son départ : que faire si le colis arrive ; perdu, il n'arrivera pas", () => {
+    const lit = (cause: string | null) => courrielCommande(maymar, du("annulee", { annulation: { par: "boutique", partie: true, cause, motif: "Client injoignable" } }), liens).texte;
+    expect(lit(null)).toContain("vous n'avez rien à payer.\n\nSi le colis arrive quand même, refusez-le.\n\nMotif : Client injoignable\n");
+    expect(lit("perdue")).not.toContain("arrive quand même");
+  });
   test("annulée sans motif : pas de ligne « Motif »", () => {
     expect(courrielCommande(maymar, du("annulee"), liens).texte).not.toContain("Motif");
   });

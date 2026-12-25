@@ -74,7 +74,7 @@ export function ReponseBoutique({ texte, le, boutique, titre = t.suites.demande.
 }
 
 /** Ce qui s'écrit d'ici ; le reste a son propre bouton. */
-const DITS = ["relance", "non_recue", "retard", "message", "echange"] as const;
+const DITS = ["relance", "non_recue", "retard", "plus_voulue", "message", "echange"] as const;
 type GenreDit = (typeof DITS)[number];
 
 export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amorce = null }: {

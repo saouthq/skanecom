@@ -100,6 +100,7 @@ export const SIGNES: Record<string, { texte: string; classe: string; icone: "ech
   demande_relance: { texte: "Le client vous relance", classe: "ui-etat ui-etat-rouge", icone: "telephone" },
   demande_non_recue: { texte: "Pas reçue, dit le client", classe: "ui-etat ui-etat-rouge", icone: "camion" },
   demande_retard: { texte: "Le client attend son colis", classe: "ui-etat ui-etat-ambre", icone: "camion" },
+  demande_plus_voulue: { texte: "N'en veut plus", classe: "ui-etat ui-etat-rouge", icone: "croix" },
   demande_echange: { texte: "Échange demandé", classe: "ui-etat ui-etat-ambre", icone: "echange" },
   demande_message: { texte: "Le client vous écrit", classe: "ui-etat ui-etat-ambre", icone: "message" },
   demande_correction: { texte: "Corrigée par le client", classe: "ui-etat ui-etat-bleu", icone: "crayon" },

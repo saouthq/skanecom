@@ -529,8 +529,8 @@ if (section("2")) {
     const carte = vitrine.locator(".suivi-resultat");
     await carte.waitFor({ timeout: 8000 });
     const lu = await carte.innerText();
-    verifie(lu.includes("Refusée à la livraison") && lu.includes("Vous l'avez refusée à la remise : le colis est revenu à la boutique.")
-      && !lu.includes("Ne voulait plus"), "le client suit sa commande : refusée par lui, le colis revenu — le commentaire de l'équipe reste à l'équipe");
+    verifie(lu.includes("Refusée à la livraison") && lu.includes("Vous l'avez refusée à la remise. Le colis retourne à la boutique. Vous ne devez rien.")
+      && !lu.includes("Ne voulait plus"), "le client suit sa commande : refusée par lui, le colis en chemin — le commentaire de l'équipe reste à l'équipe");
     await vitrine.close();
   });
 

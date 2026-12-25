@@ -12,7 +12,7 @@ import { direReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/r
 import { partsEchange, sortiDe } from "@/lib/rendu";
 import type { Magasin } from "@/lib/commande";
 import { livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
-import { phraseFacture, phraseRendu, type FactureDite, type RenduDit } from "@/lib/suites";
+import { phraseFacture, phraseRendu, type AnnulationDite, type FactureDite, type RenduDit } from "@/lib/suites";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
@@ -55,7 +55,7 @@ export type CourrielDu = {
     /** nom, telephone : qui reçoit, si ce n'est pas qui a commandé (…_a_qui_on_livre). */
     livraison: { nom?: string | null; telephone?: string | null; ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
     sous_total_millimes: number; frais_livraison_millimes: number; remise_millimes: number; total_millimes: number;
-    code_promo: string | null; transporteur: string | null; numero_suivi: string | null; annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null; cree_le: string;
+    code_promo: string | null; transporteur: string | null; numero_suivi: string | null; annulation?: AnnulationDite | null; cree_le: string;
     /** Le délai de sa zone, une fois confirmée (…_livraison_prevue). */
     prevue?: LivraisonPrevue | null;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
@@ -349,6 +349,7 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
       return rendre(m, {
         sujet: tc().annulee.sujet(n, marque), apercu: tc().annulee.apercu, titre: tc().annulee.titre,
         paragraphes: c.payee_en_ligne ? [tc().annulee.payee(n, c.annulation?.par === "appel"), tc().annulee.rembourse, ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
+          : c.annulation?.partie ? [tc().annulee.texte(n), ...(c.annulation.cause === "perdue" ? [] : [t.compte.annuleePartie.siIlArrive]), ...(c.annulation.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
           : c.annulation?.par === "client" ? [tc().annulee.parVous(n)]
           : c.annulation?.par === "appel" ? [tc().annulee.auTelephone(n)]
             : c.annulation?.par === "delai" ? [tc().annulee.delai(n)]

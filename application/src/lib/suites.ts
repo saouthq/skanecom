@@ -18,7 +18,7 @@ export type FactureDite = { societe: string | null; numero: string | null; remis
 export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
 /** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu.
  *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte). */
-export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler";
+export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "plus_voulue";
 export type DemandeDite = {
   genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
   /** Au suivi sans compte : on lui a répondu, sans que les mots s'y lisent. */
@@ -84,6 +84,39 @@ export const ditNonRecue = (s: SuitesClient & { statut?: string; livree_le?: str
 /** Pas livrée, et pourquoi (t.compte.etatRefus) : un colis perdu n'est pas « revenu à la boutique » (clients N066, nadia N095). */
 export const cleRefus = (c: { colis_perdu?: boolean; payee_en_ligne?: boolean; refus_origine?: string | null }): string =>
   !c.colis_perdu ? c.refus_origine ?? "autre" : c.refus_origine === "client" ? "clientPerdu" : c.payee_en_ligne ? "perduPaye" : "perdu";
+
+type NonLivree = Parameters<typeof cleRefus>[0] & { /** L'équipe a noté « Colis revenu ». */ colis_revenu?: boolean; reglement?: unknown; remboursements?: unknown[] };
+/** Pas livrée : ce qui s'est passé, où est le colis, et s'il doit quelque chose. */
+export function phraseNonLivree(c: NonLivree): string {
+  const cle = cleRefus(c);
+  const x = t.compte.colisRefuse;
+  const dit = t.compte.etatRefus[cle] ?? t.compte.etatRefus.autre;
+  // Perdu : sa phrase dit déjà tout, sauf à qui l'avait refusé.
+  if (cle === "perdu" || cle === "perduPaye") return dit;
+  const argent = c.payee_en_ligne ? (c.remboursements?.length ? null : cle === "client" || cle === "clientPerdu" ? x.payeeRefusee : x.payee) : c.reglement ? null : x.rienDu;
+  return [dit, c.colis_perdu ? null : c.colis_revenu ? x.revenu : x.enChemin, argent].filter(Boolean).join(" ");
+}
+
+export type AnnulationDite = {
+  par: "client" | "appel" | "delai" | "boutique"; motif?: string | null;
+  /** Annulée après son départ : le colis est dehors. `cause` : pourquoi, quand on le sait (t.compte.annuleePartie). */
+  partie?: boolean; cause?: string | null;
+};
+/** Annulée : quand et par qui. Refusée au téléphone, la note de l'appel reste à l'équipe. */
+export function phraseAnnulee(c: { annulee_le?: string | null; payee_en_ligne?: boolean; reglement?: unknown; remboursements?: unknown[] }, a: AnnulationDite): string {
+  const le = c.annulee_le ? jourDit(c.annulee_le) : null;
+  if (a.partie) {
+    const x = t.compte.annuleePartie;
+    const cle = a.cause && a.cause in x.cause ? a.cause : "autre";
+    return [x.cause[cle](le), c.payee_en_ligne ? (c.remboursements?.length ? null : x.payee) : c.reglement ? null : t.compte.colisRefuse.rienDu, cle === "perdue" ? null : x.siIlArrive, a.motif ? x.motif(a.motif) : null].filter(Boolean).join(" ");
+  }
+  const x = t.compte.etatAnnulee;
+  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel");
+  return a.par === "boutique" ? x.boutique(le, a.motif ?? null) : x[a.par](le);
+}
+
+/** « Confirmée par téléphone le 12 janvier. », « Expédiée sans appel, le 12 janvier. » (private.confirmation_dite). */
+export const phraseConfirmation = (z: { par: string | null; le: string }): string | null => t.compte.confirmation[z.par ?? "sans"]?.(jourDit(z.le)) ?? null;
 
 /** Et la boutique ne lui a pas encore répondu : ni avis à donner, ni délai pour rendre ce qu'il attend toujours. */
 export const attendSonColis = (s: Parameters<typeof ditNonRecue>[0]): boolean =>

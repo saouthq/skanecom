@@ -1,4 +1,4 @@
-import { AUCUN_JOUR_FERME, estFerme, lisFermetures, type JoursFermes } from "./jours";
+import { AUCUN_JOUR_FERME, estFerme, jourLisible, jourTunis, lisFermetures, type JoursFermes } from "./jours";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -46,11 +46,22 @@ export function texteFenetre({ du, au }: { du: Date; au: Date }): string {
 /** Le délai d'une commande confirmée, tel que la base le rend (private.livraison_prevue). */
 export type LivraisonPrevue = { min: number; max: number; depuis: string; feries: boolean; fermes: string | null };
 
-/** La même fenêtre que sur la fiche, comptée depuis la confirmation. Passée, on n'annonce plus rien : « mon colis tarde » prend la suite. */
+const fenetrePrevue = (p: LivraisonPrevue) => fenetreLivraison(p.min, p.max, new Date(p.depuis), { feries: p.feries, fermetures: lisFermetures(p.fermes) });
+
+/** La même fenêtre que sur la fiche, comptée depuis la confirmation. Passée, c'est un retard (retardDe). */
 export function livraisonPrevue(p: LivraisonPrevue | null | undefined, maintenant = new Date()): string | null {
   if (!p) return null;
-  const f = fenetreLivraison(p.min, p.max, new Date(p.depuis), { feries: p.feries, fermetures: lisFermetures(p.fermes) });
+  const f = fenetrePrevue(p);
   const auj = aujourdhuiTunis(maintenant);
   if (f.au < auj) return null;
   return texteFenetre(f.du < auj ? { du: auj, au: f.au } : f);
+}
+
+/** Le dernier jour annoncé, « 2027-01-22 » (la base compte pareil : private.arrivee_prevue). */
+export const arriveePrevue = (p: LivraisonPrevue): string => fenetrePrevue(p).au.toISOString().slice(0, 10);
+
+/** « 22 janvier » : le dernier jour annoncé, quand il est passé (alpha, clients N071). null : pas en retard, ou rien d'annoncé. */
+export function retardDe(p: LivraisonPrevue | null | undefined, maintenant = new Date()): string | null {
+  const jour = p ? arriveePrevue(p) : null;
+  return jour && jour < jourTunis(maintenant) ? jourLisible(jour, maintenant).replace(/^1 /, "1er ") : null;
 }

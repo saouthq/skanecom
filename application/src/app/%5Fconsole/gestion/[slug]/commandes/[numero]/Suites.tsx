@@ -56,7 +56,7 @@ export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, 
 }
 
 export type DemandeLue = {
-  id: string; genre: "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
+  id: string; genre: "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "plus_voulue"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
   reponse: string | null; auteur: string | null; ligne_id: string | null; variante_id: string | null; quantite: number | null;
   piece: string | null; voulue: string | null; voulue_stock: number | null; echange: string | null; courriel: boolean;
   /** Il a un compte : il y lira la réponse. Dit au suivi, avec le numéro et le téléphone : à vérifier (clients N062). */
@@ -66,12 +66,12 @@ export type DemandeLue = {
 };
 
 const TITRE: Record<DemandeLue["genre"], string> = {
-  relance: "Le client vous relance", non_recue: "Le client n'a pas reçu ce colis", retard: "Le client trouve que ce colis tarde", echange: "Le client demande un échange",
+  relance: "Le client vous relance", non_recue: "Le client n'a pas reçu ce colis", retard: "Le client trouve que ce colis tarde", plus_voulue: "Le client n'en veut plus", echange: "Le client demande un échange",
   message: "Le client vous écrit", correction: "Le client a corrigé sa commande",
   a_corriger: "Une correction est demandée au suivi : appelez avant de l'appliquer", a_annuler: "L'annulation est demandée au suivi : appelez avant d'annuler",
 };
 const TITRE_FAIT: Record<DemandeLue["genre"], string> = {
-  relance: "Le client vous avait relancé", non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", echange: "Échange demandé : vous avez répondu",
+  relance: "Le client vous avait relancé", non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", plus_voulue: "Il n'en voulait plus : vous avez répondu", echange: "Échange demandé : vous avez répondu",
   message: "Message du client : lu", correction: "Corrigée par le client : vu",
   a_corriger: "Correction demandée au suivi : classée", a_annuler: "Annulation demandée au suivi : classée",
 };
@@ -79,6 +79,7 @@ const EXEMPLE: Record<DemandeLue["genre"], string> = {
   relance: "Pardon pour l'attente. Je vous appelle cet après-midi, après 15 h.",
   non_recue: "Pardon pour ce colis. Je vois avec le livreur et je vous rappelle avant ce soir.",
   retard: "Le livreur a votre colis, il passe demain matin.",
+  plus_voulue: "C'est noté, je rappelle le colis : vous ne devez rien. Si le livreur passe quand même, refusez-le.",
   echange: "C'est d'accord, je vous garde la taille 40. Le livreur vous l'apporte jeudi et reprend l'autre.",
   message: "C'est noté, le livreur vous appellera avant de venir.",
   correction: "C'est noté, la commande part à la nouvelle adresse.",
@@ -93,7 +94,7 @@ const aAppliquer = (g: DemandeLue["genre"]) => g === "a_corriger" || g === "a_an
 /** Un message, une correction : les lire suffit, y répondre est facultatif (public.gestion_demande_vue). */
 const aLire = (g: DemandeLue["genre"]) => g === "message" || g === "correction" || aAppliquer(g);
 const ICONE: Record<DemandeLue["genre"], "echange" | "telephone" | "camion" | "message" | "crayon" | "croix"> = {
-  relance: "telephone", non_recue: "camion", retard: "camion", echange: "echange", message: "message", correction: "crayon", a_corriger: "crayon", a_annuler: "croix",
+  relance: "telephone", non_recue: "camion", retard: "camion", plus_voulue: "croix", echange: "echange", message: "message", correction: "crayon", a_corriger: "crayon", a_annuler: "croix",
 };
 
 /** « Le client vous relançait : vous avez répondu », « Message du client : lu ». */
@@ -172,6 +173,12 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
         ) : null}
         {!d.traitee_le && (d.genre === "non_recue" || d.genre === "retard") ? (
           <p className="aide">{transporteur ? `Voyez avec ${transporteur}${suivi ? ` (suivi ${suivi})` : ""}` : "Voyez avec le livreur"}, puis répondez-lui.</p>
+        ) : null}
+        {!d.traitee_le && d.genre === "plus_voulue" ? (
+          <p className="aide">
+            {annulable ? "Elle n'est pas encore partie : annulez-la, plus bas dans cette page, ou appelez-le pour la garder."
+              : `Rien n'est annulé : arrêtez le colis ${transporteur ? `chez ${transporteur}` : "chez le livreur"}, puis notez-le « Refusée à la livraison » quand il revient. Ou appelez ${prenom} pour le garder.`} Dans les deux cas, dites-le-lui.
+          </p>
         ) : null}
         {!d.traitee_le && d.genre === "echange" && echangeable ? (
           <p className="aide">D&apos;accord ? <a href="#echange">Enregistrez l&apos;échange</a> : la pièce demandée y est déjà choisie, et le client le lit sur sa commande. Sinon, répondez-lui ici.</p>

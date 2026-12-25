@@ -31,8 +31,8 @@ import { DetailCommande, phraseRemboursement, type LigneDetail, type Rendu } fro
 import type { MonAvis } from "@/lib/avis";
 import { nomPublic } from "@/lib/avis-communs";
 import { etatVitrineFermee, type EtatFermee } from "@/lib/boutique-fermee";
-import { livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
-import { attendSonColis, boutiqueTarde, cleRefus, ditNonRecue, jourDit, phraseRendu, type SuitesClient } from "@/lib/suites";
+import { livraisonPrevue, retardDe, type LivraisonPrevue } from "@/lib/livraison";
+import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, phraseAnnulee, phraseConfirmation, phraseNonLivree, phraseRendu, type AnnulationDite, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 import { dateFr } from "@/lib/dates";
@@ -96,6 +96,8 @@ export type CommandeMienne = {
   retractation_jusqu_a?: string | null;
   /** Refusée en base, mais le livreur l'a perdue : elle ne revient pas. */
   colis_perdu?: boolean;
+  /** … revenue à la boutique : l'équipe l'a noté. */
+  colis_revenu?: boolean;
   sur_place?: boolean;
   /** Le détail du montant ; le code et l'argent rendu dans son compte seulement (migration …_commande_en_detail). */
   sous_total_millimes?: number;
@@ -109,7 +111,9 @@ export type CommandeMienne = {
   /** Annulée : quand, par qui, et le motif de la boutique. */
   annulee_le?: string | null;
   prevue?: LivraisonPrevue | null;
-  annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null;
+  annulation?: AnnulationDite | null;
+  /** Comment elle a été confirmée ; `par` null : partie sans appel, alors que la page en annonçait un (…_colis_en_retard). */
+  confirmation?: { par: string | null; le: string } | null;
   /** Ce qu'il rend en se rétractant, le mot qu'il a écrit ; les pièces de chaque ligne déjà revenues (…_retractation_par_article). */
   retractation_articles?: { ligne_id: string; nom: string; libelle: string | null; quantite: number }[] | null;
   retractation_message?: string | null;
@@ -756,14 +760,6 @@ function Frise({ statut, retrait }: { statut: string; retrait: boolean }) {
   );
 }
 
-/** Annulée : quand et par qui. Refusée au téléphone, la note de l'appel reste à l'équipe. */
-function annuleeDite(c: CommandeMienne, a: NonNullable<CommandeMienne["annulation"]>): string {
-  const le = c.annulee_le ? jourDit(c.annulee_le) : null;
-  const x = t.compte.etatAnnulee;
-  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel");
-  return a.par === "boutique" ? x.boutique(le, a.motif ?? null) : x[a.par](le);
-}
-
 /** Ce qu'on lit d'une commande : son numéro, sa date, son état et sa frise,
  *  son contenu, où elle va et le suivi du transporteur. Partagé avec le
  *  suivi sans compte (SuiviCommande.tsx). */
@@ -778,10 +774,12 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
     ?? etatVitrineFermee(c, fermee)
     ?? (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
     ?? (retrait ? t.compte.etatRetrait[c.statut] : undefined)
-    ?? (c.statut === "annulee" && c.annulation ? annuleeDite(c, c.annulation) : undefined)
-    ?? (nonLivree ? t.compte.etatRefus[cleRefus(c)] ?? t.compte.etatRefus.autre : undefined)
+    ?? (c.statut === "annulee" && c.annulation ? phraseAnnulee(c, c.annulation) : undefined)
+    ?? (nonLivree ? phraseNonLivree(c) : undefined)
     ?? t.compte.etat[c.statut] ?? "";
   const prevue = livraisonPrevue(c.prevue);
+  const retard = retardDe(c.prevue);
+  const confirmee = c.confirmation ? phraseConfirmation(c.confirmation) : null;
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
   const vignettes = c.lignes.slice(0, 3);
   const suivi = !retrait && (c.transporteur || c.numero_suivi) ? t.compte.suivi(c.transporteur, c.numero_suivi) : null;
@@ -803,7 +801,9 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
       </div>
       <Frise statut={c.statut} retrait={retrait} />
       {etat ? <p className="compte-etat">{etat}</p> : null}
+      {confirmee ? <p className="compte-confirmation legende">{confirmee}</p> : null}
       {prevue ? <p className="compte-precommande"><Camion taille={15} /> {t.compte.prevue(prevue)}</p> : null}
+      {retard && t.compte.enRetard[c.statut] ? <p className="compte-precommande" data-retard=""><Calendrier taille={15} /> <b>{t.compte.enRetard[c.statut](retard)}</b></p> : null}
       {c.attend_pieces && ["a_arbitrer", "recue", "confirmee"].includes(c.statut) ? (
         <p className="compte-precommande"><Calendrier taille={15} /> {t.precommande.suivi(c.arrivage_prevu ? jourPrevu(c.arrivage_prevu) : null)}</p>
       ) : null}
