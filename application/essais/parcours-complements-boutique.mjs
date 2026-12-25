@@ -604,6 +604,9 @@ await etape("le logo de l'atelier, posé dans l'éditeur, vu sur la vitrine, pui
   await capture(bureau, "cb-ocre-logo-pale");
   await gesteImage("logo", (l) => clic(bureau, l.getByLabel(/^Monochrome/)));
   verifie(await ligneImage("logo").locator(".im-avis").count() === 0, "en monochrome, plus rien à en dire");
+  // Le cadre se recharge après chaque geste : remplacer le logo pendant qu'il charge encore le premier donnait un 404 au hasard.
+  await attend(async () => (await bureau.frames().find((f) => f.url().startsWith(STUDIO))?.locator(".marque[role=img]").count()) >= 1, 10000);
+  await bureau.frames().find((f) => f.url().startsWith(STUDIO))?.waitForLoadState("networkidle");
   const m = await gesteImage("logo", (l) => l.locator('input[type="file"]').setInputFiles({ name: "logo-atelier-ocre.svg", mimeType: "image/svg+xml", buffer: Buffer.from(LOGO_SVG) }));
   verifie(m === "Logo enregistré.", `l'éditeur répond « ${m} »`);
   const [chemin, mode] = theme();

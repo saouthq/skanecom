@@ -450,8 +450,11 @@ await etape("Amel et Ines sont livrées ; Youssef refuse à la porte", async () 
 await etape("le livreur reverse l'argent : il le pointe", async () => {
   await nabil.goto(`${GESTION}/gestion/${SLUG}/encaissements`, { waitUntil: "networkidle" });
   const groupe = nabil.locator(".ec-groupe").first();
-  verifie(await groupe.locator(".ec-colis-ligne").count() === 2, `deux colis livrés chez le livreur (${await groupe.locator(".ec-colis-ligne").count()})`);
-  await clic(nabil, groupe.locator(".ec-tout"));
+  // Le colis refusé est là aussi, à part : il l'a porté, il n'a rien à en reverser, et « Tout cocher » ne le prend pas.
+  const lignes = groupe.locator(".ec-colis-ligne");
+  verifie(await lignes.count() === 3, `deux colis livrés chez le livreur, et à part celui qu'on lui a refusé (${await lignes.count()})`);
+  await clic(nabil, groupe.locator(".ec-tout").first());
+  verifie(await groupe.locator(".ec-colis-ligne input:checked").count() === 2, "« Tout cocher » coche ce qu'il doit reverser, pas le colis refusé");
   await groupe.locator("input[name=recu]").fill("392");
   await groupe.locator("input[name=reference]").fill("VIR-ARAMEX-1");
   await capture(nabil, "vie-encaissement");
