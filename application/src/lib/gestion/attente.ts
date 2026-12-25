@@ -20,9 +20,9 @@ export function depuis(iso: string, maintenant: Date): string {
 
 export const attendTrop = (iso: string | null | undefined, maintenant: Date) => Boolean(iso) && age(iso!, maintenant) >= ATTEND_TROP_JOURS * 86_400_000;
 
-/** « Il attend une réponse depuis 21 jours. » ; à plusieurs, le plus ancien. `quoi` : ce qu'il attend. */
+/** « Attend une réponse depuis 21 jours. » ; à plusieurs, le plus ancien. `quoi` : ce qui est attendu. */
 export const phraseAttente = (nombre: number, iso: string, quoi: string, maintenant: Date) =>
-  `${nombre > 1 ? "Le plus ancien" : "Il"} attend ${quoi} depuis ${depuis(iso, maintenant)}.`;
+  `${nombre > 1 ? "Le plus ancien attend" : "Attend"} ${quoi} depuis ${depuis(iso, maintenant)}.`;
 
 /** Les tâches du matin : les alertes de tête restent en tête, puis qui attend depuis trop longtemps (le plus ancien d'abord), puis le reste, dans son ordre. */
 export function lesPlusVieuxDabord<T extends { alerte?: boolean; attend?: string | null }>(taches: T[], maintenant: Date): T[] {

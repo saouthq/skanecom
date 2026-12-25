@@ -92,6 +92,7 @@ export const GROUPES_INFO: Record<string, string> = {
   "quota-sms": "À plus de 80 % de leur quota de SMS du mois",
   conditions: "Conditions de service pas encore publiées : rien n'est encore accepté par les commerçants",
   maintenance: "Ouvertes pour leur équipe seulement : leurs visiteurs voient « Ouverture prochaine »",
+  fermeture: "Leur dernier jour est fixé",
   depart: "Parties : leurs données s'effacent à la date promise",
 };
 
@@ -107,6 +108,7 @@ export const GROUPES_INFO_COURT: Record<string, string> = {
   "quota-sms": "quota de SMS à 80 %",
   conditions: "conditions à publier",
   maintenance: "ouvertes pour l'équipe",
+  fermeture: "bientôt fermées",
   depart: "parties",
 };
 
@@ -133,9 +135,14 @@ export function autresDits(autres: Vigilance[]): string {
   return `et ${n} autre${n > 1 ? "s" : ""}${urgents === n ? (n > 1 ? ", urgents aussi" : ", urgent aussi") : urgents ? `, dont ${urgents} urgent${urgents > 1 ? "s" : ""}` : ""}`;
 }
 
+/** Où en est la boutique, sans rien à y faire. (« En préparation » reste une liste de travail, avec ses étapes.) */
+const ETATS: ReadonlySet<string> = new Set(["suspendue", "fermeture", "depart"]);
+
 /** « À surveiller », rangé : ce qui presse (urgent, puis à surveiller), les
  *  informations par genre, et ce qu'on a reporté. Un signal reporté se tait
- *  jusqu'à la date dite — sauf s'il s'est aggravé depuis : il revient. */
+ *  jusqu'à la date dite — sauf s'il s'est aggravé depuis : il revient.
+ *  Une boutique suspendue ou qui s'en va, et qui presse déjà : son état se lit
+ *  sous sa ligne, pas une seconde fois plus bas. */
 export function rangeVigilances(signaux: Vigilance[], reportees: Reportee[]): {
   pressants: Vigilance[];
   infos: GroupeInfo[];
@@ -150,6 +157,13 @@ export function rangeVigilances(signaux: Vigilance[], reportees: Reportee[]): {
     if (r && RANG[v.niveau] >= RANG[r.niveau]) { reportes.push({ ...v, jusqua: r.jusqua, par: r.par }); continue; }
     if (v.niveau === "info") { infos.set(v.type, [...(infos.get(v.type) ?? []), v]); continue; }
     pressants.push(v);
+  }
+  const pressees = new Set(pressants.map((v) => v.boutique?.id));
+  for (const [type, liste] of infos) {
+    if (!ETATS.has(type)) continue;
+    const reste = liste.filter((v) => !pressees.has(v.boutique?.id));
+    pressants.push(...liste.filter((v) => pressees.has(v.boutique?.id)));
+    if (reste.length) infos.set(type, reste); else infos.delete(type);
   }
   return {
     pressants,

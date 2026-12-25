@@ -13,7 +13,7 @@ test("depuis quand : minutes, heures, jours", () => {
 });
 
 test("la phrase dit qui attend, et quoi", () => {
-  expect(phraseAttente(1, ilYA(21 * 24), "votre appel", MAINTENANT)).toBe("Il attend votre appel depuis 21\u00a0jours.");
+  expect(phraseAttente(1, ilYA(21 * 24), "votre appel", MAINTENANT)).toBe("Attend votre appel depuis 21\u00a0jours.");
   expect(phraseAttente(3, ilYA(5), "une réponse", MAINTENANT)).toBe("Le plus ancien attend une réponse depuis 5\u00a0h.");
 });
 

@@ -283,7 +283,7 @@ export function vigilances(
           texte: `facture${fa.numero ? ` ${fa.numero}` : ""} échue depuis ${jours} jours, non réglée dans SkanFact. ${fa.relance ? relanceDite(fa.relance, maintenant) : "Personne ne l'a encore relancée"}${fa.joignable === false ? " ; sa fiche n'a ni propriétaire, ni téléphone, ni e-mail : trouvez-en un d'abord" : ""}`,
         });
       }
-    } else if (options.skanfact && !fa && !b.demonstration && b.statut === "active") {
+    } else if (options.skanfact && !fa && !b.demonstration && b.statut === "active" && !b.ferme_le) {
       out.push({
         cle: `${b.id}:sans-client`, niveau: "info", boutique: b, href: `/boutiques/${b.slug}/facturation`,
         texte: "ouverte sans client SkanFact : ses factures ne se suivent pas ici",
@@ -347,7 +347,7 @@ export function vigilances(
         out.push({ cle: `${b.id}:reste`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `fermée, avec ${aFinir} : son équipe doit les finir`, ...enJeu });
       }
     } else if (arret) {
-      out.push({ cle: `${b.id}:arret`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `ne traite plus ses commandes : ${arret}`, ...enJeu });
+      out.push({ cle: `${b.id}:arret`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `${b.statut === "suspendue" ? "suspendue, et " : ""}ne traite plus ses commandes : ${arret}`, ...enJeu });
     } else if (c.a_confirmer > 0 && c.attente_depuis && !b.demonstration) {
       const heures = (maintenant - new Date(c.attente_depuis).getTime()) / 3_600_000;
       if (heures >= 2) {
@@ -462,7 +462,8 @@ function signesDeSante(b: LignePilotage, sa: Sante, maintenant: number): Omit<Vi
         `${Math.round(taux * 100)} % de refus à la livraison sur 30 jours (${sa.refusees_30j} sur ${clos} colis)`, `/tableau?boutique=${b.slug}`);
     }
   }
-  {
+  // Son dernier jour est fixé : ni ses ventes à relancer, ni Google, ni une formule à lui poser.
+  if (!b.ferme_le) {
     const derniere = sa.derniere_commande ? new Date(sa.derniere_commande).getTime() : null;
     // Suspendue puis rouverte, elle ne pouvait pas vendre entre-temps : le silence se compte depuis sa réouverture (alpha, console N118).
     const rouverte = derniere !== null && sa.ouverte_le && new Date(sa.ouverte_le).getTime() > derniere ? new Date(sa.ouverte_le).getTime() : null;
@@ -479,7 +480,7 @@ function signesDeSante(b: LignePilotage, sa: Sante, maintenant: number): Omit<Vi
     }
     if (sa.formule === null) pousse("formule", "info", "ouverte sans formule : tout lui est ouvert", `/boutiques/${b.slug}#t-formule`);
   }
-  if (sa.prets?.length) {
+  if (sa.prets?.length && !b.ferme_le) {
     const fin = sa.prets[0].jusqu_au;
     const court = sa.prets.filter((p) => p.jusqu_au === fin).map((p) => p.libelle);
     pousse("pret", "attention", `prêt bientôt fini : ${court.join(", ")}, jusqu'au ${jourLisible(fin)}. À lui dire, à prolonger ou à lui vendre`, `/boutiques/${b.slug}/droits#t-droits`);

@@ -2,7 +2,8 @@ import { Icone } from "@/components/console/Icone";
 import { lienAppel, lienSms, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { quiRepond } from "@/lib/gestion/avant-de-partir";
 import { effetDit, ouLaReponse, phraseAnnulation, type EffetCorrection } from "@/lib/gestion/demandes-suivi";
-import { partieDuCompte, redemandee } from "@/lib/suites";
+import { aAppliquer, aLire, celleQuiLExplique, finDe, titreFait } from "@/lib/gestion/demandes-closes";
+import { partieDuCompte } from "@/lib/suites";
 import { TITRE_SUJET, dejaPrevenu, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 
 /* ============================================================================
@@ -97,23 +98,6 @@ const TITRE_SUIVI: Partial<Record<DemandeLue["genre"], string>> = {
   relance: "On vous relance depuis le suivi, sans se connecter", non_recue: "Ce colis est dit non reçu, au suivi, sans se connecter", retard: "Ce colis est dit en retard, au suivi, sans se connecter",
   plus_voulue: "« Je n'en veux plus », dit au suivi, sans se connecter", echange: "Un échange est demandé au suivi, sans se connecter", message: "Un message est laissé au suivi, sans se connecter",
 };
-const FAIT_SUIVI: Partial<Record<DemandeLue["genre"], string>> = {
-  relance: "Relance faite au suivi, sans se connecter", non_recue: "Colis dit non reçu au suivi, sans se connecter", retard: "Colis dit en retard au suivi, sans se connecter",
-  plus_voulue: "« Je n'en veux plus », dit au suivi, sans se connecter", echange: "Échange demandé au suivi, sans se connecter", message: "Message laissé au suivi, sans se connecter",
-};
-const RETIREE: Partial<Record<DemandeLue["genre"], string>> = {
-  plus_voulue: "Il n'en voulait plus : il a changé d'avis, il la garde", a_annuler: "Annulation demandée, puis retirée : il garde sa commande", a_corriger: "Correction demandée, puis retirée : ne corrigez rien", echange: "Échange demandé, puis retiré : il garde sa pièce",
-};
-/** Redemandée ensuite : « ne corrigez rien » contredirait la correction qui attend juste au-dessus. */
-const REDEMANDEE: Partial<Record<DemandeLue["genre"], string>> = {
-  plus_voulue: "« Je n'en veux plus » : dit, retiré, puis redit", a_annuler: "Annulation demandée, puis retirée, puis redemandée", a_corriger: "Correction demandée, puis retirée, puis redemandée", echange: "Échange demandé, puis retiré, puis redemandé",
-};
-const TITRE_FAIT: Record<DemandeLue["genre"], string> = {
-  relance: "Le client vous avait relancé", non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", plus_voulue: "Il n'en voulait plus : vous avez répondu", echange: "Échange demandé : vous avez répondu",
-  message: "Message du client : lu", correction: "Corrigée par le client : vu",
-  a_corriger: "Correction demandée au suivi : classée", a_annuler: "Annulation demandée au suivi : classée",
-  boutique: "Vous lui avez écrit",
-};
 const EXEMPLE: Record<DemandeLue["genre"], string> = {
   relance: "Pardon pour l'attente. Je vous appelle cet après-midi, après 15 h.",
   non_recue: "Pardon pour ce colis. Je vois avec le livreur et je vous rappelle avant ce soir.",
@@ -129,21 +113,9 @@ const EXEMPLE: Record<DemandeLue["genre"], string> = {
 
 /** L'annulation demandée, et le colis parti entre-temps. */
 const tropTard = "La commande est déjà partie, ou prête au magasin. Vérifiez où elle en est, puis « Annuler la commande », plus bas : ce n'est pas un refus.";
-/** Demandé au suivi sans compte : un geste l'applique, une fois le client rappelé (public.gestion_appliquer_demande). */
-const aAppliquer = (g: DemandeLue["genre"]) => g === "a_corriger" || g === "a_annuler";
-/** Un message, une correction : les lire suffit, y répondre est facultatif (public.gestion_demande_vue). */
-const aLire = (g: DemandeLue["genre"]) => g === "message" || g === "correction" || aAppliquer(g);
 const ICONE: Record<DemandeLue["genre"], "echange" | "telephone" | "camion" | "message" | "crayon" | "croix"> = {
   relance: "telephone", non_recue: "camion", retard: "camion", plus_voulue: "croix", echange: "echange", message: "message", correction: "crayon", a_corriger: "crayon", a_annuler: "croix", boutique: "message",
 };
-
-/** « Le client vous relançait : vous avez répondu », « Message du client : lu ». */
-const titreFait = (d: DemandeLue, toutes: DemandeLue[]) => d.issue === "retiree" ? (redemandee(d, toutes) ? REDEMANDEE : RETIREE)[d.genre] ?? "Demande retirée"
-  : d.voie === "suivi" && FAIT_SUIVI[d.genre] ? `${FAIT_SUIVI[d.genre]} : ${d.reponse ? "vous avez répondu" : d.genre === "message" ? "lu" : "classé"}`
-  : d.reponse && d.genre === "relance" ? "Le client vous relançait : vous avez répondu"
-  : d.reponse && d.genre === "message" ? "Message du client : vous avez répondu"
-  : aAppliquer(d.genre) && d.issue === "acceptee" ? (d.genre === "a_corriger" ? "Correction demandée au suivi : appliquée" : "Annulation demandée au suivi : faite")
-  : d.reponse && d.genre === "correction" ? "Corrigée par le client : vous avez répondu" : TITRE_FAIT[d.genre];
 
 /** La case « Votre réponse », avec ce qu'elle devient. */
 export function CaseReponse({ id, courriel, compte = true, telephone, exemple, facultatif, premier = false }: { id: string; courriel: boolean; compte?: boolean; telephone?: Prevenir["reponse_par"]; exemple: string; facultatif?: boolean; /** C'est la boutique qui écrit la première. */ premier?: boolean }) {
@@ -193,13 +165,15 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
   reponsePar?: Prevenir["reponse_par"];
 }) {
   const agit = (g: DemandeLue["genre"]) => (aAppliquer(g) ? peutAppliquer : peutRepondre);
+  // Ce que vaut un mot écrit au suivi se dit en entier une fois ; trois cartes le répétaient, avant ce qu'il y a à faire.
+  const explique = celleQuiLExplique(demandes);
   return demandes.map((d) => (
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
       <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={d.issue === "retiree" ? "coche" : ICONE[d.genre]} /></span>
       <div className="bo-retractation-texte">
         <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d, demandes) : d.voie === "suivi" && partieDuCompte(d) ? "Un message est laissé, en partie au suivi, sans se connecter" : (d.voie === "suivi" ? TITRE_SUIVI[d.genre] : undefined) ?? TITRE[d.genre]}</h2>
         <p className="discret">
-          {d.genre === "message" || d.genre === "boutique" ? "Écrit" : d.genre === "correction" ? "Corrigée" : aAppliquer(d.genre) ? "Demandé" : "Dit"} {quand(d.cree_le, maintenant)}{d.genre === "boutique" ? d.auteur ? ` par ${nomDe(d.auteur)}` : "" : d.traitee_le ? ` · ${d.issue === "retiree" ? "retiré" : d.reponse || !(aLire(d.genre) || d.genre === "relance") ? "répondu" : aAppliquer(d.genre) ? (d.issue === "acceptee" ? "appliqué" : "classé") : aLire(d.genre) ? "vu" : "réglé"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
+          {d.genre === "message" || d.genre === "boutique" ? "Écrit" : d.genre === "correction" ? "Corrigée" : aAppliquer(d.genre) ? "Demandé" : "Dit"} {quand(d.cree_le, maintenant)}{d.genre === "boutique" ? d.auteur ? ` par ${nomDe(d.auteur)}` : "" : d.traitee_le ? ` · ${finDe(d)} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
         </p>
         {d.genre === "echange" ? (
           <p>
@@ -214,7 +188,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
             {d.effet ? <b>{effetDit(d.effet)} </b> : null}
             Le numéro de la commande et un téléphone suffisent à l&apos;écrire, et d&apos;autres que {prenom} les connaissent : appelez le {telephoneLisible(telephone)} avant de changer quoi que ce soit.
           </p>
-        ) : d.voie === "suivi" && d.issue !== "retiree" ? (
+        ) : d.voie === "suivi" && d.issue !== "retiree" && (d.id === explique || partieDuCompte(d)) ? (
           // Avant et après la réponse : répondu, le mot n'est pas plus sûr qu'avant (Nadia N114).
           <p className="aide">{{ apres: "Ce qui suit « (Depuis le compte) » est écrit depuis son compte, le reste", avant: "Ce qui précède « (Au suivi, sans se connecter) » est écrit depuis son compte, le reste", tout: "Écrit" }[partieDuCompte(d) ?? "tout"]} depuis « Suivre ma commande », sans se connecter : le numéro de la commande et un téléphone suffisent, et rien ne prouve que c&apos;était {prenom}. {d.traitee_le ? null
             : <>Si cela change la commande, <a href={lienAppel(telephone)}>appelez le {telephoneLisible(telephone)}</a> avant de vous y fier.</>}</p>

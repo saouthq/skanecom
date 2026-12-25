@@ -18,8 +18,9 @@ import { MOYENS, PAYE_PAR } from "@/lib/reglement";
 type Format = "texte" | "montant" | "date" | "jour" | "oui_non" | "nombre";
 /** Une colonne codée (« cod », « livree ») s'écrit avec les mots de l'écran
  *  (revue de Luna, C3) : le comptable lit « Paiement à la livraison ». `si_remplie` : la colonne ne paraît
- *  que si une ligne la remplit (un taux de TVA que la boutique n'emploie pas, un lieu quand il n'y en a qu'un). */
-type Colonne = { cle: string; titre: string; format?: Format; mots?: Record<string, string>; de?: (l: Record<string, unknown>) => string; si_remplie?: boolean };
+ *  que si une ligne la remplit (un taux de TVA que la boutique n'emploie pas, un lieu quand il n'y en a qu'un).
+ *  `qui` : l'adresse e-mail de qui l'a fait, que versCsv écrit avec son nom quand on le connaît. */
+type Colonne = { cle: string; titre: string; format?: Format; mots?: Record<string, string>; de?: (l: Record<string, unknown>) => string; si_remplie?: boolean; qui?: boolean };
 
 /** Le statut avec les mots de l'écran : au retrait et au comptoir, une commande n'est ni « Expédiée » ni « Livrée ». */
 const statutDe = (l: Record<string, unknown>) => {
@@ -56,7 +57,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     aide: "Une ligne par commande : client, société, adresse, montants, TVA de chaque taux, ce qui a été rendu, étapes.",
     colonnes: [
       { cle: "numero", titre: "Numéro" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", de: statutDe },
-      { cle: "origine", titre: "Origine", mots: ORIGINES }, { cle: "canal", titre: "Canal", mots: CANAUX }, { cle: "saisie_par", titre: "Saisie par" },
+      { cle: "origine", titre: "Origine", mots: ORIGINES }, { cle: "canal", titre: "Canal", mots: CANAUX }, { cle: "saisie_par", titre: "Saisie par", qui: true },
       { cle: "nom", titre: "Nom" }, { cle: "telephone", titre: "Téléphone" },
       { cle: "email", titre: "E-mail" }, { cle: "mode_livraison", titre: "Livraison", de: (l) => LIVRAISONS[l.sur_place ? "comptoir" : String(l.mode_livraison ?? "")] ?? String(l.mode_livraison ?? "") },
       ...SOCIETE,
@@ -84,6 +85,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "refus_commentaire", titre: "Refus : commentaire" }, { cle: "motif_annulation", titre: "Motif d'annulation" },
       { cle: "note_client", titre: "Note du client" }, { cle: "confirmee_le", titre: "Confirmée le", format: "date" },
       { cle: "expediee_le", titre: "Expédiée le", format: "date" }, { cle: "livree_le", titre: "Livrée le", format: "date" },
+      { cle: "close_le", titre: "Refusée ou annulée le", format: "date", si_remplie: true },
       { cle: "conditions_acceptees_le", titre: "Conditions acceptées le", format: "date" },
     ],
   },
@@ -164,7 +166,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "lieu", titre: "Lieu", si_remplie: true }, { cle: "attendu", titre: "Attendu", format: "nombre" }, { cle: "compte", titre: "Compté", format: "nombre" }, { cle: "ecart", titre: "Écart", format: "nombre" },
       { cle: "achat", titre: "PA HT", format: "montant", si_remplie: true }, { cle: "valeur_achat", titre: "Valeur d'achat HT", format: "montant", si_remplie: true },
       { cle: "vente", titre: "PV TTC", format: "montant" }, { cle: "valeur_vente", titre: "Valeur de vente TTC", format: "montant" }, { cle: "valeur_ecart", titre: "Valeur de l'écart", format: "montant" },
-      { cle: "compte_le", titre: "Compté le", format: "date" }, { cle: "compte_par", titre: "Compté par" },
+      { cle: "compte_le", titre: "Compté le", format: "date" }, { cle: "compte_par", titre: "Compté par", qui: true },
     ],
   },
   clients: {
@@ -200,7 +202,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "date", titre: "Date", format: "date" }, { cle: "reference", titre: "Référence" }, { cle: "produit", titre: "Produit" },
       { cle: "motif", titre: "Motif", mots: LIBELLES_MOTIF }, { cle: "mouvement", titre: "Mouvement", format: "nombre" },
       { cle: "stock_apres", titre: "Stock après", format: "nombre" }, { cle: "lieu", titre: "Lieu" }, { cle: "commande", titre: "Commande" },
-      { cle: "auteur", titre: "Auteur" }, { cle: "commentaire", titre: "Commentaire" },
+      { cle: "auteur", titre: "Auteur", qui: true }, { cle: "commentaire", titre: "Commentaire" },
     ],
   },
   sav: {
@@ -236,7 +238,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "frais", titre: "Frais du livreur", format: "montant" }, { cle: "autres_frais", titre: "Dont autres frais", format: "montant", si_remplie: true }, { cle: "autres_frais_raison", titre: "Autres frais : pour quoi", si_remplie: true },
       { cle: "ecart", titre: "Écart", format: "montant" }, { cle: "solde_le", titre: "Écart plus attendu depuis le", format: "date", si_remplie: true }, { cle: "colis", titre: "Colis", format: "nombre" },
       { cle: "commandes", titre: "Commandes" }, { cle: "reference", titre: "Référence" }, { cle: "note", titre: "Note" },
-      { cle: "auteur", titre: "Saisi par" }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
+      { cle: "auteur", titre: "Saisi par", qui: true }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
       { cle: "annule_le", titre: "Annulé le", format: "date" },
     ],
   },
@@ -246,11 +248,16 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     colonnes: [
       { cle: "recu_le", titre: "Reçu le", format: "jour" }, { cle: "client", titre: "Client" }, { cle: "raison_sociale", titre: "Raison sociale" },
       { cle: "moyen", titre: "Par", mots: MOYENS_REGLEMENT }, { cle: "reference", titre: "Référence" },
+      // « Il a déjà payé » (…_il_a_deja_paye) : avant la remise, et dans la caisse de quel magasin.
+      { cle: "avance", titre: "Payé avant la remise", format: "oui_non", si_remplie: true }, { cle: "lieu", titre: "Reçu au magasin" },
       { cle: "a_encaisser_le", titre: "À porter à la banque le", format: "jour", si_remplie: true }, { cle: "encaisse_le", titre: "Porté à la banque le", format: "jour", si_remplie: true },
       { cle: "commande", titre: "Commande" },
       { cle: "montant", titre: "Montant sur la commande", format: "montant" }, { cle: "recu_en_tout", titre: "Montant du règlement", format: "montant" },
-      { cle: "note", titre: "Note" }, { cle: "auteur", titre: "Saisi par" }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
+      // Une part rendue autrement : c'est le chèque entier qu'on porte à la banque.
+      { cle: "papier", titre: "Écrit sur le chèque", format: "montant", si_remplie: true },
+      { cle: "note", titre: "Note" }, { cle: "auteur", titre: "Saisi par", qui: true }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
       { cle: "annule_le", titre: "Annulé le", format: "date" }, { cle: "annule_motif", titre: "Annulé parce que", mots: Object.fromEntries(MOTIFS_ANNULATION.map((m) => [m.cle, m.fait])) },
+      { cle: "rendu_par", titre: "Rendu", mots: PAYEES_PAR, si_remplie: true }, { cle: "annule_par", titre: "Annulé par", qui: true, si_remplie: true },
     ],
   },
 };
@@ -323,7 +330,8 @@ export function tableurCsv(titres: string[], lignes: string[][]): string {
   return "\uFEFF" + [titres, ...lignes].map((l) => l.map(cellule).join(";")).join("\r\n") + "\r\n";
 }
 
-export function versCsv(quoi: string, lignes: Record<string, unknown>[]): string {
+/** `nomDe` : qui a fait le geste, par son nom (lib/gestion/noms.ts) ; le comptable lit un nom, pas une adresse e-mail. */
+export function versCsv(quoi: string, lignes: Record<string, unknown>[], nomDe?: (qui: string) => string): string {
   // Le lieu (journal du stock, commandes) : sa colonne ne paraît que si une ligne en a un. À un seul stock, le
   // fichier est celui d'avant.
   const prevues = EXPORTS[quoi].colonnes.filter((c) => !c.si_remplie || lignes.some((l) => l[c.cle] !== null && l[c.cle] !== undefined));
@@ -333,6 +341,7 @@ export function versCsv(quoi: string, lignes: Record<string, unknown>[]): string
   const corps = lignes.map((l) => colonnes.map((c) => {
     const brut = l[c.cle];
     if (c.de) return cellule(c.de(l));
+    if (c.qui && nomDe && typeof brut === "string") return cellule(nomDe(brut));
     return cellule(c.mots && typeof brut === "string" ? (c.mots[brut] ?? brut) : valeur(brut, c.format));
   }).join(";"));
   return "﻿" + [tete, ...corps].join("\r\n") + "\r\n";

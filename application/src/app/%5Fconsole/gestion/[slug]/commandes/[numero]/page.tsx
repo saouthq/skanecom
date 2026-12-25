@@ -707,7 +707,7 @@ export default async function FicheCommande({
   // Ce qu'il doit encore : les pièces rapportées, l'écart d'un échange, déjà déduits.
   const resteDu = plusTard ? resteDe(plusTard, f.total_millimes) : 0;
   const regleEnPartie = plusTard && resteDu <= 0 && (plusTard.regle_millimes ?? 0) > 0 && plusTard.regle_millimes! < f.total_millimes;
-  const ditDu = plusTard ? (regleEnPartie ? `dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : resteDu <= 0 ? (plusTard.avance ? `déjà payés ${commentReglee(plusTard)}` : plusTard.regle_millimes ? "réglés" : "déduits, rien à régler") : resteDu < f.total_millimes ? `dont ${formatePrix(resteDu)} encore à régler ${direReglement(plusTard)}` : `à régler ${direReglement(plusTard)}`) : "";
+  const ditDu = plusTard ? (regleEnPartie ? `dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : resteDu <= 0 ? (plusTard.avance ? `déjà payés ${commentReglee(plusTard)}${plusTard.a_rendre_millimes ? `, et ${formatePrix(plusTard.a_rendre_millimes)} à lui rendre` : ""}` : plusTard.regle_millimes ? "réglés" : "déduits, rien à régler") : resteDu < f.total_millimes ? `dont ${formatePrix(resteDu)} encore à régler ${direReglement(plusTard)}` : `à régler ${direReglement(plusTard)}`) : "";
   const payeeEnLigne = enLigne && f.statut_paiement === "paye";
   const statut = libelleStatut(f.statut, f.mode_livraison);
   const saisie = f.origine === "manuelle" ? canalDe(f.canal) ?? canalDe("autre") : undefined;
