@@ -1,9 +1,21 @@
 import { envoiSansReponse, gardeCode, noteCommandePassee, oublieCleDeCommande } from "./commande";
 import { videPanier } from "./panier";
 
-/** La commande d'un envoi dont la réponse s'est perdue (/commande/retrouver) : son numéro, le panier vidé et la
- *  page de fin ouverte à ce navigateur. « rien » : aucune commande passée avec cette clé. « injoignable » : on ne
- *  sait pas encore. Un achat express n'avait pas pris le panier : il n'y touche pas. */
+/** La commande est passée (la réponse l'a dit, ou on l'a retrouvée au retour) : tout se range d'un bloc, sans
+ *  attendre la page de fin. Fermée juste après « Confirmer », elle ne s'ouvrait jamais, le panier restait plein, et
+ *  on commandait deux fois (alpha, clients N058). `aPart` : un achat express ou un devis n'avaient pas pris le
+ *  panier, il ne bouge pas. */
+export function rangeCommandePassee(boutique: string, numero: string, aPart: boolean): void {
+  // Notée avant que le panier se vide : la page de commande, relue à cet instant, dit « déjà passée » et non « panier vide ».
+  noteCommandePassee(boutique, numero, { aPart });
+  if (!aPart) videPanier();
+  gardeCode(boutique, null);
+  oublieCleDeCommande(boutique);
+}
+
+/** La commande d'un envoi dont la réponse s'est perdue (/commande/retrouver) : son numéro, rangée comme si elle
+ *  était arrivée, et la page de fin ouverte à ce navigateur. « rien » : aucune commande passée avec cette clé.
+ *  « injoignable » : on ne sait pas encore. */
 export async function retrouveCommande(boutique: string): Promise<{ numero: string } | "rien" | "injoignable"> {
   const envoi = envoiSansReponse(boutique);
   if (!envoi) return "rien";
@@ -18,12 +30,6 @@ export async function retrouveCommande(boutique: string): Promise<{ numero: stri
     return "injoignable";
   }
   if (!r.ok || !r.numero) return "rien";
-  gardeCode(boutique, null);
-  oublieCleDeCommande(boutique);
-  // Notée avant que le panier se vide : la page de commande, relue à cet instant, dit « déjà passée » et non « panier vide ».
-  if (!envoi.express) {
-    noteCommandePassee(boutique, r.numero);
-    videPanier();
-  }
+  rangeCommandePassee(boutique, r.numero, envoi.express);
   return { numero: r.numero };
 }

@@ -778,8 +778,35 @@ if (joue("reponse")) {
     await retour.waitForURL(/\/commande\/merci$/, { timeout: 15000 });
     verifie((await retour.locator(".merci").innerText()).includes(numero), "et la page de fin s'ouvre");
     await retour.goto(S + "/catalogue", { waitUntil: "networkidle" });
-    verifie((await retour.locator(".commande-retrouvee").count()) === 0, "dite une fois, pas à chaque page");
+    verifie((await retour.locator(".commande-retrouvee").count()) === 0, "la page de fin vue, on ne le redit plus");
     await retour.close();
+  });
+
+  await etape("la réponse arrivée, la page fermée avant la page de fin : dit sur toutes les pages et dans tous les onglets, jusqu'à la croix (alpha, clients N058)", async () => {
+    const page = await ctx.newPage();
+    t.espion(page, "selma-coupee-avant-la-fin", () => true);
+    await remplis(page);
+    // La page de fin ne vient jamais : la réponse est lue, puis l'onglet se ferme.
+    await page.route("**/commande/merci**", () => {});
+    const reponse = page.waitForResponse((r) => r.url().endsWith("/commande/passer"));
+    await confirme(page);
+    verifie((await (await reponse).json()).ok === true, "la réponse est arrivée à la page");
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith("skanecom.commande-passee.")), null, { timeout: 5000 });
+    await page.close({ runBeforeUnload: false });
+    const derniere = (await passees()).at(-1).numero;
+    const [un, deux] = [await ctx.newPage(), await ctx.newPage()];
+    t.espion(un, "selma-coupee-retour"); t.espion(deux, "selma-coupee-autre-onglet");
+    await un.goto(S + "/", { waitUntil: "networkidle" });
+    await deux.goto(S + "/catalogue", { waitUntil: "networkidle" });
+    for (const [q, ou] of [[un, "l'accueil"], [deux, "un autre onglet"]]) {
+      verifie((await q.locator(".commande-retrouvee").innerText()).replace(/\s+/g, " ").includes(`Votre commande ${derniere} est bien enregistrée`), `${ou} le dit`);
+    }
+    await un.goto(S + "/panier", { waitUntil: "networkidle" });
+    verifie((await un.locator(".commande-retrouvee").count()) === 1 && (await un.locator(".panier-ligne").count()) === 0, "le panier est vide, et la ligne y est encore");
+    await clic(un, un.locator(".commande-retrouvee-fermer"));
+    await deux.locator(".commande-retrouvee").waitFor({ state: "detached", timeout: 5000 });
+    verifie((await un.locator(".commande-retrouvee").count()) === 0, "la croix la referme, dans les deux onglets");
+    await un.close(); await deux.close();
   });
 
   await etape("le réseau coupé avant la réponse : la page de fin s'ouvre quand même ; coupé avant l'envoi : le panier reste", async () => {

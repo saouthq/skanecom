@@ -170,10 +170,8 @@ export default async function Merci({ params, searchParams }: {
 
   return (
     <Gabarit className="enveloppe flex-1 merci-page">
-      {origine === "devis" ? null : (
-        <FinDeCommande boutique={cadre.boutique.slug} numero={commande.numero} creeLe={commande.cree_le} videLePanier={origine !== "express"}
-          achat={cadre.pixels ? { numero: commande.numero, lignes: lignesPub(commande.lignes) } : undefined} />
-      )}
+      <FinDeCommande boutique={cadre.boutique.slug} numero={commande.numero} creeLe={commande.cree_le} videLePanier={origine !== "express" && origine !== "devis"}
+        achat={cadre.pixels && origine !== "devis" ? { numero: commande.numero, lignes: lignesPub(commande.lignes) } : undefined} />
       <section className="merci" aria-labelledby="merci-titre">
         <header className="merci-tete">
           <p className="etiquette merci-etiquette">
