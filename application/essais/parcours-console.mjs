@@ -2700,6 +2700,14 @@ await etape("la formule d'une boutique : un droit retiré à « sur mesure », u
   await page.goto(CONSOLE + "/revenus", { waitUntil: "networkidle" });
   const rang = await page.locator('section[aria-labelledby="t-boutiques"] tbody tr', { hasText: "Maymar" }).innerText();
   verifie(rang.includes("79,000") && rang.includes("son prix") && rang.includes("personnalisée"), "Revenus : son prix propre compte, et elle est dite personnalisée");
+  // Après combien de jours un retard de paiement se signale (N095) : quinze d'office, noté, puis remis.
+  const retard = page.locator("section:has(#t-retard)");
+  verifie(await retard.locator("#rt-jours").inputValue() === "15" && (await retard.innerText()).includes("après 15 jours"), "le seuil est dit sur l'écran : quinze jours");
+  await retard.locator("#rt-jours").fill("7");
+  await envoie(page, retard.getByRole("button", { name: "Enregistrer" }));
+  verifie((await retard.getByRole("status").innerText()).includes("après 7 jours"), `« ${await retard.getByRole("status").innerText()} »`);
+  await retard.locator("#rt-jours").fill("15");
+  await envoie(page, retard.getByRole("button", { name: "Enregistrer" }));
   await page.goto(CONSOLE + "/boutiques/maymar/droits", { waitUntil: "networkidle" });
   await page.locator("#dr-prix").fill("");
   await clic(page, page.getByRole("button", { name: /Revenir à/ }));

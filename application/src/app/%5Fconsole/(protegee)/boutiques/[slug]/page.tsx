@@ -35,7 +35,7 @@ import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { configSkanFact } from "@/lib/console/skanfact";
 import { Liste } from "@/components/console/Liste";
 import type { Piece } from "@/lib/identite";
-import { enCoursDit, enumere, type DepartLu, type EnCours } from "@/lib/console/depart";
+import { enCoursDit, type DepartLu, type EnCours } from "@/lib/console/depart";
 
 /** Ce que rend public.console_tableau pour une boutique, sur la période. */
 type Activite = { id: string; recues: number; livrees: number; livres_colis?: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
