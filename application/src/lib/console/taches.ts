@@ -2,7 +2,7 @@ import { clientService } from "./service";
 import { tourCourriels } from "@/lib/courriels/commandes";
 import { tourCourrielsEquipe } from "@/lib/courriels/equipe";
 import { tourNotifications } from "@/lib/notifications";
-import { tourRappelsDepart } from "./depart-serveur";
+import { fermerCellesDuJour, tourRappelsDepart } from "./depart-serveur";
 import { tourConditions } from "./conditions-serveur";
 import { tourFactures } from "./payer-serveur";
 import { envoyerFile } from "@/lib/gestion/skanfact";
@@ -121,6 +121,14 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     for (const slug of (data as string[] | null) ?? []) rafraichirVitrine(slug);
   } catch (e) {
     console.error("vitrines du jour :", enClair(e));
+  }
+
+  // Les boutiques dont le dernier jour est passé ferment (public.fermetures_du_jour) : « le 28 février au soir »,
+  // c'est le premier passage du 1er mars, à minuit, heure de Tunis (alpha, console N116).
+  try {
+    await fermerCellesDuJour();
+  } catch (e) {
+    console.error("fermetures notées :", enClair(e));
   }
 
   // Les boutiques de démonstration gardent une histoire récente (public.demonstrations_rafraichir) : leurs dates

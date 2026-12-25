@@ -16,7 +16,7 @@ function rgb(hex: string): [number, number, number] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 }
 
-function versHex([r, g, b]: [number, number, number]): string {
+export function versHex([r, g, b]: [number, number, number]): string {
   return `#${[r, g, b].map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 }
 

@@ -54,7 +54,7 @@ export async function POST(req: Request) {
     return reponse(502, { erreur: "SkanFact n'a pas pu être relu" });
   }
   // Noté une fois relu : un avis rejoué relit encore (sans mal), l'heure du premier reste.
-  await clientService().rpc("console_avis_skanfact", { p_id: id.slice(0, 100), p_evenement: evenement.slice(0, 60) });
+  await clientService().rpc("console_avis_skanfact", { p_id: id.slice(0, 100), p_evenement: evenement.slice(0, 60), p_client: client });
   // Une facture vient de partir : le commerçant la reçoit tout de suite. Un e-mail refusé ne fait pas rejouer l'avis :
   // la tâche de l'heure réessaie.
   if (evenement === "facture.emise") {

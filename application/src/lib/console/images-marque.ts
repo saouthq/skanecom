@@ -1,4 +1,5 @@
-import { definitionDe, structureDe } from "@/lib/theme";
+import { contraste, estFoncee, melange, versHex } from "@/lib/couleur";
+import { definitionDe, gabaritDe, structureDe } from "@/lib/theme";
 
 /* ============================================================================
    LE LOGO ET LES IMAGES DE LA MARQUE — ce que la console téléverse, et les
@@ -143,6 +144,47 @@ export function modeDuLogo(pixels: ArrayLike<number>): "masque" | "image" {
   const bord = (sens: number[]) => { let n = 0; return sens.find((t) => (n += tons[t]) > seuil) ?? 0; };
   const croissant = tons.map((_, t) => t);
   return bord(croissant.toReversed()) - bord(croissant) > 64 ? "image" : "masque";
+}
+
+/** Une teinte d'un logo, et la part du dessin qu'elle couvre (de 0 à 1). */
+export type TeinteLogo = { hex: string; part: number };
+
+/** Les teintes d'un logo détouré, rangées par familles proches. Rien pour un logo plein (il porte son propre fond, il se
+ *  voit partout) ni pour une image vide. `pixels` : ceux du canevas, quatre octets chacun. */
+export function teintesDuLogo(pixels: ArrayLike<number>): TeinteLogo[] {
+  const familles = new Map<string, number>();
+  let vus = 0;
+  let vides = 0;
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    if (pixels[i + 3] < 40) vides += 1;
+    if (pixels[i + 3] < 200) continue;
+    vus += 1;
+    const hex = versHex([pixels[i], pixels[i + 1], pixels[i + 2]].map((c) => Math.round(c / 17) * 17) as [number, number, number]);
+    familles.set(hex, (familles.get(hex) ?? 0) + 1);
+  }
+  if (!vus || vides < (vus + vides) / 100) return [];
+  return [...familles].map(([hex, n]) => ({ hex, part: n / vus }));
+}
+
+/** Le fond où la vitrine pose le logo, en haut des pages et dans le pied : la couleur de la page, sauf au gabarit
+ *  technique, où ce sont deux aplats foncés (technique.css ; en sombre, apparence.css les assombrit encore). */
+export function fondDuLogo(code: unknown, teintes: { fond: string; encre: string }): string {
+  if (gabaritDe(code) !== "technique") return teintes.fond;
+  return estFoncee(teintes.fond) ? melange("#000000", teintes.fond, 0.6) : teintes.encre;
+}
+
+/**
+ * Un logo montré avec ses couleurs, que le fond de la vitrine avale : le dire, et dire quoi faire. Un tiers du dessin
+ * suffit, c'est souvent le nom : un nom bleu nuit à côté d'un signe doré, sur un pied presque noir, il ne reste que le
+ * signe. En dessous de 2 pour 1, on devine une forme, on ne lit plus.
+ */
+export function avisLogo(teintes: TeinteLogo[], fond: string): string | null {
+  const perdu = teintes.reduce((n, t) => n + (contraste(t.hex, fond) < 2 ? t.part : 0), 0);
+  if (perdu < 1 / 3) return null;
+  const quoi = perdu > 0.9 ? "ce logo ne s'y voit presque pas" : "une partie de ce logo ne s'y voit presque pas";
+  return estFoncee(fond)
+    ? `Le haut et le bas de la vitrine sont foncés : ${quoi}. Choisissez « Monochrome », il sera clair, ou déposez un logo plus clair.`
+    : `Le haut des pages est clair : ${quoi}. Choisissez « Monochrome », il sera foncé, ou déposez un logo plus foncé.`;
 }
 
 export type PhotoAccueil = { chemin: string | null; portrait: string | null; alt: string };

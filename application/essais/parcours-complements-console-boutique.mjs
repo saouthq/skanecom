@@ -100,6 +100,7 @@ const numero = (prefixe, rang) => `${prefixe}-${annee}-${String(rang).padStart(5
 
 /* ---------------------------------------------------------------- outils */
 
+const espaces = (s) => String(s).replace(/\s+/g, " ").trim();
 /* La base locale, pour ce que l'écran ne pose pas (l'administrateur du parcours, le propriétaire). */
 const sql = (requete) => execFileSync("psql", ["-X", "-q", "-At", "-h", "127.0.0.1", "-p", process.env.BASE_LOCALE_PORT ?? "54322",
   "-U", "postgres", "-d", process.env.BASE_LOCALE_NOM ?? "skanecom", "-v", "ON_ERROR_STOP=1", "-c", requete],
@@ -415,16 +416,19 @@ await etape("le catalogue d'Escale Bagages, au nom de la boutique", async () => 
   rayonsAttendus = mesRayons.size + rayonsEscale.filter((r) => !mesRayons.has(r.slug)).length;
   const form = carteCatalogue().locator(`form[action="/boutiques/${SLUG}/remplir"]`);
   verifie(await form.isVisible(), "une démonstration vide : la carte « Catalogue » propose de la remplir");
-  const option = form.locator("option", { hasText: `${ESCALE.nom} —` });
+  const option = form.locator("option", { hasText: `${ESCALE.nom} · ` });
   const texte = (await option.innerText()).trim();
-  verifie(texte.includes(`${escaleAvant.produits} articles`) && texte.includes("mêmes rayons"),
+  verifie(texte.includes(`${escaleAvant.produits} articles`) && texte.includes("en commun"),
     `Escale Bagages est proposée, avec ses articles et des rayons en commun : « ${texte} »`);
+  // Rien n'est posé d'office quand aucune n'est de son métier (alpha, console N113 : une épicerie fine recevait DEWALT).
+  verifie((await form.locator("select[name=source]").inputValue()) === "" && (await form.innerText()).includes("ne sait pas encore son métier"),
+    "sans métier connu, aucune n'est choisie d'office : la carte le dit");
   await form.locator("select[name=source]").selectOption(await option.getAttribute("value"));
   await capture(page, "cb-remplir-choix");
   await envoie(page, form.getByRole("button", { name: "Remplir la démonstration" }));
   const ok = await messageOk();
   // « d'Escale Bagages » : élidé devant une voyelle.
-  verifie(ok === `Catalogue d'${ESCALE.nom} posé : ${escaleAvant.produits} articles, ${escaleAvant.variantes} déclinaisons, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`,
+  verifie(ok === `Catalogue d'${ESCALE.nom} posé : ${escaleAvant.produits} articles, ${escaleAvant.variantes} versions, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`,
     `« ${ok} »`);
   const c = await compteurs();
   verifie(c.Produits === escaleAvant.produits && c.Variantes === escaleAvant.variantes && c.Publiés > 0,
@@ -481,6 +485,22 @@ await etape("simuler une seconde fois, posté à la main, est refusé", async ()
   await page.goto(CONSOLE + r.location, { waitUntil: "networkidle" });
   verifie((await messageErreur()) === phrase, `la fiche l'affiche : « ${await messageErreur()} »`);
   verifie((await commandesDe()).length === nbSimulees, "aucune commande de plus");
+});
+
+await etape("vider la démonstration : le geste se confirme et dit ce qu'il emporte ; une cliente est refusée", async () => {
+  // Remplie du mauvais catalogue, elle ne se corrigeait qu'en refaisant une boutique (alpha, console N113).
+  await fiche();
+  await clic(page, carteDemo().getByRole("button", { name: "Vider la démonstration…" }));
+  const pli = page.locator("#vider-demonstration");
+  verifie(await pli.isVisible() && (await pli.innerText()).includes(`${nbSimulees} commandes`), "la question dit ce qui partirait");
+  verifie((await pli.locator("input[value=activite]").isChecked()), "par défaut, l'activité seulement : le catalogue reste");
+  await capture(page, "cb-vider");
+  await clic(page, pli.getByRole("button", { name: "Annuler" }));
+  const cliente = sql("select id from plateforme.boutiques where slug = 'maymar'");
+  if (cliente) {
+    const r = await posteFiche(ctx, "vider", { boutique_id: cliente, quoi: "tout" });
+    verifie(r.status === 303 && (parametre(r.location, "erreur") ?? "").includes("démonstration"), `une boutique cliente ne se vide pas : « ${parametre(r.location, "erreur")} »`);
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -1007,6 +1027,27 @@ const formulaireEffacer = () => page.locator("form[action$='/depart/effacer']");
 const empreinteAilleurs = () => sql(`select md5(string_agg(x, '|' order by x)) from (
   select t.tableau || (xpath('/row/n/text()', query_to_xml(format('select count(*) || md5(coalesce(string_agg(md5(x::text), '''' order by md5(x::text)), '''')) as n from %s x where x.boutique_id <> %L',
     t.tableau, '${boutiqueId}'), false, true, '')))[1]::text as x from private.effacement_tables() t) y`);
+
+await etape("une date de fermeture notée : le commerçant la lit en tête de son backoffice, la boutique vend toujours ; puis annulée", async () => {
+  const le = sql("select ((now() at time zone 'Africa/Tunis')::date + 10)::text");
+  await depart();
+  await page.locator("#dp-le").fill(le);
+  await page.locator("#dp-mot-date").fill("Comme convenu au téléphone.");
+  await envoie(page, page.locator("#a-date").getByRole("button", { name: "Noter la date" }));
+  verifie(/dans 10 jours/.test(espaces(await page.locator("section[aria-labelledby=t-prevue]").innerText())), "la console compte : dans 10 jours");
+  verifie(sql(`select statut from plateforme.boutiques where id = '${boutiqueId}'`) === "active", "d'ici là, la boutique reste ouverte");
+  await capture(page, "cb-depart-date");
+  await tel.goto(`${GESTION}/gestion/${SLUG}`, { waitUntil: "networkidle" });
+  const bandeau = espaces(await tel.locator(".ann-fermeture").innerText());
+  verifie(bandeau.includes("Votre boutique ferme") && bandeau.includes("Comme convenu au téléphone.") && bandeau.includes("vos clients peuvent commander"), `« ${bandeau} »`);
+  verifie(await tel.evaluate(() => document.documentElement.scrollWidth) <= 390, "au téléphone, la page tient dans la largeur");
+  await capture(tel, "cb-tel-fermeture-prevue");
+  await clic(page, page.getByRole("button", { name: "Annuler la fermeture" }));
+  await envoie(page, page.getByRole("button", { name: "Oui, elle reste ouverte" }));
+  verifie(await page.locator("section[aria-labelledby=t-prevue]").count() === 0, "annulée : plus aucune date");
+  await tel.goto(`${GESTION}/gestion/${SLUG}/abonnement`, { waitUntil: "networkidle" });
+  verifie(await tel.locator(".ann-fermeture").count() === 0 && await tel.getByRole("link", { name: "Arrêter mon abonnement" }).isVisible(), "chez le commerçant non plus ; s'il veut s'arrêter, il sait où le demander");
+});
 
 await etape("avant de fermer, la console dit ce qui est en cours", async () => {
   await fiche();

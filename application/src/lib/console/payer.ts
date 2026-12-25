@@ -1,5 +1,6 @@
 import { formateMontant } from "@/lib/prix";
 import { phraseOffre, ttcAbonnement, type Offre } from "./formules";
+import { jourEntier } from "./depart";
 
 /* ============================================================================
    PAYER SA FACTURE SKANECOM (migration …_payer_skanecom) — le compte que la
@@ -51,4 +52,13 @@ export function phraseAVirer(o: (Prix & Pick<Offre, "formule" | "ttc_fixe">) | n
   const ttc = ttcDe(o);
   if (!phrase || !o || ttc === null) return phrase;
   return auMois(o) ? `${phrase}, soit ${formateMontant(aVirer(ttc))} TND à virer avec le timbre fiscal` : `${phrase}, plus ${formateMontant(TIMBRE)} TND de timbre fiscal par facture`;
+}
+
+/** Quand part la prochaine facture, pour le commerçant. Une date passée ne se tait pas : « aucune facture programmée »
+ *  mentait à celui dont la première était convenue pour le mois d'avant (alpha, console N112). `jour` : aujourd'hui, à Tunis. */
+export function prochaineFactureDite(o: Pick<Offre, "prochaine_le" | "convenue" | "premiere_passee"> | null | undefined, jour: string): string {
+  if (o?.premiere_passee) return `Votre première facture était prévue le ${jourEntier(o.premiere_passee)} : elle n'est pas encore partie. Vous n'avez rien à payer d'ici là ; SkanEcom vous écrit dès qu'elle part.`;
+  if (!o?.prochaine_le) return "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant.";
+  if (o.prochaine_le.slice(0, 10) < jour) return `Votre facture du ${jourEntier(o.prochaine_le)} n'est pas encore partie : SkanEcom vous écrit dès qu'elle l'est.`;
+  return `${o.convenue ? "Première" : "Prochaine"} facture le ${jourEntier(o.prochaine_le)}.`;
 }

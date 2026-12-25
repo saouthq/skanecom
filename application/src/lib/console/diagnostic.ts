@@ -1,7 +1,9 @@
 import { attendOuverture } from "@/lib/maintenance";
 import { formateMontant } from "@/lib/prix";
+import { typographie } from "@/lib/typographie";
 import { arretDeLEquipe, causesDeLArret, resteAFinir, type Attente } from "./attente";
 import { LIBELLES_STATUT } from "./libelles";
+import { chuteAnormale, phrasePrixCasses, type ChuteDePrix, type PrixCasses } from "./prix-casses";
 import type { Releve } from "./surveillance";
 
 /* ============================================================================
@@ -32,9 +34,11 @@ export type DonneesDiagnostic = {
     domaine_envoi: { domaine: string; statut: string; actif: boolean } | null };
   skanfact: { etat: string | null; dus: number; refuses: number };
   catalogue: { publies: number; en_stock: number; precommande?: number };
+  /** Beaucoup de prix tombés d'un coup ; des commandes à un prix corrigé depuis. Absent d'une réponse d'avant. */
+  prix?: { chute: ChuteDePrix | null; casses: PrixCasses | null };
   livraison: { zones: number; site_vitrine: boolean; mode?: string; tarif?: number; hors_zone?: number };
   paiement: { module: boolean; actif: boolean; compte: boolean; mode?: string | null; livraison?: boolean };
-  commandes: Partial<Attente> & { derniere: string | null; sept_jours: number };
+  commandes: Partial<Attente> & { derniere: string | null; sept_jours: number; ouverte_le?: string | null };
   le: string;
 };
 export type Constat = {
@@ -177,6 +181,18 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   } else {
     out.push({ cle: "catalogue", titre: "Son catalogue", niveau: "ok", vu: `${fois(d.catalogue.publies, "produit publié", "produits publiés")}, ${d.catalogue.en_stock.toLocaleString("fr-FR")} en stock.` });
   }
+  // Des prix qui s'effondrent d'un coup : presque toujours une colonne mal choisie, et des ventes à perte (alpha, console N111).
+  const chute = d.prix?.chute;
+  if (chuteAnormale(chute)) {
+    out.push({ cle: "prix", titre: "Ses prix", niveau: "attention",
+      vu: typographie(`${fois(chute.n, "prix tombé", "prix tombés")} de moitié ou plus depuis le ${date(chute.le)}, sur ${chute.total.toLocaleString("fr-FR")}${chute.import ? `, par le fichier « ${chute.import.fichier} »` : ""}${chute.commandes ? ` ; ${fois(chute.commandes, "commande déjà passée", "commandes déjà passées")} à ces prix` : ""}.`),
+      faire: chute.import ? "Demander au commerçant si c'est voulu ; sinon, annuler cet import : les prix d'avant reviennent." : "Demander au commerçant si c'est voulu.",
+      lien: chute.import ? { href: `${fiche}/import/${chute.import.id}`, libelle: "Cet import" } : { href: `${fiche}#client`, libelle: "Qui appeler" } });
+  }
+  if (d.prix?.casses) {
+    out.push({ cle: "prix_casses", titre: d.prix.casses.manque > 0 || !d.prix.casses.trop ? "Des commandes à un prix cassé" : "Des commandes à un prix trop haut", niveau: "attention", vu: `${phrasePrixCasses(d.prix.casses)}.`,
+      faire: "Prévenir le commerçant avant qu'il ne les expédie : sa fiche de commande lui montre le prix payé et le bon.", lien: { href: `${fiche}/import`, libelle: "Ses imports" } });
+  }
   if (d.livraison.site_vitrine) {
     out.push({ cle: "livraison", titre: "Sa livraison", niveau: "neutre", vu: "Site vitrine : pas de commande en ligne, donc pas de livraison." });
   } else {
@@ -221,7 +237,9 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   } else if (!d.commandes.derniere) {
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: "neutre", vu: "Aucune commande encore." });
   } else {
-    const j = jours(d.commandes.derniere, maintenant);
+    // Suspendue puis rouverte, elle ne pouvait pas vendre entre-temps : deux semaines depuis sa réouverture, pas avant (alpha, console N118).
+    const ouverte = d.commandes.ouverte_le;
+    const j = jours(ouverte && new Date(ouverte) > new Date(d.commandes.derniere) ? ouverte : d.commandes.derniere, maintenant);
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: j > 14 && !d.boutique.demonstration ? "attention" : "ok",
       vu: `${fois(d.commandes.sept_jours, "commande", "commandes")} ces 7 jours ; la dernière le ${date(d.commandes.derniere)}.`,
       ...(j > 14 && !d.boutique.demonstration ? { faire: "Plus de deux semaines sans commande : appeler le commerçant (ses notes de suivi)." } : {}) });

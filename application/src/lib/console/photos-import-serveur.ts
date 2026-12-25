@@ -1,7 +1,7 @@
 import { accesEquipe, clientSession, versConnexion } from "./session";
 import { clientService } from "./service";
 import { memeOrigine, messageBase, vers, versAvecErreur } from "./http";
-import { POIDS_MAX, deposerPhoto, retirerPhoto, typeImage } from "@/lib/gestion/fichiers";
+import { POIDS_MAX, deposerPhoto, nomDuJeton, retirerPhoto, typeImage } from "@/lib/gestion/fichiers";
 import { AXES_SANS_ALLURE } from "@/lib/photos";
 
 /* ============================================================================
@@ -15,6 +15,10 @@ import { AXES_SANS_ALLURE } from "@/lib/photos";
    `<slug>/produits/<produit>/`, puis la base l'inscrit dans son lot (elle
    revérifie le produit, la version, le dossier et les douze photos au plus).
    Si elle refuse, le fichier est retiré.
+
+   La page nomme chaque photo une fois pour toutes (`jeton`) : arrivée, mais
+   sa réponse perdue, la photo que « Reprendre » renvoie revient sous le même
+   chemin, et la base rend celle qui est déjà rangée (20260929135883).
    ========================================================================== */
 
 type Erreur = { code?: string; message?: string; hint?: string };
@@ -103,7 +107,7 @@ export async function recevoirPhoto(req: Request, porte: PortePhotos): Promise<R
   const demi = f.get("demi");
   let chemin: string;
   try {
-    chemin = await deposerPhoto(`${porte.slug}/produits/${produit}`, corps, demi instanceof File ? demi : null);
+    chemin = await deposerPhoto(`${porte.slug}/produits/${produit}`, corps, demi instanceof File ? demi : null, nomDuJeton(String(f.get("jeton") ?? "")));
   } catch (e) {
     console.error("photos en lot : dépôt en échec", e);
     return refusEnvoi("le dépôt a échoué, réessayez", 502);
@@ -120,7 +124,9 @@ export async function recevoirPhoto(req: Request, porte: PortePhotos): Promise<R
     p_lot: lot, p_produit_id: produit, p_variante_id: attitree || null, p_chemin: chemin, p_alt: String(f.get("alt") ?? "").slice(0, 200),
   });
   if (error) {
-    await retirerPhoto(chemin).catch(() => {});
+    // Un vrai refus de la base : le fichier ne sert à rien. Une panne, elle, ne dit pas si la photo est rangée : le
+    // retirer casserait une photo que la vitrine montre ; gardé, le prochain essai le retrouve à sa place.
+    if (error.hint && error.hint !== "role" && error.hint in MESSAGES) await retirerPhoto(chemin).catch(() => {});
     return refusEnvoi(MESSAGES[error.hint ?? ""] ?? error.message ?? "refusée");
   }
   return dit({ ok: true });

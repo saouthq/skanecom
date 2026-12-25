@@ -56,7 +56,8 @@ select is(public.console_facturation(tests.id('A')) -> 'lien', 'null'::jsonb, 'd
 select ok(public.console_avis_skanfact('avis-1', 'facture.reglee'), 'un avis nouveau est reçu');
 select ok(not public.console_avis_skanfact('avis-1', 'facture.reglee'), 'rejoué, il n''agit pas deux fois');
 
-select is(public.console_facturation(tests.id('A')) -> 'dernier_avis' ->> 'evenement', 'facture.reglee', 'le dernier avis reçu se lit');
+-- (d'aucun client connu : il n'est à personne, …_vendu_facture_encaisse_relance ; celui d'un client se lit chez lui, test 402)
+select is(public.console_facturation(tests.id('A')) -> 'dernier_avis', 'null'::jsonb, 'l''avis de personne ne se lit chez personne');
 
 -- Le matricule que la boutique a déclaré (ses mentions légales) aide à retrouver son client.
 reset role;

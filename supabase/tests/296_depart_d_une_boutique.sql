@@ -125,7 +125,8 @@ grant execute on all functions in schema tests to anon, authenticated, service_r
 -- ---------------------------------------------------------------------
 update public.commandes set statut = 'expediee', total_millimes = 189000 where id = tests.id('commande_a');
 select tests.service();
-select is(public.console_en_cours(tests.id('A')) - 'plus_ancienne', '{"a_confirmer": 1, "a_preparer": 0, "en_route": 1, "total": 189000, "sav": 0, "devis": 0}'::jsonb, 'ce qui est en cours chez A, avant de la fermer');
+select is(public.console_en_cours(tests.id('A')) - 'plus_ancienne', '{"a_confirmer": 1, "a_preparer": 0, "en_route": 1, "total": 189000, "sav": 0, "devis": 0,
+    "en_route_millimes": 189000, "colis_en_retard": 0, "colis_en_retard_millimes": 0, "colis_depuis": null}'::jsonb, 'ce qui est en cours chez A, avant de la fermer');
 select throws_ok(format($$ select public.console_fermer(%L, %L, 'x') $$, tests.id('support_plateforme'), tests.id('A')), '42501', null, 'le support ne ferme pas une boutique');
 create temp table r as select public.console_fermer(tests.id('admin_plateforme'), tests.id('A'), '  Merci pour ces deux ans.  ') as x;
 reset role;
@@ -285,7 +286,7 @@ select is((select array_agg(coalesce(a.nom, b.nom) || ' : ' || a.n || ' -> ' || 
 select is((select array_agg(nom order by nom) from tests.restes(tests.id('A')) where nom not in (select tableau from private.effacement_garde())), null, 'il ne reste à A que ce qu''on garde exprès');
 select ok(not exists (select 1 from private.effacement_garde() g where to_regclass(g.tableau) is null), 'chaque table gardée existe');
 select is((select array_agg(g.tableau order by g.tableau) from private.effacement_garde() g),
-  '{plateforme.conditions_acceptations,plateforme.consommations,plateforme.credits_envoi,plateforme.departs,plateforme.facturation_liens,plateforme.facturation_situations,plateforme.journal_audit,plateforme.pieces_conservees,plateforme.prospects,plateforme.skanfact_coupures}'::text[],
+  '{plateforme.conditions_acceptations,plateforme.consommations,plateforme.credits_envoi,plateforme.departs,plateforme.facturation_liens,plateforme.facturation_pieces,plateforme.facturation_reglements,plateforme.facturation_situations,plateforme.factures_consignes,plateforme.journal_audit,plateforme.pieces_conservees,plateforme.prospects,plateforme.skanfact_coupures}'::text[],
   'la liste de ce qu''on garde est celle-ci, et elle ne s''allonge pas sans qu''on le dise ici');
 select ok(not exists (select 1 from auth.users u, partants p where u.id = any (p.u)), 'les comptes sans autre trace sont partis');
 select is((select count(*) from auth.users where id in (tests.id('client_ab'), tests.id('multi'))), 2::bigint, 'le client de A et de B, et celui qui travaille dans les deux, gardent leur compte');

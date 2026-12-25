@@ -1,5 +1,6 @@
 import { dateFr } from "@/lib/dates";
 import { enNombre } from "@/lib/gestion/mots";
+import { formateMontant } from "@/lib/prix";
 /* ============================================================================
    LES COMMANDES QUI ATTENDENT L'ÉQUIPE D'UNE BOUTIQUE — ce que la base compte
    (private.commandes_en_attente), et quand le dire (alpha, clients N041 : cinq
@@ -20,7 +21,20 @@ export type Attente = {
   /** De quoi comprendre un arrêt (private.equipe_joignable) : la dernière visite de l'équipe (null : jamais), ce qui
    *  la prévient d'une commande, un numéro sur la fiche. Absent : pas compté. */
   equipe?: { vu_le: string | null; prevenue: boolean; numero: boolean };
-};
+} & Colis;
+
+/** Les colis partis chez le client (private.colis_en_route) : ce qu'ils doivent encore rapporter, et ceux qui dorment chez
+ *  le transporteur (depuis plus de cinq jours, comme sur « Aujourd'hui » chez le commerçant). */
+export type Colis = { en_route_millimes?: number; colis_en_retard?: number; colis_en_retard_millimes?: number; colis_depuis?: string | null };
+
+/** « 12 colis partis depuis plus de 5 jours, le plus ancien depuis 21 jours, 405,700 TND à encaisser : un appel au
+ *  transporteur » ; null : aucun ne dort (alpha, console N117). */
+export function colisQuiDorment(a: Colis, maintenant: number): string | null {
+  const n = a.colis_en_retard ?? 0;
+  if (!n || !a.colis_depuis) return null;
+  const montant = a.colis_en_retard_millimes ? `, ${formateMontant(a.colis_en_retard_millimes)} TND à encaisser` : "";
+  return `${enNombre(n)} colis parti${n > 1 ? "s" : ""} depuis plus de 5 jours${n > 1 ? `, le plus ancien depuis ${jours(a.colis_depuis, maintenant)} jours` : ` (${jours(a.colis_depuis, maintenant)} jours)`}${montant} : un appel au transporteur`;
+}
 
 /** Pourquoi rien n'avance (alpha, console N071) : ce qui explique l'arrêt avant même d'appeler. */
 export function causesDeLArret(a: Pick<Attente, "equipe">): string[] {

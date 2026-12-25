@@ -1,9 +1,10 @@
-import { courrielRappelEffacement, envoyerDeSkanEcom } from "@/lib/courriels/plateforme";
+import { courrielFermee, courrielRappelEffacement, envoyerDeSkanEcom } from "@/lib/courriels/plateforme";
 import type { Courriel } from "@/lib/courriels/modele";
 import { contactSkanEcom, type ContactSkanEcom } from "./joindre";
-import { enumere } from "./depart";
+import { enumere, type EnCours } from "./depart";
 import { adresseGestion } from "./portes";
 import { clientService } from "./service";
+import { rafraichirVitrine } from "./vitrine-cache";
 
 /* Écrire aux propriétaires d'une boutique qu'elle est suspendue, fermée,
    rouverte, bientôt effacée. Ne lève jamais : le geste, lui, est fait ; la
@@ -20,6 +21,23 @@ export async function ecrireAuxProprietaires(adresses: string[], compose: (k: Co
     refuses.length ? `L'e-mail n'est pas parti à ${enumere(refuses)} : prévenez-les par téléphone.` : null,
   ].filter(Boolean);
   return { partis, phrase: phrases.join(" ") };
+}
+
+type FermeeCeSoir = { boutique_id: string; slug: string; nom: string; message: string | null; effacer_avant: string; en_cours: EnCours; courriels: string[] };
+
+/** Les fermetures notées dont le dernier jour est passé (…_fermer_a_une_date) : la base ferme, la vitrine tombe, et le
+ *  commerçant reçoit le même e-mail qu'une fermeture faite à la main. Rend combien. */
+export async function fermerCellesDuJour(): Promise<number> {
+  const { data, error } = await clientService().rpc("fermetures_du_jour", { p_limite: 20 });
+  if (error) throw new Error(error.message);
+  const fermees = (data ?? []) as FermeeCeSoir[];
+  for (const b of fermees) {
+    rafraichirVitrine(b.slug);
+    if (b.courriels.length === 0) continue;
+    await ecrireAuxProprietaires(b.courriels, (k) => courrielFermee({
+      nom: b.nom, message: b.message, enCours: b.en_cours, effacerAvant: b.effacer_avant, lien: `${adresseGestion() ?? ""}/gestion/${b.slug}/reglages/donnees` }, k));
+  }
+  return fermees.length;
 }
 
 type ARappeler = { boutique_id: string; slug: string; nom: string; effacer_avant: string; jours: number; export_le: string | null; courriels: string[]; quand: string };

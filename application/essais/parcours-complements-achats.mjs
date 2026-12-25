@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { request } from "node:http";
@@ -82,6 +83,10 @@ const millimes = (texte) => {
   return /[−-]\s*\d/.test(texte) ? -n : n;
 };
 const espaces = (s) => String(s).replace(/\s+/g, " ").trim();
+/* La base locale, pour compter ce que l'écran ne dit pas (les photos rangées). */
+const sql = (requete) => execFileSync("psql", ["-X", "-q", "-At", "-h", "127.0.0.1", "-p", process.env.BASE_LOCALE_PORT ?? "54322",
+  "-U", "postgres", "-d", process.env.BASE_LOCALE_NOM ?? "skanecom", "-v", "ON_ERROR_STOP=1", "-c", requete],
+{ encoding: "utf8", env: { PGPASSWORD: "postgres", ...process.env } }).trim();
 /* La marge comme lib/gestion/achats.ts la calcule et l'écrit (« 57,4 % »). */
 const taux = (prix, cout) => `${String(Math.round(((prix - cout) / prix) * 1000) / 10).replace(".", ",")} %`;
 
@@ -1238,9 +1243,26 @@ await etape("les photos des articles importés, d'un coup, au téléphone ; puis
   await mobile.getByLabel("L'article de la photo IMG_2041.webp").selectOption({ label: `Étiquette de bagage ${ID}` });
   verifie(await sansDebord(mobile) && /2 photos pour 2 articles/.test(espaces(await mobile.locator(".pi-bilan-texte").innerText())), "l'article dit sous la photo du téléphone : elle partira aussi");
   await capture(mobile, "achats-photos-en-lot-telephone", true);
+  // La première arrive, mais sa réponse se perd : « Reprendre » la renvoie, l'article ne la montre qu'une fois.
+  await mobile.evaluate(() => {
+    const vrai = window.fetch;
+    window.fetch = async (...a) => {
+      const r = await vrai(...a);
+      if (!String(a[0]).endsWith("/photos/envoyer")) return r;
+      window.fetch = vrai;
+      window.arrivee = (await r.json()).ok;
+      throw new TypeError("Failed to fetch");
+    };
+  });
   await clic(mobile, mobile.getByRole("button", { name: "Envoyer 2 photos" }));
   await mobile.locator("#t-pi-fin").waitFor({ timeout: 60_000 });
-  verifie(/2 photos ajoutées à 2 articles/.test(espaces(await mobile.locator("#t-pi-fin").innerText())), "2 photos ajoutées à 2 articles");
+  verifie(await mobile.evaluate(() => window.arrivee) === true && /Aucune photo ajoutée/.test(espaces(await mobile.locator("#t-pi-fin").innerText())), "le réseau coupe avant la réponse : la page n'en compte aucune");
+  await clic(mobile, mobile.getByRole("button", { name: "Reprendre avec les 2 photos qui restent" }));
+  await clic(mobile, mobile.getByRole("button", { name: "Envoyer 2 photos" }));
+  await mobile.waitForFunction(() => /2 photos ajoutées/.test(document.querySelector("#t-pi-fin")?.textContent ?? ""), null, { timeout: 60_000 });
+  const rangees = sql(`select string_agg(n::text, ',') from (select count(distinct i.id) n from public.produit_images i join public.variantes v on v.produit_id = i.produit_id and v.boutique_id = i.boutique_id
+    where v.sku in ('${REF}-1', '${REF}-2', '${REF}-3') group by i.produit_id) x`);
+  verifie(rangees === "1,1", `reprises : 2 articles, une seule photo chacun (${rangees})`);
   await mobile.waitForLoadState("networkidle");
   await clic(mobile, mobile.locator(".pi-lot").first().locator("summary"));
   await envoie(mobile.getByRole("button", { name: "Oui, retirer" }), mobile);

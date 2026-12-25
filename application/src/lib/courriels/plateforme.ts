@@ -1,9 +1,11 @@
 import { deNom } from "@/lib/console/libelles";
-import { enCoursDit, jourEntier, type EnCours } from "@/lib/console/depart";
+import { auSoir, enCoursDit, jourEntier, type EnCours } from "@/lib/console/depart";
 import { phraseJoindre, type ContactSkanEcom } from "@/lib/console/joindre";
-import { lignesPaiement, type Paiement } from "@/lib/console/payer";
+import { lignesPaiement, TIMBRE, type Paiement } from "@/lib/console/payer";
+import { consigneDite, type Consigne } from "@/lib/console/relance";
 import { montant } from "@/lib/console/skanfact";
 import { t } from "@/lib/i18n";
+import { formateMontant } from "@/lib/prix";
 import { envoyer } from "./envoi";
 import { MARQUE_PLATEFORME } from "./messages";
 import { rendre, type Courriel } from "./modele";
@@ -169,16 +171,47 @@ const leMot = (message: string | null) => (message ? [{ titre: "Le mot de SkanEc
 
 export type NouvelleBoutique = { nom: string; message: string | null; enCours: EnCours; lien: string };
 
-export function courrielSuspendue(b: NouvelleBoutique & { motif: string }, k: ContactSkanEcom): Courriel {
+/** `motif` null : « autre raison » ne dit rien au commerçant, on ne l'écrit pas ; le mot de SkanEcom, lui, est là. */
+export function courrielSuspendue(b: NouvelleBoutique & { motif: string | null }, k: ContactSkanEcom): Courriel {
   return rendre(MARQUE_PLATEFORME, {
     sujet: `La vitrine ${deNom(b.nom)} est suspendue`,
-    apercu: `${b.motif}. Vos clients ne peuvent plus commander.`,
+    apercu: `${b.motif ? `${b.motif}. ` : ""}Vos clients ne peuvent plus commander.`,
     titre: "Votre vitrine est suspendue",
     paragraphes: [
-      `SkanEcom a suspendu la vitrine ${deNom(b.nom)}. Raison : ${b.motif.charAt(0).toLowerCase()}${b.motif.slice(1)}.`,
+      `SkanEcom a suspendu la vitrine ${deNom(b.nom)}.${b.motif ? ` Raison : ${b.motif.charAt(0).toLowerCase()}${b.motif.slice(1)}.` : ""}`,
       "Vos clients ne la voient plus et ne peuvent plus commander. Rien n'est effacé : elle rouvre telle quelle.",
     ],
     encarts: [...leMot(b.message), ...resteAFaire(b.enCours)],
+    bouton: { libelle: "Ouvrir mon backoffice", url: b.lien },
+    notes: [question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+/** Elle fermera à une date (…_fermer_a_une_date) : ce qu'il lui reste à finir, et ses données. */
+export function courrielFermeturePrevue(b: NouvelleBoutique & { le: string }, k: ContactSkanEcom): Courriel {
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `${b.nom} fermera ${auSoir(b.le)}`,
+    apercu: "D'ici là, votre boutique marche comme d'habitude.",
+    titre: `Votre boutique ferme ${auSoir(b.le)}`,
+    paragraphes: [
+      `Jusque-là, rien ne change : vos clients voient la vitrine ${deNom(b.nom)} et peuvent commander. Ensuite, elle ne sera plus en ligne.`,
+      "Après la fermeture, vous pourrez encore ouvrir votre backoffice pour finir vos commandes et télécharger vos données.",
+    ],
+    encarts: [...leMot(b.message), ...resteAFaire(b.enCours)],
+    bouton: { libelle: "Ouvrir mon backoffice", url: b.lien },
+    notes: ["Vous avez changé d'avis ? Dites-le-nous avant cette date : il suffit d'un message.", question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+/** La date annoncée ne tient plus : elle reste ouverte. */
+export function courrielFermetureAnnulee(b: { nom: string; lien: string }, k: ContactSkanEcom): Courriel {
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `${b.nom} ne ferme plus`,
+    apercu: "Votre boutique reste ouverte.",
+    titre: "Votre boutique reste ouverte",
+    paragraphes: [`La fermeture ${deNom(b.nom)} est annulée. Rien ne change pour vous ni pour vos clients.`],
     bouton: { libelle: "Ouvrir mon backoffice", url: b.lien },
     notes: [question(k)],
     raison: RAISON_PROPRIETAIRE,
@@ -290,6 +323,8 @@ export function courrielFacture(f: FactureEcrite, k: ContactSkanEcom): Courriel 
     titre: `${du} à régler${avant ? ` au plus tard le ${avant}` : ""}`,
     paragraphes: [
       `SkanEcom vient d'émettre la facture ${f.numero} pour votre boutique ${f.nom}${f.objet ? ` : ${f.objet}` : ""}.`,
+      // 236,810 annoncés, 237,810 facturés : le commerçant cherchait le dinar de trop (alpha, console N118).
+      ...((f.devise ?? "TND") === "TND" ? [`Cette somme comprend la TVA et le timbre fiscal de l'État (${formateMontant(TIMBRE)} TND) : vous n'avez rien à ajouter.`] : []),
     ],
     encarts: [
       f.paiement
@@ -298,6 +333,34 @@ export function courrielFacture(f: FactureEcrite, k: ContactSkanEcom): Courriel 
     ],
     bouton: { libelle: "Voir mes factures", url: f.lien },
     notes: ["Il vous faut la facture en PDF pour votre comptable ? Répondez à cet e-mail, nous vous l'envoyons.", question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+/** La relance, telle que la console vient de la relire : le message écrit, et le chemin vers ses factures. */
+export function courrielRelance(m: { sujet: string; texte: string; lien: string }, k: ContactSkanEcom): Courriel {
+  const paragraphes = m.texte.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: m.sujet, apercu: paragraphes[1] ?? paragraphes[0] ?? m.sujet, titre: m.sujet, paragraphes,
+    bouton: { libelle: "Voir mes factures", url: m.lien },
+    notes: [question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+/** « Ne la payez pas », « on la repousse », « finalement, elle est à payer » : dit au téléphone, et par écrit (alpha, mourad N066). */
+export function courrielConsigne(m: { nom: string; numero: string; reste: string; devise: string | null; consigne: Consigne | null; echeance: string | null; lien: string }, k: ContactSkanEcom): Courriel {
+  const du = montant(m.reste, m.devise ?? "TND");
+  const g = m.consigne?.genre ?? null;
+  const titre = g === "ne_pas_payer" ? `Ne payez pas la facture ${m.numero}` : g === "repoussee" && m.echeance ? `Facture ${m.numero} : vous avez jusqu'au ${jourEntier(m.echeance)}` : `Facture ${m.numero} : à payer, finalement`;
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: titre, titre, apercu: `${du}, pour votre boutique ${m.nom}.`,
+    paragraphes: [
+      g ? `Facture ${m.numero} de ${du}, pour votre boutique ${m.nom}. ${consigneDite(m.consigne, m.echeance)}`
+        : `Nous vous avions dit d'attendre pour la facture ${m.numero} de votre boutique ${m.nom}. Elle est de nouveau à payer : ${du}.`,
+    ],
+    bouton: { libelle: "Voir mes factures", url: m.lien },
+    notes: [question(k)],
     raison: RAISON_PROPRIETAIRE,
   });
 }

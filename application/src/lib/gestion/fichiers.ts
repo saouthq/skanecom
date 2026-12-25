@@ -254,6 +254,15 @@ export async function lireFichier(chemin: string): Promise<Uint8Array | null> {
   return o ? new Uint8Array(await o.arrayBuffer()) : null;
 }
 
+/** Une image du dépôt, rendue par l'application elle-même : l'éditeur lit ainsi les pixels du logo posé (un navigateur
+ *  ne laisse pas lire ceux d'une image servie par une autre adresse). */
+export async function reponseImage(chemin: string | null | undefined): Promise<Response> {
+  const octets = chemin ? await lireFichier(chemin) : null;
+  const genre = octets ? typeImage(octets) : null;
+  if (!octets || !genre) return new Response("Image introuvable", { status: 404 });
+  return new Response(octets as unknown as BodyInit, { headers: { "content-type": genre.type, "x-content-type-options": "nosniff", "cache-control": "no-store" } });
+}
+
 /** Les fichiers d'une boutique, mille à la fois. Son dossier finit toujours par « / » :
  *  celui de « maymar » n'est pas celui de « maymar-2 ». */
 export async function listerFichiers(slug: string, suite: string | null = null): Promise<{ chemins: string[]; suite: string | null }> {
@@ -292,12 +301,18 @@ export function nomAuHasard(): string {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 }
 
+/** Le nom d'une photo que la page peut renvoyer : tiré du jeton qu'elle lui a donné, le même à chaque essai, il la range
+ *  toujours au même endroit. Sans jeton (ou illisible), un nom au hasard. */
+export function nomDuJeton(jeton: string): string {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(jeton) ? jeton.replace(/-/g, "").slice(0, 12) : nomAuHasard();
+}
+
 /** Dépose une photo (sans ses métadonnées) et sa sœur si elle tient ; rend le chemin à inscrire. */
-export async function deposerPhoto(dossier: string, corps: ArrayBuffer, demi: File | null): Promise<string> {
+export async function deposerPhoto(dossier: string, corps: ArrayBuffer, demi: File | null, nom = nomAuHasard()): Promise<string> {
   const octets = sansMetadonnees(new Uint8Array(corps));
   const genre = typeImage(octets);
   if (!genre) throw new Error("deposerPhoto : ce n'est pas une image");
-  const base = `${dossier}/${nomAuHasard()}`;
+  const base = `${dossier}/${nom}`;
   let soeur: { chemin: string; octets: Uint8Array } | null = null;
   const dims = dimensionsImage(octets);
   if (demi && demi.size > 0 && demi.size <= POIDS_MAX && dims && dims.largeur >= LARGEUR_MIN_DOUBLEE && dims.largeur <= 9999) {

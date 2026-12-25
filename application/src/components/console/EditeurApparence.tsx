@@ -1112,7 +1112,7 @@ export function EditeurApparence({
               // est gardée pour publier ensuite, et l'aperçu se recharge pour le montrer.
               <ImagesMarque slug={logo.slug} action={logo.action} seulement={["logo", "monogramme", "favicon"]}
                 titre="Logo" intro="Il paraît sur la vitrine dès son envoi, sans attendre « Publier ». Glissez un fichier sur sa ligne, ou choisissez-le ; les marges vides sont ôtées."
-                images={{ ...(imagesLogo ?? logo.images), version: version ?? 0 }}
+                images={{ ...(imagesLogo ?? logo.images), version: version ?? 0 }} structure={contenu.code}
                 teintes={{ fond: contenu.couleurs.fond, encre: contenu.couleurs.encre, surface: contenu.couleurs.surface }}
                 surChangement={(im) => { setImagesLogo(im); setVersion(im.version); recharger(brouillon ? `${brouillon.jeton}.${brouillon.version}` : null); }} />
             ) : null}

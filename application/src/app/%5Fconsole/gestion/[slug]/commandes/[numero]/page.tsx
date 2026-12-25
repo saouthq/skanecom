@@ -21,7 +21,8 @@ import { RetourAppel } from "@/components/console/Raccourcis";
 import { Icone } from "@/components/console/Icone";
 import { FactureSkanFact, type EtatFactureSkanFact } from "@/components/console/FactureSkanFact";
 import { PanneauReglement } from "@/components/console/PanneauReglement";
-import { deNom, jourTunis } from "@/lib/console/libelles";
+import { dateJournal, deNom, jourTunis } from "@/lib/console/libelles";
+import { phraseLignePrix, phraseSuitePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
 import { direReglement, ditPayePar, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
@@ -523,6 +524,11 @@ export default async function FicheCommande({
   // Perdu ou détruit par le livreur : il ne reviendra pas, son stock n'est pas remis.
   const colisPerdu = (rs as { colis_perdu_le?: string | null } | null)?.colis_perdu_le ?? null;
   const colisEnRetour = f.statut === "refusee" && rs?.stock_reintegre === false && !colisPerdu;
+  // Passée à un prix corrigé depuis (un import de prix annulé, un zéro oublié) : le savoir avant l'envoi (…_commandes_au_prix_casse.sql).
+  const { data: lusPrix } = ["a_arbitrer", "recue", "confirmee", "expediee"].includes(f.statut)
+    ? await sb.rpc("gestion_commande_prix", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
+    : { data: null };
+  const prixCasses = (lusPrix ?? []) as LignePrixCasse[];
   // Livrée : les pièces que le client rapporte (…_motifs_retour_client.sql).
   const { data: lr } = f.statut === "livree"
     ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
@@ -930,6 +936,18 @@ export default async function FicheCommande({
               {peut(role, EXPEDIER) ? <Link href={`/gestion/${slug}/produits/arrivages`}>Arrivages</Link> : null}
             </span>
           </p>
+        ) : null}
+        {prixCasses.length ? (
+          <div className="message message-attention bo-message bo-prix-casse" role="note">
+            <div>
+              <p><b>{prenom} a commandé à un prix corrigé depuis.</b></p>
+              <ul role="list">{prixCasses.map((l, i) => <li key={i}>{phraseLignePrix(l)}</li>)}</ul>
+              <p>
+                {prixCasses[0].fichier ? `Le fichier « ${prixCasses[0].fichier} » avait changé ce prix ; il a été annulé` : "Le prix a été corrigé"} le {dateJournal(prixCasses[0].corrige_le)}.
+                {" "}{phraseSuitePrix(prixCasses, { prenom, expediee: f.statut === "expediee", retrait: f.mode_livraison === "retrait" })}
+              </p>
+            </div>
+          </div>
         ) : null}
         {jumelle ? (
           <p className="message message-attention bo-message">

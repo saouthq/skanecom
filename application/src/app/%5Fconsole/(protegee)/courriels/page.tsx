@@ -11,6 +11,11 @@ import type { Courriel } from "@/lib/courriels/modele";
 import { courrielCommande, type CourrielDu } from "@/lib/courriels/commandes";
 import { commandeExemple } from "@/lib/courriels/essai";
 import { Liste } from "@/components/console/Liste";
+import { courrielFacture } from "@/lib/courriels/plateforme";
+import { contactSkanEcom } from "@/lib/console/joindre";
+import { paiementSkanEcom } from "@/lib/console/payer-serveur";
+import { nomsEnListe } from "@/lib/console/libelles";
+import type { DonneesFormules } from "@/lib/console/formules";
 
 export const metadata: Metadata = { title: "E-mails" };
 
@@ -27,9 +32,13 @@ type Boutique = { slug: string; nom: string; statut: string; hote_principal: str
 export default async function Courriels({ searchParams }: { searchParams: Promise<{ boutique?: string; vue?: string; courriel?: string }> }) {
   await exigeAdmin();
   const p = await searchParams;
-  const { data } = await clientService().rpc("console_boutiques");
+  const [{ data }, { data: df }, contact, paiement] = await Promise.all([
+    clientService().rpc("console_boutiques"), clientService().rpc("console_formules"), contactSkanEcom(), paiementSkanEcom(),
+  ]);
+  const demos = new Set(((df as DonneesFormules | null)?.boutiques ?? []).filter((b) => b.demonstration).map((b) => b.slug));
   // (une boutique fermée n'envoie plus rien)
-  const boutiques = ((data ?? []) as Boutique[]).filter((b) => b.slug && b.statut !== "fermee");
+  const boutiques = ((data ?? []) as Boutique[]).filter((b) => b.slug && b.statut !== "fermee").map((b) => ({ ...b, demonstration: demos.has(b.slug) }));
+  const nomDe = nomsEnListe(boutiques);
   const choisie = boutiques.find((b) => b.slug === p.boutique) ?? boutiques[0];
   const telephone = p.vue === "telephone";
 
@@ -46,6 +55,8 @@ export default async function Courriels({ searchParams }: { searchParams: Promis
       ...commandes(choisie, marque, console),
       { cle: "invitation", groupe: "L'équipe", nom: "Invitation", pour: "Invitée depuis la console, au nom de SkanEcom", courriel: courrielInvitation(MARQUE_PLATEFORME, `${console}/bienvenue?jeton=exemple&type=invite`) },
       { cle: "mot-de-passe", groupe: "L'équipe", nom: "Mot de passe oublié", pour: "Au nom de SkanEcom, quelle que soit la boutique", courriel: courrielMotDePasse(MARQUE_PLATEFORME, `${console}/bienvenue?jeton=exemple&type=recovery`) },
+      { cle: "facture", groupe: "Le commerçant", nom: "Sa facture SkanEcom", pour: "Aux propriétaires, à chaque facture émise dans SkanFact", courriel: courrielFacture({
+        nom: choisie.nom, numero: "FAC-2027-000", date: "2027-02-01", echeance: "2027-02-15", devise: "TND", reste: "59.310", objet: "Abonnement SkanEcom, formule Essentiel", paiement, lien: `${console}/gestion/${choisie.slug}/abonnement` }, contact) },
     );
   }
   const vu = exemples.find((x) => x.cle === p.courriel) ?? exemples[0];
@@ -59,7 +70,7 @@ export default async function Courriels({ searchParams }: { searchParams: Promis
     })}`;
   };
   const groupes = [...new Set(exemples.map((x) => x.groupe))];
-  const plateforme = vu?.cle === "invitation" || vu?.cle === "mot-de-passe";
+  const plateforme = vu?.cle === "invitation" || vu?.cle === "mot-de-passe" || vu?.cle === "facture";
 
   return (
     <>
@@ -73,7 +84,7 @@ export default async function Courriels({ searchParams }: { searchParams: Promis
         <form action="/courriels" method="get" className="crl-boutique">
           <label htmlFor="crl-boutique">Aux couleurs de</label>
           <Liste id="crl-boutique" name="boutique" className="entree" defaultValue={choisie?.slug} data-envoi-auto>
-            {boutiques.map((b) => <option key={b.slug} value={b.slug}>{b.nom}</option>)}
+            {boutiques.map((b) => <option key={b.slug} value={b.slug}>{nomDe(b)}</option>)}
           </Liste>
           {p.vue ? <input type="hidden" name="vue" value={p.vue} /> : null}
           {vu && vu.cle !== exemples[0]?.cle ? <input type="hidden" name="courriel" value={vu.cle} /> : null}
@@ -115,7 +126,7 @@ export default async function Courriels({ searchParams }: { searchParams: Promis
               <span className="crl-de">{plateforme ? MARQUE_PLATEFORME.nom : choisie?.nom}</span>
               <span className="crl-sujet">{vu.courriel.sujet}</span>
             </div>
-            {plateforme ? <p className="aide crl-pour">Envoyé au nom de {MARQUE_PLATEFORME.nom} : le même pour toutes les boutiques.</p> : null}
+            {plateforme ? <p className="aide crl-pour">Envoyé au nom de {MARQUE_PLATEFORME.nom} : {vu.cle === "facture" ? "les montants viennent de sa facture dans SkanFact, le RIB est le vôtre." : "le même pour toutes les boutiques."}</p> : null}
             <iframe key={`${vu.cle}-${choisie?.slug}`} className="crl-cadre" title={vu.courriel.sujet} srcDoc={vu.courriel.html} sandbox="" />
             <details className="crl-texte">
               <summary>Version texte</summary>
@@ -134,8 +145,10 @@ function commandes(b: Boutique, marque: ReturnType<typeof marqueDeBoutique>, con
   const exemple = (evenement: CourrielDu["evenement"]) => commandeExemple(b, evenement);
   return [
     { cle: "commande-recue", groupe: "La commande", nom: "Commande reçue", pour: "Au client, si la boutique l'a réglé (Réglages → Commandes)", courriel: courrielCommande(marque, exemple("recue"), liens) },
+    { cle: "commande-confirmee", groupe: "La commande", nom: "Confirmée", pour: "Au client, quand la boutique confirme, si elle l'a réglé", courriel: courrielCommande(marque, exemple("confirmee"), liens) },
     { cle: "commande-expediee", groupe: "La commande", nom: "En route", pour: "Au client : le transporteur, le numéro de suivi", courriel: courrielCommande(marque, exemple("expediee"), liens) },
     { cle: "commande-livree", groupe: "La commande", nom: "Livrée", pour: "Au client, une fois la commande remise", courriel: courrielCommande(marque, exemple("livree"), liens) },
+    { cle: "commande-annulee", groupe: "La commande", nom: "Annulée", pour: "Au client, quand la boutique annule sa commande", courriel: courrielCommande(marque, exemple("annulee"), liens) },
     { cle: "commande-equipe", groupe: "La commande", nom: "Nouvelle commande (équipe)", pour: "Au propriétaire et aux administrateurs, si la boutique l'a réglé", courriel: courrielCommande(marque, exemple("equipe"), liens) },
   ];
 }

@@ -7,7 +7,9 @@ import { boutiqueDe } from "@/lib/console/equipe-serveur";
 import { boutiqueConsole } from "@/lib/console/boutique-lue";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { deNom } from "@/lib/console/libelles";
-import { echeance, enCoursDit, enumere, jourEntier, partent, restent, type Depart } from "@/lib/console/depart";
+import { auSoir, echeance, enCoursDit, enumere, jourEntier, partent, restent, type Depart } from "@/lib/console/depart";
+import { joursDepuis } from "@/lib/console/skanfact";
+import { Confirmation } from "@/components/console/Confirmation";
 import { enNombre } from "@/lib/gestion/mots";
 import { ExportEntier } from "@/components/console/ExportEntier";
 import { Icone } from "@/components/console/Icone";
@@ -20,13 +22,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 const QUAND = dateFr({ day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 const quand = (iso: string) => QUAND.format(new Date(iso)).replace(/^1 /, "1er ");
 
+const JOUR_TUNIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+
 /* LE DÉPART D'UNE BOUTIQUE (alpha, N065, N066, N067), en trois temps : fermer,
    rendre ses données, les effacer. L'écran suit la boutique : ouverte, il ne
-   montre que « Fermer » ; fermée, la date promise, l'export, puis l'effacement ;
+   montre que « Fermer », à une date ou tout de suite ; fermée, la date promise, l'export, puis l'effacement ;
    effacée, ce qui est parti et ce qui reste. */
 export default async function PageDepart({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; le?: string; mot?: string }>;
 }) {
   const { user, role } = await exigeAdmin();
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
@@ -45,13 +49,24 @@ export default async function PageDepart({ params, searchParams }: {
   const contrat = Boolean((sf as { lien?: { contrat?: string | null } | null } | null)?.lien?.contrat);
   const enCours = enCoursDit(e.en_cours);
   const base = `/boutiques/${slug}`;
+  const maintenant = new Date().getTime();
+  const aujourdhui = JOUR_TUNIS.format(new Date());
 
   return (
     <div className="pile dp">
       {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
       {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
       {!d ? (
-        <Fermer />
+        <>
+          {e.demande ? (
+            <p className="message message-attention dp-message">
+              <span>Le commerçant a demandé d&apos;arrêter son abonnement le {quand(e.demande.le)} : <Link href={`/assistance/${e.demande.numero}`} className="btn-lien">lire sa demande</Link>. {e.prevue ? "Répondez-lui avec la date." : "Notez la date ci-dessous, puis répondez-lui."}</span>
+            </p>
+          ) : null}
+          {e.prevue ? <Prevue /> : null}
+          <ADate />
+          <Fermer />
+        </>
       ) : d.efface_le ? (
         <Effacee />
       ) : (
@@ -79,11 +94,68 @@ export default async function PageDepart({ params, searchParams }: {
     </div>
   );
 
+  function Prevue() {
+    const p = e.prevue!;
+    const dans = -joursDepuis(p.le, maintenant);
+    return (
+      <section className="carte dp-etat" data-niveau={dans <= 7 ? "attention" : "calme"} aria-labelledby="t-prevue">
+        <span className="dp-date">
+          <small>Dernier jour servi</small>
+          <b>{jourEntier(p.le)}</b>
+          <span>{dans === 0 ? "ce soir" : echeance(dans)}</span>
+        </span>
+        <div className="dp-etat-texte">
+          <h2 id="t-prevue">Elle ferme {auSoir(p.le)}</h2>
+          <p>Notée le {quand(p.notee_le)}{p.par ? `, par ${p.par}` : ""}. D&apos;ici là, elle vend comme d&apos;habitude, et son équipe lit la date en tête de son backoffice. La nuit venue, elle ferme toute seule{p.prevenir && !demo ? " et ses propriétaires reçoivent l'e-mail de fermeture" : ""}.</p>
+          {enCours.length ? <p className="message message-attention dp-message">En ce moment : {enumere(enCours)}. Ce qui ne sera pas fini ce soir-là restera à finir dans son backoffice, vitrine fermée.</p> : null}
+          {contrat ? <p className="aide">Son abonnement SkanFact, lui, ne s&apos;arrête pas tout seul ce soir-là : pensez à l&apos;arrêter dans <Link href={`${base}/facturation`} className="btn-lien">Facturation</Link>.</p> : null}
+          {p.message ? <blockquote className="dp-mot">{p.message}</blockquote> : null}
+          {superAdmin ? (
+            <div className="dp-geste">
+              <Confirmation id="annuler-fermeture" declencheur="Annuler la fermeture" titre={`Garder ${b!.nom} ouverte ?`}
+                texte={`Elle ne fermera plus ${auSoir(p.le)}.${p.prevenir && !demo && e.courriels.length ? " Ses propriétaires le liront par e-mail." : ""}`}
+                action={`${base}/depart/date`} champs={{ boutique_id: b!.id, geste: "annuler" }} bouton="Oui, elle reste ouverte" classeBouton="btn btn-primaire btn-petit" />
+            </div>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  function ADate() {
+    if (!superAdmin) return null;
+    return (
+      <section className="carte" aria-labelledby="t-a-date" id="a-date">
+        <div className="carte-tete"><div>
+          <h2 id="t-a-date">{e.prevue ? "Changer la date" : "Fermer à une date"}</h2>
+          <p>Son dernier jour, choisi avec le commerçant : la boutique vend jusqu&apos;à ce soir-là, puis ferme toute seule. Vous pouvez annuler jusque-là.</p>
+        </div></div>
+        <form action={`${base}/depart/date`} method="post" className="formulaire dp-formulaire">
+          <input type="hidden" name="boutique_id" value={b!.id} />
+          <input type="hidden" name="geste" value="prevoir" />
+          <div className="champ dp-jour">
+            <label htmlFor="dp-le">Dernier jour servi</label>
+            <input id="dp-le" name="le" type="date" className="entree" required min={aujourdhui} defaultValue={messages.le ?? e.prevue?.le ?? ""} aria-describedby="dp-le-aide" />
+            <span className="aide" id="dp-le-aide">Ce jour-là compris : elle ferme dans la nuit.</span>
+          </div>
+          <div className="champ">
+            <label htmlFor="dp-mot-date">Le mot à son équipe <span className="discret">(facultatif : lu dans l&apos;e-mail d&apos;annonce, et en tête de son backoffice jusqu&apos;à ce soir-là)</span></label>
+            <textarea id="dp-mot-date" name="message" className="entree" rows={2} maxLength={600} defaultValue={messages.mot ?? e.prevue?.message ?? ""} placeholder="Comme convenu au téléphone. Finissez vos commandes en route avant cette date." />
+          </div>
+          {demo ? null : (
+            <label className="opt"><input type="checkbox" name="prevenir" value="1" defaultChecked={e.prevue?.prevenir ?? true} /> <span>Prévenir {e.courriels.length ? enumere(e.courriels) : "ses propriétaires"} par e-mail : maintenant, puis le soir où elle ferme</span></label>
+          )}
+          <div className="dp-geste"><button type="submit" className="btn btn-primaire">{e.prevue ? "Changer la date" : "Noter la date"}</button></div>
+        </form>
+      </section>
+    );
+  }
+
   function Fermer() {
     return (
       <section className="carte" aria-labelledby="t-fermer">
         <div className="carte-tete"><div>
-          <h2 id="t-fermer">Fermer la boutique</h2>
+          <h2 id="t-fermer">Fermer tout de suite</h2>
           <p>À la fin du contrat. Sa vitrine s&apos;arrête tout de suite ; ses données restent là, le temps de les lui rendre.</p>
         </div></div>
         <ul className="dp-etapes" role="list">

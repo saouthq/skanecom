@@ -597,6 +597,13 @@ await etape("le logo de l'atelier, posé dans l'éditeur, vu sur la vitrine, pui
   await bureau.goto(`${BO}/apparence`, { waitUntil: "networkidle" });
   await clic(bureau, bureau.locator("#ap-onglet-cadre"));
   await ligneImage("logo").waitFor({ timeout: 10000 });
+  // Un logo jaune pâle, que la page claire avale : l'éditeur le dit, et se tait une fois en monochrome.
+  await gesteImage("logo", (l) => l.locator('input[type="file"]').setInputFiles({ name: "logo-pale.svg", mimeType: "image/svg+xml", buffer: Buffer.from(LOGO_SVG.replace("#a0522d", "#ffe9b0")) }));
+  await ligneImage("logo").locator(".im-avis").waitFor({ timeout: 10_000 });
+  verifie(/ne s'y voit presque pas\. Choisissez « Monochrome »/.test(espaces(await ligneImage("logo").locator(".im-avis").innerText())), `un logo trop pâle : « ${espaces(await ligneImage("logo").locator(".im-avis").innerText())} »`);
+  await capture(bureau, "cb-ocre-logo-pale");
+  await gesteImage("logo", (l) => clic(bureau, l.getByLabel(/^Monochrome/)));
+  verifie(await ligneImage("logo").locator(".im-avis").count() === 0, "en monochrome, plus rien à en dire");
   const m = await gesteImage("logo", (l) => l.locator('input[type="file"]').setInputFiles({ name: "logo-atelier-ocre.svg", mimeType: "image/svg+xml", buffer: Buffer.from(LOGO_SVG) }));
   verifie(m === "Logo enregistré.", `l'éditeur répond « ${m} »`);
   const [chemin, mode] = theme();
@@ -609,6 +616,7 @@ await etape("le logo de l'atelier, posé dans l'éditeur, vu sur la vitrine, pui
   const cadre = () => bureau.frames().find((f) => f.url().startsWith(STUDIO));
   verifie(await attend(async () => (await cadre()?.locator("img.marque-image").count()) >= 1, 10000), "la vitrine dans le cadre de l'éditeur montre le logo");
   await capture(bureau, "cb-ocre-logo-pose");
+  verifie(await ligneImage("logo").locator(".im-avis").count() === 0, "un brun sur une page claire se lit bien : aucun avis");
   const vu = await vitrineSuit(chemin, (x) => x.html && x.image >= 1);
   verifie(vu.html && vu.image >= 1 && vu.masque === 0 && vu.texte === 0, `la vitrine le montre en tête et au pied, à la place du nom écrit (${JSON.stringify(vu)})`);
 

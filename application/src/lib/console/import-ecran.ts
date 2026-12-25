@@ -2,6 +2,7 @@ import { tableurCsv } from "@/lib/gestion/export";
 import { modeleCsv, type AttributImport, type LigneImport } from "./import";
 import { formateMontant } from "@/lib/prix";
 import type { Colonne, ContexteImport } from "./import-colonnes";
+import type { PrixChanges } from "./prix-casses";
 
 /* ============================================================================
    L'IMPORT, CÔTÉ ÉCRAN — ce que la base rend d'un import (…_import_commercant.sql,
@@ -38,7 +39,11 @@ export type RapportImport = {
 };
 export type BilanImport = Omit<RapportImport, "refus" | "alertes" | "changements"> & {
   changees: number; inchangees: number; stocks_ajustes: number; rayons_crees: string[]; etat: "brouillon" | "vitrine"; lieux: { nom: string; pieces: number }[]; deja?: boolean;
+  /** Les prix d'articles déjà là qu'il a changés, dont ceux tombés de moitié ou plus. */
+  prix?: PrixChanges;
 };
+/** Une commande passée au prix d'un import (private.import_commandes) ; `manque` : ce qu'elle a payé de moins qu'au prix d'avant. */
+export type CommandeAuPrix = { id: string; numero: string; statut: string; le: string; manque: number };
 
 export type ImportLu = {
   id: string; fichier: string; statut: "colonnes" | "pret" | "applique" | "annule"; origine: "console" | "boutique";
@@ -48,6 +53,8 @@ export type ImportLu = {
   /** Ses cellules sont encore là (effacées après quatre-vingt-dix jours). */
   lisible: boolean; nb_lignes: number; tete: string[][];
   rapport: RapportImport; apercu: LigneImport[];
+  /** Les commandes passées à ses prix, entre son application et son annulation. */
+  commandes?: CommandeAuPrix[] | null;
   boutique: { id: string; slug: string; nom: string };
   contexte: Omit<ContexteImport, "lieux"> & {
     lieux: { id: string; nom: string; recoit: boolean }[]; tva_defaut: number | null; achats: boolean; pros: boolean; articles: number;
@@ -58,6 +65,7 @@ export type ImportLu = {
 export type ImportListe = {
   id: string; fichier: string; statut: ImportLu["statut"]; origine: ImportLu["origine"]; created_at: string; applique_le: string | null; annule_le: string | null;
   acteur: string | null; bonnes: number | null; refusees: number | null; annulable: boolean;
+  prix?: PrixChanges | null; commandes?: number | null;
 };
 
 /** Ce qu'annuler ferait (ou a fait). */
@@ -66,6 +74,7 @@ export type AnnulationImport = {
   gardes_total: number; gardes: { article: string; reference: string | null; motif: string }[]; simule?: boolean;
   /** Ce qui reprend sa valeur d'avant (maintenant, puis d'avant) : les soixante premières. */
   remis_lignes?: ArticleChange[];
+  commandes?: CommandeAuPrix[];
 };
 
 /* Les signalements, par sorte : mille noms répétés tiennent sur une ligne, la vente à perte reste en vue. */
@@ -190,6 +199,15 @@ export function phraseBilan(b: BilanImport): string {
 export const enVitrineDit = (ouverte: boolean): string => (ouverte
   ? "Vos clients les voient et les commandent dès maintenant, même sans photo."
   : "Vos clients les verront à l'ouverture de votre boutique, même sans photo.");
+
+/** « 3 commandes passées entre-temps à ces prix. Il manque 412,500 TND en tout. » : annuler remet les prix, pas les commandes
+ *  (alpha, console N110 : une lampe de 120,000 vendue 9,600, et personne ne le disait). */
+export function phraseCommandesAuPrix(commandes: Pick<CommandeAuPrix, "manque">[] | null | undefined): string | null {
+  if (!commandes?.length) return null;
+  const manque = commandes.reduce((n, c) => n + c.manque, 0);
+  return `${s(commandes.length, "commande passée", "commandes passées")} entre-temps à ${commandes.length > 1 ? "ces prix" : "ce prix"}.`
+    + (manque > 0 ? ` Il manque ${formateMontant(manque)} TND${commandes.length > 1 ? " en tout" : ""} par rapport aux prix d'avant.` : manque < 0 ? ` ${formateMontant(-manque)} TND payés en trop par rapport aux prix d'avant.` : "");
+}
 
 /** « 52 articles retirés, 3 références remises comme avant ; 2 gardés. » */
 export function phraseAnnulation(a: AnnulationImport): string {

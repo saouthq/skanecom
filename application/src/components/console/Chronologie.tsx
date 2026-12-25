@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icone, type NomIcone } from "./Icone";
-import { dateJournal, deNom } from "@/lib/console/libelles";
+import { dateJournal, deNom, nomsEnListe } from "@/lib/console/libelles";
 import { detailJournal, libelleAction } from "@/lib/console/journal";
 import { VERSION } from "@/lib/version";
 import { Liste } from "@/components/console/Liste";
@@ -166,7 +166,7 @@ export function CarteChronologie({ d, boutiques, pour, maintenant }: { d: Donnee
           <label htmlFor="ch-pour">Autour de</label>
           <Liste id="ch-pour" name="pour" defaultValue={pour?.slug ?? ""}>
             <option value="">Toute la plateforme</option>
-            {boutiques.map((b) => <option key={b.slug} value={b.slug}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
+            {boutiques.map((b) => <option key={b.slug} value={b.slug}>{nomsEnListe(boutiques)(b)}</option>)}
           </Liste>
         </div>
         <button type="submit" className="btn btn-second">Afficher</button>

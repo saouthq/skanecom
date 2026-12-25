@@ -17,10 +17,11 @@ import { aIgnorer, ecartesDits, rapprocher, resteAEnvoyer, type ProduitReference
    Le même écran à la console et au backoffice (constat N104). Les photos
    d'un téléphone n'ont pas de nom : on dit pour quel article, sous chacune.
    Un envoi coupé (réseau, session) se reprend avec ce qui reste, sans rien
-   choisir une seconde fois.
+   choisir une seconde fois ; et une photo arrivée dont la réponse s'est
+   perdue ne se range pas deux fois (son `jeton`, le même à chaque essai).
    ========================================================================== */
 
-type Lu = { chemin: string; blob: Blob; url: string };
+type Lu = { chemin: string; blob: Blob; url: string; jeton: string };
 
 /** Ce qui n'est pas parti, avec l'article de chacune. */
 type Suite = { fichiers: Lu[]; choix: Record<number, string>; places: Record<number, string> };
@@ -61,6 +62,8 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
   const [survol, setSurvol] = useState(false);
   const entree = useRef<HTMLInputElement>(null);
   const entreeDossier = useRef<HTMLInputElement>(null);
+  // Le même envoi, tant qu'on le reprend : « Retirer ces photos » les retire toutes, celles d'avant la coupure aussi.
+  const envoi = useRef<string | null>(null);
   // Les aperçus (adresses locales des fichiers), libérés à la remise à zéro
   // et quand on quitte la page.
   const apercus = useRef<string[]>([]);
@@ -107,7 +110,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
           for (const [chemin, octets] of Object.entries(contenu)) {
             const type = TYPES[chemin.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
             const blob = new Blob([octets as BlobPart], { type });
-            lus.push({ chemin, blob, url: apercu(blob) });
+            lus.push({ chemin, blob, url: apercu(blob), jeton: crypto.randomUUID() });
           }
         } catch {
           notes.push(`« ${f.name} » n'est pas un .zip lisible.`);
@@ -115,7 +118,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
       } else {
         const chemin = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
         if (aIgnorer(chemin)) autres.push(chemin);
-        else lus.push({ chemin, blob: f, url: apercu(f) });
+        else lus.push({ chemin, blob: f, url: apercu(f), jeton: crypto.randomUUID() });
       }
     }
     setFichiers((avant) => [...avant, ...lus]);
@@ -128,6 +131,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
 
   function recommencer() {
     apercus.current.splice(0).forEach((u) => URL.revokeObjectURL(u));
+    envoi.current = null;
     setFichiers([]);
     setChoix({});
     setPlaces({});
@@ -150,7 +154,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
   async function envoyer() {
     const liste = rapport.groupes.flatMap((g) => g.envoyer.map((e) => ({ g, e })));
     if (liste.length === 0) return;
-    const lot = crypto.randomUUID();
+    const lot = (envoi.current ??= crypto.randomUUID());
     const parties = new Set<number>();
     const servis = new Set<string>();
     const erreurs: string[] = [];
@@ -162,6 +166,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
       const { photo: reduit, demi } = await reduireEnDeux(fichier);
       const donnees = new FormData();
       donnees.set("lot", lot);
+      donnees.set("jeton", lu.jeton);
       donnees.set("produit_id", g.produit.id);
       if (e.varianteId) donnees.set("variante_id", e.varianteId);
       donnees.set("alt", e.libelle ? `${g.produit.nom}, ${e.libelle}` : g.produit.nom);

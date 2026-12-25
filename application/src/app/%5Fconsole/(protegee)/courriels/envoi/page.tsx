@@ -12,6 +12,7 @@ import { nombre } from "@/lib/console/consommation";
 import { Liste } from "@/components/console/Liste";
 import { contactSkanEcom } from "@/lib/console/joindre";
 import { numeroLisible } from "@/lib/legal";
+import { nomsEnListe } from "@/lib/console/libelles";
 
 export const metadata: Metadata = { title: "E-mails · Envoi" };
 
@@ -155,7 +156,7 @@ export default async function Envoi({ searchParams }: { searchParams: Promise<Me
             <div className="champ">
               <label htmlFor="ep-boutique">Aux couleurs de</label>
               <Liste id="ep-boutique" name="boutique_id" className="entree" defaultValue={d.boutiques[0]?.id ?? ""}>
-                {d.boutiques.map((b) => <option key={b.id} value={b.id}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
+                {d.boutiques.map((b) => <option key={b.id} value={b.id}>{nomsEnListe(d.boutiques)(b)}</option>)}
                 <option value="">SkanEcom</option>
               </Liste>
             </div>

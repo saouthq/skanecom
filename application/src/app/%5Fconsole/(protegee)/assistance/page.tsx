@@ -10,6 +10,7 @@ import type { DonneesFormules } from "@/lib/console/formules";
 import { age, quand } from "@/lib/gestion/libelles";
 import { CATEGORIES, ETAT_CONSOLE, LIBELLE_CATEGORIE, type ResumeTicket } from "@/lib/assistance";
 import { Liste } from "@/components/console/Liste";
+import { nomsEnListe } from "@/lib/console/libelles";
 
 export const metadata: Metadata = { title: "Assistance" };
 
@@ -74,7 +75,7 @@ export default async function AssistanceConsole({
               <label htmlFor="tk-pour">Boutique</label>
               <Liste id="tk-pour" name="boutique" required defaultValue={v.pour ?? file.boutique?.slug ?? ""}>
                 <option value="" disabled>Choisir…</option>
-                {boutiques.map((b) => <option key={b.id} value={b.slug}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
+                {boutiques.map((b) => <option key={b.id} value={b.slug}>{nomsEnListe(boutiques)(b)}</option>)}
               </Liste>
             </div>
             <div className="champ">

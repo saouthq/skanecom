@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -21,6 +22,10 @@ import { ficheARecopier } from "@/lib/console/bon-client";
 import { memeMatricule, noyauMatricule } from "@/lib/matricule";
 import { compareClient, numeroMontre } from "@/lib/console/bon-client";
 import type { Piece } from "@/lib/identite";
+import { ConsigneFacture, Relancer, type AQui, type RelanceGardee } from "@/components/console/Relancer";
+import type { FactureSuivie } from "@/lib/console/relance";
+import { paiementSkanEcom } from "@/lib/console/payer-serveur";
+import { jourEntier } from "@/lib/console/depart";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Facturation") };
@@ -29,7 +34,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 type Facturation = {
   lien: { client: string; raison_sociale: string; identifiant: string | null; lie_le: string; lie_par: string | null; contrat: string | null } | null;
   situation: SituationSkanFact | null;
-  factures: FactureAPayer[] | null;
+  /** Avec ce que la console en a dit : à ne pas payer, repoussée, son PDF. */
+  factures: (FactureAPayer & FactureSuivie)[] | null;
   lue_le: string | null;
   matricule: string | null;
   /** D'où il vient : les mentions légales de la boutique, ou la fiche du client. */
@@ -37,6 +43,9 @@ type Facturation = {
   /** Les clients SkanFact déjà reliés à d'autres boutiques. */
   autres: { client: string; slug: string; nom: string }[];
   dernier_avis: { evenement: string; recu_le: string } | null;
+  /** La première facture convenue pour ce jour n'est jamais partie (console N112). */
+  premiere_passee: string | null;
+  courriels: string[]; contact: AQui | null; relances: RelanceGardee[];
 };
 
 const EVENEMENTS: Record<string, string> = {
@@ -72,7 +81,7 @@ async function saFiche(boutiqueId: string, acteur: string, nom: string, matricul
    lecture, avec son heure. */
 export default async function PageFacturation({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; ok?: string; identifiant?: string } & ValeursAbonnement>;
+  searchParams: Promise<{ erreur?: string; ok?: string; identifiant?: string; sujet?: string; texte?: string } & ValeursAbonnement>;
 }) {
   const { role, user } = await exigeAdmin();
   // Relier, délier, l'abonnement engagent le client : le super-administrateur seul (la base le redit).
@@ -85,7 +94,7 @@ export default async function PageFacturation({ params, searchParams }: {
     clientService().rpc("console_identite", { p_acteur: user.id, p_boutique_id: boutique.id }),
   ]);
   if (error) throw new Error(`Facturation illisible : ${error.message}`);
-  const f = data as Facturation;
+  let f = data as Facturation;
   // Ce que la boutique a donné d'elle-même : à comparer au numéro de la fiche SkanFact, avant de relier et après.
   const donne = { matricule: f.matricule, piece: di as Piece | null };
   const config = configSkanFact();
@@ -95,6 +104,11 @@ export default async function PageFacturation({ params, searchParams }: {
 
   const bandeaux = (
     <>
+      {f.premiere_passee ? (
+        <p className="message message-attention" role="note">
+          <span><b>Sa première facture devait partir le {jourEntier(f.premiere_passee)}, et rien n&apos;est parti.</b> {f.lien ? "Créez son abonnement ci-dessous" : "Reliez-la à son client, puis créez son abonnement"}, ou <Link href={`/boutiques/${slug}/droits`}>convenez d&apos;une autre date</Link>. Le commerçant lit qu&apos;elle n&apos;est pas encore partie.</span>
+        </p>
+      ) : null}
       {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
       {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
     </>
@@ -263,8 +277,14 @@ export default async function PageFacturation({ params, searchParams }: {
     });
   }
   const d = droits as DonneesDroits | null;
-  const situation = lecture.ok ? lecture.donnees.situation : f.situation;
-  const factures = lecture.ok ? lecture.donnees.factures : (f.factures ?? []);
+  // La lecture vient d'être gardée : la relire en base la rend avec les consignes (« à ne pas payer » n'est plus en retard).
+  const [{ data: apres }, paiement] = await Promise.all([
+    lecture.ok ? clientService().rpc("console_facturation", { p_boutique_id: boutique.id }) : Promise.resolve({ data: null }), paiementSkanEcom(),
+  ]);
+  if (apres) f = apres as Facturation;
+  const situation = f.situation;
+  const factures = f.factures ?? [];
+  const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
   const instant = new Date();
   const lueLe = lecture.ok ? instant.toISOString() : f.lue_le;
   const maintenant = instant.getTime();
@@ -304,6 +324,9 @@ export default async function PageFacturation({ params, searchParams }: {
             {situation ? <Soldes situation={situation} config={config} /> : null}
           </section>
 
+          <Relancer base={base} slug={slug} nom={boutique.nom} factures={factures} courriels={f.courriels} contact={f.contact} paiement={paiement} relances={f.relances} maintenant={maintenant}
+            repris={{ sujet: messages.sujet, texte: messages.texte }} />
+
           <section className="carte" aria-labelledby="t-fa-factures">
             <div className="carte-tete">
               <div>
@@ -324,9 +347,10 @@ export default async function PageFacturation({ params, searchParams }: {
                   <tbody>
                     {factures.map((x) => {
                       const ecran = lienEcran(config, x.ecran);
-                      const j = x.echeance ? joursDepuis(x.echeance, maintenant) : null;
+                      const j = x.echeance && x.consigne?.genre !== "ne_pas_payer" ? joursDepuis(x.echeance, maintenant) : null;
                       return (
-                        <tr key={x.id}>
+                        <Fragment key={x.id}>
+                        <tr data-suite={superAdmin ? "" : undefined}>
                           <td>
                             {ecran ? (
                               <a href={ecran} target="_blank" rel="noopener" className="fa-numero"
@@ -353,6 +377,8 @@ export default async function PageFacturation({ params, searchParams }: {
                             {x.reste !== x.netAPayer ? <span className="fa-detail discret tabular-nums whitespace-nowrap">sur {montant(x.netAPayer, x.devise)}</span> : null}
                           </td>
                         </tr>
+                        {superAdmin ? <tr className="fa-suite"><td colSpan={3}><ConsigneFacture base={base} facture={x} aujourdhui={aujourdhui} peutEcrire={f.courriels.length > 0} /></td></tr> : null}
+                        </Fragment>
                       );
                     })}
                   </tbody>

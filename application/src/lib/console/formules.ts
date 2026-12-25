@@ -43,6 +43,8 @@ export type Offre = {
   prochaine_le: string | null;
   /** La date vient de ce qu'on a convenu : aucun contrat ne la porte encore. */
   convenue?: boolean;
+  /** La première facture convenue pour ce jour n'est jamais partie (private.premiere_facture_passee). */
+  premiere_passee?: string | null;
   periode: "mois" | "trimestre" | "annee" | null;
 };
 type Prix = Pick<Offre, "prix" | "ttc" | "ttc_fixe">;

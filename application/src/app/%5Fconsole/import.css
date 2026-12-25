@@ -100,6 +100,10 @@ p + .imp-changes { margin-block-start: .625rem; }
 .console .tableau .imp-large { min-inline-size: 15rem; }
 
 .imp-annulation { border-color: var(--ui-rouge-bord); display: grid; gap: 1rem; }
+/* Les commandes passées au prix d'un import : la phrase, la liste, quoi faire. */
+.imp-commandes { display: grid; gap: .5rem; min-inline-size: 0; }
+.imp-commandes ul { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.imp-dernier-alerte { font-weight: 500; color: var(--ui-ambre); }
 .imp-bilan { display: grid; gap: .5rem; margin-block-start: .75rem; font-size: .875rem; }
 .imp-bilan > div { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); gap: .75rem; }
 @media (min-width: 720px) { .imp-bilan > div { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); } }

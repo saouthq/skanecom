@@ -12,7 +12,8 @@ select ok((select public.gestion_coquille(tests.id('A'))) ?& array['gestion_sav_
   'un membre : chaque état de la navigation, sous son nom');
 select is((select public.gestion_coquille(tests.id('A')) -> 'gestion_sav_etat'), (select public.gestion_sav_etat(tests.id('A'))),
   'le même état que l''appel séparé (le SAV)');
-select ok(not ((select public.gestion_coquille(tests.id('A'))) ? 'gestion_suspension'), 'pas suspendue : la suspension n''est pas lue');
+-- (une boutique ouverte peut avoir une date de fermeture : la coquille le demande toujours, …_fermer_a_une_date)
+select is((select public.gestion_coquille(tests.id('A')) -> 'gestion_suspension'), 'null'::jsonb, 'ni suspendue ni bientôt fermée : rien au bandeau');
 
 -- Qui n'est pas de l'équipe d'une boutique : rien de ses états (chacun refuse, la coquille rend null).
 select is((select public.gestion_coquille(tests.id('B')) -> 'gestion_sav_etat'), 'null'::jsonb,

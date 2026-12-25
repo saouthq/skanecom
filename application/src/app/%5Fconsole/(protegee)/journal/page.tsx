@@ -3,10 +3,10 @@ import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Pagination } from "@/components/console/Pagination";
-import { dateJournal } from "@/lib/console/libelles";
+import { dateJournal, nomsEnListe } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
-import { GENRES_JOURNAL, detailComplet, jourValide, libelleAction } from "@/lib/console/journal";
+import { GENRES_JOURNAL, detailComplet, jourValide, libelleAction, lienJournal } from "@/lib/console/journal";
 import type { DonneesFormules } from "@/lib/console/formules";
 import { Liste } from "@/components/console/Liste";
 
@@ -134,7 +134,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
         <label className="sr-only" htmlFor="jr-boutique">Boutique</label>
         <Liste id="jr-boutique" className="entree" name="boutique" defaultValue={choisie?.slug ?? ""}>
           <option value="">Toutes les boutiques</option>
-          {boutiques.map((b) => <option key={b.id} value={b.slug}>{b.nom}</option>)}
+          {boutiques.map((b) => <option key={b.id} value={b.slug}>{nomsEnListe(boutiques)(b)}</option>)}
         </Liste>
         <label className="sr-only" htmlFor="jr-genre">Genre de geste</label>
         <Liste id="jr-genre" className="entree" name="genre" defaultValue={genre?.cle ?? ""}>
@@ -163,7 +163,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
                   <td className="tabular-nums whitespace-nowrap discret jr-quand">{dateJournal(x.at)}</td>
                   <td className="font-medium jr-geste">{libelleAction(x.action)}</td>
                   <td className="jr-boutique">{x.boutique ? <Link href={`/boutiques/${x.boutique.slug}`}>{x.boutique.nom}</Link> : <span className="discret">Plateforme</span>}</td>
-                  <td className="discret jr-cible">{detail(x)}</td>
+                  <td className="discret jr-cible">{lienJournal(x) ? <Link href={lienJournal(x)!}>{detail(x)}</Link> : detail(x)}</td>
                   <td className="whitespace-nowrap jr-par">{x.acteur ? <span title={x.acteur}>{x.acteur_nom ?? x.acteur}</span> : <span className="discret">—</span>}{x.ip ? <span className="aide jr-ip">{x.ip}</span> : null}</td>
                 </tr>
               ))}

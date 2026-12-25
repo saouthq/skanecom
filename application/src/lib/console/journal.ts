@@ -10,6 +10,7 @@ import { direJournal, type EntreeJournal } from "@/lib/gestion/devis";
 import { SANS_FORMULE } from "./formules";
 import { REGLES, type Emplacement } from "./images-marque";
 import { ribLisible } from "./payer";
+import { phrasePrixChanges, type PrixChanges } from "./prix-casses";
 import { jourLisible } from "./skanfact";
 import { LIBELLES_MODULES, LIBELLES_STATUT } from "./libelles";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
@@ -20,6 +21,7 @@ export const ACTIONS: Record<string, string> = {
   "boutique.creer": "Boutique créée",
   "boutique.metier": "Préréglage du métier posé",
   "demonstration.remplir": "Démonstration remplie depuis une autre",
+  "demonstration.vider": "Démonstration vidée",
   "boutique.activite_simulee": "Activité simulée",
   "boutique.prefixe_commandes": "Préfixe des numéros de commande changé",
   "boutique.statut": "Statut changé",
@@ -53,6 +55,11 @@ export const ACTIONS: Record<string, string> = {
   "facturation.abonnement_oublie": "Abonnement plus suivi",
   "facturation.abonnement_suspendu": "Abonnement suspendu",
   "facturation.abonnement_repris": "Abonnement repris",
+  "facturation.consigne": "Facture : ce que le client doit faire",
+  "facturation.pdf": "Facture en PDF pour le client",
+  "facturation.relance": "Client relancé",
+  "boutique.fermeture_prevue": "Fermeture notée pour une date",
+  "boutique.fermeture_annulee": "Fermeture annulée, elle reste ouverte",
   "boutique.formule": "Formule changée",
   "boutique.droits": "Droits ajustés (formule sur mesure)",
   "boutique.renommer": "Boutique renommée",
@@ -116,7 +123,7 @@ export const ACTIONS: Record<string, string> = {
   "prospect.creer": "Prospect ajouté",
   "prospect.modifier": "Prospect modifié",
   "prospect.etape": "Prospect : étape changée",
-  "prospect.gagne": "Prospect gagné (boutique créée)",
+  "prospect.gagne": "Prospect gagné",
   "prospect.demonstration": "Démonstration préparée pour un prospect",
   "prospect.retirer": "Prospect retiré",
   "boutique.quotas": "Quotas d'envoi de la boutique",
@@ -389,6 +396,17 @@ export function changementsJournal(
       // Le vrai total, transport compris (alpha, N038).
       dits.push(`${l.cible ?? ""} · ${direJournal({ action: l.action, apres: apres as EntreeJournal["apres"] }).replace(/^Envoyé : /, "")}`.replace(/^ · /, ""));
       break;
+    case "catalogue.importer": {
+      // Combien de prix, et combien tombés de moitié : la ligne qu'on cherche le jour où tout est à 9,600 (alpha, console N111).
+      const prix = phrasePrixChanges(apres?.prix as PrixChanges | undefined);
+      if (prix) dits.push(...(l.cible ? [l.cible] : []), prix);
+      break;
+    }
+    case "catalogue.import_annule": {
+      const n = typeof apres?.commandes === "number" ? apres.commandes : 0;
+      if (n) dits.push(...(l.cible ? [l.cible] : []), `${n.toLocaleString("fr-FR")} commande${n > 1 ? "s passées" : " passée"} entre-temps à ces prix`);
+      break;
+    }
     case "facture.envoyee":
       // À qui, masqué par la base : partie chez un tiers, le commerçant le retrouve (facture simple relue, 24/12).
       if (apres?.a) dits.push(`${l.cible ? `${l.cible} · ` : ""}à ${String(apres.a)}`);
@@ -457,6 +475,12 @@ export function detailComplet(
   return changementsJournal(l, noms).join(" · ") || detailJournal(l.action, l.cible, noms);
 }
 
+/** Où mène une ligne : un import s'ouvre sur ce qu'il a changé (alpha, console N111). */
+export function lienJournal(l: { action: string; apres?: Etat; boutique?: { slug: string } | null }): string | null {
+  const id = (l.action === "catalogue.importer" || l.action === "catalogue.import_annule") && l.apres?.import;
+  return typeof id === "string" && l.boutique ? `/boutiques/${l.boutique.slug}/import/${id}` : null;
+}
+
 /** Un jour « 2026-10-05 » d'un formulaire, ou rien. */
 export function jourValide(v: string | null | undefined): string | null {
   if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
@@ -471,13 +495,15 @@ export function jourValide(v: string | null | undefined): string | null {
 const SIGNAUX: Record<string, string> = {
   attente: "Commandes à confirmer", arret: "Commandes qui ne sont plus traitées", refus: "Refus à la livraison", silence: "Aucune commande récente",
   formule: "Ouverte sans formule", sav: "SAV sans réponse", devis: "Devis à chiffrer", avis: "Avis à relire",
-  epuises: "Produits épuisés", facturation: "Facture en retard", "sans-client": "Sans client SkanFact",
+  epuises: "Produits épuisés", google: "Pas validée chez Google", "prix-casse": "Commandes à un prix cassé", facturation: "Facture en retard", "sans-client": "Sans client SkanFact",
   preparation: "Mise en place à finir", support: "Accès support ouvert", suspendue: "Boutique suspendue",
   rappel: "Rappel d'une note", "quota-email": "Quota d'e-mails", "quota-sms": "Quota de SMS",
   "forfait-email": "Forfait d'e-mails du fournisseur", "forfait-sms": "Forfait de SMS du fournisseur",
   erreurs: "Erreurs de l'application", maintenance: "En maintenance",
   depart: "Données d'une boutique partie à effacer", fichiers: "Fichiers d'une boutique effacée",
   conditions: "Conditions de service non acceptées", envois: "E-mails refusés",
+  "premiere-facture": "Première facture pas partie", colis: "Colis partis depuis longtemps",
+  fermeture: "Fermeture notée pour une date", "arret-demande": "Demande d'arrêt de l'abonnement",
   // La surveillance horaire
   lente: "Vitrine lente", panne: "Vitrine qui ne s'ouvre pas",
   "courriels-coinces": "E-mails de commande qui ne partent pas", "skanfact-coince": "Factures qui n'arrivent pas dans SkanFact",

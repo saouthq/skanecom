@@ -1,7 +1,7 @@
 import { accesEquipe, clientSession } from "@/lib/console/session";
 import { memeOrigine } from "@/lib/console/http";
 import { REGLES, defautImage } from "@/lib/console/images-marque";
-import { POIDS_MAX, deposerFichier, dimensionsImage, retirerFichier, typeImage } from "@/lib/gestion/fichiers";
+import { POIDS_MAX, deposerFichier, dimensionsImage, reponseImage, retirerFichier, typeImage } from "@/lib/gestion/fichiers";
 import { PEUT_ECRIRE } from "@/lib/gestion/pages";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 
@@ -25,6 +25,16 @@ export const dynamic = "force-dynamic";
 const ENVOI_MAX = 12 * 1024 * 1024;
 const PERMIS = ["logo", "monogramme", "favicon"] as const;
 type Permis = (typeof PERMIS)[number];
+
+/** Le logo posé, à la même adresse que l'éditeur, qui en lit les pixels (ImagesMarque). */
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const a = await accesEquipe();
+  const boutique = a.etat === "ok" ? a.boutiques.find((b) => b.slug === slug) : undefined;
+  if (!boutique) return new Response("Boutique introuvable", { status: 404 });
+  const { data } = await (await clientSession()).from("themes").select("logo_chemin").eq("boutique_id", boutique.boutique_id).maybeSingle();
+  return reponseImage(data?.logo_chemin);
+}
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   if (!memeOrigine(req)) return new Response("Origine refusée", { status: 403 });

@@ -22,7 +22,7 @@ mock.module("cloudflare:workers", () => ({
 }));
 
 const {
-  POIDS_MAX, deposerFichier, deposerPhoto, dimensionsImage, lireFichier, listerFichiers, modeFichiers, nomAuHasard, retirerFichier, retirerFichiers, retirerPhoto, sansMetadonnees, typeImage,
+  POIDS_MAX, deposerFichier, deposerPhoto, dimensionsImage, lireFichier, listerFichiers, modeFichiers, nomAuHasard, nomDuJeton, reponseImage, retirerFichier, retirerFichiers, retirerPhoto, sansMetadonnees, typeImage,
 } = await import("@/lib/gestion/fichiers");
 
 const fetchAvant = globalThis.fetch;
@@ -540,6 +540,15 @@ describe("deposerPhoto — une photo et sa sœur à mi-largeur", () => {
     expect(puts[0].options.httpMetadata.contentType).toBe("image/jpeg");
   });
 
+  test("envoyée deux fois sous le même jeton (réponse perdue, puis « Reprendre ») : le même chemin", async () => {
+    enProduction();
+    const nom = nomDuJeton("0a1b2c3d-4e5f-4711-8899-aabbccddeeff");
+    expect(nom).toBe("0a1b2c3d4e5f");
+    const deposer = () => deposerPhoto("maymar/produits/p1", tampon(png(1200, 800)), fichier(png(600, 400)), nom);
+    expect([await deposer(), await deposer()]).toEqual(Array(2).fill("maymar/produits/p1/0a1b2c3d4e5f-1200.png"));
+    for (const faux of ["", "../../autre", "0A1B2C3D-4E5F-4711-8899-AABBCCDDEEFF"]) expect(nomDuJeton(faux)).toMatch(/^[0-9a-f]{12}$/);
+  });
+
   test("la photo déposée a perdu ses métadonnées (EXIF : le lieu de la prise de vue)", async () => {
     enProduction();
     await deposerPhoto("maymar", tampon(jpeg(1200, 800, [APP0, EXIF])), null);
@@ -667,6 +676,16 @@ describe("lire, lister, retirer en nombre (l'export des photos, l'effacement d'u
     enProduction();
     expect(await lireFichier("maymar/a.webp")).toEqual(new Uint8Array([1, 2, 3]));
     expect(await lireFichier("maymar/perdue.webp")).toBeNull();
+  });
+
+  test("une image du dépôt rendue par l'application ; ni un fichier perdu, ni ce qui n'est pas une image", async () => {
+    enLocal();
+    reponseFetch = (a) => (a.url.includes("logo") ? new Response(png(300, 80) as unknown as BodyInit) : new Response("du texte assez long"));
+    const r = await reponseImage("maymar/marque/logo-0a1b.png");
+    expect([r.status, r.headers.get("content-type"), r.headers.get("cache-control")]).toEqual([200, "image/png", "no-store"]);
+    expect((await r.arrayBuffer()).byteLength).toBe(png(300, 80).byteLength);
+    expect((await reponseImage("maymar/marque/notes.txt")).status).toBe(404);
+    expect((await reponseImage(null)).status).toBe(404);
   });
 
   test("R2 : le dossier de la boutique finit par une barre, et se lit page à page", async () => {

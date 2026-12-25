@@ -107,6 +107,7 @@ let droits: unknown = null;
 let erreurDroits = false;
 let duJour: unknown = null;
 let erreurDuJour = false;
+let erreurFermetures = false;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -124,6 +125,7 @@ beforeEach(() => {
   erreurDroits = false;
   duJour = null;
   erreurDuJour = false;
+  erreurFermetures = false;
   vitrines = [];
   toursCourriels = [];
   toursEquipe = [];
@@ -145,6 +147,7 @@ beforeEach(() => {
     if (fn === "vitrines_du_jour") {
       return erreurDuJour ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(duJour);
     }
+    if (fn === "fermetures_du_jour" && erreurFermetures) return Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 });
     if (fn === "demonstrations_rafraichir") {
       return erreurDemos ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(demos);
     }
@@ -220,6 +223,15 @@ describe("les démonstrations restent fraîches", () => {
     expect(erreurs).toHaveBeenCalledWith("vitrines du jour :", expect.stringContaining("verrou"));
     expect(vitrines).toEqual(["chez-nadia"]);
   });
+  test("une fermeture notée qui rate se redit au passage suivant, et n'arrête rien (alpha, console N116)", async () => {
+    erreurFermetures = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalledWith("fermetures notées :", expect.stringContaining("verrou"));
+    expect(rpcs.some((r) => r.fn === "demonstrations_rafraichir")).toBe(true);
+  });
   test("un raté n'arrête pas les autres files", async () => {
     erreurDemos = true;
     const erreurs = mock(() => {});
@@ -243,7 +255,7 @@ describe("viderFiles — rien de dû", () => {
       indexnow: { faits: 0, echecs: 0, raison: null },
       search_console: { faits: 0, echecs: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "demonstrations_rafraichir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "fermetures_du_jour", "demonstrations_rafraichir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 

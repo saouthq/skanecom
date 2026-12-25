@@ -5,7 +5,7 @@ import { Icone } from "@/components/console/Icone";
 import { Confirmation } from "@/components/console/Confirmation";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
-import { dateJournal } from "@/lib/console/libelles";
+import { dateJournal, nomsEnListe } from "@/lib/console/libelles";
 import { numeroFixe, numeroLisible } from "@/lib/legal";
 import type { Metier } from "@/lib/console/metiers";
 import { adresseHote } from "@/lib/site-hote";
@@ -299,7 +299,7 @@ function FormProspect({ p, metiers, demos, saisie = {} }: { p: Prospect | null; 
           <label htmlFor={`pr-demo-${id}`}>Démonstration à lui montrer</label>
           <Liste id={`pr-demo-${id}`} name="demo" defaultValue={val("demo")}>
             <option value="">À choisir</option>
-            {demos.map((d) => <option key={d.slug} value={d.slug}>{d.nom}</option>)}
+            {demos.map((d) => <option key={d.slug} value={d.slug}>{nomsEnListe(demos)(d)}</option>)}
           </Liste>
         </div>
       ) : null}
