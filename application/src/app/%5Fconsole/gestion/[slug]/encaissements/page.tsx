@@ -85,6 +85,7 @@ export default async function EncaissementsPage({
           <h2 id="t-au-magasin" className="carte-titre-icone"><Icone nom="boutique" /> {e.au_magasin.length > 1 ? "Les caisses des magasins" : "La caisse du magasin"}</h2>
           <p>Les ventes au comptoir et les commandes retirées : ce que vous devez trouver ce soir, en plus de votre fond de caisse.</p>
         </div>
+        <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/encaissements/caisse${ici ? `?lieu=${ici}` : ""}`}><Icone nom="calendrier" taille={14} /> Le mois, jour par jour</Link>
       </div>
       <div className="ec-caisses">
         {e.au_magasin.map((m) => <CaisseDuSoir key={m.id ?? "la"} m={m} />)}

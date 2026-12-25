@@ -117,6 +117,18 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "tva_le", titre: "Livrée ou rendue le (TVA)", format: "jour", si_remplie: true },
     ],
   },
+  // Un mois à la fois, depuis « La caisse du mois » (…_caisse_du_mois.sql).
+  caisse: {
+    titre: "Caisse des magasins",
+    aide: "Une ligne par jour et par magasin : les espèces, la carte, le chèque, et ce qui a été rendu.",
+    periode: true,
+    colonnes: [
+      { cle: "jour", titre: "Jour", format: "jour" }, { cle: "lieu", titre: "Magasin", si_remplie: true }, { cle: "especes", titre: "Espèces reçues", format: "montant" },
+      { cle: "reglements", titre: "Réglé en espèces par des professionnels", format: "montant", si_remplie: true }, { cle: "rendu", titre: "Rendu en espèces à des clients", format: "montant" },
+      { cle: "dans_la_caisse", titre: "Espèces dans la caisse", format: "montant" }, { cle: "carte", titre: "Par carte", format: "montant" }, { cle: "carte_rendue", titre: "Rendu sur des cartes", format: "montant", si_remplie: true },
+      { cle: "cheque", titre: "Par chèque", format: "montant", si_remplie: true }, { cle: "virement", titre: "Par virement", format: "montant", si_remplie: true },
+    ],
+  },
   // Celui-là aussi demande une date, dans « Stock à une date » (…_stock_au.sql).
   "stock-au": {
     titre: "Stock à une date",

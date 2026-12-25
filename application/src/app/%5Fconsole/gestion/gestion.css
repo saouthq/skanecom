@@ -4517,6 +4517,9 @@ label.em-ligne { cursor: pointer; }
 .tva-table tfoot th, .tva-table tfoot td { border-block-end: 0; border-block-start: 1px solid var(--ui-bord-fort); font-weight: 600; }
 .tva-table td { white-space: nowrap; }
 .tva-montant { font-weight: 650; }
+/* La caisse du mois : sous le jour, ce qui fait ses espèces quand on a rendu de l'argent. */
+.cm-table tbody th { white-space: normal; text-transform: none; letter-spacing: 0; color: var(--ui-texte); }
+.cm-table tbody th .discret { display: block; font-size: .8125rem; font-weight: 400; }
 .tva-calcul { margin-block-start: 1rem; font-size: .8125rem; color: var(--ui-texte-2); }
 .tva-calcul > summary { cursor: pointer; inline-size: fit-content; text-decoration: underline; text-underline-offset: 3px; }
 .tva-detail { margin-block-start: .75rem; font-size: .8125rem; }

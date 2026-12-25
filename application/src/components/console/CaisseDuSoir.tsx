@@ -1,5 +1,6 @@
 import { Icone } from "@/components/console/Icone";
 import { formateMontant } from "@/lib/prix";
+import { ventesEtRetraits } from "@/lib/gestion/caisse-mois";
 import type { Caisse, JourDeCaisse, MaCaisse } from "@/lib/gestion/encaissements";
 
 /* ============================================================================
@@ -34,12 +35,12 @@ function Compte({ c, dit }: { c: JourDeCaisse; dit: string }) {
 
 /** La caisse d'un magasin, ce soir, hier, et sur trente jours. */
 export function CaisseDuSoir({ m }: { m: Caisse }) {
-  const n = m.ventes + m.retraits;
+  const quoi = ventesEtRetraits(m);
   return (
     <article className="ec-caisse">
       {m.nom ? <h3>{m.nom}</h3> : null}
       <Compte c={m.caisse} dit="À trouver en espèces ce soir" />
-      <p className="ec-caisse-pied">Hier : <b className="tabular-nums">{formateMontant(m.hier.dans_la_caisse)}</b> en espèces. Sur 30 jours : <b className="tabular-nums">{formateMontant(m.trente_millimes)}</b>{n ? `, ${[m.ventes ? `${m.ventes} vente${m.ventes > 1 ? "s" : ""}` : "", m.retraits ? `${m.retraits} retrait${m.retraits > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")}` : ""}.</p>
+      <p className="ec-caisse-pied">Hier : <b className="tabular-nums">{formateMontant(m.hier.dans_la_caisse)}</b> en espèces. Entré sur 30 jours, ce que vous avez rendu ôté : <b className="tabular-nums">{formateMontant(m.trente_millimes)}</b>{quoi ? `, ${quoi}` : ""}.</p>
     </article>
   );
 }

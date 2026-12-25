@@ -45,6 +45,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'corriger_livraison',
     -- la TVA du mois, et son détail
     'tva_periode', 'export_tva',
+    -- la caisse des magasins, par jour et par mois (…_caisse_du_mois)
+    'caisse_periode', 'export_caisse',
     -- les factures : son registre, les avoirs, SkanFact
     'factures', 'export_factures', 'faire_avoir', 'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'skanfact_reste_note', 'tva_etat',
     -- le stock chiffré au soir d'un jour passé

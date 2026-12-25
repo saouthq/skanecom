@@ -38,7 +38,8 @@ export default async function MoisEnArgent({ params, searchParams }: {
   const b = data as BilanMois;
   const lignes = lignesDuMois(b);
   const lien = (m: string) => `/gestion/${slug}/encaissements/mois?mois=${m}`;
-  const vide = !b.commandes && !b.livre_millimes;
+  // (un mois sans livraison peut avoir un versement : ses frais comptent ce jour-là)
+  const vide = !b.commandes && !b.livre_millimes && !b.livreurs.versements && !b.livreurs.perdu_millimes;
   const regle = ecranFerme(boutique, `/gestion/${slug}/reglages`) === null;
 
   return (
