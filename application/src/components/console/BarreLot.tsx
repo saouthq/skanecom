@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Icone } from "./Icone";
+import { LivreeLe } from "./JourLivraison";
+import { jourTunis } from "@/lib/jours";
 import { formateMontant } from "@/lib/prix";
 
 /* ============================================================================
@@ -71,6 +73,8 @@ export function BarreLot({ formulaire, geste, transporteur = "", connus = [] }: 
       {geste === "expedier" && connus.length ? (
         <datalist id="lot-transporteurs">{connus.map((t) => <option key={t} value={t} />)}</datalist>
       ) : null}
+      {/* Toutes le même jour ; celle qui est partie après reste en route, et la liste la nomme. */}
+      {geste === "livrer" ? <LivreeLe key={total} max={jourTunis()} nombre={n} formulaire={formulaire} /> : null}
       <button type="submit" form={formulaire} className="btn btn-primaire" disabled={n === 0}>
         <Icone nom={geste === "expedier" ? "camion" : "coche"} taille={16} /> {libelle}
       </button>

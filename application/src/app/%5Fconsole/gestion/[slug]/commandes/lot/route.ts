@@ -37,19 +37,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   const sb = await clientSession();
   const { data, error } = geste === "livrer"
-    ? await sb.rpc("gestion_livrer_lot", { p_boutique_id: boutique.boutique_id, p_numeros: numeros })
+    ? await sb.rpc("gestion_livrer_lot", { p_boutique_id: boutique.boutique_id, p_numeros: numeros, p_livree_le: String(f.get("livree_le") ?? "").trim() || null })
     : geste === "expedier"
       ? await sb.rpc("gestion_expedier_lot", {
           p_boutique_id: boutique.boutique_id, p_numeros: numeros, p_transporteur: String(f.get("transporteur") ?? "").trim() || null,
         })
       : { data: null, error: { hint: "", message: "Geste inconnu" } };
   if (error) return versAvecErreur(liste, (error.hint && MESSAGES[error.hint]) || error.message, { etape });
-  const r = data as { faites: string[]; ignorees: string[]; attendent?: string[]; a_recevoir_millimes?: number };
+  const r = data as { faites: string[]; ignorees: string[]; attendent?: string[]; partis_apres?: string[]; a_recevoir_millimes?: number };
   if (r.faites.length) await envoyerApres(boutique.boutique_id);
   const bilan = new URLSearchParams({ etape, fait: `lot-${geste}`, n: String(r.faites.length) });
   // Le point du livreur : ce qu'il doit remettre pour ces colis, redit après le geste (alpha, Mourad R4).
   if (r.a_recevoir_millimes) bilan.set("recevoir", String(r.a_recevoir_millimes));
   if (r.ignorees.length) bilan.set("ignorees", r.ignorees.join(","));
+  // Parties après le jour dit : encore en route, et nommées (alpha, Mourad N088).
+  if (r.partis_apres?.length) bilan.set("partis", r.partis_apres.join(","));
   // Elles attendent une pièce d'un autre magasin : pas parties, et dites à part.
   if (r.attendent?.length) bilan.set("attendent", r.attendent.join(","));
   // Les colis qu'on vient de remettre : leur tournée s'envoie depuis le bilan, sans ceux d'hier

@@ -83,9 +83,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       ({ error: erreur } = await sb.rpc("gestion_pieces_arrivees", base));
       break;
     case "livrer":
-      ({ error: erreur } = await sb.rpc("gestion_livrer", { ...base, p_statut_attendu: statut }));
+      ({ error: erreur } = await sb.rpc("gestion_livrer", { ...base, p_statut_attendu: statut, p_livree_le: texte("livree_le") }));
       // Retirée et payée par carte, chèque ou virement : dit avant que la facture parte (…_caisse_du_magasin).
       if (!erreur && texte("paye_par") && texte("paye_par") !== "especes") ({ error: erreur } = await sb.rpc("gestion_paye_par", { ...base, p_paye_par: texte("paye_par"), p_reference: texte("paye_reference") }));
+      break;
+    case "corriger-livraison":
+      ({ error: erreur } = await sb.rpc("gestion_corriger_livraison", { ...base, p_livree_le: texte("livree_le") }));
       break;
     case "paye-par":
       ({ error: erreur } = await sb.rpc("gestion_paye_par", { ...base, p_paye_par: texte("paye_par"), p_reference: texte("paye_reference") }));
@@ -352,6 +355,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "corriger-livraison", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

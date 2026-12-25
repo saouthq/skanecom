@@ -41,6 +41,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'annuler_versement', 'bilan_mois', 'chiffres_periode', 'completer_versement', 'solder_versement', 'encaissements', 'enregistrer_versement', 'export_commandes_periode', 'objectif', 'paiement_rembourse', 'tableau_de_bord',
     -- ce que doivent les comptes professionnels, et leurs chèques (…_paiement_a_echeance)
     'reglements_dus', 'noter_reglement', 'annuler_reglement', 'porter_en_banque',
+    -- le jour d'une livraison noté de travers : il décide du mois de la vente (…_livree_le)
+    'corriger_livraison',
     -- la TVA du mois, et son détail
     'tva_periode', 'export_tva',
     -- les factures : son registre, les avoirs, SkanFact
