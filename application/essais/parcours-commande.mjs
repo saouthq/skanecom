@@ -777,6 +777,8 @@ if (joue("reponse")) {
     await clic(retour, retour.getByRole("link", { name: "Revoir ma commande" }));
     await retour.waitForURL(/\/commande\/merci$/, { timeout: 15000 });
     verifie((await retour.locator(".merci").innerText()).includes(numero), "et la page de fin s'ouvre");
+    // Lue, c'est-à-dire active : sur une machine chargée, le texte du serveur s'affiche bien avant.
+    await retour.waitForFunction(() => Object.entries(localStorage).some(([k, v]) => k.startsWith("skanecom.commande-passee.") && JSON.parse(v).vue === true), null, { timeout: 10000 });
     await retour.goto(S + "/catalogue", { waitUntil: "networkidle" });
     verifie((await retour.locator(".commande-retrouvee").count()) === 0, "la page de fin vue, on ne le redit plus");
     await retour.close();
@@ -818,17 +820,18 @@ if (joue("reponse")) {
   await etape("le réseau coupé avant la réponse : la page de fin s'ouvre quand même ; coupé avant l'envoi : le panier reste", async () => {
     const page = await ctx.newPage();
     t.espion(page, "selma-reponse-coupee", () => true);
+    const avant = (await passees()).length;
     await remplis(page);
     await page.route("**/commande/passer", (r) => r.abort("connectionreset"), { times: 1 });
     await confirme(page);
     await page.locator(".tunnel [role=alert]", { hasText: /connexion|réseau|hors ligne/i }).first().waitFor({ timeout: 8000 });
-    verifie((await passees()).length === 1 && (await page.locator(".tunnel-ligne").count()) === 1, "rien n'est arrivé : la page le dit, le panier reste");
+    verifie((await passees()).length === avant && (await page.locator(".tunnel-ligne").count()) === 1, "rien n'est arrivé : la page le dit, le panier reste");
     await page.route("**/commande/passer", async (r) => { await arrive(r); await r.abort("connectionreset"); }, { times: 1 });
     await clic(page, page.locator(".tunnel-bouton"));
     await page.waitForURL(/\/commande\/merci$/, { timeout: 15000 });
     await page.locator(".merci").waitFor();
-    const deux = await passees();
-    verifie(deux.length === 2 && (await page.locator(".merci").innerText()).includes(deux[1].numero), `arrivée, la réponse perdue : la page de fin de ${deux[1]?.numero} s'ouvre, une seule commande`);
+    const apres = await passees();
+    verifie(apres.length === avant + 1 && (await page.locator(".merci").innerText()).includes(apres.at(-1).numero), `arrivée, la réponse perdue : la page de fin de ${apres.at(-1)?.numero} s'ouvre, une seule commande`);
     await page.close();
   });
   await ctx.close();
