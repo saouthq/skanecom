@@ -34,7 +34,8 @@ reset role;
 create temp table suivi as
 select public.suivre_commande(tests.id('A'), co.numero, co.contact_telephone) as c, co.livraison_ligne1 as ligne1
   from public.commandes co where co.id = tests.id('commande_a');
-select is((select c - '{adresse,code_promo,par_avoir_millimes,remboursements,retractation_articles,retractation_message,revenues,tout_rendu,valeurs}'::text[] from apres), (select c from suivi),
+-- (Le suivi dit aussi où lire une réponse, puisqu'il n'en montre pas le texte : test 340.)
+select is((select c - '{adresse,code_promo,par_avoir_millimes,remboursements,retractation_articles,retractation_message,retractation_reponse,retractation_reponses,revenues,tout_rendu,valeurs}'::text[] from apres), (select c - '{compte,reponse_ou}'::text[] from suivi),
   '« Mes commandes » et le suivi lisent la commande de la même façon, l''adresse et l''argent rendu mis à part');
 select is((select c #>> '{adresse,ligne1}' from apres), (select ligne1 from suivi), 'son compte, lui, relit son adresse');
 select ok((select c is not null and not c ? 'adresse' and position(ligne1 in c::text) = 0 from suivi),

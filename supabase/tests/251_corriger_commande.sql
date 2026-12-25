@@ -104,7 +104,7 @@ select is((select contact_nom || '|' || livraison_ligne1 from public.commandes w
 -- 5. Depuis le suivi, sans compte
 -- ---------------------------------------------------------------------
 select tests.service();
-select is(public.corriger_commande_suivie(tests.id('A'), tests.num('commande_a'), '20 000 001', '{"nom": "Hichem T."}', false, 197000) ->> 'enregistree', 'true', 'le numéro et le téléphone suffisent');
+select is(public.corriger_commande_suivie(tests.id('A'), tests.num('commande_a'), '20 000 001', '{"nom": "Hichem T."}', false, 197000) ->> 'raison', 'connexion', 'il a un compte : le numéro et le téléphone ne suffisent plus (N062, test 340)');
 select is(public.corriger_commande_suivie(tests.id('A'), tests.num('commande_a'), '20 000 002', '{"nom": "Pirate"}', false, 197000) ->> 'raison', 'introuvable', 'un autre téléphone : introuvable, et l''essai compte');
 select ok(not (public.suivre_commande(tests.id('A'), tests.num('commande_a'), '20 000 001') ? 'adresse'), 'le suivi par numéro ne montre toujours pas l''adresse');
 select is(public.suivre_commande(tests.id('A'), tests.num('commande_a'), '20 000 001') ->> 'corrigeable', 'true', 'mais dit qu''elle se corrige');
@@ -131,7 +131,7 @@ update public.commandes set statut = 'confirmee' where id = tests.id('commande_a
 select tests.connecte('client_a');
 select is(tests.corrige('commande_a', '{"nom": "Autre"}', false, 197000) ->> 'raison', 'confirmee', 'commande.correction_client allumé (d''origine), mais confirmée : trop tard');
 reset role;
-select is((select count(*)::integer from public.commande_evenements where commande_id = tests.id('commande_a') and commentaire like 'Corrigée par le client%'), 4, 'quatre corrections tracées, pas une de plus');
+select is((select count(*)::integer from public.commande_evenements where commande_id = tests.id('commande_a') and commentaire like 'Corrigée par le client%'), 3, 'trois corrections tracées, pas une de plus');
 select is(translate(private.montant_lisible(1196005), chr(160) || chr(8239), '  '), '1 196,005 TND', 'un montant écrit pour être lu');
 
 select * from finish();
