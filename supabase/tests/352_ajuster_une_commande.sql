@@ -51,7 +51,7 @@ select tests.connecte('confirm_a');
 select is(public.gestion_commande_modifiable(tests.id('A'), tests.n('amira')) -> 'ajustements', 'null'::jsonb, 'qui confirme ne les règle pas');
 select throws_ok($$ select tests.change('amira', '{"livraison_offerte": true}') $$, '42501', 'Seule la direction accorde une remise ou offre la livraison', 'et la base le refuse');
 select throws_ok($$ select tests.change('amira', '{"remise_millimes": "0"}') $$, '42501', null, 'même une remise de zéro');
-select is(tests.change('offerte', null, null, 2), 'vu 200000 0 10000 190000', 'il change les articles comme avant : la remise et la livraison offerte restent');
+select is(tests.change('offerte', null, null, 2), 'vu 180000 0 10000 170000', 'il change les articles comme avant : la remise et la livraison offerte restent, la robe à son prix (…_prix_convenu)');
 
 -- Nadia offre la livraison : rien d'autre ne bouge, pas même le prix de la robe, passée à 100.
 select tests.connecte('proprio_a');
@@ -85,13 +85,13 @@ select is(tests.change('amira', '{"remise_millimes": "dix"}'), 'remise', 'illisi
 select is(tests.change('amira', '{"remise_millimes": "15001"}', null, 1, 'gilet'), 'remise', 'plus que les nouveaux articles : refusée aussi');
 select is(tests.change('amira', '{"remise_millimes": "90000", "livraison_offerte": true}'), 'vu 90000 0 90000 0', 'tout offert : possible');
 
--- Les articles et le prix, d'un geste : les articles, eux, sont au prix du jour.
-select is(tests.change('amira', '{"remise_millimes": "20000", "livraison_offerte": true}', 180000, 2), 'fait 200000 0 20000 180000', 'deux robes, 20 de remise, la livraison offerte');
+-- Les articles et le prix, d'un geste : la robe de plus aussi au prix convenu (le prix du jour se choisit, test 410).
+select is(tests.change('amira', '{"remise_millimes": "20000", "livraison_offerte": true}', 160000, 2), 'fait 180000 0 20000 160000', 'deux robes, 20 de remise, la livraison offerte');
 select is(split_part(tests.dit('amira'), ' | ', 4), 'Modifiée : 1 × Robe ; livraison 8,000 TND, sans remise → 2 × Robe ; livraison offerte, remise de 20,000 TND', 'l''historique dit les deux');
 select is(tests.stock(), (select stock - 1 from avant), 'une robe de plus sortie du stock');
-select is(tests.change('amira', '{"remise_millimes": "20000", "livraison_offerte": true}', 280000, 3), 'fait 300000 0 20000 280000', 'encore une : la remise et la livraison gardées');
+select is(tests.change('amira', '{"remise_millimes": "20000", "livraison_offerte": true}', 250000, 3), 'fait 270000 0 20000 250000', 'encore une : la remise et la livraison gardées');
 select is(split_part(tests.dit('amira'), ' | ', 5), 'Modifiée : 2 × Robe → 3 × Robe', 'et on ne les redit pas');
-select is(tests.change('amira', '{"livraison_offerte": false}', null, 3), 'vu 300000 0 20000 280000', 'au-dessus du seuil, la boutique l''offre déjà : décocher n''y change rien');
+select is(tests.change('amira', '{"livraison_offerte": false}', null, 3), 'vu 270000 0 20000 250000', 'au-dessus du seuil, la boutique l''offre déjà : décocher n''y change rien');
 
 -- À retirer au magasin : pas de livraison à offrir, la remise oui. Partie : plus rien.
 select tests.vend('retrait', 100000, '{}', '{"mode": "retrait"}');

@@ -38,8 +38,8 @@ create function pg_temp.num() returns text language sql security definer as $$ s
 create function pg_temp.lignes() returns jsonb language sql security definer as $$
   select jsonb_agg(jsonb_build_object('variante_id', l.variante_id, 'quantite', l.quantite)) from public.commande_lignes l where l.commande_id = tests.id('commande_a') $$;
 select tests.connecte('confirm_a');
-select is(public.gestion_modifier_livraison(tests.id('A'), pg_temp.num(), '{"ligne1": "4 rue d''Alger", "ville": "Tunis", "gouvernorat": "tunis"}', true) @> '{"ok": true, "frais_livraison_millimes": 0}',
-  true, 'changer l''adresse compte ses articles : la livraison est offerte');
+select is(public.gestion_modifier_livraison(tests.id('A'), pg_temp.num(), '{"ligne1": "4 rue d''Alger", "ville": "Sfax", "gouvernorat": "sfax"}', true) @> '{"ok": true, "frais_livraison_millimes": 0}',
+  true, 'changer de gouvernorat compte ses articles : la livraison est offerte');
 select is(public.gestion_modifier_commande(tests.id('A'), pg_temp.num(), pg_temp.lignes(), true) ->> 'ok', 'true', 'et ses quantités se modifient encore');
 
 select tests.connecte('proprio_b');
