@@ -3,13 +3,15 @@
 --       1. une pièce échangée, puis rendue contre de l'argent, n'est plus
 --          vendue ; ce qui est encore en route se dit à part (Nadia N100) ;
 --       2. une carte rendue se compte au magasin qui l'a rendue, comme les
---          espèces (Mourad N086, à plusieurs magasins).
+--          espèces (Mourad N086, à plusieurs magasins) ;
+--       3. le numéro écrit dans une commande de Sfax ne se lit pas depuis
+--          Gabès (Nadia N097, à plusieurs magasins).
 --       Une robe à 68, un pull à 76, une écharpe à 40 une fois remisés.
 -- =====================================================================
 begin;
 \ir outils.psql
 
-select plan(23);
+select plan(29);
 
 create temp table n (qui text primary key, numero text, id uuid);
 grant all on n to authenticated, anon, service_role;
@@ -137,6 +139,28 @@ reset role;
 select is((select (private.caisse_du_jour(tests.id('A'), null, (now() at time zone 'Africa/Tunis')::date) ->> 'carte_rendue')::bigint), 96000::bigint, 'en tout : 28 et 68');
 select is((select count(*)::integer from public.commande_remboursements where boutique_id = tests.id('A') and mode = 'carte' and de_la_caisse), 0, 'aucune ne sort du tiroir');
 select is((private.caisse_du_jour(tests.id('A'), tests.lieu('Gabès'), (now() at time zone 'Africa/Tunis')::date) ->> 'rendu')::bigint, 0::bigint, 'le tiroir de Gabès n''a rien rendu');
+
+-- ---------------------------------------------------------------------
+-- 3. Le numéro d'une commande, à qui peut la lire
+-- ---------------------------------------------------------------------
+select tests.cree_utilisateur('tarek');
+-- Rania a un compte au 20 666 555 ; sa commande, à Sfax, est corrigée au 56 973 743.
+insert into public.clients (id, boutique_id, nom, telephone) values (tests.nouvel_id('rania'), tests.id('A'), 'Rania Sfar', '+21620666555');
+update public.commandes set client_id = tests.id('rania'), contact_telephone = '+21656973743' where id = (select id from n where qui = 'sfax2');
+create function tests.trouve() returns text language sql stable as $$
+  select concat_ws(' / ', coalesce((select x ->> 'nom' || ' ' || (x ->> 'autre_telephone') from jsonb_array_elements(public.gestion_liste_clients(tests.id('A'), 'tous', '973') -> 'clients') x), 'personne'),
+                          coalesce(public.gestion_client(tests.id('A'), '56973743') ->> 'nom', 'pas de fiche')) $$;
+grant execute on function tests.trouve() to authenticated;
+select tests.connecte('proprio_a');
+select public.gestion_ajouter_membre(tests.id('A'), tests.id('tarek'), 'confirmateur', tests.lieu('Gabès')::text);
+select is(tests.trouve(), 'Rania Sfar +21656973743 / Rania Sfar', 'la direction la retrouve par le numéro de sa commande');
+select is((select string_agg((x ->> 'nom') || ' ' || (x ->> 'telephone') || ' ' || (x ->> 'autre_telephone'), ', ') from jsonb_array_elements(public.gestion_chercher_client(tests.id('A'), '973 743')) x), 'Rania Sfar +21620666555 +21656973743', 'en faisant un devis, on lit les deux numéros');
+select is((select x -> 'autre_telephone' from jsonb_array_elements(public.gestion_chercher_client(tests.id('A'), '20666555')) x), 'null'::jsonb, 'par le numéro de sa fiche : rien de plus à dire');
+select tests.connecte('tarek');
+select is(tests.trouve(), 'personne / pas de fiche', 'à Gabès, Tarek n''ouvre pas cette commande : il n''en lit pas le numéro');
+select is(public.gestion_chercher_client(tests.id('A'), '973 743'), '[]'::jsonb, 'ni en faisant un devis');
+select is((select count(*)::integer from jsonb_array_elements(public.gestion_liste_clients(tests.id('A'), 'tous', '20666555') -> 'clients')), 1, 'par le numéro de sa fiche, il la trouve, comme avant');
+reset role;
 
 select * from finish();
 rollback;

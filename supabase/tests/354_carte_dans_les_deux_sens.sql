@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(34);
+select plan(37);
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
 declare v_indice text;
@@ -112,6 +112,20 @@ select tests.echange('c5_e', 'c5', 'd100', 0, 0, '{}');
 select lives_ok($$ select public.gestion_annuler_echange(tests.id('A'), tests.n('c5_e'), 'rendre', 100000, 'carte') $$, 'échange annulé, la pièce gardée, l''argent rendu sur la carte');
 select is(tests.dernier('c5'), 'carte 100000', 'noté sur la première vente');
 
+-- Le service après-vente rend aussi sur la carte, et seulement ce qu'elle a payé.
+reset role;
+insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'sav') on conflict (boutique_id, module) do update set actif = true;
+select tests.connecte('proprio_a');
+select tests.vend('panne', 'carte'), tests.vend('panne2');
+reset role;
+insert into public.sav_demandes (boutique_id, rang, numero, client_id, commande_id, ligne_id, produit_nom, description, statut, quantite)
+select tests.id('A'), 500 + row_number() over (), 'SAV-' || n.qui, tests.id('fiche_client_a'), n.id, l.id, 'Disjoncteur 100', 'Il saute tout seul', 'en_cours', 1
+  from n join public.commande_lignes l on l.commande_id = n.id where n.qui in ('panne', 'panne2');
+select tests.connecte('proprio_a');
+select lives_ok($$ select public.gestion_avancer_sav(tests.id('A'), 'SAV-panne', 'en_cours', 'resolue', 'remboursement', null, '{"mode": "carte", "montant_millimes": 100000}') $$, 'un SAV remboursé sur la carte');
+select is(tests.dernier('panne'), 'carte 100000', 'noté sur la vente, hors du tiroir');
+select is(tests.indice($$ select public.gestion_avancer_sav(tests.id('A'), 'SAV-panne2', 'en_cours', 'resolue', 'remboursement', null, '{"mode": "carte", "montant_millimes": 100000}') $$), 'mode', 'payée en espèces : pas sur une carte');
+
 -- ---------------------------------------------------------------------
 -- 3. Les règles en base
 -- ---------------------------------------------------------------------
@@ -119,7 +133,7 @@ reset role;
 select is(private.dit_rendu('carte', 100000, 27000), '27,000 TND déduits de ce qu''il devait, 73,000 TND rendus sur sa carte', 'une part déduite, le reste sur la carte');
 select throws_ok(format($$ insert into public.commande_remboursements (boutique_id, commande_id, montant_millimes, mode, de_la_caisse) values (%L, %L, 1000, 'carte', true) $$, tests.id('A'), (select id from n where qui = 'c1')), '23514', null, 'la carte ne sort jamais du tiroir');
 select throws_ok(format($$ insert into public.commande_remboursements (boutique_id, commande_id, montant_millimes, mode) values (%L, %L, 0, 'carte') $$, tests.id('A'), (select id from n where qui = 'c1')), '23514', null, 'ni pour zéro');
-select is((select sum(montant_millimes)::bigint from public.commande_remboursements where boutique_id = tests.id('A') and mode = 'carte'), 330000::bigint, 'en tout : 100, 100, 30 et 100');
+select is((select sum(montant_millimes)::bigint from public.commande_remboursements where boutique_id = tests.id('A') and mode = 'carte'), 430000::bigint, 'en tout : 100, 100, 30, 100 et 100');
 select is(private.touche_de(tests.c('c1')), 0::bigint, 'et « encaissés » a rendu ses 100');
 select * from finish();
 rollback;

@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(13);
+select plan(17);
 create function pg_temp.num() returns text language sql security definer as $$ select numero from public.commandes where id = tests.id('commande_a') $$;
 create function pg_temp.consigne() returns text language sql security definer as $$ select consigne_livreur from public.commandes where id = tests.id('commande_a') $$;
 create function pg_temp.demande(p_genre text, p_mot text) returns uuid language plpgsql security definer as $$
@@ -50,6 +50,18 @@ select throws_ok($$ select public.gestion_demande_vue(tests.id('A'), pg_temp.d('
 -- La boutique réécrit : ce qu'elle écrit remplace tout, la note du client comprise.
 select public.gestion_consigne(tests.id('A'), pg_temp.num(), 'Livrer le matin, code 2580B.', pg_temp.consigne());
 select is(pg_temp.consigne(), 'Livrer le matin, code 2580B.', 'la boutique garde le dernier mot, le colis déjà parti');
+
+-- Une longue note du client et un mot de plus : trop long pour le livreur. Rien ne se perd, et la phrase dit pourquoi.
+reset role;
+update public.commandes set note_client = rpad('Deuxième étage, porte gauche. ', 290, 'x'), consigne_livreur = null where id = tests.id('commande_a');
+create temp table longue as select pg_temp.demande('message', 'Sonnez deux fois.') as id;
+grant select on longue to authenticated;
+select tests.connecte('proprio_a');
+select throws_ok($$ select public.gestion_demande_vue(tests.id('A'), (select id from longue), true) $$, '23514',
+  'Le livreur lit 300 caractères au plus, la note du client comprise. Écrivez-lui plus court, sous l''adresse de livraison', 'trop long, note comprise : refusé, et on sait pourquoi');
+select is(pg_temp.consigne(), null, 'le livreur lit toujours la note du client');
+select is((select d ->> 'traitee_le' from jsonb_array_elements(public.gestion_demandes_commande(tests.id('A'), pg_temp.num())) d where d ->> 'id' = (select id::text from longue)), null, 'et le message attend toujours');
+select lives_ok($$ select public.gestion_consigne(tests.id('A'), pg_temp.num(), 'Deuxième gauche, sonnez deux fois.', '') $$, 'écrite plus court : enregistrée');
 
 select * from finish();
 rollback;

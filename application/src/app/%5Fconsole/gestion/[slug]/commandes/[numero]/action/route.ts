@@ -300,8 +300,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       });
       erreur = error;
       fait = (r as { courriel?: boolean } | null)?.courriel ? "repondu-courriel" : "repondu";
-      // La réponse est partie ; la consigne suit, et dit sa raison si elle ne passe pas.
-      if (!erreur && auLivreur) ({ error: erreur } = await sb.rpc("gestion_demande_vue", { p_boutique_id: boutique.boutique_id, p_demande_id: id, p_au_livreur: true }));
+      if (!erreur && auLivreur) {
+        const { error: refus } = await sb.rpc("gestion_demande_vue", { p_boutique_id: boutique.boutique_id, p_demande_id: id, p_au_livreur: true });
+        // La réponse, elle, est faite : son e-mail part quand même, et l'écran le dit (sinon on répond deux fois).
+        if (refus) {
+          enFond(envoyerCourrielsCommandes(boutique.boutique_id));
+          enFond(envoyerMessagesCommandes(boutique.boutique_id));
+          return versAvecErreur(fiche, `Votre réponse au client est enregistrée, mais rien n'est noté pour le livreur. ${messageRefus(refus.hint, refus.message)}`);
+        }
+      }
       break;
     }
     case "prevenu":
