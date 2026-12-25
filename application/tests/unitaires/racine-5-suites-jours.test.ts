@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
+import { FERIES_FIXES, ecrisFermetures, estFerme, fermetureLe, jourHegire, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
 import { fenetreLivraison } from "@/lib/livraison";
 import { motsDIci } from "@/lib/mots-dici";
 import { arretDeLEquipe, relancesDites } from "@/lib/console/attente";
@@ -24,6 +24,12 @@ describe("les jours sans livraison", () => {
     const j = { feries: true, fermetures: lisFermetures("2027-03-10/2027-03-11") };
     expect([estFerme(j, "2027-01-01"), estFerme(j, "2027-03-11"), estFerme(j, "2027-03-12"), estFerme({ ...j, feries: false }, "2027-01-01")]).toEqual([true, true, false, false]);
     expect(FERIES_FIXES.size).toBe(8);
+  });
+  test("et pourquoi : le nom donné, la fête fixe, ou rien de dit ; un jour ordinaire, null", () => {
+    const j = { feries: true, fermetures: lisFermetures("2027-03-09/2027-03-10 Aïd el-Fitr\n2027-08-01/2027-08-15") };
+    expect(["2027-03-09", "2027-03-10", "2027-08-02", "2027-03-11"].map((d) => fermetureLe(j, d))).toEqual(["Aïd el-Fitr", "Aïd el-Fitr", "", null]);
+    expect(fermetureLe(j, "2027-01-01")).toBe(FERIES_FIXES.get("01-01")!);
+    expect(fermetureLe({ ...j, feries: false }, "2027-01-01")).toBeNull();
   });
   test("la date promise saute le 1er janvier (alpha, nadia N054)", () => {
     const f = (feries: boolean) => fenetreLivraison(1, 2, new Date("2026-12-31T09:00:00Z"), { feries, fermetures: [] }).du.toISOString().slice(0, 10);

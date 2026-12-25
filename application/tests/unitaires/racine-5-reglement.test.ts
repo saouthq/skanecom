@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ECHEANCES, MOYENS, PAYE_PAR, aLaLivraison, choixDe, direReglement, ditPayePar, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, ouEnEstSaCommande, parMoyen, resteDe } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, aLuiEcrire, ditRappels, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, aLuiEcrire, ditEcheanceFermee, ditFerme, ditRappels, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
 import { JETON_DEVIS, STATUTS_LIEN, finProche } from "@/lib/devis-lien";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { t } from "@/lib/i18n";
@@ -92,6 +92,20 @@ describe("ce que doivent les clients", () => {
     expect(etatEcheance(c({ echeance_le: "2026-12-22" }), jour)).toEqual({ ton: "retard", texte: "En retard de 1 jour" });
     expect(etatEcheance(c({ echeance_le: "2026-12-10" }), jour).texte).toBe("En retard de 13 jours");
     expect(etatEcheance(c({ echeance_le: null }), jour)).toEqual({ ton: "bientot", texte: "À régler" });
+  });
+  test("elle tombe un jour sans livraison : dit, avec son nom (mourad N106)", () => {
+    const fermes = { feries: true, fermes: "2027-03-09/2027-03-10 Aïd el-Fitr\n2027-03-15/2027-03-15" };
+    const le = (echeance_le: string | null, j = "2027-03-01", o: Partial<CommandeDue> = {}, f = fermes) => etatEcheance(c({ echeance_le, ...o }), j, f);
+    expect(le("2027-03-10")).toEqual({ ton: "loin", texte: "Due le 10 mars 2027", ferme: "Aïd el-Fitr" });
+    expect(le("2027-03-10", "2027-03-10").ferme).toBe("Aïd el-Fitr");
+    expect(le("2027-03-15").ferme).toBe("");
+    expect(le("2027-03-20").ferme).toBe("la fête de l'Indépendance");
+    expect(le("2027-03-10", "2027-03-01", { statut: "confirmee", delai: null }).ferme).toBe("Aïd el-Fitr");
+    // Un jour ordinaire, une échéance passée ou sans date, une base d'avant : rien.
+    for (const e of [le("2027-03-11"), le("2027-03-10", "2027-03-11"), le(null), etatEcheance(c({ echeance_le: "2027-03-10" }), "2027-03-01"), le("2027-03-20", "2027-03-01", {}, { feries: false, fermes: "" })]) expect(e).not.toHaveProperty("ferme");
+    expect([ditFerme("Aïd el-Fitr"), ditFerme("")]).toEqual(["jour sans livraison : Aïd el-Fitr", "jour sans livraison"]);
+    expect(ditEcheanceFermee("2027-03-10", "Aïd el-Fitr")).toBe("Le 10 mars 2027 est un de vos jours sans livraison (Aïd el-Fitr). S'il passe vous régler, convenez d'un autre jour.");
+    expect(ditEcheanceFermee("2027-03-15", "")).toStartWith("Le 15 mars 2027 est un de vos jours sans livraison. ");
   });
   test("pas encore livrée : les jours ne courent pas", () => {
     expect(etatEcheance(c({ statut: "expediee" }), jour)).toEqual({ ton: "attente", texte: "Pas encore livrée · due 30 jours après" });

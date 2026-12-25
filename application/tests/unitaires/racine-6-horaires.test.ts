@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CadreBrut } from "@/lib/boutique";
-import { autresHoraires, etatDe, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, refusPeriode } from "@/lib/horaires";
+import { autresHoraires, etatDe, fermeturesSansHoraires, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, refusPeriode } from "@/lib/horaires";
 import { refusDe } from "@/lib/gestion/reglages";
 import { fr } from "@/lib/i18n/fr";
 
@@ -58,6 +58,21 @@ describe("au backoffice", () => {
     const f = new FormData();
     for (const [k, v] of Object.entries({ ...RAMADAN, "contact.periode_au": "" })) f.set(k, v);
     expect(refusDe("contact", f, () => true).map((r) => r.cle)).toEqual(["contact.periode_au"]);
+  });
+
+  test("un jour sans livraison dont les horaires ne parlent pas : la page Contact y dirait ouvert (mourad N106)", () => {
+    const aid = { du: "2027-03-09", au: "2027-03-10", nom: "Aïd el-Fitr" };
+    const ramadan = { du: "2027-02-08", au: "2027-03-08", texte: "De 8 h à 15 h" };
+    expect(fermeturesSansHoraires([aid], ramadan, "2027-03-01")).toEqual([aid]);
+    expect(fermeturesSansHoraires([aid], null, "2027-03-01")).toEqual([aid]);
+    // La période allongée jusqu'au 10 : il n'y a plus rien à dire ; à moitié couverte, si.
+    expect(fermeturesSansHoraires([aid], { ...ramadan, au: "2027-03-10" }, "2027-03-01")).toEqual([]);
+    expect(fermeturesSansHoraires([aid], { ...ramadan, au: "2027-03-09" }, "2027-03-01")).toEqual([aid]);
+    // Passée, ou dans plus de deux mois : on n'en parle pas ; commencée, encore.
+    expect(fermeturesSansHoraires([aid], ramadan, "2027-03-11")).toEqual([]);
+    expect(fermeturesSansHoraires([aid], ramadan, "2027-01-01")).toEqual([]);
+    expect(fermeturesSansHoraires([aid], ramadan, "2027-03-10")).toEqual([aid]);
+    expect(Array.isArray(fermeturesSansHoraires([], null))).toBeTrue();
   });
 
   test("le prochain ramadan est proposé, à un jour près ; pendant, celui qui court", () => {

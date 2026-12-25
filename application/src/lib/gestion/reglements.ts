@@ -1,7 +1,7 @@
 import type { Role } from "@/lib/console/session";
 import type { Moyen, Reglement } from "@/lib/reglement";
 import { jourLong } from "@/lib/reglement";
-import { jourTunis } from "@/lib/jours";
+import { fermetureLe, jourTunis, lisFermetures } from "@/lib/jours";
 
 /* ============================================================================
    CE QUE DOIVENT LES CLIENTS PROFESSIONNELS (…_paiement_a_echeance.sql) : ce
@@ -36,7 +36,10 @@ export type ReglementsDus = {
   a_rendre: { numero: string; client: string; montant_millimes: number; statut: string }[];
   a_porter?: APorter[];
   reglements: ReglementRecu[];
+  jours_fermes?: JoursSansLivraison;
 };
+/** Les jours sans livraison de la boutique (private.jours_sans_livraison). */
+export type JoursSansLivraison = { feries: boolean; fermes: string | null };
 /** Le règlement d'une commande, sur sa fiche. */
 export type ReglementDeCommande = {
   actif: boolean; pro: boolean; client: Reglement | null; a_echeance: boolean;
@@ -48,6 +51,7 @@ export type ReglementDeCommande = {
   reglements: (ReglementRecu & { entier_millimes: number })[];
   /** Les e-mails qui lui ont rappelé son échéance (…_rappel_echeance). */
   rappels?: RappelEnvoye[];
+  jours_fermes?: JoursSansLivraison;
 };
 export type RappelEnvoye = { evenement: "echeance_bientot" | "echeance_passee"; echeance: string | null; le: string };
 /** « Échéance rappelée au client par e-mail le 5 mars 2027, puis le 11 mars 2027. » */
@@ -68,9 +72,19 @@ export const PEUT_ACCORDER: Role[] = ["proprietaire", "admin"];
 const JOURS = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 const s = (n: number) => (n > 1 ? "s" : "");
 
-export type EtatEcheance = { ton: "retard" | "bientot" | "loin" | "attente"; texte: string };
-/** L'échéance d'une commande due, en mots : ce qui presse d'abord. */
-export function etatEcheance(c: Pick<CommandeDue, "statut" | "echeance_le" | "delai">, jour: string): EtatEcheance {
+export type EtatEcheance = { ton: "retard" | "bientot" | "loin" | "attente"; texte: string; ferme?: string };
+/** L'échéance d'une commande due, en mots : ce qui presse d'abord. `ferme` : elle tombe un jour sans livraison, et
+ *  lequel (alpha, Mourad N106 : le jour de l'Aïd, sans un mot). */
+export function etatEcheance(c: Pick<CommandeDue, "statut" | "echeance_le" | "delai">, jour: string, fermes?: JoursSansLivraison): EtatEcheance {
+  const nom = c.echeance_le && c.echeance_le >= jour && fermes ? fermetureLe({ feries: fermes.feries, fermetures: lisFermetures(fermes.fermes) }, c.echeance_le) : null;
+  return { ...enMots(c, jour), ...(nom === null ? {} : { ferme: nom }) };
+}
+/** À côté de l'échéance, dans une liste. */
+export const ditFerme = (nom: string): string => `jour sans livraison${nom ? ` : ${nom}` : ""}`;
+/** Sur la fiche de la commande : ce que ça change. L'échéance ne bouge pas seule, elle est convenue et sur la facture. */
+export const ditEcheanceFermee = (echeance: string, nom: string): string =>
+  `Le ${jourLong(echeance)} est un de vos jours sans livraison${nom ? ` (${nom})` : ""}. S'il passe vous régler, convenez d'un autre jour.`;
+function enMots(c: Pick<CommandeDue, "statut" | "echeance_le" | "delai">, jour: string): EtatEcheance {
   if (c.statut !== "livree") {
     return { ton: "attente", texte: c.delai === null && c.echeance_le ? `Pas encore livrée · due le ${jourLong(c.echeance_le)}`
       : c.delai ? `Pas encore livrée · due ${c.delai} jours après` : "Pas encore livrée · due à la livraison" };

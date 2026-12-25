@@ -9,6 +9,7 @@ import { estUnJour, jourHegire, jourLisible, jourTunis, type Fermeture } from ".
    La base dit la même phrase pour les magasins (private.horaires_du_jour).
    ========================================================================== */
 
+const JOUR_MS = 86_400_000;
 export type PeriodeHoraires = { du: string; au: string; texte: string };
 
 /** La période posée, passée, en cours ou à venir ; `null` : aucune, ou à moitié écrite. */
@@ -39,7 +40,13 @@ export function refusPeriode(du: string, au: string, texte: string): { cle: stri
   return null;
 }
 
-const JOUR_MS = 86_400_000;
+/** Les jours sans livraison à venir (deux mois) que les horaires d'une période ne couvrent pas : la page Contact y dit
+ *  « ouvert » (alpha, Mourad N106 : l'Aïd coché les 9 et 10 mars, la période finie le 8). */
+export function fermeturesSansHoraires(fermetures: Fermeture[], periode: PeriodeHoraires | null, jour = jourTunis()): Fermeture[] {
+  const loin = new Date(Date.parse(`${jour}T12:00:00Z`) + 60 * JOUR_MS).toISOString().slice(0, 10);
+  return fermetures.filter((f) => f.au >= jour && f.du <= loin && !(periode && periode.du <= f.du && f.au <= periode.au));
+}
+
 /** Le prochain ramadan (ou celui qui court), à un jour près : la lune décide. `null` si le serveur ne connaît pas ce calendrier. */
 export function prochainRamadan(jour = jourTunis(), hegire: typeof jourHegire = jourHegire): Pick<Fermeture, "du" | "au"> | null {
   const base = Date.parse(`${jour}T12:00:00Z`);

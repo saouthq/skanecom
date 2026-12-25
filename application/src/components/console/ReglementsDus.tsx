@@ -7,7 +7,7 @@ import { formateMontant } from "@/lib/prix";
 import { lienWhatsApp, telephoneLisible } from "@/lib/gestion/libelles";
 import { prenomDe, societeACote } from "@/lib/gestion/clients";
 import { jourLong, libelleMoyen } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, aLuiEcrire, etatEcheance, messageRappel, parDate, quandPorter, type ReglementRecu, type ReglementsDus as Dus } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, aLuiEcrire, ditFerme, etatEcheance, messageRappel, parDate, quandPorter, type ReglementRecu, type ReglementsDus as Dus } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    CE QUE DOIVENT LES CLIENTS PROFESSIONNELS (réglage paiement.echeance) — dans
@@ -71,12 +71,12 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
             </div>
             <ul className="ec-colis ec-colis-lecture">
               {t.commandes.map((c) => {
-                const e = etatEcheance(c, dus.jour);
+                const e = etatEcheance(c, dus.jour, dus.jours_fermes);
                 return (
                   <li key={c.numero} className="ec-colis-ligne">
                     <span className="ec-colis-qui">
                       <span className="ec-qui-tete"><b>{c.client.nom}</b> <Link className="tabular-nums" href={`${commandes}/${encodeURIComponent(c.numero)}`}>{c.numero}</Link></span>
-                      <span><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span></span>
+                      <span><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span>{e.ferme !== undefined ? <span className="discret"> · {ditFerme(e.ferme)}</span> : null}</span>
                     </span>
                     <span className="ec-colis-montant"><Montant m={c.reste_millimes} /></span>
                   </li>
@@ -107,13 +107,13 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
                   </a>
                 </p>
               ) : null}
-              {saisit ? <FormReglement action={action} commandes={c.commandes} base={commandes} jour={dus.jour} cle={cle()} /> : (
+              {saisit ? <FormReglement action={action} commandes={c.commandes} base={commandes} jour={dus.jour} fermes={dus.jours_fermes} cle={cle()} /> : (
                 <ul className="ec-colis ec-colis-lecture">
                   {c.commandes.map((x) => {
-                    const e = etatEcheance(x, dus.jour);
+                    const e = etatEcheance(x, dus.jour, dus.jours_fermes);
                     return (
                       <li key={x.numero} className="ec-colis-ligne">
-                        <span className="ec-colis-qui"><b>{x.numero}</b><span><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span></span></span>
+                        <span className="ec-colis-qui"><b>{x.numero}</b><span><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span>{e.ferme !== undefined ? <span className="discret"> · {ditFerme(e.ferme)}</span> : null}</span></span>
                         <span className="ec-colis-montant"><Montant m={x.reste_millimes} /></span>
                       </li>
                     );

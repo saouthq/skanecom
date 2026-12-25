@@ -20,8 +20,8 @@ import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
 import { journalDuGroupe, phrasesDuJournal, signatureDuJournal, vueJournal, VUES_JOURNAL, type LigneDuJournal, type PageDuJournal } from "@/lib/gestion/journal";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { lisDelai } from "@/lib/delais";
-import { jourLisible, jourTunis, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
-import { autresHoraires, etatDe, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, type AutreHoraire, type PeriodeHoraires } from "@/lib/horaires";
+import { jourLisible, jourTunis, lisFermetures, periodeClaire, prochainesFetes, type Fermeture } from "@/lib/jours";
+import { autresHoraires, etatDe, fermeturesSansHoraires, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, type AutreHoraire, type PeriodeHoraires } from "@/lib/horaires";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -877,7 +877,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           ))}
                         </span>
                       ) : null}
-                      <span className="aide">Pour en retirer un, videz ses dates.</span>
+                      <span className="aide">Pour en retirer un, videz ses dates. Vous fermez aussi ces jours-là ? Dites-le dans <Link href={lien("contact", "contact")}>Horaires d&apos;une période</Link> : la page Contact n&apos;en sait rien.</span>
                     </fieldset>
                     <div className="champ">
                       <label htmlFor="adresse_expediteur">Adresse sur vos bordereaux <span className="discret">(facultatif)</span></label>
@@ -1390,7 +1390,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <input id="horaires" name="contact.horaires" defaultValue={texteDe("contact.horaires")} maxLength={160} placeholder="Ex. Du lundi au samedi, de 9 h à 19 h" />
                     <span className="aide">Vos horaires de tous les jours. {ouSontLesHoraires(v("vitrine.site_vitrine") === true).tousLesJours}</span>
                   </div>
-                  <HorairesPeriode siteVitrine={v("vitrine.site_vitrine") === true} periode={periodeDe(horairesEcrits)} ecrits={horairesEcrits} autres={autresHoraires(`/gestion/${slug}`, horairesEcrits, retraitActif, magasins)} />
+                  <HorairesPeriode fermetures={fermetures} siteVitrine={v("vitrine.site_vitrine") === true} periode={periodeDe(horairesEcrits)} ecrits={horairesEcrits} autres={autresHoraires(`/gestion/${slug}`, horairesEcrits, retraitActif, magasins)} />
                   <h3 className="rg-sous-titre">Réseaux sociaux</h3>
                   <div className="grille-champs">
                     <div className="champ">
@@ -1927,10 +1927,11 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
 
 /** Les horaires du ramadan, de l'été : une fois pour toute la vitrine, et qui s'en vont seuls (…_horaires_d_une_periode).
  *  L'écran dit où les autres horaires sont écrits : on les changeait ici, et le magasin disait le contraire (Mourad N095). */
-function HorairesPeriode({ siteVitrine, periode, ecrits, autres }: { siteVitrine: boolean; periode: PeriodeHoraires | null; ecrits: Record<string, unknown>; autres: AutreHoraire[] }) {
+function HorairesPeriode({ fermetures, siteVitrine, periode, ecrits, autres }: { fermetures: Fermeture[]; siteVitrine: boolean; periode: PeriodeHoraires | null; ecrits: Record<string, unknown>; autres: AutreHoraire[] }) {
   const jour = jourTunis();
   const etat = periode ? etatDe(periode, jour) : null;
   const ecrit = (cle: string) => (typeof ecrits[cle] === "string" ? (ecrits[cle] as string) : "");
+  const oubliees = fermeturesSansHoraires(fermetures, periode, jour);
   const ramadan = etat === null || etat === "finie" ? prochainRamadan(jour) : null;
   return (
     <fieldset className="champ rg-jours rg-periode">
@@ -1948,6 +1949,11 @@ function HorairesPeriode({ siteVitrine, periode, ecrits, autres }: { siteVitrine
           {etat === "en-cours" ? <>En ce moment, vos clients lisent : « {horairesDuJour(ecrits, null, jour)} ».</>
             : etat === "a-venir" ? `Vos clients les liront à partir du ${jourLisible(periode.du)}.`
             : `Finie depuis le ${jourLisible(periode.au)} : vos clients lisent vos horaires de tous les jours.`}
+        </span>
+      ) : null}
+      {oubliees.length ? (
+        <span className="aide" role="note" id="horaires-fermetures">
+          Vous ne livrez pas {oubliees.map((f) => `${periodeClaire(f)}${f.nom ? ` (${f.nom})` : ""}`).join(", ni ")}, mais ces horaires n&apos;en disent rien. Vous fermez aussi ? Écrivez-le ici : « Fermé pour l&apos;Aïd ».
         </span>
       ) : null}
       {autres.length ? (

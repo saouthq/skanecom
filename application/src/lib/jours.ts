@@ -63,9 +63,14 @@ export function ecrisFermetures(liste: Fermeture[], aujourdhui: string): string 
 export type JoursFermes = { feries: boolean; fermetures: Fermeture[] };
 export const AUCUN_JOUR_FERME: JoursFermes = { feries: false, fermetures: [] };
 
+/** Pourquoi l'on ne livre pas ce jour-là (« Aïd el-Fitr ») ; vide, la boutique ne l'a pas dit ; null, un jour ordinaire. */
+export function fermetureLe(j: JoursFermes, iso: string): string | null {
+  const f = j.fermetures.find((x) => x.du <= iso && iso <= x.au);
+  if (f) return f.nom ?? "";
+  return (j.feries ? FERIES_FIXES.get(iso.slice(5)) : null) ?? null;
+}
 /** Livre-t-on ce jour-là (« 2027-01-01 ») ? Les samedis et dimanches se comptent à part (lib/livraison.ts). */
-export const estFerme = (j: JoursFermes, iso: string): boolean =>
-  (j.feries && FERIES_FIXES.has(iso.slice(5))) || j.fermetures.some((f) => f.du <= iso && iso <= f.au);
+export const estFerme = (j: JoursFermes, iso: string): boolean => fermetureLe(j, iso) !== null;
 
 /* Les fêtes du calendrier lunaire : leur jour de l'hégire, et combien de jours on ferme d'ordinaire. */
 const FETES: { mois: number; jour: number; jours: number; nom: string }[] = [
