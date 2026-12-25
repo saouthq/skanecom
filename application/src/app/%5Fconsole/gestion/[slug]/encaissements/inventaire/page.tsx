@@ -14,6 +14,7 @@ import { nomsEquipe } from "@/lib/gestion/noms";
 import { REGLER, ecranFerme } from "@/lib/gestion/roles";
 import { nomDuJour } from "@/lib/gestion/stock-au";
 import { formateMontant } from "@/lib/prix";
+import { typographie } from "@/lib/typographie";
 
 export const metadata: Metadata = { title: "Feuille d'inventaire" };
 
@@ -153,9 +154,9 @@ export default async function PageFeuille({ params, searchParams }: {
             </table>
             {f.lignes.length > A_L_ECRAN ? <p className="discret">Les {enNombre(A_L_ECRAN)} premières lignes sur {enNombre(f.lignes.length)} ; les totaux comptent tout, et le tableur a chaque ligne.</p> : null}
             <ul className="fi-notes">
-              <li>« Attendu » : ce que la boutique croyait avoir sur l&apos;étagère, pièces promises comprises. Attendu et écart font le compte.</li>
+              <li>{typographie("« Attendu » : ce que la boutique croyait avoir sur l'étagère, pièces promises comprises. Attendu et écart font le compte.")}</li>
               {f.achats ? <li>Au prix d&apos;achat moyen{horsTva ? "" : ", hors taxe,"} du jour du comptage.{s.prix_du_jour ? ` (*) Pour ${pl(s.prix_du_jour, "version", "versions")}, le prix d'achat a été écrit après le comptage.` : ""}</li> : null}
-              <li>Cette feuille ne dit que ce qui a été compté. Tout le stock d&apos;un jour, compté ou non, est dans « Stock à une date ».</li>
+              <li>{typographie("Cette feuille ne dit que ce qui a été compté. Tout le stock d'un jour, compté ou non, est dans « Stock à une date ».")}</li>
             </ul>
           </section>
         )}

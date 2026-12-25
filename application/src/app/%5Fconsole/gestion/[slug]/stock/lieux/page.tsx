@@ -9,6 +9,7 @@ import { PEUT_MODIFIER, PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { lieuDesReglages, type EtatLieux, type Lieu } from "@/lib/gestion/stock";
 import type { Magasin } from "@/lib/commande";
 import { numeroLisible } from "@/lib/legal";
+import { typographie } from "@/lib/typographie";
 import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Lieux de stock" };
@@ -23,7 +24,7 @@ function FormDesserte({ l, lieux, action, gouvernorats }: { l: Lieu; lieux: Lieu
       <input type="hidden" name="lieu" value={l.id} />
       <fieldset>
         <legend>Les livraisons qui partent d&apos;ici</legend>
-        <p className="aide">Une commande livrée dans ces gouvernorats part de « {l.nom} », sauf s&apos;il lui manque une pièce et qu&apos;un autre lieu a tout. Quand aucun n&apos;a tout, elle part de « {l.nom} », et le reste vient des autres lieux. Ailleurs, c&apos;est le lieu qui sert les commandes, à la même condition.</p>
+        <p className="aide">{typographie(`Une commande livrée dans ces gouvernorats part de « ${l.nom} », sauf s'il lui manque une pièce et qu'un autre lieu a tout. Quand aucun n'a tout, elle part de « ${l.nom} », et le reste vient des autres lieux. Ailleurs, c'est le lieu qui sert les commandes, à la même condition.`)}</p>
         <div className="lx-gouvernorats">
           {gouvernorats.map((g) => (
             <label key={g.code} className="lx-case">

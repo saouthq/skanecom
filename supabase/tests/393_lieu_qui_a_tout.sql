@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(24);
+select plan(25);
 
 create function tests.lieu(p_nom text) returns uuid language sql stable security definer set search_path = '' as $$
   select id from public.lieux_stock where boutique_id = tests.id('A') and nom = p_nom $$;
@@ -120,6 +120,16 @@ update plateforme.membres set lieu_id = tests.lieu('Magasin Gabès') where bouti
 select tests.connecte('confirm_a');
 select is(tests.propose(jsonb_build_array(tests.l('gond', 1))), 'null'::jsonb, 'une personne d''un seul lieu : pas de question');
 reset role;
+
+-- Annulée : ses pièces retournent là où elles ont été prises, pas chez celui qui dessert l'adresse.
+create temp table avant on commit drop as select x.nom, s.variante_id, s.quantite from public.stock_lieux s join public.lieux_stock x on x.id = s.lieu_id where s.variante_id in (tests.id('vis'), tests.id('gond'));
+select tests.connecte('proprio_a');
+select public.gestion_annuler(tests.id('A'), numero, 'recue', 'Le client a changé d''avis') from n where qui = 'tout_sfax';
+reset role;
+select is((select string_agg(x.nom || ' ' || (s.quantite - coalesce(a.quantite, 0)), ', ' order by s.quantite - coalesce(a.quantite, 0))
+             from public.stock_lieux s join public.lieux_stock x on x.id = s.lieu_id left join avant a on a.nom = x.nom and a.variante_id = s.variante_id
+            where s.variante_id in (tests.id('vis'), tests.id('gond')) and s.quantite <> coalesce(a.quantite, 0)),
+  'Magasin Sfax 5, Magasin Sfax 60', 'annulée : les cinq gonds et les soixante vis reviennent à Sfax');
 select ok((select bool_and(v.stock = coalesce((select sum(s.quantite) from public.stock_lieux s where s.variante_id = v.id), 0)) from public.variantes v where v.id in (tests.id('vis'), tests.id('gond'))),
   'à la fin, la somme des lieux est toujours le stock à vendre');
 
