@@ -1,7 +1,7 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { LIBELLES_CONFIANCE, messageClients, type Confiance } from "@/lib/gestion/clients";
-import { messagePro } from "@/lib/gestion/pro";
+import { lisSiege, messagePro } from "@/lib/gestion/pro";
 import { messageReglement } from "@/lib/gestion/reglements";
 import { direReglement, lisReglement, type Reglement } from "@/lib/reglement";
 import { repondreComptePro } from "@/lib/courriels/compte-pro";
@@ -60,6 +60,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (error) return retour("t-pro")(messageReglement(error.hint, error.message));
       const d = data as Reglement | null;
       return retour("t-pro")(`Conditions enregistrées : il règle ${d?.moyen ? direReglement(d) : "en espèces, à la livraison"}. Ses commandes déjà passées ne changent pas.`, true);
+    }
+    case "siege": {
+      // L'adresse de sa société, pour ses factures ; les trois champs vides : aucune.
+      const { data, error } = await sb.rpc("gestion_adresse_pro", { p_boutique_id: boutique.boutique_id, p_client_id: id, p_adresse: lisSiege(f) });
+      if (error) return retour("t-pro")(messagePro(error.hint, error.message));
+      return retour("t-pro")(data ? "Siège enregistré : ses prochaines factures le prennent. Celles déjà faites ne changent pas." : "Siège retiré : ses factures prennent l'adresse de livraison.", true);
     }
     case "coordonnees": {
       // Un nom mal orthographié, un numéro qui a changé. Un client qui a un compte garde son numéro et son e-mail.

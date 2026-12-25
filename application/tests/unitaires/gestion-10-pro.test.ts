@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accesDe, messageCompteOuvert, CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, messagePro, type StatutPro } from "@/lib/gestion/pro";
+import { accesDe, messageCompteOuvert, CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, lisSiege, messagePro, type StatutPro } from "@/lib/gestion/pro";
 
 /* Les comptes professionnels au backoffice : filtres, statuts, qui décide,
    et les refus de la base. */
@@ -75,5 +75,18 @@ describe("un compte ouvert par la boutique : comment il se connecte, et le lui d
   });
   test("un refus de la base se lit tel quel", () => {
     expect(messagePro("raison_sociale", "La raison sociale : de 2 à 120 caractères")).toBe("La raison sociale : de 2 à 120 caractères.");
+  });
+});
+
+describe("le siège d'une société (R1)", () => {
+  const champs = (o: Record<string, string>) => ({ get: (cle: string) => o[cle] ?? null });
+  test("trois champs vides : aucun siège", () => {
+    expect(lisSiege(champs({}))).toBeNull();
+    expect(lisSiege(champs({ ligne1: "  ", ville: "" }))).toBeNull();
+  });
+  test("sinon ce qui est écrit, sans les blancs : la base juge s'il manque la rue ou la ville", () => {
+    expect(lisSiege(champs({ ligne1: " 12 rue de la République ", ville: "Gabès", code_postal: "6000" }))).toEqual({ ligne1: "12 rue de la République", ville: "Gabès", code_postal: "6000" });
+    expect(lisSiege(champs({ ville: "Gabès" }))).toEqual({ ligne1: "", ville: "Gabès", code_postal: "" });
+    expect(messagePro("adresse", "L'adresse du siège : la rue et la ville")).toContain("la rue et la ville");
   });
 });

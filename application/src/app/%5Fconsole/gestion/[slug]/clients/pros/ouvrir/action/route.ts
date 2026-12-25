@@ -2,7 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { repondreComptePro } from "@/lib/courriels/compte-pro";
 import { lisClient } from "@/lib/gestion/clients";
-import { messagePro } from "@/lib/gestion/pro";
+import { lisSiege, messagePro } from "@/lib/gestion/pro";
 
 /* Ouvrir un compte professionnel sans attendre une demande (public.gestion_ouvrir_compte_pro) : la fiche du client
    est créée au besoin, il est prévenu par les moyens que la boutique a réglés, et on arrive sur sa fiche. */
@@ -24,9 +24,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const page = `${clients}/pros/ouvrir`;
   const donne = lisClient(f);
   if (!donne) return versAvecErreur(page, "Choisissez un client, ou créez sa fiche.");
+  const siege = lisSiege(f);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_ouvrir_compte_pro", {
-    p_boutique_id: boutique.boutique_id, p_client: donne.client, p_metier: String(f.get("metier") ?? "").trim() || null,
+    p_boutique_id: boutique.boutique_id, p_client: siege ? { ...donne.client, adresse: siege } : donne.client, p_metier: String(f.get("metier") ?? "").trim() || null,
   });
   if (error?.hint === "deja" && error.details) return vers(`${clients}/${error.details}?${new URLSearchParams({ ok: `${error.message}.` })}`);
   if (error) return versAvecErreur(page, messagePro(error.hint, error.message));

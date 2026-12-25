@@ -28,6 +28,9 @@ export type FactureDeCommande = {
   client: { societe: boolean; nom: string | null; matricule_fiscal: string | null; adresse: string | null; telephone: string | null };
   /** Connu comme société (compte pro, fiche, dernière facture), et la commande ne le dit pas ; matricule null : il manque ou n'est pas complet. */
   societe_connue: { raison_sociale: string; matricule_fiscal: string | null; adresse: { ligne1: string; ville: string; code_postal: string | null } | null } | null;
+  /** Au nom d'une société, sans adresse de facturation : son siège (compte pro ouvert), ou « on ne le connaît pas ». */
+  siege?: string | null;
+  siege_inconnu?: boolean;
   documents: FactureLue[];
   /** Annulée ou refusée depuis : toute la facture, sans remboursement à désigner. `mode` : comment l'argent est rendu. */
   a_faire: { remboursement_id: string | null; montant_millimes: number; /** La part déduite de ce qu'il devait. */ deduit_millimes?: number | null; le: string; raison: RaisonAvoir; mode: string | null }[];

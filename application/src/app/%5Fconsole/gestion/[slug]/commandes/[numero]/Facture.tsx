@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Prix } from "@/components/Prix";
 import { Dits } from "@/components/console/Dits";
 import { Confirmation } from "@/components/console/Confirmation";
+import { ChampsSiege, type AdresseSociete } from "@/components/console/ChampsSiege";
 import { Icone } from "@/components/console/Icone";
 import { jourFacture, type FactureLue } from "@/lib/factures";
 import type { FactureDeCommande } from "@/lib/gestion/factures";
@@ -20,11 +21,11 @@ import { typographie } from "@/lib/typographie";
    seule là-bas : ici, il ne reste que le nom à y écrire.
    ========================================================================== */
 
-type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
+type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: AdresseSociete | null };
 export type EtatFacturation = {
   facturation: Facturation | null;
   reglage: boolean;
-  compte_pro: { raison_sociale: string; matricule_fiscal: string | null } | null;
+  compte_pro: { raison_sociale: string; matricule_fiscal: string | null; /** Son siège, s'il est connu. */ adresse: AdresseSociete | null } | null;
   facturee: boolean;
 };
 
@@ -60,7 +61,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
       <br />
       MF {f.matricule_fiscal}
       <br />
-      {f.adresse ? <>{f.adresse.ligne1}<br />{f.adresse.code_postal ? `${f.adresse.code_postal} ` : ""}{f.adresse.ville}</> : <span className="discret">Adresse : celle de la livraison</span>}
+      {f.adresse ? <>{f.adresse.ligne1}<br />{f.adresse.code_postal ? `${f.adresse.code_postal} ` : ""}{f.adresse.ville}</> : s.siege ? s.siege : <span className="discret">Adresse : celle de la livraison</span>}
     </address>
   ) : null;
 
@@ -166,7 +167,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                   ].filter(Boolean).join(" "))}
                   action={action} champs={{ action: "facture", ...(enRoute ? { verifiee: "1" } : {}) }} bouton="Faire la facture" classeBouton="btn btn-primaire btn-petit"
                 >
-                  {f ? (f.adresse ? null : <ChampAdresse adresse={s.client.adresse} />) : (
+                  {f ? (f.adresse ? null : <ChampAdresse adresse={s.client.adresse} siege={s.siege ? "connu" : s.siege_inconnu && !s.documents.length ? "inconnu" : null} />) : (
                     <>
                       {choix ? (
                         <fieldset className="bo-facture-pour" data-adresse={choix.adresse ? "" : undefined}>
@@ -193,7 +194,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
           {!skanfact && (!s.empechee || enRoute) && s.sans_tva && droits.faire ? (
             <p className="aide mt-2">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
           ) : null}
-          {droits.nommer && !fact?.facturee && !sansObjet ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? (fact?.compte_pro ? { ...fact.compte_pro, adresse: null } : null)} action={action} /> : null}
+          {droits.nommer && !fact?.facturee && !sansObjet ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? fact?.compte_pro ?? null} action={action} /> : null}
         </>
       )}
     </section>
@@ -205,12 +206,15 @@ function ditsDocument(d: FactureLue, maintenant: Date): (string | null)[] {
   return [jourFacture(d.emise_le), suite];
 }
 
-function ChampAdresse({ adresse }: { adresse: string | null }) {
+/** L'adresse écrite sur la facture. D'une société : son siège s'il est connu ; sinon celle de la livraison, et on le dit. */
+function ChampAdresse({ adresse, siege = null }: { adresse: string | null; siege?: "connu" | "inconnu" | null }) {
   return (
     <div className="champ bo-facture-ou">
-      <label htmlFor="fa-adresse">Son adresse <span className="facultatif">(facultatif)</span></label>
+      <label htmlFor="fa-adresse">{siege ? "Adresse de la société" : "Son adresse"} <span className="facultatif">(facultatif)</span></label>
       <input type="hidden" name="adresse_vue" value={adresse ?? ""} />
-      <input id="fa-adresse" name="adresse" maxLength={300} defaultValue={adresse ?? ""} autoComplete="off" />
+      <input id="fa-adresse" name="adresse" maxLength={300} defaultValue={adresse ?? ""} autoComplete="off" aria-describedby={siege ? "fa-adresse-aide" : undefined} />
+      {siege === "inconnu" ? <p id="fa-adresse-aide" className="aide">{typographie("C'est l'adresse de livraison. Si le siège de la société est ailleurs, écrivez-le ici.")}</p>
+        : siege ? <p id="fa-adresse-aide" className="aide">Son siège, noté dans son compte professionnel.</p> : null}
     </div>
   );
 }
@@ -247,23 +251,7 @@ function AuNomDuneSociete({ f, connue, action }: { f: Facturation | null; connue
               aria-describedby="fa-matricule-aide" />
             <p id="fa-matricule-aide" className="aide">Sept chiffres et une lettre, puis le reste.</p>
           </div>
-          <fieldset className="bo-facture-adresse">
-            <legend>Adresse de facturation <span className="facultatif">(vide : celle de la livraison)</span></legend>
-            <div className="champ">
-              <label htmlFor="fa-ligne1">Rue</label>
-              <input id="fa-ligne1" name="ligne1" maxLength={200} defaultValue={depart?.adresse?.ligne1 ?? ""} />
-            </div>
-            <div className="bo-facture-ligne">
-              <div className="champ">
-                <label htmlFor="fa-ville">Ville</label>
-                <input id="fa-ville" name="ville" maxLength={80} defaultValue={depart?.adresse?.ville ?? ""} />
-              </div>
-              <div className="champ">
-                <label htmlFor="fa-cp">Code postal</label>
-                <input id="fa-cp" name="code_postal" inputMode="numeric" maxLength={4} defaultValue={depart?.adresse?.code_postal ?? ""} />
-              </div>
-            </div>
-          </fieldset>
+          <ChampsSiege id="fa" titre="Adresse de facturation" facultatif="(vide : son siège s'il est connu, sinon celle de la livraison)" adresse={depart?.adresse} />
           <div className="bo-boutons">
             <button type="submit" className="btn btn-second btn-petit">{f ? "Enregistrer le nom" : "Noter la société"}</button>
           </div>

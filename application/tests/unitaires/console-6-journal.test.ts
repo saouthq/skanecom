@@ -428,4 +428,9 @@ describe("les devis et les règlements au journal", () => {
   test("les conditions d'un client, avant et après", () => {
     expect(dit({ action: "clients.conditions", cible: "x", avant: { moyen: null, delai: null }, apres: { moyen: "cheque", delai: 30 } })).toBe("à la livraison → par chèque, 30 jours après la livraison");
   });
+  test("le siège d'une société, avant et après : ses factures en dépendent (R1)", () => {
+    const siege = { ligne1: "Zone industrielle", ville: "Gabès", code_postal: "6000" };
+    expect(dit({ action: "clients.siege", cible: "x", avant: null, apres: siege })).toBe("aucun → Zone industrielle, Gabès");
+    expect(dit({ action: "clients.siege", cible: "x", avant: siege, apres: null })).toBe("Zone industrielle, Gabès → aucun");
+  });
 });

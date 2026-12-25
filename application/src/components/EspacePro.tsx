@@ -26,6 +26,7 @@ type ComptePro = {
   raison_sociale: string;
   matricule_fiscal: string | null;
   metier: string | null;
+  adresse?: { ligne1: string; ville: string; code_postal: string | null } | null;
   message: string | null;
   motif: string | null;
   demande_le: string;
@@ -33,7 +34,7 @@ type ComptePro = {
 };
 
 const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
-const INDICES_LISIBLES = ["raison_sociale", "matricule", "metier", "message", "deja", "module", "bloque", "compte", "telephone"];
+const INDICES_LISIBLES = ["raison_sociale", "matricule", "metier", "adresse", "message", "deja", "module", "bloque", "compte", "telephone"];
 
 export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
   // undefined : pas encore lu ; null : aucune demande.
@@ -73,6 +74,14 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
       (e.currentTarget.elements.namedItem("matricule_fiscal") as HTMLInputElement | null)?.focus();
       return;
     }
+    // Le siège : la rue et la ville ensemble, ou rien.
+    const rue = texte("siege_ligne1"), ville = texte("siege_ville"), cp = texte("siege_cp");
+    const manque = (rue || ville || cp) && !rue ? "siege_ligne1" : (rue || cp) && !ville ? "siege_ville" : cp && !/^[0-9]{4}$/.test(cp) ? "siege_cp" : null;
+    if (manque) {
+      setErreur({ indice: manque, texte: manque === "siege_cp" ? t.pro.siegeCodeInvalide : t.pro.siegeIncomplet });
+      (e.currentTarget.elements.namedItem(manque) as HTMLInputElement | null)?.focus();
+      return;
+    }
     const champs = e.currentTarget.elements;
     setEnvoi(true);
     setErreur(null);
@@ -91,6 +100,8 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
       p_raison_sociale: texte("raison_sociale"),
       p_matricule_fiscal: texte("matricule_fiscal") || null,
       p_metier: texte("metier") || null,
+      // Toujours envoyée : les trois champs vidés la retirent (null, lui, n'y toucherait pas).
+      p_adresse: { ligne1: texte("siege_ligne1"), ville: texte("siege_ville"), code_postal: texte("siege_cp") },
       p_message: texte("message") || null,
     });
     setEnvoi(false);
@@ -127,6 +138,23 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
         <div className="champ">
           <label htmlFor="pro-metier">{t.pro.metier} <span className="facultatif">{t.commande.facultatif}</span></label>
           <input id="pro-metier" name="metier" maxLength={80} defaultValue={compte?.metier ?? ""} placeholder={t.pro.metierExemple} />
+        </div>
+        <div className="champ pro-champ-large">
+          <label htmlFor="pro-siege">{t.pro.siege} <span className="facultatif">{t.commande.facultatif}</span></label>
+          <input id="pro-siege" name="siege_ligne1" maxLength={200} autoComplete="work street-address" defaultValue={compte?.adresse?.ligne1 ?? ""}
+                 placeholder={t.pro.siegeExemple} aria-invalid={erreur?.indice === "siege_ligne1" || erreur?.indice === "adresse" ? true : undefined}
+                 aria-describedby="pro-siege-aide pro-erreur" />
+          <p id="pro-siege-aide" className="aide">{t.pro.siegeAide}</p>
+        </div>
+        <div className="champ">
+          <label htmlFor="pro-siege-ville">{t.pro.siegeVille}</label>
+          <input id="pro-siege-ville" name="siege_ville" maxLength={80} autoComplete="work address-level2" defaultValue={compte?.adresse?.ville ?? ""}
+                 aria-invalid={erreur?.indice === "siege_ville" ? true : undefined} aria-describedby="pro-erreur" />
+        </div>
+        <div className="champ">
+          <label htmlFor="pro-siege-cp">{t.pro.siegeCode} <span className="facultatif">{t.commande.facultatif}</span></label>
+          <input id="pro-siege-cp" name="siege_cp" inputMode="numeric" maxLength={4} autoComplete="work postal-code" defaultValue={compte?.adresse?.code_postal ?? ""}
+                 aria-invalid={erreur?.indice === "siege_cp" ? true : undefined} aria-describedby="pro-erreur" />
         </div>
         {numeroManque ? (
           <div className="pro-champ-large">

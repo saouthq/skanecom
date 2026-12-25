@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
+import { ChampsSiege } from "@/components/console/ChampsSiege";
 import { ChoixClient } from "@/components/console/ChoixClient";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -56,6 +57,7 @@ export default async function OuvrirComptePro({ params, searchParams }: {
             <label htmlFor="metier">Métier <span className="facultatif">facultatif</span></label>
             <input id="metier" name="metier" maxLength={80} autoComplete="off" placeholder="Ex. Plombier" />
           </div>
+          <ChampsSiege id="siege" titre="Adresse du siège" facultatif="facultatif" adresse={null} aide="Écrite sur ses factures, à la place de l'adresse de livraison." />
           <div className="carte-pied">
             <Link className="btn btn-second" href={pros}>Annuler</Link>
             <button type="submit" className="btn btn-primaire">Ouvrir le compte</button>
