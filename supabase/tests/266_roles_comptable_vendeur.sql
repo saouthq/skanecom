@@ -57,7 +57,7 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'ma_caisse', 'chiffrer_saisie', 'saisie', 'saisie_client', 'reconnaitre_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
     -- préparer, remettre, reprendre
     'annuler_retour', 'annuler_echange', 'annuler_reprise', 'envoyer_reprendre', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'echanger', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
-    'noter_colis', 'noter_prevenu', 'piece_echange', 'prendre_commande', 'refuser', 'retour_client',
+    'noter_colis', 'noter_prevenu', 'piece_echange', 'repondre_demande', 'demande_vue', 'prendre_commande', 'refuser', 'retour_client',
     -- envoyer à l'autre magasin, recevoir
     'envois', 'envois_etat', 'envoyer_pieces', 'recevoir_pieces', 'pieces_arrivees', 'defaire_envoi', 'consigne',
     -- bouger le stock

@@ -45,6 +45,7 @@ import {
   quand,
   telephoneLisible,
   PEUT_CONFIRMER,
+  PEUT_REPONDRE,
 } from "@/lib/gestion/libelles";
 import { ceQuiManque, type PieceAttendue } from "@/lib/gestion/envois";
 import { libelleLieuPossible, ouPrendre, type ChoixLieu, type LieuPossible, type Prise } from "@/lib/gestion/lieux";
@@ -845,7 +846,7 @@ export default async function FicheCommande({
             ) : null}
           </section>
         ) : null}
-        <DemandesClient demandes={demandes} action={action} peutRepondre={peut(role, CONFIRMER)} nomDe={nomDe} maintenant={maintenant}
+        <DemandesClient demandes={demandes} action={action} peutRepondre={peut(role, PEUT_REPONDRE)} nomDe={nomDe} maintenant={maintenant}
           transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} auLivreur={auLivreur}
           aAppeler={aConfirmer} annuleSeul={aConfirmer && !(f.mode_paiement !== "cod" && f.statut_paiement === "paye") && !plusTard?.regle_millimes} />
         {fait ? (

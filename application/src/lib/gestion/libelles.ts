@@ -23,6 +23,8 @@ export const LIBELLES_ROLE: Record<string, string> = {
  *  compteur « à confirmer » et l'ordre d'appel ne se montrent qu'à eux (la
  *  lecture seule consulte, la préparation prépare). */
 export const PEUT_CONFIRMER: Role[] = ["proprietaire", "admin", "confirmateur"];
+/** Répondre à ce que le client dit de sa commande : le magasin aussi, pour les siennes (public.gestion_repondre_demande). */
+export const PEUT_REPONDRE: Role[] = [...PEUT_CONFIRMER, "vendeur"];
 
 export const LIBELLES_STATUT: Record<string, string> = {
   a_arbitrer: "À vérifier",
