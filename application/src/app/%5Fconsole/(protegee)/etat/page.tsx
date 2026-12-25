@@ -6,7 +6,8 @@ import { dateJournal } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { lecture } from "@/lib/console/lecture";
 import { exigeAdmin } from "@/lib/console/session";
-import { chronometre, configuration, hoteLocal, LIBELLES_FOURNISSEUR, taille, type DonneesEtat } from "@/lib/console/etat";
+import { chronometre, configuration, hoteLocal, LIBELLES_FOURNISSEUR, passageDit, taille, type DonneesEtat } from "@/lib/console/etat";
+import { adresseReferencable } from "@/lib/seo";
 import { LIBELLES_GENRE, surveillanceMuette, type DonneesAlertes, type DonneesSurveillance, type IncidentLu } from "@/lib/console/surveillance";
 import { duree } from "@/lib/courriels/alertes";
 import { chargeAccueil } from "@/lib/console/accueil-serveur";
@@ -117,8 +118,10 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
   // ---- La surveillance (chaque heure) --------------------------------------
   const dernier = sv.dernier;
   const muette = surveillanceMuette(sv);
-  const defauts = (dernier?.releves ?? []).filter((r) => !r.ok || r.lent);
-  const pointsSurveillance: Point[] = defauts.map((r) => ({
+  const aVoir = (dernier?.releves ?? []).filter((r) => !r.ok || r.lent);
+  const lents = aVoir.filter((r) => r.ok).length;
+  const passage = dernier ? passageDit({ verifies: dernier.verifies, defauts: dernier.defauts, lents }) : null;
+  const pointsSurveillance: Point[] = aVoir.map((r) => ({
     niveau: !r.ok && r.genre === "page" ? "panne" : "attention",
     texte: <><b>{LIBELLES_GENRE[r.genre]}</b>{r.slug ? <> · <Link href={`/boutiques/${r.slug}`}>{r.boutique}</Link></> : null}
       {r.genre === "page" || r.genre === "domaine_envoi" ? <> · <span className="et-cible">{r.cible}</span></> : null} — {r.detail ?? "ne répond pas"}</>,
@@ -367,10 +370,10 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
               <dt>Dernier passage</dt>
               <dd>{dernier ? <>{dateJournal(dernier.debut)} <span className="discret">· {dernier.declencheur === "heure" ? "celui de l'heure" : "demandé depuis la console"}</span></> : <span className="discret">aucun</span>}</dd>
             </div>
-            {dernier ? (
+            {passage ? (
               <div>
                 <dt>Vérifié</dt>
-                <dd>{pluriel(dernier.verifies, "point", "points")}, {defauts.length ? <b className="et-manque">{pluriel(defauts.length, "défaut", "défauts")}</b> : "aucun défaut"}</dd>
+                <dd>{passage.points}, {passage.defauts ? <b className="et-manque">{passage.defauts}</b> : "aucun défaut"}{passage.lents ? `, ${passage.lents}` : ""}</dd>
               </div>
             ) : null}
             <div>
@@ -491,7 +494,7 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
           ) : <p className="discret et-incidents-vide">Aucun incident ces 14 derniers jours.</p>}
         </section>
 
-        <CarteTaches d={taches} maintenant={maintenant} superAdmin={superAdmin} message={message("taches")} />
+        <CarteTaches d={taches} lents={lents} essai={!adresseReferencable(null)} maintenant={maintenant} superAdmin={superAdmin} message={message("taches")} />
 
         <CarteFournisseurs d={fournisseurs} maintenant={maintenant} message={message("fournisseurs")} />
 

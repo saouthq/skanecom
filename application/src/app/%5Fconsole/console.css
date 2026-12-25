@@ -1953,6 +1953,8 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
 .pr-nom { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .pr-nom b { font-size: .9375rem; }
 .pr-motif { color: var(--ui-texte-2); }
+/* Ce qu'il a écrit, sous son nom ; très long, le reste est dans sa fiche. */
+.pr-mot { padding-inline-start: .625rem; border-inline-start: 2px solid var(--ui-bord-fort); font-size: .8125rem; color: var(--ui-texte-2); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
 .pr-prochaine { display: flex; align-items: center; gap: .375rem; font-size: .8125rem; color: var(--ui-texte-2); }
 .pr-prochaine[data-echeance="retard"] { color: var(--ui-rouge); }
 .pr-prochaine[data-echeance="aujourdhui"] { color: var(--ui-ambre); }

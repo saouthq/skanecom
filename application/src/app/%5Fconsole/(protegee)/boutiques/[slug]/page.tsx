@@ -9,6 +9,7 @@ import { lecture } from "@/lib/console/lecture";
 import { exigeAdmin } from "@/lib/console/session";
 import { LIBELLES_THEME, adresseVitrine, dateJournal, jourCourt, jourTunis } from "@/lib/console/libelles";
 import { equipeDe } from "@/lib/console/equipe-serveur";
+import { SOURCES_PROSPECT, motDuProspect } from "@/lib/console/prospects";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
 import { detailComplet, libelleAction, lienJournal } from "@/lib/console/journal";
@@ -78,7 +79,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   const hoteConsole = (await headers()).get("host");
   // Une boutique vide peut recevoir le préréglage d'un métier.
   const vide = f.compteurs.categories === 0 && f.compteurs.produits === 0;
-  const [equipe, { data: miseEnPlace }, { data: dm }, { data: df }, { data: dn }, { data: dp }, { data: dsa }, { data: dt }, { data: dc }, { data: dsu }, { data: dco }, { data: ddr }, { data: dsv }, { data: dbr }, { data: dcg }, { data: der }, { data: dmt }, { data: dde }, { data: dec }, { data: did }] = await Promise.all([
+  const [equipe, { data: miseEnPlace }, { data: dm }, { data: df }, { data: dn }, { data: dp }, { data: dsa }, { data: dt }, { data: dc }, { data: dsu }, { data: dco }, { data: ddr }, { data: dsv }, { data: dbr }, { data: dcg }, { data: der }, { data: dmt }, { data: dde }, { data: dec }, { data: did }, { data: dpr }] = await Promise.all([
     equipeDe(b.id),
     clientService().rpc("console_mise_en_place", { p_boutique_id: b.id }),
     // Les métiers : le choix d'une boutique vide, et leur nom au journal.
@@ -107,7 +108,11 @@ export default async function FicheBoutique({ params, searchParams }: {
     b.statut === "fermee" ? lecture("console_departs") : Promise.resolve({ data: null }),
     b.statut === "fermee" || b.statut === "suspendue" ? clientService().rpc("console_en_cours", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
     clientService().rpc("console_identite", { p_acteur: user.id, p_boutique_id: b.id }),
+    // Le prospect qu'il était : ce qu'il avait écrit avant d'être client.
+    clientService().rpc("console_prospect_de", { p_acteur: user.id, p_boutique_id: b.id }),
   ]);
+  const prospect = dpr as { id: string; nom: string; source: string; note: string | null; le: string } | null;
+  const motAvant = motDuProspect(prospect?.note);
   // Ses données effacées, il n'y a plus de vue d'ensemble : seulement son départ.
   const sonDepart = ((dde ?? []) as DepartLu[]).find((x) => x.id === b.id);
   if (sonDepart?.efface_le) redirect(`/boutiques/${b.slug}/depart`);
@@ -342,8 +347,19 @@ export default async function FicheBoutique({ params, searchParams }: {
               </div>
               <p id="bt-note-rappel-aide" className="aide bt-note-rappel-aide">Le jour venu, la note remonte dans « À surveiller » jusqu&apos;à ce qu&apos;elle soit dite faite.</p>
             </form>
-            {notes.length ? (
+            {notes.length || (prospect && motAvant) ? (
               <ul className="bt-notes" role="list">
+                {/* Ce qu'il a écrit avant d'être client : la demande laissée sur le site ne se perd plus à la création (alpha, console N128). */}
+                {prospect && motAvant ? (
+                  <li>
+                    <p className="bt-note-texte">{motAvant}</p>
+                    <div className="bt-note-meta">
+                      <span className="ui-etat">Avant d&apos;être client</span>
+                      <span>{SOURCES_PROSPECT[prospect.source] ?? "Prospect"} · {dateJournal(prospect.le)}</span>
+                      <span className="bt-note-gestes"><Link className="btn-lien" href={`/prospects?${new URLSearchParams({ etape: "gagne", vu: prospect.id })}#p-${prospect.id}`}>Sa fiche de prospect</Link></span>
+                    </div>
+                  </li>
+                ) : null}
                 {notes.map((n) => (
                   <li key={n.id} data-epinglee={n.epinglee ? "" : undefined} data-rappel={echu(n) ? "" : undefined}>
                     <p className="bt-note-texte">{n.texte}</p>
@@ -527,7 +543,7 @@ export default async function FicheBoutique({ params, searchParams }: {
                     <span className="avatar" style={styleAvatar(m.email ?? "?", { inlineSize: 26, blockSize: 26, fontSize: ".5625rem" })} aria-hidden="true">
                       {initiales(m.email ?? "?")}
                     </span>
-                    <span className="bt-membre-qui">{m.email ?? m.telephone ?? "Sans adresse"}</span>
+                    <span className="bt-membre-qui">{m.nom ?? m.email ?? m.telephone ?? "Sans adresse"}</span>
                     <span className="bt-membre-role">{m.en_attente ? "Invitation en attente" : LIBELLES_ROLE[m.role] ?? m.role}</span>
                   </li>
                 ))}

@@ -11,7 +11,7 @@ import type { Metier } from "@/lib/console/metiers";
 import { adresseHote } from "@/lib/site-hote";
 import { Liste } from "@/components/console/Liste";
 import {
-  ETAPES_PROSPECT, LIBELLE_ETAPE, SOURCES_PROSPECT, aRelancer, aujourdhui, echeance, enCours, lienCreation,
+  ETAPES_PROSPECT, LIBELLE_ETAPE, SOURCES_PROSPECT, motDuProspect, aRelancer, aujourdhui, echeance, enCours, lienCreation,
   type Demonstration, type EtapeProspect, type Prospect,
 } from "@/lib/console/prospects";
 import { dateFr } from "@/lib/dates";
@@ -137,6 +137,7 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
                       <p className="aide">
                         {[p.contact_nom, p.telephone ? numeroLisible(p.telephone) : null, p.ville, p.metier_nom].filter(Boolean).join(" · ") || "Contact à noter"}
                       </p>
+                      {motDuProspect(p.note) ? <p className="pr-mot">{motDuProspect(p.note)}</p> : null}
                       {p.etape === "perdu" && p.motif_perte ? <p className="aide pr-motif">Perdu : {p.motif_perte}</p> : null}
                       {p.boutique ? <p className="aide">Sa boutique : <Link href={`/boutiques/${p.boutique.slug}`} className="btn-lien">{p.boutique.nom}</Link></p> : null}
                       {enCours(p) && p.clientes?.length ? (
