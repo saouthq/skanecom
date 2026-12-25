@@ -66,6 +66,8 @@ type Prochaine = {
   /** Rien à payer à la remise : payée en ligne, ou réglée plus tard. */
   payee_en_ligne?: boolean;
   a_echeance?: boolean;
+  /** À échéance : ce qui reste à régler, un acompte déjà ôté. */
+  reste_millimes?: number | null;
   articles: number;
   premier_article: string | null;
   appels: number;
@@ -647,7 +649,7 @@ function ProchainAppel({ commande: c, appel, base, boutique, maintenant }: { com
     messageConfirmation({
       prenom, boutique, numero: c.numero, totalMillimes: c.total_millimes, articles: c.articles, ville: c.ville,
       retraitA: c.mode_livraison === "retrait" ? boutique : null,
-      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.total_millimes, comment: "comme convenu" } : null,
+      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.reste_millimes ?? c.total_millimes, comment: "comme convenu" } : null,
     }),
   );
   const faits = [

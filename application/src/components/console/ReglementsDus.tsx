@@ -7,13 +7,13 @@ import { formateMontant } from "@/lib/prix";
 import { lienWhatsApp, telephoneLisible } from "@/lib/gestion/libelles";
 import { prenomDe, societeACote } from "@/lib/gestion/clients";
 import { jourLong, libelleMoyen } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, etatEcheance, messageRappel, parDate, quandPorter, type ReglementRecu, type ReglementsDus as Dus } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, aLuiEcrire, etatEcheance, messageRappel, parDate, quandPorter, type ReglementRecu, type ReglementsDus as Dus } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    CE QUE DOIVENT LES CLIENTS PROFESSIONNELS (réglage paiement.echeance) — dans
    Encaissements, à côté de l'argent des livreurs : client par client, ce qui
    est en retard d'abord, avec de quoi noter le chèque ou le virement reçu et
-   de quoi le rappeler ; ou par date, pour voir la semaine et le mois. Puis les
+   de quoi le lui écrire ; ou par date, pour voir la semaine et le mois. Puis les
    règlements reçus, et ceux qu'on annule (un chèque revenu impayé).
    ========================================================================== */
 
@@ -87,8 +87,7 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
         ))
       ) : (
         dus.clients.map((c, i) => {
-          const retard = c.commandes.filter((x) => x.retard_jours !== null);
-          const aRappeler = retard.length ? retard : c.commandes.filter((x) => x.statut === "livree");
+          const aEcrire = aLuiEcrire(c.commandes);
           return (
             <section key={c.client_id ?? c.commandes[0].numero} className="carte ec-groupe" aria-labelledby={`ec-c-${i}`}>
               <div className="carte-tete ec-groupe-tete">
@@ -101,10 +100,10 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
                   <span>{formateMontant(c.du_millimes)} <span className="discret">TND</span></span>
                 </p>
               </div>
-              {aRappeler.length ? (
+              {aEcrire ? (
                 <p className="ec-rappel">
-                  <a className="btn btn-second btn-petit" href={lienWhatsApp(c.telephone, messageRappel(boutique, prenomDe(c), aRappeler, formateMontant))} target="_blank" rel="noreferrer">
-                    <Icone nom="message" taille={14} /> Le lui rappeler sur WhatsApp
+                  <a className="btn btn-second btn-petit" href={lienWhatsApp(c.telephone, messageRappel(boutique, prenomDe(c), aEcrire.commandes, formateMontant))} target="_blank" rel="noreferrer">
+                    <Icone nom="message" taille={14} /> {aEcrire.bouton} sur WhatsApp
                   </a>
                 </p>
               ) : null}

@@ -23,7 +23,7 @@ import { FactureSkanFact, type EtatFactureSkanFact } from "@/components/console/
 import { PanneauReglement } from "@/components/console/PanneauReglement";
 import { deNom, jourTunis } from "@/lib/console/libelles";
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
-import { direReglement, ditPayePar, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
 import { CorrigerLivreeLe, LivreeLe } from "@/components/console/JourLivraison";
 import { jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
@@ -715,7 +715,7 @@ export default async function FicheCommande({
   const peutReprendre = !reprise && peut(role, PEUT_SAISIR) && Boolean(f.livraison.ligne1) && Boolean(retoursClient?.possible && retoursClient.lignes.some((l) => l.quantite > l.retournees));
   const reponseDite = [...demandes].filter((d) => d.reponse).sort((a, b) => (b.traitee_le ?? "").localeCompare(a.traitee_le ?? ""))[0]?.reponse ?? retractation?.retractation_reponse ?? "";
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
-    ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne || plusTard !== null, magasin: f.retrait })
+    ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comptant: plusTard.delai === 0, par: parMoyen(plusTard.moyen) } : null, magasin: f.retrait })
     : s === "reponse" ? messageReponse({ prenom, boutique: boutique.nom, numero: f.numero, reponse: reponseDite })
     : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.filter((x) => x.par !== "client").at(-1) ?? null });
   const aPrevenir = (sujets: EtatSujet["sujet"][]) => prevenir?.sujets.filter((s) => sujets.includes(s.sujet)).map((s) => (

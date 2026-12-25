@@ -186,15 +186,18 @@ export function messagePrete(c: {
   boutique: string;
   numero: string;
   totalMillimes: number;
-  /** Payée en ligne, ou réglée plus tard : rien à régler en la retirant. */
+  /** Payée en ligne : rien à régler en la retirant. */
   payee?: boolean;
+  /** Convenu avec un client professionnel : à une date, rien en la retirant ; comptant, ce qu'il doit et comment (« par chèque »). */
+  plusTard?: { reste_millimes: number; comptant: boolean; par: string } | null;
   magasin: { nom?: string; adresse: string; ville: string; horaires: string | null };
 }): string {
+  const du = c.payee ? 0 : c.plusTard ? (c.plusTard.comptant ? c.plusTard.reste_millimes : 0) : c.totalMillimes;
   return (
     `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est prête : elle vous attend au magasin, ` +
     `${c.magasin.nom ? `${c.magasin.nom}, ` : ""}${c.magasin.adresse}, ${c.magasin.ville}${c.magasin.horaires ? ` (${c.magasin.horaires.charAt(0).toLowerCase()}${c.magasin.horaires.slice(1)})` : ""}. ` +
     // Un échange au même prix, une commande payée en ligne : ne pas réclamer d'argent.
-    `${c.payee || c.totalMillimes === 0 ? "Rien à régler en la retirant" : `À régler en la retirant : ${formatePrix(c.totalMillimes)}`}. À bientôt !`
+    `${du <= 0 ? "Rien à régler en la retirant" : `À régler en la retirant${c.plusTard ? `, ${c.plusTard.par}` : ""} : ${formatePrix(du)}`}. À bientôt !`
   );
 }
 

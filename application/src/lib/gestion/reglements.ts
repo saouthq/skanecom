@@ -108,11 +108,31 @@ export function parDate(clients: ClientQuiDoit[], jour: string): TrancheDue[] {
   return tranches.filter((t) => t.commandes.length);
 }
 
-/** Le message WhatsApp qui rappelle à un client ce qu'il doit : poli, avec les numéros. */
-export function messageRappel(boutique: string, prenom: string, commandes: Pick<CommandeDue, "numero" | "reste_millimes">[], montant: (m: number) => string): string {
+type Rappelee = Pick<CommandeDue, "numero" | "statut" | "reste_millimes" | "echeance_le" | "retard_jours">;
+/** Ce qu'il y a à lui écrire de son argent : ce qui est en retard, seulement ; sinon ses échéances à venir. Rien
+ *  de livré : rien à dire. « Le lui rappeler » réclamait à Walid 4 362 dinars pas encore dus (alpha, Mourad N089). */
+export function aLuiEcrire<C extends Rappelee>(commandes: C[]): { retard: boolean; bouton: string; commandes: C[] } | null {
+  const livrees = commandes.filter((c) => c.statut === "livree");
+  const enRetard = livrees.filter((c) => c.retard_jours !== null);
+  if (!livrees.length) return null;
+  return enRetard.length
+    ? { retard: true, bouton: "Lui rappeler ce qui est en retard", commandes: enRetard }
+    : { retard: false, bouton: livrees.length > 1 ? "Lui écrire ses échéances" : "Lui écrire son échéance", commandes: livrees };
+}
+
+/** Le message WhatsApp : poli, chaque montant avec sa date. En retard, il demande ; sinon il tient au courant, et dit que rien n'est en retard. */
+export function messageRappel(boutique: string, prenom: string, commandes: Rappelee[], montant: (m: number) => string): string {
+  const bonjour = `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique}.`;
+  const seule = commandes.length === 1 ? commandes[0] : null;
+  const quand = (c: Rappelee) => (c.echeance_le ? jourLong(c.echeance_le) : null);
+  if (!commandes.some((c) => c.retard_jours !== null)) {
+    const dit = (c: Rappelee) => `${montant(c.reste_millimes)} TND ${quand(c) ? `le ${quand(c)}` : "à régler"} (commande ${c.numero})`;
+    return `${bonjour} Pour information, ${seule ? "votre prochaine échéance" : "vos prochaines échéances"} : ${commandes.map(dit).join(" ; ")}. Rien n'est en retard. Merci.`;
+  }
+  const deja = "Si c'est déjà fait, dites-nous la date et le numéro du chèque ou du virement. Merci.";
+  if (seule) return `${bonjour} Sauf erreur de notre part, il reste ${montant(seule.reste_millimes)} TND à régler pour la commande ${seule.numero}, attendus le ${quand(seule)}. ${deja}`;
   const total = commandes.reduce((t, c) => t + c.reste_millimes, 0);
-  const liste = commandes.map((c) => c.numero).join(", ");
-  return `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique}. Sauf erreur de notre part, il reste ${montant(total)} TND à régler pour ${commandes.length > 1 ? "les commandes" : "la commande"} ${liste}. Si c'est déjà fait, dites-nous la date et le numéro du chèque ou du virement. Merci.`;
+  return `${bonjour} Sauf erreur de notre part, il reste ${montant(total)} TND à régler, dont la date est passée : ${commandes.map((c) => `${montant(c.reste_millimes)} TND attendus le ${quand(c)} (commande ${c.numero})`).join(" ; ")}. ${deja}`;
 }
 
 const MESSAGES: Record<string, string> = {

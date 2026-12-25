@@ -167,6 +167,14 @@ describe("le document", () => {
     const d = { numero: "FA-2026-0005", genre: "facture", commande: "DAR-1", total_millimes: 66_000, timbre_millimes: 1_000 } as Parameters<typeof messageFacture>[0];
     expect(clair(messageFacture(d, "Atelier Ocre", "https://x.tn/facture/y"))).toBe("Bonjour, voici votre facture FA-2026-0005 d'Atelier Ocre, pour la commande DAR-1 (66,000 TND) :\nhttps://x.tn/facture/y\nVous pouvez l'imprimer ou l'enregistrer en PDF.");
     expect(messageFacture({ ...d, genre: "avoir", numero: "AV-2026-0001" }, "Selma", "x")).toContain("votre avoir AV-2026-0001 de Selma");
+    // À échéance : pour quand ; réglée, on ne réclame rien (alpha, Mourad N089).
+    const reglement = { moyen: "virement" as const, delai: 30, echeance_le: "2027-03-10", regle_millimes: 0, reste_millimes: 66_000 };
+    const dit = (o: object, r: object | null = reglement) => clair(messageFacture({ ...d, reglement: r && { ...reglement, ...r }, ...o } as Parameters<typeof messageFacture>[0], "Selma", "x"));
+    expect(dit({})).toContain("(66,000 TND, à régler pour le 10 mars 2027) :");
+    expect(dit({}, { reste_millimes: 16_000, regle_millimes: 50_000 })).toContain("(66,000 TND, reste 16,000 TND à régler pour le 10 mars 2027) :");
+    expect(dit({}, { reste_millimes: 0 })).toContain("(66,000 TND, déjà réglée) :");
+    expect(dit({}, { echeance_le: null })).toContain("(66,000 TND, à régler par virement, 30 jours après la livraison) :");
+    for (const o of [{ genre: "avoir" }, { annulee_par: "AV-1" }]) expect(dit(o)).toContain("(66,000 TND) :");
   });
 });
 
