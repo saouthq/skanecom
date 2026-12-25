@@ -2,6 +2,7 @@ import { clientService } from "@/lib/console/service";
 import { envoyerTexteSms } from "@/lib/sms/envoi";
 import { formatePrix } from "@/lib/prix";
 import { numeroLisible } from "@/lib/legal";
+import { jourAnnonce } from "@/lib/livraison";
 import type { ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
@@ -17,13 +18,18 @@ import type { ReglementConvenu } from "@/lib/reglement";
    commande_recue, commande_confirmee, commande_expediee, commande_livree,
    commande_modifiee, commande_annulee, commande_appel_manque, en français, avec trois
    paramètres : la boutique, le numéro, le détail (montant, transporteur ; le numéro à
-   rappeler pour un appel manqué). Le secret WHATSAPP_ENVOI :
+   rappeler pour un appel manqué). Pour les réglages « Prévenir d'un retard », « Prévenir
+   quand ça n'a pas marché » et « Vos réponses sur son téléphone » : commande_retard (le
+   détail est le jour annoncé), commande_refusee (le numéro à rappeler) et
+   commande_reponse (la réponse). Le secret WHATSAPP_ENVOI :
    « meta:<id du numéro>:<jeton> ». Sans lui : rien ne part, la file le note.
    ========================================================================== */
 
 export type MessageDu = {
   id: number;
-  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "appel_manque";
+  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "appel_manque" | "retard" | "refusee" | "reponse";
+  /** Ce qu'il porte en plus : le jour annoncé (« 2027-01-22 »), la réponse de la boutique. */
+  detail?: { arrivee?: string; reponse?: string } | null;
   canal: "sms" | "whatsapp";
   a: string;
   boutique: { id: string; slug: string; nom: string; hote: string | null; /** Où la rappeler (contact.telephone). */ telephone?: string | null };
@@ -34,10 +40,14 @@ export type MessageDu = {
     magasin?: { nom?: string; ville: string } | null;
     /** Un échange (…_echange_contre) : la pièce donnée à la place d'une autre. */
     echange?: boolean;
+    /** Refusée ou injoignable, puis perdue par le livreur. */
+    colis_perdu?: boolean;
     /** … et si le livreur doit la reprendre (…_sms_piece_a_rendre) : gardée, ou déjà revenue, il n'a rien à rendre. */
     a_rendre?: boolean };
 };
 
+/** Une réponse tient en quatre SMS : au-delà, il appelle. */
+const REPONSE_MAX = 200;
 const court = (nom: string) => (nom.length > 24 ? `${nom.slice(0, 23).trimEnd()}…` : nom);
 
 /** Le détail d'une étape : ce que le client doit savoir de plus (le montant à préparer, le livreur). */
@@ -49,7 +59,13 @@ export function detailMessage(m: MessageDu): string {
     case "expediee":
       if (c.mode_livraison === "retrait") return c.magasin ? `prête au retrait, ${c.magasin.nom ?? c.magasin.ville}` : "prête au retrait";
       return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && c.total_millimes > 0 ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
-    case "appel_manque": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
+    case "appel_manque": case "refusee": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
+    case "retard": return m.detail?.arrivee ? jourAnnonce(m.detail.arrivee) : "";
+    case "reponse": {
+      // (un paramètre de modèle WhatsApp ne porte pas de retour à la ligne)
+      const r = (m.detail?.reponse ?? "").replace(/\s+/g, " ").trim();
+      return r.length > REPONSE_MAX ? `${r.slice(0, REPONSE_MAX).trimEnd()}…` : r;
+    }
     default: return "";
   }
 }
@@ -63,6 +79,12 @@ export function texteMessage(m: MessageDu): string {
   if (m.evenement === "appel_manque") {
     return `${b} vous a appelé pour ${m.commande.echange ? "votre échange" : "la commande"} ${n}, sans vous joindre. ${d ? `Rappelez-nous au ${d}.` : "Gardez votre téléphone près de vous."}`;
   }
+  const joindre = m.boutique.telephone ? numeroLisible(m.boutique.telephone) : null;
+  if (m.evenement === "retard") return `${b} : votre colis ${n}${d ? `, prévu le ${d},` : ""} est en retard.${joindre ? ` Nous joindre : ${joindre}.` : ""} Déjà reçu ? Oubliez ce message.`;
+  if (m.evenement === "refusee") {
+    return `${b} : ${m.commande.colis_perdu ? `le livreur a perdu votre colis ${n}.` : `votre colis ${n} n'a pas pu être livré, il revient chez nous.`} ${joindre ? `Appelez-nous au ${joindre} pour la suite.` : "Une question ? Répondez-nous."}`;
+  }
+  if (m.evenement === "reponse") return `${b}, commande ${n} : ${d}${d.endsWith("…") && joindre ? ` La suite au ${joindre}.` : ""}`;
   if (m.commande.echange) {
     const retrait = m.commande.mode_livraison === "retrait";
     switch (m.evenement) {

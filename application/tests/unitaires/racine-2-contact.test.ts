@@ -125,9 +125,9 @@ describe("joindreDe : ce qu'une commande propose pour joindre la boutique (N014)
   const avec = (x: Parameters<typeof cadre>[0], plus: object) => ({ ...cadre(x), livraison: { rappel: true }, formulaire: null, ...plus }) as unknown as Cadre;
   test("tout ce qu'elle donne", () => {
     expect(joindreDe(avec({ whatsapp: "21620123456", reglages: { "contact.telephone": "71 234 567", "legal.email": "contact@selma.tn" } }, { formulaire: { sujets: [] } })))
-      .toEqual({ boutique: "Maison Selma", whatsapp: "21620123456", telephone: "tel:71234567", email: "contact@selma.tn", formulaire: true, rappel: true });
+      .toEqual({ boutique: "Maison Selma", whatsapp: "21620123456", telephone: "tel:71234567", email: "contact@selma.tn", formulaire: true, rappel: true, fermee: null });
   });
   test("rien de réglé : rien que l'appel de confirmation, s'il existe", () => {
-    expect(joindreDe(avec({}, { livraison: { rappel: false } }))).toEqual({ boutique: "Maison Selma", whatsapp: null, telephone: null, email: null, formulaire: false, rappel: false });
+    expect(joindreDe(avec({}, { livraison: { rappel: false } }))).toEqual({ boutique: "Maison Selma", whatsapp: null, telephone: null, email: null, formulaire: false, rappel: false, fermee: null });
   });
 });

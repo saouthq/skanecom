@@ -3,7 +3,7 @@ import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, per
 import { fenetreLivraison } from "@/lib/livraison";
 import { motsDIci } from "@/lib/mots-dici";
 import { arretDeLEquipe, relancesDites } from "@/lib/console/attente";
-import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, phraseRendu, type DemandeDite } from "@/lib/suites";
+import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, momentDit, phraseAnnulee, phraseChangement, phraseConfirmation, phraseDemande, phraseEcartVersion, phraseFacture, phraseNonLivree, phraseRendu, type DemandeDite } from "@/lib/suites";
 
 /* Ce que le client lit après sa commande (la facture, ce qui a changé, ce qu'il a dit) ; les jours où l'on ne livre
    pas ; et les mots d'ici que la recherche traduit. */
@@ -134,12 +134,54 @@ describe("ce que le client lit sous sa commande", () => {
     expect(d({ genre: "message", traitee_le: fait })).toBe("Le 28 décembre, vous avez écrit à la boutique.");
     expect(d({ genre: "correction", traitee_le: fait })).toBe("Le 28 décembre, vous avez corrigé votre commande.");
     expect(d({ genre: "non_recue", traitee_le: fait })).toBe("Le 28 décembre, vous avez dit ne pas avoir reçu ce colis.");
+    expect(d({ genre: "plus_voulue" })).toBe("Le 28 décembre, vous avez dit que vous n'en voulez plus. La boutique ne vous a pas encore répondu.");
     const e = { genre: "echange", piece: "Blazer · 40", voulue: "38" } as const;
     expect(d(e)).toBe("Le 28 décembre, vous avez demandé un échange : Blazer · 40, contre 38. La boutique ne vous a pas encore répondu.");
     expect(d({ ...e, traitee_le: fait, issue: "acceptee", echange: "SEL-9" })).toEndWith("C'est accepté : suivez-le sous le numéro SEL-9.");
     expect(d({ ...e, traitee_le: fait, issue: "acceptee" })).toEndWith("C'est accepté.");
     expect(d({ ...e, traitee_le: fait, issue: "refusee" })).toEndWith("La boutique n'a pas pu l'accepter.");
     expect(d({ genre: "echange", traitee_le: fait })).toBe("Le 28 décembre, vous avez demandé un échange : .");
+  });
+  test("confirmée comment, sans reproche (alpha, clients N072)", () => {
+    const le = "2027-01-12T09:00:00Z";
+    expect(phraseConfirmation({ par: "appel", le })).toBe("Confirmée par téléphone le 12 janvier.");
+    expect(phraseConfirmation({ par: "whatsapp", le })).toBe("Confirmée sur WhatsApp le 12 janvier.");
+    expect(phraseConfirmation({ par: "sms", le })).toBe("Confirmée par SMS le 12 janvier.");
+    expect(phraseConfirmation({ par: null, le })).toBe("Expédiée sans appel, le 12 janvier.");
+    expect(phraseConfirmation({ par: null, le }, true)).toBe("Préparée sans appel, le 12 janvier.");
+    expect(phraseConfirmation({ par: "appel", le }, true)).toBe("Confirmée par téléphone le 12 janvier.");
+    expect(phraseConfirmation({ par: "pigeon", le })).toBeNull();
+  });
+  test("pas livrée : ce qui s'est passé, où est le colis, ce qu'il doit (alpha, clients N066)", () => {
+    expect(phraseNonLivree({ refus_origine: "client" })).toBe("Vous l'avez refusée à la remise. Le colis retourne à la boutique. Vous ne devez rien.");
+    expect(phraseNonLivree({ refus_origine: "injoignable", colis_revenu: true })).toBe("Le livreur n'a pas pu vous joindre. Le colis est revenu à la boutique. Vous ne devez rien.");
+    expect(phraseNonLivree({ refus_origine: "un mot de demain" })).toStartWith("Elle n'a pas été livrée.");
+    expect(phraseNonLivree({ refus_origine: "livreur", colis_perdu: true })).toBe("Le livreur a perdu votre colis : vous n'avez rien à payer. La boutique vous propose la suite.");
+    expect(phraseNonLivree({ refus_origine: "client", colis_perdu: true })).toBe("Vous l'avez refusée à la remise. Vous ne devez rien.");
+    // Payée en ligne : ce que devient son argent, tant que rien n'est rendu.
+    expect(phraseNonLivree({ refus_origine: "livreur", payee_en_ligne: true })).toEndWith("Elle est déjà payée : la boutique vous la renvoie, ou vous rembourse.");
+    expect(phraseNonLivree({ refus_origine: "client", payee_en_ligne: true })).toEndWith("Elle est déjà payée : demandez à la boutique quand elle vous rembourse.");
+    expect(phraseNonLivree({ refus_origine: "client", payee_en_ligne: true, remboursements: [{}] })).toBe("Vous l'avez refusée à la remise. Le colis retourne à la boutique.");
+    // Un règlement noté (acompte, virement) : sa ligne le dit, on ne jure pas « rien ».
+    expect(phraseNonLivree({ refus_origine: "client", reglement: {} })).not.toContain("Vous ne devez rien");
+  });
+  test("annulée : avant son départ, ou après", () => {
+    const le = "2027-01-22T09:00:00Z";
+    expect(phraseAnnulee({ annulee_le: le }, { par: "boutique", motif: "Rupture" })).toContain("22 janvier");
+    expect(phraseAnnulee({ annulee_le: le }, { par: "client" })).toContain("22 janvier");
+    expect(phraseAnnulee({ annulee_le: le, payee_en_ligne: true }, { par: "appel" })).toStartWith("Annulée le 22 janvier, comme convenu au téléphone");
+    const partie = (cause: string | null, plus = {}, a = {}) => phraseAnnulee({ annulee_le: le, ...plus }, { par: "boutique", partie: true, cause, ...a });
+    expect(partie("jamais_arrivee")).toBe("Annulée le 22 janvier : le colis n'est jamais arrivé. Vous ne devez rien. Si le colis arrive quand même, refusez-le.");
+    expect(partie("perdue")).toBe("Annulée le 22 janvier : le livreur a perdu le colis. Vous ne devez rien.");
+    expect(partie("plus_voulue")).toStartWith("Annulée le 22 janvier, comme vous l'avez demandé.");
+    // La phrase dit déjà pourquoi : le motif de la boutique ne le répète pas.
+    expect(partie("jamais_arrivee", {}, { motif: "Le colis n'est jamais arrivé" })).toBe(partie("jamais_arrivee"));
+    expect(partie("plus_voulue", {}, { motif: "Annulée à la demande du client, avant la livraison" })).toBe(partie("plus_voulue"));
+    expect(partie(null, {}, { motif: "Client injoignable." })).toBe("La boutique l'a annulée le 22 janvier, après son départ. Vous ne devez rien. Si le colis arrive quand même, refusez-le. Motif : Client injoignable.");
+    expect(partie("un mot de demain", { annulee_le: null })).toStartWith("La boutique l'a annulée, après son départ.");
+    expect(partie("perdue", { payee_en_ligne: true })).toEndWith("Elle est déjà payée : la boutique vous rembourse.");
+    expect(partie("perdue", { payee_en_ligne: true, remboursements: [{}] })).toBe("Annulée le 22 janvier : le livreur a perdu le colis.");
+    expect(partie("perdue", { reglement: {} })).toBe("Annulée le 22 janvier : le livreur a perdu le colis.");
   });
   test("avant de demander un échange, ce que coûte l'autre version (bêta, Hajer H024)", () => {
     const e = (ecart: number | undefined, quantite = 1) => { const x = phraseEcartVersion(ecart, quantite); return x && clair(x); };

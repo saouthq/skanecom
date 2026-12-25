@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(8);
+select plan(9);
 
 update auth.users set email = 'amel@exemple.tn', email_confirmed_at = now(), phone = '21620000001', phone_confirmed_at = now() where id = tests.id('client_a');
 insert into public.demandes_contact (boutique_id, rang, numero, nom, telephone, email, message, note, reponses, created_at) values
@@ -33,7 +33,12 @@ select is(public.mes_messages(tests.id('A')), '[]'::jsonb, 'un autre client ne v
 reset role;
 update plateforme.boutiques set statut = 'suspendue' where id = tests.id('A');
 select tests.connecte('client_a');
-select is(public.mes_messages(tests.id('A')), '[]'::jsonb, 'une boutique fermée ne montre rien');
+select is(jsonb_array_length(public.mes_messages(tests.id('A'))), 1, 'suspendue : ses messages lui restent (alpha, clients N070)');
+reset role;
+delete from public.commandes where boutique_id = tests.id('A');
+update plateforme.boutiques set statut = 'en_preparation', ouverte_le = null where id = tests.id('A');
+select tests.connecte('client_a');
+select is(public.mes_messages(tests.id('A')), '[]'::jsonb, 'une boutique jamais ouverte ne montre rien');
 
 select * from finish();
 rollback;

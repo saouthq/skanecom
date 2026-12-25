@@ -56,8 +56,10 @@ export function joindreDe(cadre: Cadre) {
     whatsapp: cadre.whatsapp,
     telephone: c.telephone?.href ?? null,
     email: c.email?.lisible ?? null,
-    formulaire: cadre.formulaire !== null,
+    // Fermée, la page Contact ne se sert plus : le client écrit sous sa commande.
+    formulaire: cadre.formulaire !== null && !cadre.fermee,
     rappel: cadre.livraison.rappel,
+    fermee: cadre.fermee?.etat ?? null,
   };
 }
 

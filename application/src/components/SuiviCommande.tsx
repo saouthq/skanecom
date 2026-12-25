@@ -78,7 +78,7 @@ export function SuiviCommande({ exemple, joindre = null }: {
     return (
       <div className="suivi-resultat" ref={resultat} tabIndex={-1}>
         <div className="compte-carte" data-statut={commande.statut}>
-          <ResumeCommande c={commande} />
+          <ResumeCommande c={commande} fermee={joindre?.fermee} />
           {commande.compte && (commande.corrigeable || commande.annulable) ? (
             <div className="suivi-connexion">
               <p>{t.suivi.connexion(Boolean(commande.corrigeable), Boolean(commande.annulable))}</p>

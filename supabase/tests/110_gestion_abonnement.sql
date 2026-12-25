@@ -63,7 +63,7 @@ update plateforme.formules set quota_sms_mois = 100 where code = 'essentiel';
 insert into plateforme.consommations (boutique_id, mois, canal, nature, envoyes)
 values (tests.id('A'), private.mois_tunis(now()), 'sms', 'code', 12);
 select tests.connecte('proprio_a');
-select is(public.gestion_abonnement(tests.id('A')) #> '{envois,sms}', '{"envoyes": 12, "quota": 100}'::jsonb, 'ses SMS du mois, sur ce qui est compris');
+select is(public.gestion_abonnement(tests.id('A')) #> '{envois,sms}', '{"envoyes": 12, "quota": 100, "prix_millimes": null}'::jsonb, 'ses SMS du mois, sur ce qui est compris');
 
 select * from finish();
 rollback;

@@ -9,6 +9,8 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { GROUPES_DROITS, SANS_FORMULE, fermeesDites, prixDit, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
+import { compteSms, type SmsDuMois } from "@/lib/gestion/sms";
+import { typographie } from "@/lib/typographie";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
 import { prochaineFactureDite, ribLisible, timbreDit, toutCompris, type Paiement } from "@/lib/console/payer";
@@ -45,7 +47,7 @@ type Abonnement = {
       /** Ce que SkanEcom a dit d'en faire (« ne la payez pas »), et le nom de son PDF, s'il est là. */
       consigne?: Consigne | null; pdf?: string | null }[];
   } | null;
-  envois: { mois: string; email: { envoyes: number; quota: number | null }; sms: { envoyes: number; quota: number | null } };
+  envois: { mois: string; email: { envoyes: number; quota: number | null }; sms: SmsDuMois };
 };
 
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
@@ -280,6 +282,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                         <span style={{ inlineSize: `${part}%` }} />
                       </span>
                     ) : null}
+                    {cle === "sms" && a.envois.sms.quota !== null ? <span className="aide">{typographie(compteSms(a.envois.sms))}</span> : null}
                   </li>
                 );
               })}

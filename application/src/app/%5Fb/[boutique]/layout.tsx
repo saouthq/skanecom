@@ -13,6 +13,8 @@ import { imageDePartage } from "@/lib/partage";
 import { urlFichier } from "@/lib/photos";
 import { directionDe, localeOgDe, t } from "@/lib/i18n";
 import { Entete } from "@/components/Entete";
+import { AvisFermee, EnteteFermee, PiedFerme } from "@/components/VitrineFermee";
+import { contactSkanEcom } from "@/lib/console/joindre";
 import { Pied } from "@/components/Pied";
 import { BoutonWhatsApp } from "@/components/BoutonWhatsApp";
 import { BarreComparaison, ComparaisonActive } from "@/components/Comparaison";
@@ -37,7 +39,9 @@ import { descriptionBoutique, indexable, titreBoutique, validations } from "@/li
    toute page de boutique. Il pose sur <html> la langue et le sens d'écriture
    de la boutique, écrit la balise <style> de son thème (lib/theme.ts) :
    couleurs, polices, rayons, logo — et pose l'en-tête et le pied, communs à
-   toutes les pages. Une boutique inconnue ou inactive donne 404.
+   toutes les pages. Une boutique inconnue ou inactive donne 404 ; suspendue,
+   fermée ou en pause, les pages de ses clients restent, sous un en-tête qui ne
+   mène à aucun achat (components/VitrineFermee.tsx).
 
    `data-gabarit` sur <html> choisit la feuille du gabarit (editorial.css ou
    technique.css) ; l'en-tête, le pied et les pages choisissent leurs
@@ -74,7 +78,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       // Un lien de la boutique partagé sur WhatsApp montre sa photo d'ouverture.
       ...(cheminDePartage(theme) ? { images: [{ ...(imageDePartage(cheminDePartage(theme)!)), alt: b.nom }] } : {}),
     },
-    robots: indexable(cadre) ? { index: true, follow: true } : { index: false, follow: false },
+    robots: indexable(cadre) && !cadre.fermee ? { index: true, follow: true } : { index: false, follow: false },
     // La propriété de la boutique, prouvée à Google et à Bing (Réglages → Référencement).
     ...(validations(cadre) ? { verification: validations(cadre) } : {}),
   };
@@ -88,6 +92,7 @@ export default async function RacineBoutique({ children, params }: Props) {
   const langue = cadre.boutique.langue_defaut;
   // La structure Commerce : la comparaison, la barre d'onglets du téléphone.
   const commerce = cadre.theme.structure === "commerce";
+  const skanecom = cadre.fermee?.fraude ? await contactSkanEcom() : null;
   return (
     <html
       lang={langue}
@@ -124,7 +129,15 @@ export default async function RacineBoutique({ children, params }: Props) {
           </p>
         ) : null}
         {/* La commande partie dont la réponse s'est perdue : retrouvée au retour, sur toutes les pages. */}
-        {cadre.siteVitrine || cadre.apercu ? null : <CommandeRetrouvee boutique={cadre.boutique.slug} />}
+        {cadre.siteVitrine || cadre.apercu || cadre.fermee ? null : <CommandeRetrouvee boutique={cadre.boutique.slug} />}
+        {cadre.fermee ? (
+          <FournisseurCommande ouverte={false}>
+            <EnteteFermee cadre={cadre} />
+            <AvisFermee cadre={cadre} skanecom={skanecom} />
+            {children}
+            <PiedFerme />
+          </FournisseurCommande>
+        ) : (
         <FournisseurCommande ouverte={!cadre.siteVitrine}>
         <FavorisActifs actif={cadre.favoris}>
         <AjoutCarteActif actif={cadre.ajoutCarte}>
@@ -140,11 +153,12 @@ export default async function RacineBoutique({ children, params }: Props) {
         </AjoutCarteActif>
         </FavorisActifs>
         </FournisseurCommande>
-        {cadre.whatsappFlottant && cadre.whatsapp ? <BoutonWhatsApp numero={cadre.whatsapp} nom={cadre.boutique.nom} /> : null}
+        )}
+        {cadre.whatsappFlottant && cadre.whatsapp && !cadre.fermee ? <BoutonWhatsApp numero={cadre.whatsapp} nom={cadre.boutique.nom} /> : null}
         {/* Un champ que le navigateur refuse dit pourquoi, en français, sous le champ (revue de Luna, R1) :
             « Please fill out this field » paraissait sur un téléphone réglé en anglais. */}
         <MessagesChamps />
-        {cadre.statistiques && !cadre.apercu ? <MesureAudience /> : null}
+        {cadre.statistiques && !cadre.apercu && !cadre.fermee ? <MesureAudience /> : null}
         <Apparitions />
         <TransitionsVue />
         <AncresDouces />

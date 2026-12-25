@@ -563,8 +563,8 @@ if (section("2")) {
     const carte = vitrine.locator(".suivi-resultat");
     await carte.waitFor({ timeout: 8000 });
     const lu = await carte.innerText();
-    verifie(lu.includes("Refusée à la livraison") && lu.includes("Vous l'avez refusée à la remise : le colis est revenu à la boutique.")
-      && !lu.includes("Ne voulait plus"), "le client suit sa commande : refusée par lui, le colis revenu — le commentaire de l'équipe reste à l'équipe");
+    verifie(lu.includes("Refusée à la livraison") && lu.includes("Vous l'avez refusée à la remise. Le colis retourne à la boutique. Vous ne devez rien.")
+      && !lu.includes("Ne voulait plus"), "le client suit sa commande : refusée par lui, le colis en chemin — le commentaire de l'équipe reste à l'équipe");
     await vitrine.close();
   });
 
@@ -5904,6 +5904,151 @@ if (section("13")) {
     await pause(1500);
     verifie((await telephone.recues()).length === 2, "un autre message : le téléphone ne sonne plus");
   });
+  await ctx.close();
+}
+
+/* ===========================================================================
+   14. Le client joignable par téléphone seulement, et le colis qui tarde
+       (…_messages_en_plus, …_au_moment_d_appeler ; alpha, clients N063, N071, N078)
+   =========================================================================== */
+if (section("14")) {
+  console.log("\n== 14. Sans e-mail ni SMS : le message tout prêt, au moment du geste ==");
+  const SELMA = "00000000-0000-4000-8000-000000000003";
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const entetes = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=representation" };
+  const rest = async (chemin, method = "GET", corps) => {
+    const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${chemin}`, { method, headers: entetes, body: corps ? JSON.stringify(corps) : undefined });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(`${method} ${chemin} : ${JSON.stringify(j)}`);
+    return j;
+  };
+  const jours = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
+  const plat = async (l) => (await l.innerText()).replace(/\s+/g, " ").trim();
+  const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
+  const page = await ctx.newPage();
+  t.espion(page, "message-pret");
+  const tel = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+  const debut = Date.now().toString().slice(-5);
+  const N = { appel: `SEL-T${debut}-1`, parti: `SEL-T${debut}-2`, tarde: `SEL-T${debut}-3` };
+  const va = (n) => page.goto(`${C}/gestion/maison-selma/commandes/${n}`, { waitUntil: "networkidle" });
+  const pret = () => page.locator(".bo-prevenir").first();
+  const regardeAuTelephone = async (chemin, nom, ancre) => {
+    await tel.clearCookies(); await tel.addCookies(await ctx.cookies());
+    const m = await tel.newPage();
+    await m.goto(`${C}${chemin}`, { waitUntil: "networkidle" });
+    await m.locator(ancre).first().scrollIntoViewIfNeeded();
+    verifie(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nom} : rien ne déborde à 390 px`);
+    await capture(m, `gestion-${nom}-tel`);
+    const vu = await plat(m.locator(ancre).first());
+    await m.close();
+    return vu;
+  };
+
+  await etape("trois commandes d'une cliente sans e-mail, et la gérante entre", async () => {
+    const [v] = await rest(`variantes?select=id,prix_millimes,produits!inner(nom_fr,slug)&boutique_id=eq.${SELMA}&produits.slug=eq.robe-longue-boheme&limit=1`);
+    const prix = v.prix_millimes;
+    await rest(`reglages?on_conflict=boutique_id,cle`, "POST", [{ boutique_id: SELMA, cle: "livraison.delai_ailleurs", valeur: "2-4" }]);
+    for (const [numero, x] of [[N.appel, { statut: "recue", created_at: jours(1) }], [N.parti, { statut: "expediee", created_at: jours(2), expediee_at: jours(0) }],
+      [N.tarde, { statut: "expediee", created_at: jours(21), expediee_at: jours(20) }]]) {
+      const [c] = await rest("commandes", "POST", { boutique_id: SELMA, numero, contact_nom: "Moncef Ayari", contact_telephone: "+21620318745", livraison_ligne1: "27 rue Ibn El Jazzar", livraison_ville: "Sousse",
+        livraison_gouvernorat: "sousse", sous_total_millimes: prix + 10000, frais_livraison_millimes: 7000, total_millimes: prix + 17000, transporteur: x.statut === "expediee" ? "Aramex" : null, ...x });
+      await rest("commande_lignes", "POST", { boutique_id: SELMA, commande_id: c.id, variante_id: x.statut === "recue" ? v.id : null, produit_nom: v.produits.nom_fr, prix_unitaire_millimes: prix + 10000, quantite: 1, total_ligne_millimes: prix + 10000 });
+    }
+    await sansDoubleAuthentification("gerant@selma.test");
+    await connexion(page, "gerant@selma.test");
+    await page.waitForURL(/double-authentification/, { timeout: 15000 });
+    const secret = (await page.locator("[data-secret-totp]").textContent()).trim();
+    await clic(page, page.locator("#code"));
+    await tape(page, totp(secret));
+    await page.keyboard.press("Enter");
+    await entre(page, "maison-selma");
+  });
+
+  await etape("avant d'appeler : l'article a baissé depuis la commande", async () => {
+    await va(N.appel);
+    const note = await plat(page.locator("#prix-du-jour"));
+    verifie(/Moins cher aujourd'hui/.test(note) && /sur le site, .+ dans cette commande/.test(note) && note.includes("La commande garde son prix"), `« ${note} »`);
+    await capture(page, "gestion-prix-du-jour");
+    await regardeAuTelephone(`/gestion/maison-selma/commandes/${N.appel}`, "prix-du-jour", "#prix-du-jour");
+  });
+
+  await etape("il ne décroche pas : un mot écrit, tout prêt, au téléphone par SMS", async () => {
+    await t.envoie(page, page.getByRole("button", { name: "Injoignable" }));
+    await page.waitForURL(/fait=appel-injoignable/);
+    const dit = await plat(pret());
+    verifie(dit.includes("vous l'avez appelé sans le joindre"), `« ${dit.slice(0, 220)}… »`);
+    verifie(await pret().locator(".bo-sms").count() === 1 && !(await pret().locator(".bo-sms").isVisible()), "« Par SMS » : à la souris, le bouton s'efface");
+    await capture(page, "gestion-appel-manque");
+    const m = await regardeAuTelephone(`/gestion/maison-selma/commandes/${N.appel}`, "appel-manque", ".bo-prevenir");
+    verifie(m.includes("Par SMS"), "au téléphone, « Par SMS » ouvre le message écrit");
+  });
+
+  await etape("le colis parti : quand il arrive, et ce qu'il doit", async () => {
+    await va(N.parti);
+    verifie((await plat(pret())).includes("son colis est parti"), `« ${(await plat(pret())).slice(0, 260)}… »`);
+    await capture(page, "gestion-parti");
+    await regardeAuTelephone(`/gestion/maison-selma/commandes/${N.parti}`, "parti", ".bo-prevenir");
+    await t.envoie(page, pret().getByRole("button", { name: "prévenu sur WhatsApp" }));
+    verifie(/client prévenu sur WhatsApp/.test(await plat(pret())), "prévenu : c'est retenu, avec qui et quand");
+  });
+
+  await etape("le colis qui tarde, puis revenu : ce qu'il faut lui dire", async () => {
+    await va(N.tarde);
+    const dit = await plat(pret());
+    verifie(dit.includes("son colis est en retard"), `« ${dit.slice(0, 260)}… »`);
+    await capture(page, "gestion-retard");
+    await regardeAuTelephone(`/gestion/maison-selma/commandes/${N.tarde}`, "retard", ".bo-prevenir");
+    await clic(page, page.locator("summary", { hasText: "Refusée à la livraison" }));
+    await clic(page, page.getByLabel("Client injoignable à la livraison"));
+    await t.envoie(page, page.getByRole("button", { name: "Enregistrer le refus" }));
+    await page.waitForURL(/fait=refuser/);
+    verifie((await plat(pret())).includes("son colis n'a pas été livré"), `« ${(await plat(pret())).slice(0, 260)}… »`);
+    await capture(page, "gestion-non-livree");
+  });
+
+  await etape("ce que le client en lit : pourquoi, et à qui parler", async () => {
+    const vitrine = await ctx.newPage();
+    await vitrine.goto(`${t.adresse("mode.localhost")}/suivi`, { waitUntil: "networkidle" });
+    await vitrine.locator("#suivi-numero").fill(N.tarde);
+    await vitrine.locator("#suivi-telephone").fill("20 318 745");
+    await vitrine.locator("#suivi-telephone").press("Enter");
+    const carte = vitrine.locator(".suivi-resultat");
+    await carte.waitFor({ timeout: 8000 });
+    const lu = await plat(carte);
+    verifie(lu.includes("Le livreur n'a pas pu vous joindre") && lu.includes("Laisser un message à la boutique"), `« ${lu.slice(0, 260)}… »`);
+    await capture(vitrine, "gestion-non-livree-client");
+    await vitrine.close();
+  });
+
+  await etape("le client n'en veut plus : l'équipe le lit dès le matin, la commande attend son geste", async () => {
+    const [c] = await rest(`commandes?boutique_id=eq.${SELMA}&numero=eq.${N.parti}&select=id`);
+    await rest("commande_demandes", "POST", { boutique_id: SELMA, commande_id: c.id, genre: "plus_voulue", voie: "suivi", message: "J'ai trop attendu." });
+    await page.goto(`${C}/gestion/maison-selma/aujourdhui`, { waitUntil: "networkidle" });
+    verifie(/ne veut plus de son colis/.test(await plat(page.locator("main"))), "« Aujourd'hui » : le client n'en veut plus");
+    await capture(page, "gestion-plus-voulue-aujourd-hui");
+    await va(N.parti);
+    const fiche = await plat(page.locator("main"));
+    verifie(fiche.includes("Le client n'en veut plus") && fiche.includes("J'ai trop attendu."), "sa commande le dit, avec son mot");
+    await capture(page, "gestion-plus-voulue");
+    await regardeAuTelephone(`/gestion/maison-selma/commandes/${N.parti}`, "plus-voulue", ".bo-demande-form");
+  });
+
+  await etape("les réglages : combien de SMS, à quel prix, et trois messages éteints", async () => {
+    await page.goto(`${C}/gestion/maison-selma/reglages/commandes`, { waitUntil: "networkidle" });
+    const compte = await plat(page.locator("#compte-sms"));
+    verifie(/SMS parti/.test(compte) && /Une commande livrée en envoie quatre/.test(compte), `« ${compte} »`);
+    const inters = page.locator("#messages-en-plus");
+    verifie((await inters.locator("[aria-checked=true], input:checked").count()) === 0 && /Prévenir d'un retard/.test(await plat(inters)), "retard, colis non livré, réponse par SMS : proposés, éteints");
+    await inters.scrollIntoViewIfNeeded();
+    await capture(page, "gestion-messages-en-plus");
+    await regardeAuTelephone("/gestion/maison-selma/reglages/commandes", "messages-en-plus", "#messages-en-plus");
+  });
+
+  // Annulée d'abord : la robe retenue revient au stock.
+  await rest(`commandes?boutique_id=eq.${SELMA}&numero=eq.${N.appel}`, "PATCH", { statut: "annulee", motif_annulation: "Fin de l'essai" });
+  await rest(`commandes?boutique_id=eq.${SELMA}&numero=like.SEL-T${debut}-*`, "DELETE");
+  await rest(`reglages?boutique_id=eq.${SELMA}&cle=eq.livraison.delai_ailleurs`, "DELETE");
+  await tel.close();
   await ctx.close();
 }
 

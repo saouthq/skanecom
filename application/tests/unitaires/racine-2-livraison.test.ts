@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fenetreLivraison, livraisonPrevue, texteFenetre } from "@/lib/livraison";
+import { arriveePrevue, fenetreLivraison, livraisonPrevue, retardDe, texteFenetre } from "@/lib/livraison";
 
 /* Octobre 2026 : le jeudi 1er, vendredi 2, samedi 3, dimanche 4, lundi 5,
    mardi 6, mercredi 7… ; septembre finit un mercredi 30. */
@@ -107,5 +107,32 @@ describe("livraisonPrevue : la date de la fiche, redite tant que le colis est at
   test("passée : on ne l'annonce plus", () => {
     expect(le("2027-01-05")).toBeNull();
     expect(livraisonPrevue(null)).toBeNull();
+  });
+});
+
+/* Les mêmes cas que private.arrivee_prevue (tests/431) : la date que lit le client est celle qui ouvre « Je n'en veux plus ». */
+describe("le dernier jour annoncé, et le retard (alpha, clients N071)", () => {
+  const prevue = (depuis: string, min: number, max: number, plus: { feries?: boolean; fermes?: string } = {}) => ({ depuis, min, max, feries: true, fermes: "", ...plus });
+  test("arriveePrevue compte comme la base", () => {
+    expect(arriveePrevue(prevue("2027-01-18T10:00:00+01:00", 2, 4))).toBe("2027-01-22");
+    expect(arriveePrevue(prevue("2027-01-18T10:00:00+01:00", 2, 4, { fermes: "2027-01-21/2027-01-21 Inventaire" }))).toBe("2027-01-25");
+    expect(arriveePrevue(prevue("2027-01-17T23:30:00Z", 2, 4))).toBe("2027-01-22");
+    expect(arriveePrevue(prevue("2026-12-30T10:00:00+01:00", 1, 2))).toBe("2027-01-04");
+    expect(arriveePrevue(prevue("2026-12-30T10:00:00+01:00", 1, 2, { feries: false }))).toBe("2027-01-01");
+    expect(arriveePrevue(prevue("2026-12-30T10:00:00+01:00", 1, 2, { fermes: "2026-12-28/2027-01-10 Vacances" }))).toBe("2027-01-12");
+  });
+  test("retardDe : rien le jour même, la date dès le lendemain", () => {
+    const p = prevue("2027-01-18T10:00:00+01:00", 2, 4);
+    expect(retardDe(p, new Date("2027-01-22T20:00:00+01:00"))).toBeNull();
+    expect(retardDe(p, new Date("2027-01-23T00:30:00+01:00"))).toBe("22 janvier");
+    expect(retardDe(p, new Date("2027-02-08T10:00:00+01:00"))).toBe("22 janvier");
+    expect(livraisonPrevue(p, new Date("2027-02-08T10:00:00+01:00"))).toBeNull();
+  });
+  test("le premier du mois se lit « 1er »", () => {
+    expect(retardDe(prevue("2027-01-28T10:00:00+01:00", 1, 2), new Date("2027-02-08T10:00:00+01:00"))).toBe("1er février");
+  });
+  test("sans délai annoncé, aucun retard", () => {
+    expect(retardDe(null)).toBeNull();
+    expect(retardDe(undefined)).toBeNull();
   });
 });

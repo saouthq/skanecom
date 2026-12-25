@@ -72,6 +72,10 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.courriels_client", genre: "booleen" },
     { cle: "commande.courriel_equipe", genre: "booleen" },
     { cle: "commande.messages_client", genre: "choix" },
+    // Ce que ces voies disent en plus (…_messages_en_plus) : éteints d'office.
+    { cle: "commande.prevenir_retard", genre: "booleen" },
+    { cle: "commande.prevenir_echec", genre: "booleen" },
+    { cle: "commande.messages_reponse", genre: "booleen" },
     { cle: "commande.max_en_attente", genre: "entier" },
     // Audit du 07/12 (…_audit_abus) : les garde-fous contre les commandes de robots.
     { cle: "commande.max_par_visiteur", genre: "entier" },
@@ -386,6 +390,9 @@ const LIBELLES_COURTS: Record<string, string> = {
   "equipe.caisse_du_magasin": "Le magasin voit toute sa caisse du soir",
   "equipe.comptable_achats": "La comptabilité voit les prix d'achat et les marges",
   "commande.messages_client": "Messages au client",
+  "commande.prevenir_retard": "Prévenir d'un retard",
+  "commande.prevenir_echec": "Prévenir quand ça n'a pas marché",
+  "commande.messages_reponse": "Vos réponses sur son téléphone",
   "fidelite.actif": "Fidélité",
   "fidelite.palier_millimes": "Palier de fidélité",
   "fidelite.remise_pourcentage": "Remise de fidélité",

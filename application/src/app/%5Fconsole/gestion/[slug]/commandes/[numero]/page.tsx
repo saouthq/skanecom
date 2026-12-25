@@ -5,7 +5,7 @@ import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
 import { CaseReponse, DemandesClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
-import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
+import { messageAppelManque, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
 import { EchangeClient, type SouhaitEchange } from "./EchangeClient";
 import { RetourClient, type RetoursCommande, type RetourAnnulable } from "./RetourClient";
 import { EnvoyerReprendre, RepriseEnCours } from "./Reprise";
@@ -19,6 +19,9 @@ import { Prix } from "@/components/Prix";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { RetourAppel } from "@/components/console/Raccourcis";
 import { Icone } from "@/components/console/Icone";
+import { jourAnnonce } from "@/lib/livraison";
+import { typographie } from "@/lib/typographie";
+import { enNombre } from "@/lib/gestion/mots";
 import { FactureSkanFact, type EtatFactureSkanFact } from "@/components/console/FactureSkanFact";
 import { PanneauReglement } from "@/components/console/PanneauReglement";
 import { dateJournal, deNom, jourTunis } from "@/lib/console/libelles";
@@ -148,6 +151,8 @@ type Fiche = {
     sku: string | null;
     quantite: number;
     prix_unitaire_millimes: number;
+    /** Reçue, et son total serait plus bas au prix d'aujourd'hui (…_au_moment_d_appeler). */
+    au_prix_du_jour_millimes?: number | null;
     total_ligne_millimes: number;
     /** Le pack qui a baissé la ligne (module promotions ; « lot » dans la base), et ce qu'il lui a retiré. */
     lot: string | null;
@@ -202,6 +207,8 @@ const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit
 const FAIT: Record<string, string> = {
   defaire: "Geste défait : la commande est revenue à l'étape d'avant.",
   "annuler-retour": "Retour annulé : les pièces et l'argent sont revenus comme avant.",
+  "annuler-retour-dit": "Retour annulé : les pièces et l'argent sont revenus comme avant. L'e-mail qui annonçait l'argent au client était déjà parti : dites-lui que c'était une erreur.",
+  "annuler-retour-redit": "Retour annulé : les pièces et l'argent sont revenus comme avant. L'e-mail qui annonçait l'argent au client était déjà parti : un autre part le corriger.",
   "paiement-rembourse": "Remboursement noté : la commande est soldée.",
   saisie: "Commande enregistrée.",
   comptoir: "Vente enregistrée : remise et payée au comptoir.",
@@ -439,7 +446,7 @@ export async function generateMetadata({ params }: { params: Promise<{ numero: s
 
 const LIBELLES_EVENEMENT_MESSAGE: Record<string, string> = {
   recue: "commande reçue", confirmee: "confirmée", expediee: "remise au livreur", livree: "livrée", annulee: "annulée",
-  modifiee: "modifiée", appel_manque: "appelé, sans vous joindre",
+  modifiee: "modifiée", appel_manque: "appelé, sans vous joindre", retard: "en retard", refusee: "pas livrée", reponse: "votre réponse",
 };
 
 export default async function FicheCommande({
@@ -723,11 +730,19 @@ export default async function FicheCommande({
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
     ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comptant: plusTard.delai === 0, par: parMoyen(plusTard.moyen) } : null, magasin: f.retrait })
     : s === "reponse" ? messageReponse({ prenom, boutique: boutique.nom, numero: f.numero, reponse: reponseDite })
+    : s === "partie" ? messagePartie({ prenom, boutique: boutique.nom, numero: f.numero, transporteur: f.transporteur, suivi: f.numero_suivi, jour: prevenir?.arrivee ? jourAnnonce(prevenir.arrivee, maintenant) : null,
+        aPayerMillimes: f.mode_paiement === "cod" ? f.total_millimes : 0, aRendre: Boolean(estEchange?.rendues.some((x) => x.attendue)) })
+    : s === "appel" ? messageAppelManque({ prenom, boutique: boutique.nom, numero: f.numero })
+    : s === "retard" && prevenir?.arrivee ? messageRetard({ prenom, boutique: boutique.nom, numero: f.numero, jour: jourAnnonce(prevenir.arrivee, maintenant) })
+    : s === "refusee" ? messageNonLivree({ prenom, boutique: boutique.nom, numero: f.numero, perdu: Boolean(colisPerdu), payee: payeeEnLigne })
     : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.filter((x) => x.par !== "client").at(-1) ?? null });
   const aPrevenir = (sujets: EtatSujet["sujet"][]) => prevenir?.sujets.filter((s) => sujets.includes(s.sujet)).map((s) => (
     <PrevenirClient key={s.sujet} p={prevenir} s={s} action={action} prenom={prenom} telephone={f.contact.telephone} texte={texteSujet(s.sujet)}
       nomDe={nomDe} maintenant={maintenant} peutAgir={peut(role, LIVRER)} />
   )) ?? null;
+  // Baissés depuis qu'il a commandé : il vaut mieux le savoir avant de l'appeler.
+  const moinsCheres = f.lignes.filter((l) => typeof l.au_prix_du_jour_millimes === "number");
+  const ajustable = Boolean(modifiable?.length && (dm as { ajustements?: AjustementsLus | null } | null)?.ajustements);
   // L'échange que le client a demandé : la pièce et la version voulue, déjà choisies au formulaire.
   const demandeEchange = demandes.find((d) => d.genre === "echange" && d.ligne_id && (!d.traitee_le || (d.issue === "acceptee" && !d.echange)));
   // Venu d'une demande de SAV (« Envoyer une pièce neuve ») : la même pièce, pour un défaut. Ce geste-là passe avant la demande du client.
@@ -1030,6 +1045,16 @@ export default async function FicheCommande({
                       /* Ce qu'il a écrit en commandant (« appelez avant 18 h ») se lit avant d'appeler, pas cinq blocs plus bas. */
                       <p className="bo-note-client bo-note-appel"><strong>Note du client</strong> {f.note_client}</p>
                     ) : null}
+                    {moinsCheres.length ? (
+                      /* Il le verra sur le site : l'équipe le sait avant lui (alpha, clients N078). Le prix de la commande ne change pas tout seul. */
+                      <div className="bo-note-client bo-note-appel" id="prix-du-jour">
+                        <strong>Moins cher aujourd&apos;hui</strong>
+                        {moinsCheres.map((l) => (
+                          <p key={`${l.sku}|${l.produit_nom}`}>{typographie(`${l.quantite > 1 ? `${enNombre(l.quantite)} × ` : ""}${l.produit_nom}${l.variante_libelle ? ` · ${l.variante_libelle}` : ""} : ${formatePrix(l.au_prix_du_jour_millimes!)} sur le site, ${formatePrix(l.total_ligne_millimes)} dans cette commande.`)}</p>
+                        ))}
+                        <p className="discret">La commande garde son prix.{ajustable ? <> Pour lui faire celui d&apos;aujourd&apos;hui : <a className="lien" href="#articles-titre">Modifier les articles ou le prix</a>.</> : null}</p>
+                      </div>
+                    ) : null}
                     <div className="bo-contact">
                       <a className="btn btn-primaire btn-grand" href={lienAppel(f.contact.telephone)}>
                         <Icone nom="telephone" /> Appeler le {telephoneLisible(f.contact.telephone)}
@@ -1087,6 +1112,8 @@ export default async function FicheCommande({
                         {quand(f.appels[f.appels.length - 1].le, maintenant)}.
                       </p>
                     ) : null}
+                    {/* Il n'a pas décroché : un mot écrit, maintenant (alpha, clients N063). Après trois essais, le dernier message prend la place. */}
+                    {sansReponse ? null : aPrevenir(["appel"])}
                     {sansReponse ? (
                       <div className="bo-sans-reponse" role="group" aria-labelledby="sans-reponse">
                         <p id="sans-reponse"><b>{sansReponse} appels de suite sans réponse.</b> Écrivez-lui une dernière fois ; sans nouvelles sous deux jours, libérez ses articles.</p>
@@ -1275,6 +1302,7 @@ export default async function FicheCommande({
                   {f.transporteur ? ` avec ${f.transporteur}` : ""}
                   {f.numero_suivi ? ` · suivi ${f.numero_suivi}` : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : le livreur n'encaisse rien.` : plusTard ? "Le livreur n'encaisse rien : elle se règle plus tard." : payeeEnLigne ? "Déjà payée : le livreur n'encaisse rien." : `Le livreur encaisse ${formatePrix(f.total_millimes)}.`}
                 </p>
+                {aPrevenir(["partie", "retard"])}
                 {peut(role, LIVRER) ? (
                   <>
                     <form action={action} method="post" className="bo-retirer">
@@ -1369,6 +1397,7 @@ export default async function FicheCommande({
                 ) : enLigne && f.statut_paiement === "rembourse" ? (
                   <p className="bo-action-aide"><Icone nom="coche" taille={14} /> Paiement en ligne remboursé au client.</p>
                 ) : null}
+                {aPrevenir(["refusee"])}
                 {colisEnRetour ? (
                   <div className="bo-retour">
                     <p className="bo-action-aide"><b>Le colis revient.</b> {articles > 1

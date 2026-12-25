@@ -33,7 +33,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const commun = {
     p_boutique_id: cadre.boutique.id, p_numero: c.numero.slice(0, 40),
     p_champs: {
-      genre: ["relance", "non_recue", "retard", "echange", "message"].includes(String(c.genre)) ? String(c.genre) : "", message: typeof c.message === "string" ? c.message.slice(0, 500) : "",
+      genre: ["relance", "non_recue", "retard", "plus_voulue", "echange", "message"].includes(String(c.genre)) ? String(c.genre) : "", message: typeof c.message === "string" ? c.message.slice(0, 500) : "",
       ligne_id: id(c.ligne_id), variante_id: id(c.variante_id), quantite: Number.isInteger(quantite) && quantite > 0 && quantite < 1000 ? quantite : 1,
     },
   };

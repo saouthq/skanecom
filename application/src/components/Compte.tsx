@@ -30,8 +30,9 @@ import { CorrigerCommande } from "./CorrigerCommande";
 import { DetailCommande, phraseRemboursement, type LigneDetail, type Rendu } from "./DetailCommande";
 import type { MonAvis } from "@/lib/avis";
 import { nomPublic } from "@/lib/avis-communs";
-import { livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
-import { attendSonColis, boutiqueTarde, cleRefus, ditNonRecue, jourDit, phraseRendu, type SuitesClient } from "@/lib/suites";
+import { etatVitrineFermee, type EtatFermee } from "@/lib/boutique-fermee";
+import { livraisonPrevue, retardDe, type LivraisonPrevue } from "@/lib/livraison";
+import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, phraseAnnulee, phraseConfirmation, phraseNonLivree, phraseRendu, type AnnulationDite, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 import { dateFr } from "@/lib/dates";
@@ -95,6 +96,8 @@ export type CommandeMienne = {
   retractation_jusqu_a?: string | null;
   /** Refusée en base, mais le livreur l'a perdue : elle ne revient pas. */
   colis_perdu?: boolean;
+  /** … revenue à la boutique : l'équipe l'a noté. */
+  colis_revenu?: boolean;
   sur_place?: boolean;
   /** Le détail du montant ; le code et l'argent rendu dans son compte seulement (migration …_commande_en_detail). */
   sous_total_millimes?: number;
@@ -108,7 +111,9 @@ export type CommandeMienne = {
   /** Annulée : quand, par qui, et le motif de la boutique. */
   annulee_le?: string | null;
   prevue?: LivraisonPrevue | null;
-  annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null;
+  annulation?: AnnulationDite | null;
+  /** Comment elle a été confirmée ; `par` null : partie sans appel, alors que la page en annonçait un (…_colis_en_retard). */
+  confirmation?: { par: string | null; le: string } | null;
   /** Ce qu'il rend en se rétractant, le mot qu'il a écrit ; les pièces de chaque ligne déjà revenues (…_retractation_par_article). */
   retractation_articles?: { ligne_id: string; nom: string; libelle: string | null; quantite: number }[] | null;
   retractation_message?: string | null;
@@ -402,7 +407,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
         {/* La page était en bas (le bouton au pied) : le message vient sous les yeux. */}
         <h2 tabIndex={-1} ref={(h) => { if (h) { h.scrollIntoView({ block: "center" }); h.focus({ preventScroll: true }); } }}>{t.compte.supprimer.fait}</h2>
         <p>{t.compte.supprimer.faitTexte(joindre?.boutique ?? "La boutique")}</p>
-        <a className="btn btn-primaire" href="/">{t.compte.commander}</a>
+        {joindre?.fermee ? null : <a className="btn btn-primaire" href="/">{t.compte.commander}</a>}
       </div>
     );
   }
@@ -427,7 +432,9 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     }
     return (
       <div className="compte-entree">
-        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse && !vers} canalDabord={vers ?? undefined} />
+        <Connexion titre={joindre?.fermee ? t.fermee.connexion : t.compte.connexionTitre} texte={joindre?.fermee === "fermee" ? t.fermee.code : t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse && !vers} canalDabord={vers ?? undefined} />
+        {/* Fermée, elle n'inscrit plus personne : rien à vanter. */}
+        {joindre?.fermee ? null : (
         <aside className="compte-avantages" aria-labelledby="compte-avantages-titre">
           <h2 id="compte-avantages-titre">{av.titre(joindre?.boutique ?? "")}</h2>
           <ul role="list">
@@ -440,6 +447,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
           </ul>
           <p className="compte-avantages-nouveau">{av.nouveau}</p>
         </aside>
+        )}
       </div>
     );
   }
@@ -482,7 +490,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       {rubrique === "tableau" ? (
         <>
           {autreCompte}
-          <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse}
+          <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} fermee={joindre?.fermee}
             attendu={<AttenduAuCompte boutiqueId={boutiqueId} devis={devis} demandes={demandes} />} />
           <MesAvoirs boutiqueId={boutiqueId} />
           <MaFidelite boutiqueId={boutiqueId} />
@@ -515,7 +523,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
         <div className="listing-vide compte-vide">
           <h2>{t.compte.aucune}</h2>
           <p>{parSms ? t.compte.aucuneTexte : t.compte.aucuneTexteEmail}</p>
-          <a className="btn btn-primaire" href="/catalogue">{t.compte.commander}</a>
+          {joindre?.fermee ? null : <a className="btn btn-primaire" href="/catalogue">{t.compte.commander}</a>}
         </div>
       ) : (
         <>
@@ -752,18 +760,10 @@ function Frise({ statut, retrait }: { statut: string; retrait: boolean }) {
   );
 }
 
-/** Annulée : quand et par qui. Refusée au téléphone, la note de l'appel reste à l'équipe. */
-function annuleeDite(c: CommandeMienne, a: NonNullable<CommandeMienne["annulation"]>): string {
-  const le = c.annulee_le ? jourDit(c.annulee_le) : null;
-  const x = t.compte.etatAnnulee;
-  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel");
-  return a.par === "boutique" ? x.boutique(le, a.motif ?? null) : x[a.par](le);
-}
-
 /** Ce qu'on lit d'une commande : son numéro, sa date, son état et sa frise,
  *  son contenu, où elle va et le suivi du transporteur. Partagé avec le
  *  suivi sans compte (SuiviCommande.tsx). */
-export function ResumeCommande({ c, recu = null, facture = null }: { c: CommandeMienne; recu?: string | null; facture?: (() => void) | null }) {
+export function ResumeCommande({ c, recu = null, facture = null, fermee = null }: { c: CommandeMienne; recu?: string | null; facture?: (() => void) | null; /** La vitrine est fermée. */ fermee?: EtatFermee | null }) {
   const retrait = c.mode_livraison === "retrait";
   // Revenue sans être livrée : le client qui était absent n'a rien « refusé ».
   const nonLivree = !retrait && c.statut === "refusee";
@@ -771,12 +771,15 @@ export function ResumeCommande({ c, recu = null, facture = null }: { c: Commande
     ?? (nonLivree && c.refus_origine !== "client" ? t.compte.nonLivree : undefined)
     ?? t.commande.statut[c.statut] ?? c.statut;
   const etat = (ditNonRecue(c) ? t.compte.etatNonRecue : undefined)
+    ?? etatVitrineFermee(c, fermee)
     ?? (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
     ?? (retrait ? t.compte.etatRetrait[c.statut] : undefined)
-    ?? (c.statut === "annulee" && c.annulation ? annuleeDite(c, c.annulation) : undefined)
-    ?? (nonLivree ? t.compte.etatRefus[cleRefus(c)] ?? t.compte.etatRefus.autre : undefined)
+    ?? (c.statut === "annulee" && c.annulation ? phraseAnnulee(c, c.annulation) : undefined)
+    ?? (nonLivree ? phraseNonLivree(c) : undefined)
     ?? t.compte.etat[c.statut] ?? "";
   const prevue = livraisonPrevue(c.prevue);
+  const retard = retardDe(c.prevue);
+  const confirmee = c.confirmation ? phraseConfirmation(c.confirmation, c.mode_livraison === "retrait") : null;
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
   const vignettes = c.lignes.slice(0, 3);
   const suivi = !retrait && (c.transporteur || c.numero_suivi) ? t.compte.suivi(c.transporteur, c.numero_suivi) : null;
@@ -798,7 +801,9 @@ export function ResumeCommande({ c, recu = null, facture = null }: { c: Commande
       </div>
       <Frise statut={c.statut} retrait={retrait} />
       {etat ? <p className="compte-etat">{etat}</p> : null}
+      {confirmee ? <p className="compte-confirmation legende">{confirmee}</p> : null}
       {prevue ? <p className="compte-precommande"><Camion taille={15} /> {t.compte.prevue(prevue)}</p> : null}
+      {retard && t.compte.enRetard[c.statut] ? <p className="compte-precommande" data-retard=""><Calendrier taille={15} /> <b>{t.compte.enRetard[c.statut](retard)}</b></p> : null}
       {c.attend_pieces && ["a_arbitrer", "recue", "confirmee"].includes(c.statut) ? (
         <p className="compte-precommande"><Calendrier taille={15} /> {t.precommande.suivi(c.arrivage_prevu ? jourPrevu(c.arrivage_prevu) : null)}</p>
       ) : null}
@@ -847,6 +852,8 @@ export type Joindre = {
   formulaire?: boolean;
   /** La boutique appelle pour confirmer chaque commande. */
   rappel?: boolean;
+  /** Vitrine suspendue, fermée ou en pause : rien ne s'achète, et « elle vous appelle » n'est plus promis (lib/boutique-fermee.ts). */
+  fermee?: EtatFermee | null;
 };
 
 /** Pas encore partie : une taille à changer, ou l'annuler — on le dit à la boutique, le numéro déjà écrit (« Mes
@@ -871,7 +878,8 @@ export function JoindreBoutique({ c, joindre }: {
   if (liens.length === 0 && joindre.email) liens.push(<a key="e" href={`mailto:${joindre.email}?subject=${encodeURIComponent(c.numero)}&body=${encodeURIComponent(message)}`}>{t.compte.laContacter}</a>);
   if (liens.length === 0 && joindre.formulaire) liens.push(<a key="f" href="/contact">{t.compte.laContacter}</a>);
   // Elle n'appelle pas : « dites-le-lui quand elle vous appelle » n'est plus une issue, la relance (dessous) en est une.
-  const issue = liens.length > 0 || !enCours || boutiqueTarde(c) ? null
+  // Fermée : ni appel à attendre, ni colis à refuser ; « Laisser un message » est dessous.
+  const issue = liens.length > 0 || !enCours || boutiqueTarde(c) || joindre.fermee ? null
     : joindre.rappel && c.statut !== "confirmee" ? t.compte.auMomentDeLAppel
     : c.payee_en_ligne ? null
     : retrait ? t.compte.neVenezPas : t.compte.refuserALaRemise;
@@ -919,7 +927,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
 
   return (
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>
-      <ResumeCommande c={c} recu={aUnRecu(c) ? `/compte/recu?n=${encodeURIComponent(c.numero)}` : null} facture={peutDemander ? () => setFacture((n) => n + 1) : null} />
+      <ResumeCommande c={c} recu={aUnRecu(c) ? `/compte/recu?n=${encodeURIComponent(c.numero)}` : null} facture={peutDemander ? () => setFacture((n) => n + 1) : null} fermee={joindre?.fermee} />
       {c.corrigeable ? (
         <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} chezLui={chezLui} surCorrection={surCorrection} />
       ) : null}
@@ -928,7 +936,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
       <LireSuites s={c} finie={cloturee} boutique={joindre?.boutique ?? t.compte.laBoutique} />
       <DireALaBoutique key={facture} numero={c.numero} lignes={c.lignes} s={c} surDemande={() => { setFacture(0); surAnnulation(); }} amorce={facture ? t.compte.detail.factureAmorce : null} />
       <Retractation c={c} joindre={joindre} retourOffert={retourOffert} boutiqueId={boutiqueId} surDemande={surAnnulation} />
-      {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
+      {c.statut === "livree" && !joindre?.fermee ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (
         <div className="sav-carte">
           {envoyee ? <p className="sav-envoyee" role="status" tabIndex={-1} ref={(m) => { if (m && rendreFocus.current) { rendreFocus.current = false; m.focus({ preventScroll: true }); } }}><Coche taille={16} /> {t.sav.envoyee(envoyee.numero)}{envoyee.photos.photos ? ` ${t.sav.photosJointes(envoyee.photos.photos)}` : ""}{envoyee.photos.erreur ? ` ${t.avis.photoRatee(envoyee.photos.erreur)}` : ""}</p> : null}

@@ -98,7 +98,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       break;
     case "annuler-retour":
       // Le dernier retour, enregistré par erreur (24 heures, rien d'engagé après) : la base dit pourquoi sinon.
-      ({ error: erreur } = await sb.rpc("gestion_annuler_retour", { ...base, p_retour_id: texte("retour_id") }));
+      {
+        const { data, error } = await sb.rpc("gestion_annuler_retour", { ...base, p_retour_id: texte("retour_id") });
+        erreur = error;
+        // L'e-mail de l'argent rendu était déjà parti : l'équipe le sait.
+        const r = data as { deja_dit?: boolean; redit?: boolean } | null;
+        if (r?.deja_dit) fait = r.redit ? "annuler-retour-redit" : "annuler-retour-dit";
+      }
       break;
     case "defaire":
       // Le dernier geste, fait par erreur (24 heures, rien d'engagé après) : la base dit pourquoi sinon.
@@ -348,7 +354,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
   // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.
-  if (["lieu", "retractation", "repondre", "appliquer-demande"].includes(geste)) {
+  if (["lieu", "retractation", "repondre", "appliquer-demande", "colis-perdu", "annuler-retour"].includes(geste)) {
     enFond(envoyerCourrielsCommandes(boutique.boutique_id));
     enFond(envoyerMessagesCommandes(boutique.boutique_id));
   }

@@ -3,6 +3,7 @@ import { EN_TETE_CHEMIN, EN_TETE_GESTE } from "@/lib/console/suite";
 import { EN_TETE_PORTE, HOTE_CONSOLE, HOTE_GESTION, PORTES_SEPAREES, cheminDeGestion, type Porte } from "@/lib/console/portes";
 import { createServerClient } from "@supabase/ssr";
 import { hoteDe, resoudre } from "@/lib/annuaire";
+import { SEGMENT_FERMEE, adresseDuClient } from "@/lib/boutique-fermee";
 import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenance";
 import { pagePrivee } from "@/lib/page-privee";
 import { echappe, htmlSobre } from "@/lib/page-sobre";
@@ -159,6 +160,19 @@ export async function proxy(request: NextRequest) {
   return securisee(await aiguiller(request), request.nextUrl.protocol === "https:");
 }
 
+/* La vitrine est fermée, pas les commandes de ses clients (alpha, clients N070, console N106) : leur suivi,
+   leur compte et les gestes qui vont avec restent servis (lib/boutique-fermee.ts). Le segment « ~ferme » a ses
+   propres entrées de cache ; rien n'est gardé ni indexé. */
+function pagesDuClient(request: NextRequest, slug: string): NextResponse {
+  const { pathname, search } = request.nextUrl;
+  const r = NextResponse.rewrite(new URL(`/_b/${slug}~${SEGMENT_FERMEE}${pathname}${search}`, request.url));
+  r.headers.set("cache-control", "private, no-store");
+  r.headers.set("x-robots-tag", "noindex, nofollow");
+  r.headers.set("referrer-policy", pagePrivee(pathname) ? "strict-origin" : "same-origin");
+  r.headers.set("content-security-policy", "frame-ancestors 'none'");
+  return r;
+}
+
 async function aiguiller(request: NextRequest): Promise<Response> {
   const { pathname, search } = request.nextUrl;
   if (interne(pathname)) {
@@ -214,7 +228,10 @@ async function aiguiller(request: NextRequest): Promise<Response> {
         const m = await etatMaintenance();
         const b = m.boutiques[resolution.slug];
         if ((b || m.plateforme) && !(jeton && (await apercuValide(resolution.slug, jeton)))) {
-          return pageMaintenance(b?.nom ?? m.noms?.[resolution.slug] ?? null, b?.message ?? m.plateforme?.message ?? null, b?.marque ?? m.marques?.[resolution.slug] ?? null);
+          // Cette boutique seule est en pause, et elle avait ouvert : ses clients gardent leurs commandes.
+          const garde = Boolean(b?.ouverte) && !m.plateforme;
+          if (garde && adresseDuClient(pathname, request.method)) return pagesDuClient(request, resolution.slug);
+          return pageMaintenance(b?.nom ?? m.noms?.[resolution.slug] ?? null, b?.message ?? m.plateforme?.message ?? null, b?.marque ?? m.marques?.[resolution.slug] ?? null, "entretien", garde);
         }
       }
       const segment = jeton ? `${resolution.slug}~${jeton}` : resolution.slug;
@@ -253,11 +270,13 @@ async function aiguiller(request: NextRequest): Promise<Response> {
       return reponse;
     }
     case "fermee":
-      // Suspendue ou fermée : sa page dit comment la joindre, et laisse suivre une commande
-      // passée (revue de Luna, doc. 6, S3) — app/_fermee/[boutique]/route.ts. Toute adresse y
-      // mène ; seul l'envoi du suivi (POST /suivi) est accepté.
+      // Suspendue ou fermée : ses clients gardent leur suivi et leur compte ; toute autre adresse mène à la page
+      // qui le dit, et comment la joindre (revue de Luna, doc. 6, S3) : app/_fermee/[boutique]/route.ts.
+      if (resolution.slug && (resolution.statut === "suspendue" || resolution.statut === "fermee") && adresseDuClient(pathname, request.method)) {
+        return pagesDuClient(request, resolution.slug);
+      }
       if (resolution.slug && (resolution.statut === "suspendue" || resolution.statut === "fermee")
-          && (request.method === "GET" || request.method === "HEAD" || (request.method === "POST" && pathname === "/suivi"))) {
+          && (request.method === "GET" || request.method === "HEAD")) {
         const r = NextResponse.rewrite(new URL(`/_fermee/${resolution.slug}`, request.url));
         r.headers.set("x-robots-tag", "noindex, nofollow");
         r.headers.set("content-security-policy", "frame-ancestors 'none'");

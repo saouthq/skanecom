@@ -621,6 +621,43 @@
         ]
       }
     },
+    "commande.prevenir_retard": {
+      "effet": "le lendemain du jour annoncé, le client dont le colis n'est pas arrivé l'apprend",
+      "etats": {
+        "non": [
+          "supabase/tests/432_messages_en_plus.sql » éteint : rien"
+        ],
+        "oui": [
+          "supabase/tests/432_messages_en_plus.sql » le lendemain, à 9 h 05 : un client prévenu",
+          "supabase/tests/432_messages_en_plus.sql » sans e-mail : le SMS seul"
+        ]
+      }
+    },
+    "commande.prevenir_echec": {
+      "effet": "le client apprend que son colis n'a pas pu être livré ou s'est perdu, et qu'un remboursement annoncé est annulé",
+      "etats": {
+        "non": [
+          "supabase/tests/432_messages_en_plus.sql » éteint : rien, comme hier",
+          "supabase/tests/432_messages_en_plus.sql » réglage éteint : rien ne part, mais l'équipe sait qu'il faut le lui dire"
+        ],
+        "oui": [
+          "supabase/tests/432_messages_en_plus.sql » le livreur ne l'a pas trouvé : il l'apprend, par ses deux voies",
+          "supabase/tests/432_messages_en_plus.sql » annulé après : l'équipe sait que l'e-mail était parti, et qu'un autre suit"
+        ]
+      }
+    },
+    "commande.messages_reponse": {
+      "effet": "la réponse de la boutique arrive sur le téléphone du client qui n'a pas laissé d'e-mail",
+      "etats": {
+        "non": [
+          "supabase/tests/432_messages_en_plus.sql » réponse, éteint : rien sur son téléphone"
+        ],
+        "oui": [
+          "supabase/tests/432_messages_en_plus.sql » allumé, sans e-mail : elle part sur son téléphone",
+          "supabase/tests/432_messages_en_plus.sql » avec un e-mail : l'e-mail suffit"
+        ]
+      }
+    },
     "commande.mode_confirmation": {
       "effet": "la commande attend l'appel de confirmation, ou se confirme seule",
       "etats": {

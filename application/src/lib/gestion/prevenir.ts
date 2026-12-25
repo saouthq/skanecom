@@ -13,7 +13,7 @@ import { quand } from "./libelles";
    « prévenez le client », et rien ne retenait si quelqu'un l'avait fait.
    ========================================================================== */
 
-export type Sujet = "prete" | "modifiee" | "reponse";
+export type Sujet = "prete" | "modifiee" | "reponse" | "partie" | "appel" | "retard" | "refusee";
 export type EtatSujet = {
   sujet: Sujet; depuis: string;
   courriel: { etat: string; le: string } | null;
@@ -23,16 +23,21 @@ export type EtatSujet = {
   reste: boolean;
 };
 export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
-export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[] };
+export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[]; /** Le dernier jour annoncé, « 2027-01-22 ». */ arrivee?: string | null };
 
 export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
   prete: (p) => `Prévenir ${p} : sa commande est prête`,
   modifiee: (p) => `Prévenir ${p} : sa commande a changé`,
   reponse: (p) => `Prévenir ${p} : vous lui avez répondu`,
+  partie: (p) => `Prévenir ${p} : son colis est parti`,
+  appel: (p) => `Écrire à ${p} : vous l'avez appelé sans le joindre`,
+  retard: (p) => `Prévenir ${p} : son colis est en retard`,
+  refusee: (p) => `Prévenir ${p} : son colis n'a pas été livré`,
 };
 
 /** Prévenu : de quoi. */
-const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre réponse" };
+const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre réponse",
+  partie: "Colis parti", appel: "Appel manqué", retard: "Retard", refusee: "Colis non livré" };
 
 /** Un numéro fixe tunisien (7x, 3x…) ne reçoit ni SMS ni WhatsApp : on l'appelle. */
 export function recoitDesMessages(telephone: string): boolean {
@@ -58,11 +63,11 @@ export function dejaPrevenu(s: EtatSujet, nomDe: (qui: string | null) => string 
 
 /** Rien n'est parti tout seul : pourquoi, en une phrase. */
 export function pourquoiRien(p: Prevenir, s: EtatSujet): string {
-  if (s.courriel?.etat === "refuse") return "Notre e-mail n'est pas parti : c'est à vous de lui dire.";
-  if (s.message?.etat === "refuse") return "Le message n'est pas parti : c'est à vous de lui dire.";
-  if (!p.adresse) return "Ce client n'a pas donné d'adresse e-mail : aucun message n'est parti, c'est à vous de lui dire.";
-  if (!p.courriels) return "Votre boutique n'envoie pas d'e-mail aux clients : c'est à vous de lui dire.";
-  return "Aucun message n'est parti : c'est à vous de lui dire.";
+  if (s.courriel?.etat === "refuse") return "Notre e-mail n'est pas parti : c'est à vous de le lui dire.";
+  if (s.message?.etat === "refuse") return "Le message n'est pas parti : c'est à vous de le lui dire.";
+  if (!p.adresse) return "Ce client n'a pas donné d'adresse e-mail : aucun message n'est parti, c'est à vous de le lui dire.";
+  if (!p.courriels) return "Votre boutique n'envoie pas d'e-mail aux clients : c'est à vous de le lui dire.";
+  return "Aucun message n'est parti : c'est à vous de le lui dire.";
 }
 
 const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", contact: "le nom ou le téléphone de ", articles: "les articles de ", magasin: "le magasin de retrait de ", livraison: "", prix: "le prix de " };
@@ -85,6 +90,28 @@ export function messageModifiee(c: { prenom: string; boutique: string; numero: s
 export const messageReponse = (c: { prenom: string; boutique: string; numero: string; reponse: string }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}, au sujet de votre commande ${c.numero}. ${c.reponse}`;
 
+/** Son colis est parti : avec qui, jusqu'à quel jour l'attendre, combien préparer. */
+export const messagePartie = (c: { prenom: string; boutique: string; numero: string; transporteur: string | null; suivi: string | null; jour: string | null; aPayerMillimes: number; /** Un échange : la pièce que le livreur reprend. */ aRendre?: boolean }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est partie${c.transporteur ? ` avec ${c.transporteur}` : ""}${c.suivi ? ` (suivi ${c.suivi})` : ""}.` +
+  `${c.jour ? ` Vous l'aurez au plus tard le ${c.jour}.` : ""}${c.aPayerMillimes > 0 ? ` À préparer pour le livreur : ${formatePrix(c.aPayerMillimes)}.` : " Rien à payer au livreur."}${c.aRendre ? " Rendez-lui l'autre pièce." : ""} Gardez votre téléphone près de vous.`;
+
+/** Appelé, pas joint : qui l'a appelé, et ce qu'on attend de lui. */
+export const messageAppelManque = (c: { prenom: string; boutique: string; numero: string }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. Nous venons de vous appeler pour confirmer votre commande ${c.numero}, sans vous joindre. ` +
+  "Répondez-nous ici, ou dites-nous quand vous rappeler. Nous la préparons dès que vous l'aurez confirmée.";
+
+/** En retard : la date promise, sans l'oublier. */
+export const messageRetard = (c: { prenom: string; boutique: string; numero: string; jour: string }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} devait arriver le ${c.jour} : elle est en retard, et nous nous en excusons. ` +
+  "Nous demandons au livreur où elle est. L'avez-vous reçue entre-temps ?";
+
+/** Revenue sans avoir été livrée, ou perdue par le livreur : ce qui s'est passé, et ce qu'on lui propose. */
+export const messageNonLivree = (c: { prenom: string; boutique: string; numero: string; perdu: boolean; payee: boolean }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. ` +
+  (c.perdu
+    ? `Le livreur a perdu le colis de votre commande ${c.numero}, et nous nous en excusons. Voulez-vous que nous vous en envoyions un autre, ou préférez-vous ${c.payee ? "être remboursé" : "en rester là"} ?`
+    : `Le livreur n'a pas pu vous remettre votre commande ${c.numero} : elle revient chez nous. Voulez-vous que nous vous la renvoyions ?`);
+
 /** Le livreur passe reprendre une pièce (…_reprise) : le client sait quoi préparer, et ce qu'on lui rend. */
 export const messageDeReprise = (c: { prenom: string; boutique: string; numero: string; pieces: string; rendreMillimes: number }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}. Notre livreur passe chez vous reprendre ${c.pieces} (commande ${c.numero}).${c.rendreMillimes ? ` Il vous remet ${formatePrix(c.rendreMillimes)} en espèces.` : ""}`;
@@ -100,6 +127,7 @@ export const SIGNES: Record<string, { texte: string; classe: string; icone: "ech
   demande_relance: { texte: "Le client vous relance", classe: "ui-etat ui-etat-rouge", icone: "telephone" },
   demande_non_recue: { texte: "Pas reçue, dit le client", classe: "ui-etat ui-etat-rouge", icone: "camion" },
   demande_retard: { texte: "Le client attend son colis", classe: "ui-etat ui-etat-ambre", icone: "camion" },
+  demande_plus_voulue: { texte: "N'en veut plus", classe: "ui-etat ui-etat-rouge", icone: "croix" },
   demande_echange: { texte: "Échange demandé", classe: "ui-etat ui-etat-ambre", icone: "echange" },
   demande_message: { texte: "Le client vous écrit", classe: "ui-etat ui-etat-ambre", icone: "message" },
   demande_correction: { texte: "Corrigée par le client", classe: "ui-etat ui-etat-bleu", icone: "crayon" },

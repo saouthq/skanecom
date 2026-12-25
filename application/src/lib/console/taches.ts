@@ -1,4 +1,5 @@
 import { clientService } from "./service";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { tourCourriels } from "@/lib/courriels/commandes";
 import { tourCourrielsEquipe } from "@/lib/courriels/equipe";
 import { tourNotifications } from "@/lib/notifications";
@@ -141,6 +142,17 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     for (const slug of r?.boutiques ?? []) rafraichirVitrine(slug);
   } catch (e) {
     console.error("démonstrations rafraîchies :", enClair(e));
+  }
+
+  // Les colis que leur date a dépassés hier, dans les boutiques qui l'ont réglé (public.commandes_retards_prevenir ;
+  // alpha, clients N071) : l'e-mail part au tour qui suit, le SMS ici, personne n'ayant ouvert le backoffice.
+  try {
+    const { data, error } = await service.rpc("commandes_retards_prevenir", { p_limite: 500 });
+    if (error) throw new Error(error.message);
+    // Un numéro refusé n'arrête pas la file : on s'arrête quand plus rien ne part.
+    for (let i = 0; Number(data ?? 0) > 0 && i < 20 && Date.now() < fin && (await envoyerMessagesCommandes(null)) > 0; i++);
+  } catch (e) {
+    console.error("colis en retard :", enClair(e));
   }
 
   // 1. Les e-mails de commande, ceux des demandes (compte pro, devis) à l'équipe, puis les notifications,

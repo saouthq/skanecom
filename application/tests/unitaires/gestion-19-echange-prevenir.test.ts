@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aRemettre, enChemin, etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
-import { SIGNES, TITRE_SUJET, dejaPrevenu, messageAvoir, messageDeReprise, messageModifiee, messageReponse, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
+import { SIGNES, TITRE_SUJET, dejaPrevenu, messageAppelManque, messageAvoir, messageDeReprise, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { messagePrete, messageRefus } from "@/lib/gestion/libelles";
 import { messageSav } from "@/lib/gestion/sav";
@@ -142,13 +142,26 @@ describe("prévenir le client", () => {
     expect(pourquoiRien(p(), s({ message: { etat: "refuse", canal: "sms", le } }))).toContain("message n'est pas parti");
     expect(pourquoiRien(p({ adresse: false }), s())).toContain("n'a pas donné d'adresse e-mail");
     expect(pourquoiRien(p({ courriels: false }), s())).toContain("n'envoie pas d'e-mail aux clients");
-    expect(pourquoiRien(p(), s())).toBe("Aucun message n'est parti : c'est à vous de lui dire.");
+    expect(pourquoiRien(p(), s())).toBe("Aucun message n'est parti : c'est à vous de le lui dire.");
   });
   test("chaque sujet a son titre, chaque signe de la liste son mot", () => {
     expect(TITRE_SUJET.prete("Ines")).toBe("Prévenir Ines : sa commande est prête");
     expect(TITRE_SUJET.modifiee("Ines")).toContain("a changé");
     expect(TITRE_SUJET.reponse("Ines")).toContain("répondu");
+    expect([TITRE_SUJET.partie("Ines"), TITRE_SUJET.appel("Ines"), TITRE_SUJET.retard("Ines"), TITRE_SUJET.refusee("Ines")])
+      .toEqual(["Prévenir Ines : son colis est parti", "Écrire à Ines : vous l'avez appelé sans le joindre", "Prévenir Ines : son colis est en retard", "Prévenir Ines : son colis n'a pas été livré"]);
     expect(Object.values(SIGNES).every((x) => x.texte && x.classe && x.icone)).toBe(true);
+  });
+  test("au moment du geste, le message tout prêt (alpha, clients N063)", () => {
+    const c = { prenom: "Moncef", boutique: "Dar Alia", numero: "DAR-9" };
+    const partie = (x = {}) => clair(messagePartie({ ...c, transporteur: "Aramex", suivi: "TN123", jour: "22 janvier", aPayerMillimes: 43_000, ...x }));
+    expect(partie()).toBe("Bonjour Moncef, ici Dar Alia. Votre commande DAR-9 est partie avec Aramex (suivi TN123). Vous l'aurez au plus tard le 22 janvier. À préparer pour le livreur : 43,000 TND. Gardez votre téléphone près de vous.");
+    expect(partie({ transporteur: null, suivi: null, jour: null, aPayerMillimes: 0, aRendre: true })).toBe("Bonjour Moncef, ici Dar Alia. Votre commande DAR-9 est partie. Rien à payer au livreur. Rendez-lui l'autre pièce. Gardez votre téléphone près de vous.");
+    expect(messageAppelManque(c)).toContain("Nous venons de vous appeler pour confirmer votre commande DAR-9, sans vous joindre.");
+    expect(messageRetard({ ...c, jour: "22 janvier" })).toContain("devait arriver le 22 janvier : elle est en retard");
+    expect(messageNonLivree({ ...c, perdu: false, payee: false })).toEndWith("Voulez-vous que nous vous la renvoyions ?");
+    expect(messageNonLivree({ ...c, perdu: true, payee: false })).toEndWith("ou préférez-vous en rester là ?");
+    expect(messageNonLivree({ ...c, perdu: true, payee: true })).toEndWith("ou préférez-vous être remboursé ?");
   });
   test("le message écrit : ce qui a changé, le total s'il a bougé", () => {
     const base = { prenom: "Sana", boutique: "Chez Nadia", numero: "CHE-7", totalMillimes: 64_000 };

@@ -14,7 +14,8 @@ import { contraste, plusLisible } from "./couleur";
 
 export type EtatMaintenance = {
   plateforme: { message: string | null; depuis: string } | null;
-  boutiques: Record<string, { nom: string; message: string | null; depuis: string; marque?: MarqueAttente }>;
+  /** `ouverte` : elle avait déjà ouvert, ses clients y ont peut-être une commande. */
+  boutiques: Record<string, { nom: string; message: string | null; depuis: string; ouverte?: boolean; marque?: MarqueAttente }>;
   noms?: Record<string, string>;
   marques?: Record<string, MarqueAttente>;
 };
@@ -91,7 +92,7 @@ export async function pasEncoreOuverte(statut: string, slug: string): Promise<bo
   return statut === "en_preparation" || (statut === "active" && attendOuverture((await etatMaintenance()).boutiques[slug]?.message));
 }
 
-export function pageMaintenance(nom: string | null, message: string | null, marque?: MarqueAttente | null, genre: "entretien" | "panne" = "entretien"): Response {
+export function pageMaintenance(nom: string | null, message: string | null, marque?: MarqueAttente | null, genre: "entretien" | "panne" = "entretien", /** Ses clients gardent leur suivi et leur compte (src/proxy.ts). */ clients = false): Response {
   const panne = genre === "panne";
   const ouverture = !panne && attendOuverture(message);
   const titre = nom ? echappe(nom) : "La boutique";
@@ -174,6 +175,7 @@ footer{padding-block:0 2rem;text-align:center;font-size:.8125rem;color:color-mix
       : "Nous améliorons la boutique. Votre panier est gardé : cette page se rechargera d'elle-même dès le retour."}</p>
 ${panne ? `<p class="actions reessai"><a class="btn plein" href="" onclick="location.reload();return false">Réessayer maintenant</a><a class="btn contour" href="/">Revenir à l'accueil</a></p>` : ""}
 ${message && !ouverture ? `<p class="mot"><b>Le mot de la boutique</b>${echappe(message)}</p>` : ""}
+${clients && !ouverture ? `<p class="actions suites"><a class="btn contour" href="/suivi">Suivre ma commande</a></p>` : ""}
 <div class="barre" role="progressbar" aria-label="${ouverture ? "Ouverture en préparation" : "Retour en cours"}"><span></span></div>
 ${contacts ? `<div class="contact"><p>${ouverture ? "Une question, une commande dès maintenant ? On vous répond." : "Une question, une commande en cours ? On vous répond."}</p><div class="actions">${contacts}</div></div>` : ""}
 </main>
