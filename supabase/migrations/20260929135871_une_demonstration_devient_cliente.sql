@@ -71,7 +71,7 @@ begin
   select array_agg(x.oid) into v_reste
     from private.effacement_tables() x join private.vidage_tables() v on v.tableau = x.tableau
    where v.genre = 'activite' or p_catalogue;
-  -- D'abord ce dont rien d'autre ne dépend (la même remontée que public.console_effacer_boutique).
+  -- D'abord ce dont rien d'autre ne dépend (la même remontée que l'effacement d'une boutique).
   while cardinality(v_reste) > 0 loop
     select x.oid into v_table
       from private.effacement_tables() x

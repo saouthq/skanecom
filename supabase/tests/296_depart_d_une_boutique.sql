@@ -125,7 +125,8 @@ grant execute on all functions in schema tests to anon, authenticated, service_r
 -- ---------------------------------------------------------------------
 update public.commandes set statut = 'expediee', total_millimes = 189000 where id = tests.id('commande_a');
 select tests.service();
-select is(public.console_en_cours(tests.id('A')) - 'plus_ancienne', '{"a_confirmer": 1, "a_preparer": 0, "en_route": 1, "total": 189000, "sav": 0, "devis": 0}'::jsonb, 'ce qui est en cours chez A, avant de la fermer');
+select is(public.console_en_cours(tests.id('A')) - 'plus_ancienne', '{"a_confirmer": 1, "a_preparer": 0, "en_route": 1, "total": 189000, "sav": 0, "devis": 0,
+    "en_route_millimes": 189000, "colis_en_retard": 0, "colis_en_retard_millimes": 0, "colis_depuis": null}'::jsonb, 'ce qui est en cours chez A, avant de la fermer');
 select throws_ok(format($$ select public.console_fermer(%L, %L, 'x') $$, tests.id('support_plateforme'), tests.id('A')), '42501', null, 'le support ne ferme pas une boutique');
 create temp table r as select public.console_fermer(tests.id('admin_plateforme'), tests.id('A'), '  Merci pour ces deux ans.  ') as x;
 reset role;
