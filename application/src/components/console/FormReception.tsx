@@ -13,6 +13,8 @@ import { formateMontant } from "@/lib/prix";
 import { QUANTITE } from "@/lib/gestion/quantite";
 import { motsCherches, produitTrouve } from "@/lib/gestion/recherche-articles";
 import { Liste } from "@/components/console/Liste";
+import { prixSurprenants } from "@/lib/gestion/achats";
+import { QuestionPrix } from "./QuestionPrix";
 
 /* ============================================================================
    LA RÉCEPTION D'UN ARRIVAGE — toutes les déclinaisons en vente, produit par
@@ -41,7 +43,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
   /** Les codes-barres de la boutique ({ variante_id: code }) : un code scanné ajoute une pièce à sa ligne. */
   codes?: Record<string, string>;
   /** Le suivi des achats, pour qui voit les prix d'achat : le prix du bon, à côté de la quantité (alpha, Mourad N092). */
-  achats?: { couts: Record<string, number | null>; sans_tva: boolean };
+  achats?: { couts: Record<string, number | null>; ventes: Record<string, number>; sans_tva: boolean };
   /** Venu de la fiche de ce produit : la réception faite, la page propose d'y revenir. */
   produit?: string | null;
 }) {
@@ -91,6 +93,12 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     const v = p?.variantes.find((x) => x.id === id);
     return { id, q: Number(q), nom: p ? `${p.nom}${v?.libelle ? ` · ${v.libelle}` : ""}` : id, sku: v?.sku ?? "" };
   });
+
+  // Une virgule oubliée dans un prix : la question se pose avant d'enregistrer (alpha, Mourad N100).
+  const surprenants = achats ? prixSurprenants(recap.map((r) => {
+    const m = millimes(prix[r.id] ?? "");
+    return { nom: r.nom, prix: Number.isNaN(m ?? 0) ? null : m, connu: achats.couts[r.id], vente: achats.ventes[r.id] };
+  })) : [];
 
   // Scanner : chaque lecture ajoute une pièce à la déclinaison du code (son code-barres, sinon sa référence).
   // Les quantités telles qu'elles viennent d'être saisies ou lues, sans attendre le rendu.
@@ -320,9 +328,9 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
           </Liste>
         ) : null}
         <input name="note" className="entree rc-note" maxLength={300} placeholder="Note : n° du bon de livraison, fournisseur…" aria-label="Note de la réception" />
-        <button type="submit" className="btn btn-primaire" disabled={envoi || saisies.length === 0 || invalides + prixIllisibles > 0} aria-busy={envoi || undefined}>
+        <QuestionPrix id="reception" surprenants={surprenants} ht={ht} disabled={envoi || saisies.length === 0 || invalides + prixIllisibles > 0} envoi={envoi}>
           <Icone nom="colis" taille={16} /> {envoi ? "Enregistrement…" : "Enregistrer la réception"}
-        </button>
+        </QuestionPrix>
       </div>
     </form>
   );

@@ -74,23 +74,71 @@ export type AchatsArrivages = {
     reliquat_de: string | null; reliquat_de_nom: string | null;
     reliquat: { id: string; nom: string; statut: string; pieces: number } | null;
     prix: Record<string, number>;
+    /** Un arrivage reçu : ce qui est vraiment entré en stock, par version, et ses prix corrigés depuis. */
+    recues?: Record<string, number> | null;
+    corrections?: { variante_id: string; avant: number | null; apres: number; le: string; par: string | null }[] | null;
   }>;
 };
 
 /** Un changement du prix d'achat d'une déclinaison (gestion_couts_historique) ; `apres` null : retiré. */
 export type ChangementCout = {
   variante_id: string; avant: number | null; apres: number | null; le: string;
-  provenance: "depart" | "saisie" | "grille" | "fichier" | "defait" | "arrivage";
+  provenance: "depart" | "saisie" | "grille" | "fichier" | "defait" | "arrivage" | "correction";
   arrivage: string | null; prix_arrivage: number | null;
+  /** Une correction : ce que le bon disait avant elle ; null, il n'avait pas de prix. */
+  prix_arrivage_avant?: number | null;
 };
 const ORIGINES: Record<ChangementCout["provenance"], string> = {
   depart: "connu avant cet historique", saisie: "saisi sur la fiche", grille: "saisie en série", fichier: "venu d'un fichier importé",
   defait: "import annulé", arrivage: "à la réception d'un arrivage",
+  correction: "prix d'un arrivage corrigé",
 };
 /** D'où vient ce prix d'achat : « moyenne après l'arrivage « Décembre », à 41,200 la pièce ». */
 export function origineCout(c: ChangementCout): string {
+  if (c.provenance === "correction" && c.arrivage !== null && c.prix_arrivage !== null)
+    return typographie(`arrivage « ${c.arrivage} » corrigé : ${ditCorrection(c.prix_arrivage_avant ?? null, c.prix_arrivage)}`);
   if (c.provenance !== "arrivage" || c.arrivage === null || c.prix_arrivage === null) return ORIGINES[c.provenance];
   return typographie(c.apres === c.prix_arrivage ? `prix de l'arrivage « ${c.arrivage} »` : `moyenne après l'arrivage « ${c.arrivage} », à ${formateMontant(c.prix_arrivage)} la pièce`);
+}
+
+/** « 17,500 au lieu de 175,000 » ; « 17,500, il n'avait pas de prix ». */
+export const ditCorrection = (avant: number | null, apres: number): string =>
+  `${formateMontant(apres)}${avant === null ? ", il n'avait pas de prix" : ` au lieu de ${formateMontant(avant)}`}`;
+
+/* ---------------- UN PRIX QUI SURPREND ----------------
+   À la réception, 175 tapé au lieu de 17,5 passait sans un mot : le prix moyen montait au-dessus du prix de vente
+   (alpha, Mourad N100). La question se pose avant d'enregistrer, comme à l'inventaire. */
+export type PrixTape = { nom: string; prix: number | null; connu: number | null | undefined; vente: number | null | undefined };
+
+/** Le double ou la moitié du prix qu'on payait : une virgule oubliée le multiplie par dix, un gros rabais ne l'atteint pas.
+ *  Au-dessus du prix de vente (hors taxe, comme le prix d'achat) : l'article se vendrait à perte. */
+export function prixSurprenants(lignes: PrixTape[]): PrixTape[] {
+  return lignes.filter(({ prix, connu, vente }) =>
+    prix !== null && (Boolean(connu && (prix >= connu * 2 || prix * 2 <= connu)) || Boolean(vente && prix > vente)));
+}
+/** « tapé 175,000, d'habitude 17,012, vendu 22,521 HT ». */
+export const ditPrixSurprenant = ({ prix, connu, vente }: PrixTape, ht = ""): string =>
+  [`tapé ${formateMontant(prix ?? 0)}`, connu ? `d'habitude ${formateMontant(connu)}` : null,
+   vente && prix !== null && prix > vente ? `vendu ${formateMontant(vente)}${ht}` : null].filter(Boolean).join(", ");
+
+/** Le prix de vente hors taxe de chaque version, à comparer à ce qu'on tape ; rien si la base ne le donne pas. */
+export async function ventesHt(sb: SupabaseClient, boutiqueId: string): Promise<Record<string, number>> {
+  return ((await sb.rpc("gestion_prix_de_vente_ht", { p_boutique_id: boutiqueId })).data ?? {}) as Record<string, number>;
+}
+
+/** Ce que rend gestion_corriger_prix_arrivage, dit au commerçant. */
+export type PrixCorriges = { nom: string; corriges: number; moyens: number; repris: number; ventes: number; reliquat: number };
+export function ditPrixCorriges(r: PrixCorriges): string {
+  const pluriel = r.corriges > 1;
+  return typographie([
+    `« ${r.nom} » : ${pluriel ? `${enNombre(r.corriges)} prix corrigés` : "prix corrigé"}.`,
+    r.moyens ? "Le prix d'achat moyen et la marge suivent." : null,
+    r.repris ? (r.repris === r.corriges
+      ? `Le prix d'achat ${pluriel ? "de ces articles" : "de l'article"} a été écrit à la main depuis : il ne change pas.`
+      : `${r.repris > 1 ? `${enNombre(r.repris)} articles ont` : "Un article a"} un prix d'achat écrit à la main depuis : il ne change pas.`) : null,
+    r.ventes ? `${r.ventes > 1 ? `${enNombre(r.ventes)} ventes faites depuis prennent` : "Une vente faite depuis prend"} le bon coût ; les mois passés ne bougent pas.` : null,
+    r.reliquat ? "Le reliquat attendu prend le même prix." : null,
+  ].filter(Boolean).join(" "));
 }
 
 /** Ce que vaut une liste d'articles au prix d'achat, et combien n'en ont pas : « Commande de 90,000 » taisait

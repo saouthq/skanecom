@@ -162,7 +162,7 @@ export const ACTIONS: Record<string, string> = {
   "conseil.creer": "Conseil créé", "conseil.retirer": "Conseil retiré",
   "apparence.publier": "Apparence de la vitrine publiée",
   "page.creer": "Page créée", "page.modifier": "Page modifiée", "page.ordonner": "Pages réordonnées", "page.retirer": "Page retirée",
-  "arrivage.annoncer": "Arrivage annoncé", "arrivage.modifier": "Arrivage modifié", "arrivage.annuler": "Arrivage annulé", "arrivage.recevoir": "Arrivage reçu",
+  "arrivage.annoncer": "Arrivage annoncé", "arrivage.modifier": "Arrivage modifié", "arrivage.annuler": "Arrivage annulé", "arrivage.recevoir": "Arrivage reçu", "arrivage.prix": "Prix d'un arrivage reçu corrigé",
   "avis.publier": "Avis publié", "avis.ecarter": "Avis écarté", "avis.repondre": "Réponse à un avis", "avis.retirer_photo": "Photo d'un avis retirée",
   "clients.compte_pro": "Compte pro d'un client", "clients.siege": "Siège d'un client professionnel", "clients.confiance": "Confiance accordée à un client", "clients.conditions": "Conditions de règlement d'un client",
   "code_promo.creer": "Code promo créé", "code_promo.modifier": "Code promo modifié", "code_promo.retirer": "Code promo retiré",

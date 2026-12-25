@@ -9,11 +9,13 @@ import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivage, joursAvant, type Arrivage, type EcranArrivages } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
 import { Prix } from "@/components/Prix";
-import { boutiqueSansTva, etatAchats, montantAchat, sansCompter, type AchatsArrivages } from "@/lib/gestion/achats";
+import { boutiqueSansTva, ditCorrection, etatAchats, montantAchat, sansCompter, ventesHt, type AchatsArrivages } from "@/lib/gestion/achats";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
 import { lieuxDuMembre } from "@/lib/gestion/roles";
+import { nomsEquipe } from "@/lib/gestion/noms";
 import { ReceptionArrivage } from "@/components/console/ReceptionArrivage";
+import { CorrigePrixArrivage } from "@/components/console/CorrigePrixArrivage";
 
 export const metadata: Metadata = { title: "Arrivages" };
 
@@ -52,13 +54,14 @@ export default async function Arrivages({
   const fermes = ecran.actif ? {} : await fermesDe(sb, boutique.boutique_id);
   // Le suivi des achats (réglage achats.suivi) : fournisseur, montant et reliquat de chaque arrivage.
   const etat = await etatAchats(sb, boutique.boutique_id);
-  const [{ data: lusAchats }, { data: lusCouts }, horsTva] = etat.lisible
-    ? await Promise.all([sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }), sb.rpc("gestion_couts", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id)])
-    : [{ data: null }, { data: null }, false];
+  const [{ data: lusAchats }, { data: lusCouts }, horsTva, ventes] = etat.lisible
+    ? await Promise.all([sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }), sb.rpc("gestion_couts", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id), ventesHt(sb, boutique.boutique_id)])
+    : [{ data: null }, { data: null }, false, {}];
   const couts = (lusCouts ?? {}) as Record<string, number | null>;
   const achats = lusAchats as AchatsArrivages | null;
   // Plusieurs lieux de stock (réglage stock.lieux) : la réception dit où entrent les pièces.
   const lieux = lieuxDuMembre(boutique, await lieuxDe(sb, boutique.boutique_id));
+  const membre = await nomsEquipe(boutique.boutique_id);
   const base = `${catalogue}/arrivages`;
   const action = `${base}/action`;
   const attendus = ecran.arrivages.filter((a) => a.statut === "attendu");
@@ -105,7 +108,7 @@ export default async function Arrivages({
             </div>
           ) : (
             <ul className="pm-liste ar-liste" role="list">
-              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} precommandes={ecran.actif} />)}
+              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} ventes={ventes} membre={membre} precommandes={ecran.actif} />)}
             </ul>
           )}
         </section>
@@ -114,7 +117,7 @@ export default async function Arrivages({
           <section aria-labelledby="t-passes" className="pm-section">
             <h2 id="t-passes" className="pm-titre">Reçus et annulés, ces 60 derniers jours <span className="compte-onglet">{passes.length}</span></h2>
             <ul className="pm-liste ar-liste" role="list">
-              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} precommandes={ecran.actif} />)}
+              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} ventes={ventes} membre={membre} precommandes={ecran.actif} />)}
             </ul>
           </section>
         ) : null}
@@ -124,7 +127,7 @@ export default async function Arrivages({
 }
 
 /** Un arrivage : sa date, ce qu'il apporte, ce qui en est précommandé, ses gestes. */
-function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, suivi, couts, precommandes }: {
+function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, suivi, couts, ventes, membre, precommandes }: {
   /** La vitrine propose de précommander : sinon, rien n'en parle. */
   precommandes: boolean;
   lieux: Lieu[];
@@ -132,6 +135,10 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
   suivi: boolean;
   /** Le prix d'achat connu de chaque version. */
   couts: Record<string, number | null>;
+  /** Le prix de vente hors taxe de chaque version : un prix d'achat au-dessus surprend. */
+  ventes: Record<string, number>;
+  /** Le nom de qui a corrigé un prix. */
+  membre: (qui: string) => string;
   a: Arrivage; base: string; action: string; maintenant: Date;
   /** Avec le suivi des achats : son fournisseur, ses prix d'achat, son reliquat. */
   achat?: AchatsArrivages["arrivages"][string];
@@ -145,6 +152,10 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
   const etat = !attendu
     ? a.statut === "recu" ? `Reçu ${a.recu_le ? quand(a.recu_le, maintenant) : ""}` : "Annulé"
     : dans > 1 ? `Dans ${dans} jours` : dans === 1 ? "Demain" : dans === 0 ? "Aujourd'hui" : `En retard de ${-dans} jour${dans < -1 ? "s" : ""}`;
+  // Ce qui est entré en stock : seul un prix qui a servi se corrige.
+  const entrees = a.lignes.flatMap((l) => (achat?.recues?.[l.variante_id] ? [{ ...l, recue: achat.recues[l.variante_id] }] : []));
+  const corrections = achat?.corrections ?? [];
+  const nomDe = (id: string) => { const l = a.lignes.find((x) => x.variante_id === id); return l ? [l.produit, l.libelle ?? l.sku].filter(Boolean).join(", ") : "Un article"; };
   return (
     <li className="carte pm-carte ar-carte" data-etat={attendu ? (dans < 0 ? "retard" : "attendu") : a.statut} id={`arrivage-${a.id}`}>
       <div className="pm-tete">
@@ -168,6 +179,13 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
               : <>« {achat.reliquat.nom} » : {achat.reliquat.statut === "recu" ? "reçu depuis" : "annulé"}.</>}
           </span>
         </p>
+      ) : null}
+      {corrections.length ? (
+        <ul className="ar-corrections" role="list" aria-label="Prix corrigés">
+          {corrections.map((c, i) => (
+            <li key={i}><Icone nom="crayon" taille={13} /> <span>{nomDe(c.variante_id)} : {ditCorrection(c.avant, c.apres)} <span className="discret">· corrigé {quand(c.le, maintenant)}{c.par ? ` par ${membre(c.par)}` : ""}</span></span></li>
+          ))}
+        </ul>
       ) : null}
       {a.note ? <p className="pm-conditions">{a.note}</p> : null}
       <ul className="ar-lignes" role="list" aria-label="Ce qu'il apporte">
@@ -200,7 +218,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
           <details className="pm-pli ar-pli">
             <summary className="btn btn-primaire"><Icone nom="colis" taille={15} /> Réceptionner</summary>
             <ReceptionArrivage action={action} arrivageId={a.id} lignes={a.lignes} lieux={lieux} reliquat={suivi}
-              achats={achat ? { prix: achat.prix, couts, sans_tva: horsTva } : undefined} />
+              achats={achat ? { prix: achat.prix, couts, ventes, sans_tva: horsTva } : undefined} />
           </details>
           <Link href={`${base}/${a.id}`} className="btn btn-second"><Icone nom="crayon" taille={14} /> Changer</Link>
           <details className="pm-pli ar-pli">
@@ -215,6 +233,13 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
               </p>
               <button type="submit" className="btn btn-danger">Oui, il ne viendra pas</button>
             </form>
+          </details>
+        </div>
+      ) : achat && entrees.length ? (
+        <div className="pm-gestes">
+          <details className="pm-pli ar-pli">
+            <summary className="btn btn-second"><Icone nom="crayon" taille={14} /> Corriger un prix</summary>
+            <CorrigePrixArrivage key={corrections.length} action={action} arrivageId={a.id} lignes={entrees} achats={{ prix: achat.prix, couts, ventes, sans_tva: horsTva }} />
           </details>
         </div>
       ) : null}

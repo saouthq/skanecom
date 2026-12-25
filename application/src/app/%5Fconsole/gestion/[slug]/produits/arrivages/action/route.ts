@@ -2,7 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { messageArrivage, jourArrivage, type ReceptionArrivage } from "@/lib/gestion/arrivages";
-import { messageAchats, prixTapes } from "@/lib/gestion/achats";
+import { ditPrixCorriges, messageAchats, prixTapes, type PrixCorriges } from "@/lib/gestion/achats";
 import { enNombre } from "@/lib/gestion/mots";
 import { millimes } from "@/lib/console/import";
 
@@ -10,6 +10,7 @@ import { millimes } from "@/lib/console/import";
    LES GESTES SUR LES ARRIVAGES — annoncer ou changer
    (public.gestion_enregistrer_arrivage), réceptionner
    (public.gestion_recevoir_arrivage : les quantités reçues, `q:<id>`),
+   corriger les prix d'un arrivage reçu (public.gestion_corriger_prix_arrivage),
    annuler (public.gestion_annuler_arrivage). Formulaires HTML ordinaires,
    réponse par une redirection 303 vers l'écran, sur l'arrivage concerné.
    La base revérifie le rôle, les déclinaisons et les quantités. Chaque
@@ -118,6 +119,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       : "";
     const changes = r.prix_changes ? ` ${r.prix_changes > 1 ? `${enNombre(r.prix_changes)} prix d'achat ont changé` : "Un prix d'achat a changé"} : la marge suit.` : "";
     return retour(`« ${r.nom} » reçu : ${r.pieces} pièce${r.pieces > 1 ? "s" : ""} au stock.${reliquat}${changes}${servies}${attente}`, true, base, r.reliquat ? `arrivage-${r.reliquat.id}` : "");
+  }
+
+  if (geste === "prix") {
+    const prix = prixTapes(f)?.filter((p) => p.prix_achat !== null);
+    if (!prix) return retour("Un prix d'achat est illisible : écrivez par exemple 120,500. Rien n'est enregistré.", false, base, `arrivage-${id}`);
+    if (prix.length === 0) return retour("Aucun prix à corriger : rien n'a changé.", false, base, `arrivage-${id}`);
+    const { data, error } = await sb.rpc("gestion_corriger_prix_arrivage", { p_boutique_id: boutique.boutique_id, p_arrivage_id: id, p_prix: prix });
+    if (error) return retour(error.hint === "role" || error.hint === "coupe" ? messageAchats(error.hint, error.message) : messageArrivage(error.hint, error.message), false, base, `arrivage-${id}`);
+    const r = data as PrixCorriges;
+    return r.corriges ? retour(ditPrixCorriges(r), true, base, `arrivage-${id}`) : retour("Ces prix étaient déjà ceux du bon : rien n'a changé.", true, base, `arrivage-${id}`);
   }
 
   if (geste === "annuler") {

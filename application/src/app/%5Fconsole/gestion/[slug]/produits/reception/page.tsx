@@ -7,7 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import type { ProduitReception } from "@/lib/gestion/reception";
-import { boutiqueSansTva, etatAchats } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, ventesHt } from "@/lib/gestion/achats";
 import { enNombre } from "@/lib/gestion/mots";
 import { lieuxDe } from "@/lib/gestion/stock";
 import { lieuxDuMembre } from "@/lib/gestion/roles";
@@ -42,9 +42,9 @@ export default async function Reception({
   const codes = (lusCodes ?? {}) as Record<string, string>;
   // Le suivi des achats : le prix du bon se tape à côté de la quantité (propriétaire, administrateur).
   const { lisible } = await etatAchats(sb, boutique.boutique_id);
-  const [{ data: lusCouts }, horsTva] = lisible
-    ? await Promise.all([sb.rpc("gestion_couts", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id)])
-    : [{ data: null }, false];
+  const [{ data: lusCouts }, horsTva, ventes] = lisible
+    ? await Promise.all([sb.rpc("gestion_couts", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id), ventesHt(sb, boutique.boutique_id)])
+    : [{ data: null }, false, {}];
   const n = Number(messages.recues ?? 0);
   const changes = Number(messages.prix ?? 0);
   // Venu de la fiche d'un produit : la réception faite, y revenir (un brouillon s'y met en vitrine).
@@ -81,7 +81,7 @@ export default async function Reception({
         ) : (
           // ?q= : venu de la fiche d'un produit, la réception s'ouvre filtrée sur lui.
           <FormReception action={`${catalogue}/reception/action`} produits={produits} filtreInitial={(messages.q ?? "").slice(0, 120)} produit={origine?.id ?? null} codes={codes}
-            lieux={lieux} achats={lisible ? { couts: (lusCouts ?? {}) as Record<string, number | null>, sans_tva: horsTva } : undefined}
+            lieux={lieux} achats={lisible ? { couts: (lusCouts ?? {}) as Record<string, number | null>, ventes, sans_tva: horsTva } : undefined}
             associer={`${catalogue}/code`}
             // ?code= : un code-barres inconnu, venu de la recherche du catalogue — on le rattache ici.
             codeInconnu={/^[0-9A-Za-z.-]{4,40}$/.test(messages.code ?? "") && !Object.values(codes).some((c) => c.toUpperCase() === (messages.code ?? "").toUpperCase()) ? messages.code : ""} />
