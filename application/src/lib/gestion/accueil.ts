@@ -1,4 +1,5 @@
-import { gabaritDe, MAX_DIAPOS, MAX_ENTREES, MAX_ETAPES, MAX_PARTENAIRES, MAX_SERVICES, type CodeTheme, type Structure, type TypeSection } from "@/lib/theme";
+import { estUnJour, jourLisible, jourTunis } from "@/lib/jours";
+import { estFini, gabaritDe, MAX_DIAPOS, MAX_ENTREES, MAX_ETAPES, MAX_PARTENAIRES, MAX_SERVICES, type CodeTheme, type Structure, type TypeSection } from "@/lib/theme";
 
 /* ============================================================================
    COMPOSER L'ACCUEIL (backoffice, migration 59) — ce qui se partage entre
@@ -29,13 +30,22 @@ export type SectionBrute = {
   produit?: string;
   /** Les bannières : une à cinq diapos. */
   diapos?: DiapoBrute[];
+  /** Le dernier jour où le bloc s'affiche (« 2027-01-31 », compris). */
+  jusquau?: string;
+  /** L'ouverture : ce qu'elle dira passé ce jour. */
+  apres?: SuiteBrute;
 };
+
+/** Ce que l'ouverture dira ensuite : ses textes, son lien, sa photo (sans photo, elle garde la sienne). */
+export type SuiteBrute = { textes?: Record<string, string>; lien?: string; image?: SectionBrute["image"] };
 
 /** Une bannière, telle que la base la garde (migration 75). */
 export type DiapoBrute = {
   textes?: Record<string, string>;
   image?: { chemin: string; chemin_portrait?: string };
   lien?: string;
+  /** Son dernier jour, compris. */
+  jusquau?: string;
 };
 
 export { MAX_DIAPOS };
@@ -287,6 +297,28 @@ function textesVersBase(source: Record<string, string> | undefined): Record<stri
   return textes;
 }
 
+const lienSur = (l: string) => LIEN.test(l) && !l.startsWith("//") && !l.includes("..");
+
+/** Une photo pour la base ; null si son chemin est illisible. */
+function imageVersBase(image: NonNullable<SectionBrute["image"]>): Record<string, unknown> | null {
+  if (!cheminSur(image.chemin)) return null;
+  return {
+    chemin: image.chemin,
+    ...(cheminSur(image.chemin_portrait) ? { chemin_portrait: image.chemin_portrait } : {}),
+    ...(image.detouree === true ? { detouree: true } : {}),
+  };
+}
+
+/** L'ouverture telle qu'elle était avant qu'on y écrive (la version en ligne), gardée pour la suite : rien si elle
+ *  n'a pas changé, ou si celle en ligne finissait déjà. */
+export function suiteDepuis(s: SectionBrute, enLigne: SectionBrute[] | null | undefined): SuiteBrute | undefined {
+  const avant = (enLigne ?? []).find((x) => x.type === "hero");
+  if (!avant || avant.jusquau) return undefined;
+  const memes = (cle: "textes" | "lien" | "image") => JSON.stringify(avant[cle] ?? null) === JSON.stringify(s[cle] ?? null);
+  if (memes("textes") && memes("lien") && memes("image")) return undefined;
+  return { textes: { ...(avant.textes ?? {}) }, ...(avant.lien ? { lien: avant.lien } : {}), ...(avant.image && !memes("image") ? { image: avant.image } : {}) };
+}
+
 /** La forme envoyée à la base : la clé locale retirée, les textes vides
  *  aussi ; null si un élément est illisible (la base refuserait). */
 export function versBase(sections: SectionBrute[]): Record<string, unknown>[] | null {
@@ -299,19 +331,31 @@ export function versBase(sections: SectionBrute[]): Record<string, unknown>[] | 
     if (!textes) return null;
     if (Object.keys(textes).length) x.textes = textes;
     if (s.image) {
-      if (typeof s.image.chemin !== "string" || !CHEMIN.test(s.image.chemin) || s.image.chemin.includes("..")) return null;
-      x.image = {
-        chemin: s.image.chemin,
-        ...(typeof s.image.chemin_portrait === "string" && CHEMIN.test(s.image.chemin_portrait) && !s.image.chemin_portrait.includes("..") ? { chemin_portrait: s.image.chemin_portrait } : {}),
-        ...(s.image.detouree === true ? { detouree: true } : {}),
-      };
+      const image = imageVersBase(s.image);
+      if (!image) return null;
+      x.image = image;
+    }
+    if (s.jusquau !== undefined && s.jusquau !== "") {
+      if (!estUnJour(s.jusquau)) return null;
+      x.jusquau = s.jusquau;
+      // La suite n'a de sens qu'après un dernier jour ; vide, l'ouverture dira le nom de la boutique.
+      if (s.type === "hero" && s.apres) {
+        const suite: Record<string, unknown> = {};
+        const t = textesVersBase(s.apres.textes);
+        const image = s.apres.image ? imageVersBase(s.apres.image) : undefined;
+        if (!t || image === null || (s.apres.lien && !lienSur(s.apres.lien))) return null;
+        if (Object.keys(t).length) suite.textes = t;
+        if (s.apres.lien) suite.lien = s.apres.lien;
+        if (image) suite.image = image;
+        if (Object.keys(suite).length) x.apres = suite;
+      }
     }
     if (s.nombre !== undefined) {
       if (!Number.isInteger(s.nombre) || s.nombre < 1 || s.nombre > 24) return null;
       x.nombre = s.nombre;
     }
     if (s.lien !== undefined && s.lien !== "") {
-      if (!LIEN.test(s.lien) || s.lien.startsWith("//") || s.lien.includes("..")) return null;
+      if (!lienSur(s.lien)) return null;
       x.lien = s.lien;
     }
     if (s.rayon !== undefined && s.rayon !== "") {
@@ -360,8 +404,12 @@ export function versBase(sections: SectionBrute[]): Record<string, unknown>[] | 
           y.image = { chemin: d.image.chemin, ...(cheminSur(d.image.chemin_portrait) ? { chemin_portrait: d.image.chemin_portrait } : {}) };
         }
         if (d.lien !== undefined && d.lien !== "") {
-          if (!LIEN.test(d.lien) || d.lien.startsWith("//") || d.lien.includes("..")) return null;
+          if (!lienSur(d.lien)) return null;
           y.lien = d.lien;
+        }
+        if (d.jusquau) {
+          if (s.type !== "bannieres" || !estUnJour(d.jusquau)) return null;
+          y.jusquau = d.jusquau;
         }
         diapos.push(y);
       }
@@ -376,9 +424,10 @@ export function versBase(sections: SectionBrute[]): Record<string, unknown>[] | 
 export function problemesAccueil(sections: SectionBrute[]): { general?: string; parSection: Record<string, string> } {
   const parSection: Record<string, string> = {};
   for (const s of sections) {
-    const tous = [s.textes ?? {}, ...(s.diapos ?? []).map((d) => d.textes ?? {})].flatMap((t) => Object.entries(t));
+    const tous = [s.textes ?? {}, s.apres?.textes ?? {}, ...(s.diapos ?? []).map((d) => d.textes ?? {})].flatMap((t) => Object.entries(t));
     const long = tous.find(([, v]) => v.trim().length > LONGUEUR_TEXTE);
     if (long && s.cle) parSection[s.cle] = `Un texte dépasse ${LONGUEUR_TEXTE} caractères : raccourcissez-le.`;
+    if ([s.jusquau, ...(s.diapos ?? []).map((d) => d.jusquau)].some((j) => j && !estUnJour(j)) && s.cle) parSection[s.cle] = "Un dernier jour est illisible : choisissez-le de nouveau.";
   }
   if (sections.length === 0) return { general: "L'accueil garde une section au moins.", parSection };
   if (sections.length > MAX_SECTIONS) return { general: `${MAX_SECTIONS} sections au plus.`, parSection };
@@ -397,7 +446,10 @@ function rangeeRepetee(s: SectionBrute, avant: SectionBrute[], a: Pick<AccueilGe
 }
 
 /** Pourquoi la vitrine ne montrera PAS une section (rien à y mettre), ou null. `avant` : les sections du dessus. */
-export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" | "rayons" | "pages" | "avis" | "marques" | "produits" | "en_avant" | "catalogue">, structure?: Structure, avant: SectionBrute[] = []): string | null {
+export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" | "rayons" | "pages" | "avis" | "marques" | "produits" | "en_avant" | "catalogue">, structure?: Structure, avant: SectionBrute[] = [], maintenant: Date = new Date()): string | null {
+  // Son dernier jour est passé : elle ne s'affiche plus (l'ouverture, elle, dit sa suite).
+  const jour = jourTunis(maintenant);
+  if (s.type !== "hero" && estFini(s, jour)) return `Finie le ${jourLisible(s.jusquau!, maintenant)} : vos clients ne la voient plus.`;
   // La vitrine ne montre que les rayons qui ont des pièces.
   const garnis = a.rayons.filter((r) => !r.parent && r.produits > 0).length;
   switch (s.type) {
@@ -424,8 +476,11 @@ export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" |
       return (s.diapos ?? []).some((d) => d.image) ? null : "Masquée tant qu'aucun partenaire n'a de logo.";
     case "entrees":
       return (s.diapos ?? []).filter((d) => d.image && d.lien).length >= 2 ? null : "Masquée tant que deux entrées au moins n'ont pas leur photo et leur lien.";
-    case "bannieres":
-      return (s.diapos ?? []).some((d) => d.image || (d.textes?.titre_fr ?? "").trim()) ? null : "Masquée tant qu'aucune bannière n'a de photo ni de titre.";
+    case "bannieres": {
+      const pretes = (s.diapos ?? []).filter((d) => d.image || (d.textes?.titre_fr ?? "").trim());
+      if (!pretes.length) return "Masquée tant qu'aucune bannière n'a de photo ni de titre.";
+      return pretes.every((d) => estFini(d, jour)) ? "Masquée : le dernier jour de toutes ses bannières est passé." : null;
+    }
     case "services":
     case "etapes": {
       const prefixe = s.type === "services" ? "s" : "e";
@@ -446,6 +501,21 @@ export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" |
     default:
       return null;
   }
+}
+
+/** Ce que la date d'un bloc change pour les clients, sur sa ligne du plan : rien s'il n'en a pas. */
+export function finDeSection(s: SectionBrute, maintenant: Date = new Date()): string | null {
+  if (!estUnJour(s.jusquau)) return null;
+  const jour = jourLisible(s.jusquau, maintenant);
+  if (!estFini(s, jourTunis(maintenant))) return `Jusqu'au ${jour}`;
+  return s.type === "hero" ? `Finie le ${jour} : vos clients voient la suite.` : null;
+}
+
+/** L'ouverture dont la fin est passée, ramenée à sa seule suite (« Ne garder que la suite »). */
+export function gardeLaSuite(s: SectionBrute): SectionBrute {
+  const { jusquau: _fin, apres, lien: _lien, ...reste } = s;
+  void _fin; void _lien;
+  return { ...reste, textes: { ...(apres?.textes ?? {}) }, ...(apres?.lien ? { lien: apres.lien } : {}), ...(apres?.image ? { image: apres.image } : {}) };
 }
 
 /** Le message à l'équipe pour un refus de la base. */

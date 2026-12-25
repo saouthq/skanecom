@@ -15,6 +15,7 @@
 import { caracteres } from "./caracteres";
 import { contraste, estFoncee, estHex, melange, versContraste } from "./couleur";
 import { BIBLIOTHEQUE, MAX_SECTIONS, versBase as accueilVersBase, type SectionBrute } from "./gestion/accueil";
+import { estUnJour } from "./jours";
 import {
   definitionDe, JETONS_COULEUR, POLICES_TEXTE, POLICES_TITRES, structureDe, styleSur,
   type JetonCouleur, type Police, type Structure, type Style,
@@ -40,7 +41,7 @@ export type ContenuApparence = {
 /* ---- L'en-tête et le pied de page ------------------------------------------ */
 
 /** Les réglages de la vitrine que l'éditeur règle (private.reglages_editeur). */
-export const REGLAGES_EDITEUR = ["vitrine.annonce", "contact.instagram", "contact.facebook", "contact.tiktok", "contact.horaires", "vitrine.whatsapp_flottant", "vitrine.signature_pied", "vitrine.conseils_menu"] as const;
+export const REGLAGES_EDITEUR = ["vitrine.annonce", "vitrine.annonce_jusquau", "contact.instagram", "contact.facebook", "contact.tiktok", "contact.horaires", "vitrine.whatsapp_flottant", "vitrine.signature_pied", "vitrine.conseils_menu"] as const;
 export type CleReglageEditeur = (typeof REGLAGES_EDITEUR)[number];
 /** Ceux qui s'allument ou s'éteignent ; les autres sont des textes. */
 export const REGLAGES_BASCULES = ["vitrine.whatsapp_flottant", "vitrine.signature_pied", "vitrine.conseils_menu"] as const;
@@ -48,7 +49,7 @@ export type CleBascule = (typeof REGLAGES_BASCULES)[number];
 export type ReglagesVitrine = { [K in CleReglageEditeur]: K extends CleBascule ? boolean : string };
 
 const DEFAUTS_REGLAGES: ReglagesVitrine = {
-  "vitrine.annonce": "", "contact.instagram": "", "contact.facebook": "", "contact.tiktok": "", "contact.horaires": "", "vitrine.whatsapp_flottant": false, "vitrine.signature_pied": false,
+  "vitrine.annonce": "", "vitrine.annonce_jusquau": "", "contact.instagram": "", "contact.facebook": "", "contact.tiktok": "", "contact.horaires": "", "vitrine.whatsapp_flottant": false, "vitrine.signature_pied": false,
   "vitrine.conseils_menu": false,
 };
 
@@ -73,6 +74,7 @@ export function problemesReglages(r: Partial<ReglagesVitrine> | undefined): Part
   const p: Partial<Record<CleReglageEditeur, string>> = {};
   const v = (cle: CleReglageEditeur) => String(r?.[cle] ?? "").trim();
   if (caracteres(v("vitrine.annonce")) > 140) p["vitrine.annonce"] = "140 caractères au plus.";
+  if (v("vitrine.annonce_jusquau") && !estUnJour(v("vitrine.annonce_jusquau"))) p["vitrine.annonce_jusquau"] = "Choisissez un jour du calendrier.";
   if (caracteres(v("contact.horaires")) > 160) p["contact.horaires"] = "160 caractères au plus.";
   const ig = v("contact.instagram");
   if (ig && !/^@?[A-Za-z0-9._]{1,30}$/.test(ig) && !/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]{1,30}\/?$/i.test(ig)) p["contact.instagram"] = "Le compte (« @maison.selma ») ou l'adresse du profil (https://instagram.com/…).";
@@ -161,7 +163,7 @@ export function contenuRecu(brut: unknown): Record<string, unknown> | null {
 
 /** Les photos qu'emploie un contenu (son accueil). */
 export function photosDe(c: ContenuApparence): string[] {
-  return (c.sections ?? []).flatMap((s) => (s.image ? [s.image.chemin, s.image.chemin_portrait].filter((x): x is string => Boolean(x)) : []));
+  return (c.sections ?? []).flatMap((s) => [s.image, s.apres?.image].flatMap((i) => (i ? [i.chemin, i.chemin_portrait].filter((x): x is string => Boolean(x)) : [])));
 }
 
 /* ---- La palette dérivée ---------------------------------------------------- */

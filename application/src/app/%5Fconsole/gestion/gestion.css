@@ -2717,6 +2717,13 @@ a.pg-titre:hover { color: var(--ui-accent); }
 .ac-champs .champ { margin: 0; }
 .ac-champs textarea { resize: vertical; min-block-size: 3.25rem; }
 .ac-deux { display: grid; gap: 1rem; }
+/* La suite d'une ouverture datée, et les jours que les promotions en cours proposent (DernierJour). */
+.ac-suite { display: grid; gap: 1rem; padding: .875rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l, 12px); background: var(--ui-panneau); }
+.ac-suite b { font-size: .875rem; font-weight: 600; }
+.ac-suite-gestes, .dj-fins { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
+.dj-fins { margin-block-start: .5rem; }
+.ac-suite-gestes .btn, .dj-fins .btn { block-size: auto; min-block-size: 32px; white-space: normal; text-align: start; }
+.bd-tete .ac-fin { margin-inline-start: .5rem; font-weight: 500; }
 @media (min-width: 640px) { .ac-deux { grid-template-columns: 1fr 1fr; } }
 .ac-photo {
   display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; align-items: start;

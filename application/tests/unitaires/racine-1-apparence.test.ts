@@ -37,9 +37,9 @@ describe("reglagesLus — les réglages de l'en-tête et du pied, chacun de son 
     expect(reglagesLus(42)).toEqual({});
   });
 
-  test("complets : les huit réglages de l'éditeur, textes vides et bascules éteintes par défaut (les conseils au menu compris)", () => {
+  test("complets : les neuf réglages de l'éditeur, textes vides et bascules éteintes par défaut (les conseils au menu compris)", () => {
     expect(reglagesLus(null, true)).toEqual({
-      "vitrine.annonce": "", "contact.instagram": "", "contact.facebook": "", "contact.tiktok": "", "contact.horaires": "",
+      "vitrine.annonce": "", "vitrine.annonce_jusquau": "", "contact.instagram": "", "contact.facebook": "", "contact.tiktok": "", "contact.horaires": "",
       "vitrine.whatsapp_flottant": false, "vitrine.signature_pied": false, "vitrine.conseils_menu": false,
     });
   });

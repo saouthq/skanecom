@@ -1287,6 +1287,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <span className="aide">Une phrase courte, avant les faits de service (paiement à la livraison, délais…). Vide : les faits seuls.</span>
                   </div>
                   <div className="champ">
+                    <label htmlFor="annonce-jusquau">Annonce jusqu&apos;au <span className="discret">(facultatif)</span></label>
+                    <input id="annonce-jusquau" name="vitrine.annonce_jusquau" type="date" defaultValue={texteDe("vitrine.annonce_jusquau")} />
+                    <span className="aide">Pour une promotion, une fête : ce jour-là compris. Le lendemain, l&apos;annonce s&apos;en va toute seule. Vide : elle reste.</span>
+                  </div>
+                  <div className="champ">
                     <label htmlFor="revendeur">Revendeur officiel <span className="discret">(facultatif)</span></label>
                     <input id="revendeur" name="catalogue.revendeur_officiel" defaultValue={texteDe("catalogue.revendeur_officiel")} maxLength={80} placeholder="Ex. Revendeur officiel Atelier Pro" />
                     <span className="aide">En tête de la vitrine et sur les fiches produit, si la marque vous a agréé.</span>

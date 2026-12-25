@@ -20,6 +20,7 @@
    ========================================================================== */
 
 import { contraste, plusLisible } from "./couleur";
+import { estUnJour } from "./jours";
 import { typographie } from "./typographie";
 
 export type CodeTheme = "editorial" | "technique";
@@ -95,8 +96,14 @@ export type TextesSection = Record<string, string>;
 /** `portrait` : le même sujet recadré en hauteur, pour les téléphones. */
 export type ImageSection = { chemin: string; portrait?: string; detouree?: boolean };
 
-export type Section =
-  | { type: "hero"; textes: TextesSection; image?: ImageSection; lien?: string; alignement?: "debut" | "fin" }
+/** Le dernier jour où un bloc s'affiche (« 2027-01-31 », ce jour-là compris, heure de Tunis) : une promotion finie ne
+ *  reste pas en grand sur l'accueil (alpha, Nadia N104). Absent, il reste. */
+type Datee = { jusquau?: string };
+/** Ce que l'ouverture dira passé son dernier jour. */
+export type SuiteOuverture = { textes: TextesSection; image?: ImageSection; lien?: string };
+
+export type Section = Datee & (
+  | { type: "hero"; textes: TextesSection; image?: ImageSection; lien?: string; alignement?: "debut" | "fin"; apres?: SuiteOuverture }
   | { type: "rayons"; textes: TextesSection }
   | { type: "selection"; textes: TextesSection; nombre?: number; rayon?: string; lien?: string; tri?: "selection" | "nouveautes" }
   | { type: "editorial"; textes: TextesSection; image?: ImageSection; lien?: string }
@@ -126,14 +133,14 @@ export type Section =
   | { type: "partenaires"; textes: TextesSection; diapos: Diapo[] }
   // Les entrées (migration …_section_entrees) : deux à quatre portes en grille,
   // chacune sa photo, son titre et son lien (« Pour une soirée », « Au bureau »).
-  | { type: "entrees"; textes: TextesSection; diapos: Diapo[] };
+  | { type: "entrees"; textes: TextesSection; diapos: Diapo[] });
 
 /** Un point du lookbook : sa place sur la photo (en %), la pièce qu'il montre. */
 export type PointLookbook = { x: number; y: number; produit: string };
 
 /** Une bannière : sa photo (et son cadrage pour téléphone), titre, texte,
  *  bouton, description de la photo ; le lien, un chemin de la boutique. */
-export type Diapo = { textes: TextesSection; image?: ImageSection; lien?: string };
+export type Diapo = Datee & { textes: TextesSection; image?: ImageSection; lien?: string };
 
 /** Cinq bannières au plus (la base tient la même règle, migration 75). */
 export const MAX_DIAPOS = 5;
@@ -309,11 +316,16 @@ function sectionsSures(valeur: unknown, defaut: Section[]): Section[] {
     const s = brut as Record<string, unknown>;
     const textes = textesSurs(s.textes);
     const lien = lienSur(s.lien);
+    const avant = sections.length;
     switch (s.type) {
       case "hero": {
         const image = imageSure(s.image);
         const alignement = s.alignement === "fin" ? "fin" : undefined;
-        sections.push({ type: "hero", textes, ...(image ? { image } : {}), ...(lien ? { lien } : {}), ...(alignement ? { alignement } : {}) });
+        const suite = s.apres && typeof s.apres === "object" ? (s.apres as Record<string, unknown>) : null;
+        const imageSuite = imageSure(suite?.image);
+        const lienSuite = lienSur(suite?.lien);
+        const apres = suite ? { textes: textesSurs(suite.textes), ...(imageSuite ? { image: imageSuite } : {}), ...(lienSuite ? { lien: lienSuite } : {}) } : null;
+        sections.push({ type: "hero", textes, ...(image ? { image } : {}), ...(lien ? { lien } : {}), ...(alignement ? { alignement } : {}), ...(apres ? { apres } : {}) });
         break;
       }
       case "editorial": {
@@ -368,7 +380,7 @@ function sectionsSures(valeur: unknown, defaut: Section[]): Section[] {
           const d = brute as Record<string, unknown>;
           const image = imageSure(d.image);
           const lienDiapo = lienSur(d.lien);
-          return [{ textes: textesSurs(d.textes), ...(image ? { image } : {}), ...(lienDiapo ? { lien: lienDiapo } : {}) }];
+          return [{ textes: textesSurs(d.textes), ...(image ? { image } : {}), ...(lienDiapo ? { lien: lienDiapo } : {}), ...(estUnJour(d.jusquau) ? { jusquau: d.jusquau } : {}) }];
         });
         if (s.type === "entrees") {
           // Une entrée sans photo ou sans lien n'ouvre sur rien : deux au moins, sinon pas de section.
@@ -403,8 +415,32 @@ function sectionsSures(valeur: unknown, defaut: Section[]): Section[] {
         sections.push({ type: s.type, textes });
         break;
     }
+    if (sections.length > avant && estUnJour(s.jusquau)) sections[avant] = { ...sections[avant], jusquau: s.jusquau };
   }
   return sections;
+}
+
+/** Son dernier jour est passé (« 2027-01-31 » : fini le 1er février). */
+export const estFini = (x: { jusquau?: string }, jour: string): boolean => x.jusquau !== undefined && x.jusquau < jour;
+
+/** L'accueil d'aujourd'hui : les blocs dont le dernier jour est passé ne s'affichent plus, le suivant prend leur place ;
+ *  une bannière finie quitte la bande, et la bande s'en va avec la dernière. L'ouverture, elle, dit sa suite (à défaut,
+ *  le nom de la boutique, sur la même photo) : jamais un trou en tête de page. Plus rien : l'accueil de la structure.
+ *  `apercu` (l'éditeur) : un bloc parti garde son rang, vide, pour qu'un toucher ouvre toujours le bon. */
+export function sectionsDuJour(sections: Section[], jour: string, defaut: Section[], apercu = false): Section[] {
+  const restent = sections.flatMap((s): Section[] => {
+    if (s.type === "bannieres" && !estFini(s, jour)) {
+      const diapos = s.diapos.filter((d) => !estFini(d, jour));
+      if (diapos.length || !s.diapos.length) return [diapos.length === s.diapos.length ? s : { ...s, diapos }];
+    } else if (!estFini(s, jour)) return [s];
+    else if (s.type === "hero") {
+      const { textes, image, lien } = s.apres ?? { textes: {} };
+      const photo = image ?? s.image;
+      return [{ type: "hero", textes, ...(photo ? { image: photo } : {}), ...(lien ? { lien } : {}), ...(s.alignement && photo === s.image ? { alignement: s.alignement } : {}) }];
+    }
+    return apercu ? [{ type: "texte", textes: {} }] : [];
+  });
+  return restent.length ? restent : defaut;
 }
 
 /** Le style lu en base, réglage par réglage : une valeur hors liste laisse

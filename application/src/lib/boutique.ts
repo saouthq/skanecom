@@ -1,8 +1,8 @@
 import { cache } from "react";
 import { supabase } from "./supabase";
 import { etiqueterBoutique } from "./cache-boutique";
-import { texte, themeDeLaBoutique, type Theme } from "./theme";
-import { lisFermetures, type JoursFermes } from "./jours";
+import { definitionDe, estFini, sectionsDuJour, texte, themeDeLaBoutique, type Theme } from "./theme";
+import { jourTunis, lisFermetures, type JoursFermes } from "./jours";
 import { delaisConnus, lisDelai, phraseDelai, type Delai, type DelaisConnus, type ZoneLivree } from "./delais";
 import { formatePrix } from "./prix";
 import { enPhrase, typographie } from "./typographie";
@@ -277,12 +277,13 @@ export const chargeCadre = cache(async (segment: string): Promise<Cadre | null> 
   // Les pages, et le nombre de conseils, tels que le brouillon les montre (le pied de page, le menu).
   const pages = Array.isArray(brouillon.pages) ? { pages: brouillon.pages as CadreBrut["pages"] } : {};
   const conseils = typeof brouillon.conseils === "number" ? { conseils: brouillon.conseils } : {};
-  return { ...cadreDe({ ...brut, ...pages, ...conseils, configuration, theme: { ...brut.theme, code, couleurs, polices, style, ...accueil } }), apercu: true };
+  return { ...cadreDe({ ...brut, ...pages, ...conseils, configuration, theme: { ...brut.theme, code, couleurs, polices, style, ...accueil } }, true), apercu: true };
 });
 
-/** Le cadre, composé de ce que la base a rendu. */
-export function cadreDe(brut: CadreBrut): Cadre {
+/** Le cadre, composé de ce que la base a rendu : les blocs datés de l'accueil et l'annonce, ceux d'aujourd'hui. */
+export function cadreDe(brut: CadreBrut, apercu = false, jour = jourTunis()): Cadre {
   const reglages = brut.configuration?.reglages ?? {};
+  const theme = themeDeLaBoutique(brut.theme);
   const modeFrais = reglage<string>(reglages, "livraison.mode_frais", "fixe");
   const fraisMillimes = Number(reglage(reglages, "livraison.frais_fixes_millimes", 0));
   const seuil = Number(reglage(reglages, "livraison.seuil_gratuite_millimes", 0));
@@ -319,7 +320,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
     boutique: brut.boutique,
     reglages,
     modules,
-    theme: themeDeLaBoutique(brut.theme),
+    theme: { ...theme, sections: sectionsDuJour(theme.sections, jour, definitionDe(theme.structure).sections, apercu) },
     categories: brut.categories,
     racines: garnis.length > 0 || brut.boutique.nb_produits > 0 ? garnis : premiers,
     zones: brut.zones,
@@ -349,7 +350,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
     // `null` en base : la boutique n'a rien écrit ; son apparence, si. Une chaîne vide est une réponse.
     echanges: enPhrase(typeof reglages["legal.echanges"] === "string"
       ? typographie(texteDe("legal.echanges"))
-      : texte(themeDeLaBoutique(brut.theme).textes, "politique_retour")) || null,
+      : texte(theme.textes, "politique_retour")) || null,
     konnectActif: reglage(reglages, "paiement.konnect_actif", false),
     factureSociete: reglage(reglages, "commande.facture_societe", false),
     recherchePhrase: reglage<boolean>(reglages, "catalogue.recherche_phrase", false) === true,
@@ -406,7 +407,8 @@ export function cadreDe(brut: CadreBrut): Cadre {
     horaires: texteDe("contact.horaires") || null,
     whatsappFlottant: reglage<boolean>(reglages, "vitrine.whatsapp_flottant", false) === true && whatsapp.length >= 8,
     signaturePied: reglage<boolean>(reglages, "vitrine.signature_pied", false) === true,
-    annonce: texteDe("vitrine.annonce") || null,
+    // Passé son dernier jour, l'annonce s'efface d'elle-même.
+    annonce: estFini({ jusquau: texteDe("vitrine.annonce_jusquau") || undefined }, jour) ? null : texteDe("vitrine.annonce") || null,
   };
 }
 

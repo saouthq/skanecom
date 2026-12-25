@@ -1034,6 +1034,9 @@
     "vitrine.annonce": {
       "libelle": "la phrase du bandeau d'annonce, en tête de la vitrine (vide : pas de bandeau)"
     },
+    "vitrine.annonce_jusquau": {
+      "libelle": "le dernier jour de l'annonce : le lendemain, la vitrine ne la montre plus (vide : elle reste)"
+    },
     "vitrine.lettre_accroche": {
       "libelle": "la phrase d'accroche de l'inscription à la lettre"
     },

@@ -145,6 +145,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "vitrine.lettre_accroche", genre: "texte" },
     { cle: "catalogue.revendeur_officiel", genre: "texte" },
     { cle: "vitrine.annonce", genre: "texte" },
+    { cle: "vitrine.annonce_jusquau", genre: "texte" },
   ],
   contact: [
     { cle: "contact.whatsapp", genre: "numero" },
@@ -312,7 +313,7 @@ export function champDuRefus(message: string, valeurs: Record<string, unknown>, 
   }
   const MOTS: [RegExp, string][] = [
     [/rétractation/i, "legal.retractation_jours"], [/électronique/i, "legal.email"], [/matricule/i, "legal.matricule_fiscal"], [/RNE/, "legal.identifiant_rne"],
-    [/annonce/i, "vitrine.annonce"], [/horaires/i, "contact.horaires"], [/objets/i, "vitrine.contact_sujets"], [/garantie/i, "sav.garantie_mois"],
+    [/dernier jour de l'annonce/i, "vitrine.annonce_jusquau"], [/annonce/i, "vitrine.annonce"], [/horaires/i, "contact.horaires"], [/objets/i, "vitrine.contact_sujets"], [/garantie/i, "sav.garantie_mois"],
     [/échange demandé en ligne/i, "commande.echange_client_jours"], [/sans livraison/i, "livraison.jours_fermes"], [/temps de préparation/i, "retrait.delai_heures"], [/pixel Meta/i, "pub.pixel_meta"], [/pixel TikTok/i, "pub.pixel_tiktok"],
     [/validation Google/i, "seo.google_verification"], [/validation Bing/i, "seo.bing_verification"], [/titre pour Google/i, "seo.titre"],
     [/description pour Google/i, "seo.description"], [/Search Console/i, "seo.search_console_propriete"], [/alerte de stock/i, "stock.seuil_alerte"],
@@ -426,6 +427,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "vitrine.signature_pied": "Nom en grand au pied de page",
   "vitrine.conseils_menu": "Conseils au menu",
   "vitrine.annonce": "Annonce",
+  "vitrine.annonce_jusquau": "Annonce jusqu'au",
   "seo.google_verification": "Validation Google",
   "seo.bing_verification": "Validation Bing",
   "seo.titre": "Titre dans Google",

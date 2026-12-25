@@ -105,6 +105,8 @@ let demos: unknown = null;
 let erreurDemos = false;
 let droits: unknown = null;
 let erreurDroits = false;
+let duJour: unknown = null;
+let erreurDuJour = false;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -120,6 +122,8 @@ beforeEach(() => {
   erreurDemos = false;
   droits = null;
   erreurDroits = false;
+  duJour = null;
+  erreurDuJour = false;
   vitrines = [];
   toursCourriels = [];
   toursEquipe = [];
@@ -137,6 +141,9 @@ beforeEach(() => {
     }
     if (fn === "droits_prets_finir") {
       return erreurDroits ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(droits);
+    }
+    if (fn === "vitrines_du_jour") {
+      return erreurDuJour ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(duJour);
     }
     if (fn === "demonstrations_rafraichir") {
       return erreurDemos ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(demos);
@@ -201,6 +208,18 @@ describe("les démonstrations restent fraîches", () => {
     expect(erreurs).toHaveBeenCalledWith("fin des droits prêtés :", expect.stringContaining("verrou"));
     expect(vitrines).toEqual(["dar-alia"]);
   });
+  test("minuit passé, un bloc daté a fini : la vitrine se renouvelle ; un raté n'arrête rien (alpha, Nadia N104)", async () => {
+    duJour = ["chez-nadia"];
+    await viderFiles("heure");
+    expect(vitrines).toEqual(["chez-nadia"]);
+    erreurDuJour = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalledWith("vitrines du jour :", expect.stringContaining("verrou"));
+    expect(vitrines).toEqual(["chez-nadia"]);
+  });
   test("un raté n'arrête pas les autres files", async () => {
     erreurDemos = true;
     const erreurs = mock(() => {});
@@ -224,7 +243,7 @@ describe("viderFiles — rien de dû", () => {
       indexnow: { faits: 0, echecs: 0, raison: null },
       search_console: { faits: 0, echecs: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "demonstrations_rafraichir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "demonstrations_rafraichir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 
