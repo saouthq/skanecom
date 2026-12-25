@@ -51,7 +51,7 @@ select is((select x -> 'reglement' ->> 'moyen' from jsonb_array_elements(public.
 select tests.connecte('proprio_a');
 select public.gestion_expedier(tests.id('A'), pg_temp.num(x), 'confirmee', 'Aramex', null), public.gestion_livrer(tests.id('A'), pg_temp.num(x), 'expediee') from unnest(array['pro', 'part']) x;
 select is((select sum((g ->> 'total_millimes')::bigint)::bigint from jsonb_array_elements(public.gestion_encaissements(tests.id('A')) -> 'a_recevoir') g), 56000::bigint, 'le livreur ne doit que ce qu''il a encaissé');
-select throws_like($$ select public.gestion_enregistrer_versement(tests.id('A'), 'Aramex', array[pg_temp.num('pro')], 106000, current_date) $$, '%payé au livreur%', 'elle n''entre pas dans un versement');
+select throws_like($$ select public.gestion_enregistrer_versement(tests.id('A'), 'Aramex', array[pg_temp.num('pro')], 106000, current_date) $$, '%rien à encaisser%', 'son argent n''entre pas dans un versement');
 select results_eq($$ select (c ->> 'encaisse')::bigint, (c -> 'du' ->> 'du_millimes')::bigint from (select public.gestion_client(tests.id('A'), tests.id('fiche_client_a')::text) -> 'chiffres' c) q $$,
   $$ values (0::bigint, 106000::bigint) $$, 'la fiche du client : rien d''encaissé, 106 dus');
 select is((select (x ->> 'encaisse')::bigint from jsonb_array_elements(public.gestion_liste_clients(tests.id('A')) -> 'clients') x where x ->> 'id' = tests.id('fiche_client_a')::text), 0::bigint, 'la liste des clients non plus');

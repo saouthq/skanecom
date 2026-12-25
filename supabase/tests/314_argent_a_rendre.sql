@@ -122,8 +122,8 @@ select is((select concat_ws('|', a ->> 'livre_millimes', (a ->> 'recu_millimes')
 update public.commandes set livree_at = now() where id = tests.id('v5');
 select tests.connecte('proprio_a');
 select is((public.gestion_enregistrer_versement(tests.id('A'), 'Sami', array[(select numero from f where qui = 'e5'), pg_temp.num('v2')], 87000, current_date) ->> 'attendu_millimes')::bigint, 87000::bigint, 'et son versement : 107 pris, 20 remis, 87 attendus');
-select is((public.gestion_bilan_mois(tests.id('A')) #>> '{livreurs,colis}')::integer, 6, 'le mois en argent compte ce colis avec les siens');
-select is(tests.indice(format($$ select public.gestion_enregistrer_versement(tests.id('A'), 'Sami', array[%L], 0, current_date) $$, pg_temp.num('v5'))), 'commande', 'la vente réglée par virement, elle, n''est pas à lui');
+select is((public.gestion_encaissements(tests.id('A')) #>> '{versements,0,attendu_millimes}')::bigint, 87000::bigint, 'l''écran des encaissements dit le même compte');
+select is(tests.indice(format($$ select public.gestion_enregistrer_versement(tests.id('A'), 'Sami', array[%L], 1000, current_date) $$, pg_temp.num('v5'))), 'rien', 'la vente réglée par virement, elle, n''est pas à lui');
 select ok(not has_function_privilege('authenticated', 'private.a_remettre(public.commandes)', 'execute') and not has_function_privilege('authenticated', 'private.par_livreur(public.commandes)', 'execute')
        and not has_function_privilege('authenticated', 'private.du_livreur(public.commandes)', 'execute'), 'le calcul reste à la base');
 

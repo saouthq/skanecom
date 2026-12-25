@@ -53,18 +53,18 @@ select is((public.gestion_chiffres_periode(tests.id('A'), (now() at time zone 'A
 select results_eq($$ select (pg_temp.b() ->> 'ventes_millimes')::bigint, (pg_temp.b() ->> 'livraison_millimes')::bigint, (pg_temp.b() ->> 'livre_millimes')::bigint, (pg_temp.b() ->> 'achats_millimes')::bigint $$,
   $$ values (180000::bigint, 24000::bigint, 204000::bigint, 80000::bigint) $$, 'le mois : les ventes, les livraisons, leur somme, les achats');
 select is((pg_temp.b() ->> 'ventes_couvertes_millimes')::bigint, 150000::bigint, 'une vente sans prix d''achat connu : dit');
-select is((pg_temp.b() -> 'livreurs' ->> 'sans_frais')::int, 3, 'ce que gardent les livreurs n''est pas encore dit');
+select is((pg_temp.b() -> 'livreurs') - 'manque_millimes' - 'perdu_millimes', '{"versements": 0, "colis": 0, "sans_frais": 0, "garde_millimes": 0, "a_verser": 3, "sans_tarif": 3, "a_venir_millimes": 0, "sans_encaisser": 0}'::jsonb, 'aucun versement : rien de gardé, trois colis pas encore reversés, et leur tarif n''est pas connu');
 select lives_ok($$ select public.gestion_enregistrer_versement(tests.id('A'), 'Slah', array(select numero from public.commandes where id = tests.id('v1')), 91000,
                                                                (now() at time zone 'Africa/Tunis')::date, null, null, 7000) $$, 'il garde 7, il rend 91 sur 108');
-select results_eq($$ select (l ->> 'garde_millimes')::bigint, (l ->> 'manque_millimes')::bigint, (l ->> 'a_verser')::int, (l ->> 'sans_frais')::int from (select pg_temp.b() -> 'livreurs' as l) x $$,
-  $$ values (14000::bigint, 10000::bigint, 2, 1) $$, 'deux fois 7 (le second colis, pas encore reversé, au même prix), et 10 qu''il doit encore');
-select is((pg_temp.b() ->> 'reste_millimes')::bigint, 110000::bigint, 'il reste : 204 livrés, moins 80 d''achats, moins 14 au livreur');
+select results_eq($$ select (l ->> 'garde_millimes')::bigint, (l ->> 'manque_millimes')::bigint, (l ->> 'a_verser')::int, (l ->> 'sans_tarif')::int, (l ->> 'a_venir_millimes')::bigint from (select pg_temp.b() -> 'livreurs' as l) x $$,
+  $$ values (7000::bigint, 10000::bigint, 2, 1, 7000::bigint) $$, 'ses 7 comptent avec son versement ; ceux du second colis, pas encore reversé, sont annoncés à part ; et il en doit 10');
+select is((pg_temp.b() ->> 'reste_millimes')::bigint, 117000::bigint, 'il reste : 204 livrés, moins 80 d''achats, moins les 7 du versement');
 select lives_ok($$ select public.gestion_solder_versement(tests.id('A'), (public.gestion_encaissements(tests.id('A')) -> 'versements' -> 0 ->> 'id')::uuid) $$, 'les 10 ne viendront plus');
-select is((pg_temp.b() ->> 'reste_millimes')::bigint, 100000::bigint, 'perdus, ils sortent du mois');
+select is((pg_temp.b() ->> 'reste_millimes')::bigint, 107000::bigint, 'perdus, ils sortent du mois');
 
 reset role; select tests.connecte('lecture_a');
 select is(pg_temp.b() -> 'achats_millimes', 'null'::jsonb, 'la lecture ne voit pas les prix d''achat');
-select is((pg_temp.b() ->> 'reste_millimes')::bigint, 180000::bigint, '… et son reste ne les déduit pas : il ne les trahit pas');
+select is((pg_temp.b() ->> 'reste_millimes')::bigint, 187000::bigint, '… et son reste ne les déduit pas : il ne les trahit pas');
 
 select * from finish();
 rollback;

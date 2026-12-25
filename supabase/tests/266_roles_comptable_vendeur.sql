@@ -38,7 +38,7 @@ insert into commun values ('ticket_fichier');
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'comptable')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
     -- l'argent : le tableau de bord, les encaissements, les règlements
-    'annuler_versement', 'bilan_mois', 'chiffres_periode', 'completer_versement', 'solder_versement', 'encaissements', 'enregistrer_versement', 'export_commandes_periode', 'objectif', 'paiement_rembourse', 'tableau_de_bord',
+    'annuler_versement', 'bilan_mois', 'chiffres_periode', 'completer_versement', 'solder_versement', 'ecart_en_frais', 'encaissements', 'enregistrer_versement', 'export_commandes_periode', 'objectif', 'paiement_rembourse', 'tableau_de_bord',
     -- ce que doivent les comptes professionnels, et leurs chèques (…_paiement_a_echeance)
     'reglements_dus', 'noter_reglement', 'annuler_reglement', 'porter_en_banque',
     -- le jour d'une livraison noté de travers : il décide du mois de la vente (…_livree_le)

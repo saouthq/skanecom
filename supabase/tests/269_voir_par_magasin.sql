@@ -99,7 +99,7 @@ select is((select tout #>> '{trente_jours,recu_millimes}' from v), '600000', 'to
 select is((select tout #>> '{trente_jours,ecart_millimes}' from v), '-18000', 'et 18 retenus');
 select is((select gabes #>> '{versements,0,part,nombre}' from v), '1', 'vu de Gabès : un colis du versement');
 select is((select gabes #>> '{versements,0,part,attendu}' from v), '306000', 'pour 306 attendus');
-select is((select gabes #>> '{trente_jours,recu_millimes}' from v), (round(306000 * 600000::numeric / 618000))::bigint::text, 'sa part du reçu, au prorata');
+select is((select gabes #>> '{trente_jours,recu_millimes}' from v), '300000', 'sa part du reçu : 306 moins 6, les 18 retenus se partagent par colis, pas selon leur prix (Nadia N105)');
 select is((select tout #> '{versements,0,part}' from v), 'null'::jsonb, 'vu de toute la boutique : le versement entier');
 select is((select gabes -> 'a_recevoir' from v), '[]'::jsonb, 'plus rien à recevoir');
 
