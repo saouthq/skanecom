@@ -109,6 +109,7 @@ let duJour: unknown = null;
 let retards: unknown = 0;
 let erreurRetards = false;
 let erreurRappels = false;
+let erreurAttente = false;
 let messagesDus: unknown[][] = [];
 let erreurDuJour = false;
 let erreurFermetures = false;
@@ -131,6 +132,7 @@ beforeEach(() => {
   retards = 0;
   erreurRetards = false;
   erreurRappels = false;
+  erreurAttente = false;
   messagesDus = [];
   erreurDuJour = false;
   erreurFermetures = false;
@@ -164,6 +166,7 @@ beforeEach(() => {
       return erreurRetards ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(retards);
     }
     if (fn === "commandes_echeances_rappeler" && erreurRappels) return Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 });
+    if (fn === "commandes_attente_rappeler" && erreurAttente) return Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 });
     if (fn === "messages_commandes_file") return Response.json(messagesDus.shift() ?? []);
     if (fn === "commandes_expirer") {
       return erreurExpirer ? Response.json({ code: "P0001", message: erreurExpirer, details: null, hint: null }, { status: 400 }) : Response.json(expirees);
@@ -268,6 +271,16 @@ describe("les démonstrations restent fraîches", () => {
     expect(erreurs).toHaveBeenCalledWith("échéances rappelées :", expect.stringContaining("verrou"));
     expect(notes("courriels")).toHaveLength(1);
   });
+  test("le rappel des commandes qui attendent rate : c'est écrit, et les files d'après partent (alpha, console N121)", async () => {
+    erreurAttente = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalledWith("commandes qui attendent :", expect.stringContaining("verrou"));
+    expect(rpcs.some((r) => r.fn === "departs_a_rappeler")).toBe(true);
+    expect(notes("courriels")).toHaveLength(1);
+  });
   test("un numéro refusé n'arrête pas la file : les autres clients en retard l'apprennent au même tour", async () => {
     process.env.SMS_ENVOI = "twilio:AC1:jeton:+21671000000";
     const sms = (i: number, a = `+2162100000${i}`) => ({ id: i, evenement: "retard", detail: { arrivee: "2027-01-22" }, canal: "sms", a, boutique: { id: "b", slug: "nadia", nom: "Nadia", telephone: null, hote: null }, commande: { numero: `KHE-2027-0000${i}` } });
@@ -303,7 +316,7 @@ describe("viderFiles — rien de dû", () => {
       indexnow: { faits: 0, echecs: 0, raison: null },
       search_console: { faits: 0, echecs: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "fermetures_du_jour", "demonstrations_rafraichir", "commandes_retards_prevenir", "commandes_echeances_rappeler", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "fermetures_du_jour", "demonstrations_rafraichir", "commandes_retards_prevenir", "commandes_echeances_rappeler", "commandes_attente_rappeler", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 

@@ -1,6 +1,6 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
-import { ROLES_EQUIPE, lienBienvenue, texteInvitation } from "@/lib/console/equipe";
+import { ROLES_EQUIPE, lienBienvenue, nomEnvoye, texteInvitation } from "@/lib/console/equipe";
 import { clientService } from "@/lib/console/service";
 import { envoyerAccesParCourriel, envoyerLienParCourriel, jetonAcces, modeRemise } from "@/lib/console/equipe-serveur";
 import { adresseGestion } from "@/lib/console/portes";
@@ -45,9 +45,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const email = String(f.get("email") ?? "").trim().toLowerCase();
   const role = String(f.get("role") ?? "");
   const lieu = lieuEnvoye(f);
-  const saisie = { email, role, ...(lieu ? { lieu } : {}) };
+  const nomme = nomEnvoye(f);
+  const saisie = { email, role, nom: String(f.get("nom") ?? "").slice(0, 80), ...(lieu ? { lieu } : {}) };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return versAvecErreur(retour, "Adresse e-mail invalide.", saisie);
   if (!ROLES_EQUIPE.some((r) => r.code === role)) return versAvecErreur(retour, "Choisissez un rôle.", saisie);
+  if ("erreur" in nomme) return versAvecErreur(retour, nomme.erreur, saisie);
 
   const sb = await clientSession();
   const b = boutique.boutique_id;
@@ -74,6 +76,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
   const { error: e2 } = await sb.rpc("gestion_ajouter_membre", { p_boutique_id: b, p_user_id: userId, p_role: role, p_lieu: lieu });
   if (e2) return versAvecErreur(retour, messageEquipe(e2.hint, e2.message), saisie);
+  // Son nom, dit par le patron. Un refus n'arrête pas l'invitation : le compte existe déjà, et le nom se redonne dans la liste.
+  if (nomme.nom) await sb.rpc("gestion_nommer_membre", { p_boutique_id: b, p_user_id: userId, p_nom: nomme.nom });
 
   // Sans e-mails ni lien montré, rien à remettre : l'invitation attend (« Nouvelle invitation »).
   if (remise === "impossible") jeton = null;

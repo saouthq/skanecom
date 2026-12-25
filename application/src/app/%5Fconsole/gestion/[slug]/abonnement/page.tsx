@@ -15,7 +15,7 @@ import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
 import { prochaineFactureDite, ribLisible, timbreDit, toutCompris, type Paiement } from "@/lib/console/payer";
 import { auSoir, demandeArret, SUJET_ARRET } from "@/lib/console/depart";
-import { consigneDite, type Consigne } from "@/lib/console/relance";
+import { consigneDite, payeeDite, type Consigne, type DitePayee } from "@/lib/console/relance";
 import type { EtatArret } from "@/components/console/BandeauSuspension";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
@@ -45,7 +45,7 @@ type Abonnement = {
     dernier_reglement: { date: string; montant: string; devise: string; facture: string | null } | null;
     factures: { numero: string | null; date: string; echeance: string | null; devise: string; net: string; reste: string; objet: string | null;
       /** Ce que SkanEcom a dit d'en faire (« ne la payez pas »), et le nom de son PDF, s'il est là. */
-      consigne?: Consigne | null; pdf?: string | null }[];
+      consigne?: Consigne | null; pdf?: string | null; dite_payee?: DitePayee | null }[];
   } | null;
   envois: { mois: string; email: { envoyes: number; quota: number | null }; sms: SmsDuMois };
 };
@@ -163,7 +163,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                           <span className="ab-facture-echeance">
                             <span className="discret">Échéance le <span className="tabular-nums">{jourLisible(x.echeance)}</span></span>
                             {j === null ? null : j > 0 ? (
-                              <span className="ui-etat ui-etat-point ui-etat-rouge">échue depuis {j} j</span>
+                              <span className={`ui-etat ui-etat-point ${x.dite_payee ? "ui-etat-ambre" : "ui-etat-rouge"}`}>échue depuis {j} j</span>
                             ) : j === 0 ? (
                               <span className="ui-etat ui-etat-point ui-etat-ambre">échoit aujourd&apos;hui</span>
                             ) : (
@@ -171,10 +171,19 @@ export default async function PageAbonnement({ params, searchParams }: {
                             )}
                           </span>
                           {consigne ? <span className="ab-facture-consigne"><Icone nom="message" taille={14} /> <span>{consigne}</span></span> : null}
+                          {x.dite_payee ? <span className="ab-facture-consigne"><Icone nom="coche" taille={14} /> <span>Vous nous avez dit l&apos;avoir {payeeDite(x.dite_payee)}. C&apos;est noté : elle quitte cette liste dès que nous voyons votre paiement.</span></span> : null}
                           {x.pdf && x.numero ? (
                             <a className="btn-lien ab-facture-pdf" href={`/gestion/${slug}/abonnement/facture?${new URLSearchParams({ numero: x.numero })}`} download>
                               <Icone nom="telecharger" taille={14} /> Télécharger la facture en PDF
                             </a>
+                          ) : x.numero && x.consigne?.genre !== "ne_pas_payer" && !boutique.support_jusqu_a ? (
+                            // SkanFact ne donne le PDF à personne d'autre qu'à SkanEcom (06-facturation-skanfact.md, § 6 bis) : il se demande.
+                            <Link className="btn-lien ab-facture-pdf" href={`/gestion/${slug}/assistance/nouveau?${new URLSearchParams({
+                              categorie: "abonnement", sujet: `Ma facture ${x.numero} en PDF`, depuis: `/gestion/${slug}/abonnement`,
+                              texte: `Bonjour, il me faut la facture ${x.numero} en PDF pour ma comptabilité.`,
+                            })}`}>
+                              <Icone nom="message" taille={14} /> Demander cette facture en PDF
+                            </Link>
                           ) : null}
                         </li>
                       );
@@ -202,7 +211,7 @@ export default async function PageAbonnement({ params, searchParams }: {
             ) : null}
             {f ? (
               <div className="carte-pied ab-pied">
-                <p className="aide">{a.payer ? "Pour recevoir une facture en PDF ou poser une question, écrivez à SkanEcom." : "Pour régler une facture, en recevoir une copie ou poser une question, écrivez à SkanEcom."}</p>
+                <p className="aide">{a.payer ? "Le PDF d'une facture n'arrive pas encore tout seul : demandez-le, SkanEcom le joint sur cette page. Une question ? Écrivez à SkanEcom." : "Pour régler une facture, en recevoir une copie ou poser une question, écrivez à SkanEcom."}</p>
                 {ecrire("Facture") ? (
                   <a href={ecrire("Facture")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
                 ) : null}

@@ -1,3 +1,4 @@
+import { avecLesNoms } from "@/lib/gestion/noms";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
@@ -74,7 +75,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "retirer": {
       if (!lieu) return retour("Lieu introuvable.");
       const { error } = await sb.rpc("gestion_retirer_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu });
-      if (error) return refus(error);
+      if (error) return refus({ hint: error.hint, message: await avecLesNoms(boutique.boutique_id, error.message) });
       return retour("Le lieu est retiré.", true);
     }
     default:

@@ -1,6 +1,6 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
-import { ROLES_EQUIPE, cheminEquipe, lienBienvenue, texteInvitation } from "@/lib/console/equipe";
+import { ROLES_EQUIPE, cheminEquipe, lienBienvenue, nomEnvoye, texteInvitation } from "@/lib/console/equipe";
 import { boutiqueDe, envoyerAccesParCourriel, envoyerLienParCourriel, equipeDe, jetonAcces, modeRemise, offreInvitation, remettreLien } from "@/lib/console/equipe-serveur";
 import { adresseGestion } from "@/lib/console/portes";
 import { origineLocale } from "@/lib/origine";
@@ -24,9 +24,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const email = String(formulaire.get("email") ?? "").trim().toLowerCase();
     const role = String(formulaire.get("role") ?? "");
     const lieu = lieuEnvoye(formulaire);
-    const saisie = { email, role, ...(lieu ? { lieu } : {}) };
+    const nomme = nomEnvoye(formulaire);
+    const saisie = { email, role, nom: String(formulaire.get("nom") ?? "").slice(0, 80), ...(lieu ? { lieu } : {}) };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return versAvecErreur(retour, "Adresse e-mail invalide.", saisie);
     if (!ROLES_EQUIPE.some((r) => r.code === role)) return versAvecErreur(retour, "Choisissez un rôle.", saisie);
+    if ("erreur" in nomme) return versAvecErreur(retour, nomme.erreur, saisie);
     // Avant tout lien (sinon un compte naîtrait pour un refus) : le support n'ouvre pas les rôles qui engagent.
     if (roleAdmin !== "super_admin" && (role === "proprietaire" || role === "admin")) {
       return versAvecErreur(retour, "Seul un super-administrateur donne le rôle propriétaire ou administrateur.", saisie);
@@ -68,6 +70,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       p_acteur: user.id, p_boutique_id: boutique.id, p_user_id: userId, p_role: role, p_lieu: lieu,
     });
     if (error) return versAvecErreur(retour, error.hint === "membre" ? error.message : messageBase(error), saisie);
+    // Son nom : un refus n'arrête pas l'invitation (le compte existe déjà), il se redonne dans la liste.
+    if (nomme.nom) await svc.rpc("console_nommer_membre", { p_acteur: user.id, p_boutique_id: boutique.id, p_user_id: userId, p_nom: nomme.nom });
 
     const libelle = LIBELLES_ROLE[role] ?? role;
     if (remise === "impossible") jeton = null;

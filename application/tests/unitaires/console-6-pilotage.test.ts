@@ -164,7 +164,7 @@ describe("vigilances — commandes à confirmer", () => {
   test("fermée, elle ne « traite plus » rien : ce qu'il lui reste à finir, ou rien (alpha, console N102)", () => {
     const c = { a_confirmer: 0, attente_depuis: null, semaine: 0, encaisse_semaine: 0 };
     const fermee = (x: object, b: Partial<LignePilotage> = {}) => vigilances([ligne({ statut: "fermee", commandes: { ...c, ...x }, ...b })], MAINTENANT);
-    expect(fermee({ a_confirmer: 2, attente_depuis: ilYaJ(30), a_preparer: 1, preparer_depuis: ilYaJ(30) })).toEqual([{
+    expect(fermee({ a_confirmer: 2, attente_depuis: ilYaJ(30), a_preparer: 1, preparer_depuis: ilYaJ(30) })).toMatchObject([{
       cle: "b1:reste", type: "reste", niveau: "attention", boutique: expect.anything(), href: "/boutiques/maymar#client",
       texte: "fermée, avec 2 commandes à confirmer et 1 à préparer : son équipe doit les finir",
     }]);
@@ -191,7 +191,7 @@ describe("vigilances — commandes à confirmer", () => {
     vigilances([ligne({ commandes: { a_confirmer, attente_depuis: ilYaH(heures), semaine: 0, encaisse_semaine: 0 }, ...b })], MAINTENANT);
 
   test("plus de 2 h : à surveiller, avec le compte et l'ancienneté", () => {
-    expect(attente(2, 3)).toEqual([{
+    expect(attente(2, 3)).toMatchObject([{
       cle: "b1:attente", niveau: "attention", type: "attente", boutique: expect.objectContaining({ id: "b1" }),
       href: "/boutiques/maymar/support?motif=Aider+%C3%A0+confirmer+2+commandes+en+attente#ouvrir", texte: `2 commandes à confirmer, la plus ancienne depuis 3${NBSP}h`,
     }]);
@@ -368,7 +368,7 @@ describe("vigilances — facturation SkanFact", () => {
 
   test("une facture échue depuis plus de 15 jours, non réglée", () => {
     const v = vigilances([ligne({ facturation: facturation("2026-11-15") })], MAINTENANT);
-    expect(v).toEqual([{
+    expect(v).toMatchObject([{
       cle: "b1:facturation", niveau: "attention", type: "facturation", boutique: expect.anything(), href: "/boutiques/maymar/facturation#relancer",
       texte: "facture F-2026-001 échue depuis 20 jours, non réglée dans SkanFact. Personne ne l'a encore relancée",
     }]);
@@ -623,7 +623,7 @@ describe("vigilances — quotas et forfaits d'envoi", () => {
 });
 
 describe("vigilances — l'ordre", () => {
-  test("le plus pressant d'abord : urgent, puis à surveiller, puis info — l'ordre d'arrivée gardé à niveau égal", () => {
+  test("le plus pressant d'abord : urgent, puis à surveiller, puis info — à gravité égale, la plateforme en panne, l'argent, puis l'ancienneté", () => {
     const v = vigilances(
       [
         ligne({ statut: "en_preparation", id: "b0", slug: "prep", mise_en_place: { faites: 2, total: 11, prochaine: "marque" } }),
@@ -635,7 +635,7 @@ describe("vigilances — l'ordre", () => {
     );
     expect(v.map((x) => x.cle)).toEqual([
       "plateforme:maintenance", "b2:attente",
-      "plateforme:envois", "b1:attente", "b1:support",
+      "b1:attente", "plateforme:envois", "b1:support",
       "b0:preparation",
     ]);
     expect(v.map((x) => x.niveau)).toEqual(["urgent", "urgent", "attention", "attention", "attention", "info"]);

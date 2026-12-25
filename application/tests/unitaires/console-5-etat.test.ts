@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import { LIBELLES_FOURNISSEUR, chronometre, configuration, hoteLocal, phraseErreur, taille, verifierCertificat } from "@/lib/console/etat";
+import { LIBELLES_FOURNISSEUR, chronometre, configuration, hoteLocal, pagesRetenues, passageDit, phraseErreur, taille, verifierCertificat } from "@/lib/console/etat";
 
 /* L'état technique de la plateforme : ce que le serveur sait de sa
    configuration (posé ou non, jamais la valeur d'un secret), la phrase
@@ -244,5 +244,19 @@ describe("taille — « 22 Mo », « 1,4 Go »", () => {
 describe("LIBELLES_FOURNISSEUR", () => {
   test("chaque fournisseur d'e-mails a son nom lisible ; l'aperçu dit que rien ne part", () => {
     expect(LIBELLES_FOURNISSEUR).toEqual({ resend: "Resend", brevo: "Brevo", apercu: "Aperçu (rien ne part)", relais: "Relais local", aucun: "Aucun" });
+  });
+});
+
+describe("l'écran ne se contredit plus (alpha, console N128)", () => {
+  test("une réponse lente n'est pas un défaut, en haut comme en bas de la page", () => {
+    expect(passageDit({ verifies: 15, defauts: 0, lents: 6 })).toEqual({ points: "15 points vérifiés", defauts: null, lents: "6 réponses lentes" });
+    expect(passageDit({ verifies: 1, defauts: 1, lents: 0 })).toEqual({ points: "1 point vérifié", defauts: "1 défaut", lents: null });
+  });
+  test("Bing : ce qui attend l'ouverture ou le domaine d'une boutique n'est pas une file bloquée", () => {
+    expect(pagesRetenues({ en_file: 3230, dus: 0 }, false)).toEqual({ n: 3230, dit: `3${ESP}230 pages de boutiques pas encore ouvertes ou sans leur vrai domaine : rien à annoncer d'ici là` });
+    expect(pagesRetenues({ en_file: 12, dus: 11 }, false)!.dit).toStartWith("1 page de");
+    expect(pagesRetenues({ en_file: 12, dus: 12 }, false)).toBeNull();
+    expect(pagesRetenues({ en_file: 12, dus: 12 }, true)).toEqual({ n: 12, dit: "12 pages notées, qui ne partiront pas d'ici : cette adresse d'essai ne se montre à aucun moteur" });
+    expect(pagesRetenues({ en_file: 1, dus: 1 }, true)!.dit).toStartWith("1 page notée, qui ne partira pas d'ici");
   });
 });

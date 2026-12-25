@@ -7,6 +7,7 @@ import type { AdresseEnCours } from "@/lib/console/adresse";
 import { clientService } from "@/lib/console/service";
 import { PageCompte } from "@/components/console/PageCompte";
 import type { EtatAppareils } from "@/components/console/PrevenirAppareil";
+import { nomsEquipe } from "@/lib/gestion/noms";
 import { clesPlateforme } from "@/lib/notifications";
 
 export const metadata: Metadata = { title: "Mon compte" };
@@ -29,6 +30,11 @@ export default async function MonCompteBoutique({ params, searchParams }: {
   // Seulement à qui traite ce qui arrive ; et depuis l'adresse du backoffice, celle de l'application.
   const etatAppareils = appareils as EtatAppareils | null;
   const cles = !parLaConsole && etatAppareils?.genres.length ? await clesPlateforme().catch(() => null) : null;
+  // Pas de nom à lui, mais sa boutique lui en a donné un : c'est celui-là que ses collègues lisent (alpha, mourad N012).
+  const nom = (profil as { nom: string | null } | null)?.nom ?? null;
+  const donne = nom ? null : (await nomsEquipe(boutique.boutique_id))(user.email ?? "");
+  const nomVide = nom ? "Laissez vide pour revenir au nom que votre boutique vous a donné ou, sans lui, à votre adresse."
+    : donne && donne !== user.email ? `Votre équipe vous lit déjà sous le nom que votre boutique vous a donné : « ${donne} ». Écrivez le vôtre pour le remplacer.` : undefined;
   let codesNeufs: string[] | null = null;
   try {
     const v = JSON.parse(decodeURIComponent(jar.get(COOKIE_CODES)?.value ?? "")) as { pour: string; codes: string[] };
@@ -36,7 +42,7 @@ export default async function MonCompteBoutique({ params, searchParams }: {
   } catch { /* pas de codes tout juste créés */ }
   return (
     <PageCompte d={{
-      email: user.email ?? "", nom: (profil as { nom: string | null } | null)?.nom ?? null, role: `${LIBELLES_ROLE[boutique.role] ?? boutique.role} · ${boutique.nom}`, retour: `/gestion/${slug}/compte`,
+      email: user.email ?? "", nom, nomVide, role: `${LIBELLES_ROLE[boutique.role] ?? boutique.role} · ${boutique.nom}`, retour: `/gestion/${slug}/compte`,
       doubleAuth: moi?.aFacteur ?? false,
       codes: (dc ?? { restants: 0, crees_le: null }) as { restants: number; crees_le: string | null },
       codesNeufs, messages, adresse: (adresse as AdresseEnCours | null) ?? null, demonstration: user.app_metadata?.demonstration === true,

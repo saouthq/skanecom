@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bilanRevenus, phraseVendu, retardDit, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, devenue, limitesDuLivre, phraseVendu, retardDit, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus, type LivreDesMois } from "@/lib/console/revenus";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 /* Les revenus : ce qui est vendu (un contrat qui court), ce qui ne l'est pas
@@ -72,4 +72,22 @@ test("sous le total vendu : combien ont un contrat, sans mot à double sens", ()
   expect(phraseVendu(1, 6)).toBe("1 boutique sur 6 a un contrat en cours. Une boutique suspendue, ou qui part, ne compte pas.");
   expect(phraseVendu(3, 6)).toStartWith("3 boutiques sur 6 ont un contrat en cours.");
   expect(phraseVendu(0, 6)).toStartWith("Aucune boutique n'a de contrat en cours.");
+});
+
+describe("mois par mois (alpha, console N093)", () => {
+  const mois = (x: object = {}) => ({ mois: "2027-02-01", facture: 0, factures: 0, encaisse: 0, reglements: 0, annulees: 0, du: 0, dues: 0, inconnues: 0, ...x });
+  const livre = (inconnues: number): LivreDesMois => ({ depuis: "2026-10-01", mois: [mois({ inconnues })], detail: null });
+  test("la page dit d'où viennent ses nombres, et ce qu'elle n'a pas vu", () => {
+    expect(limitesDuLivre(livre(0))).toBe("En TND, TVA et timbre compris. D'après ce que SkanFact a montré à la console depuis octobre 2026 ; avant, c'est dans SkanFact.");
+    expect(limitesDuLivre(livre(1))).toEndWith("Une facture a été réglée sans que la console voie tout son règlement : elle ne compte pas dans le reste dû des mois passés.");
+    expect(limitesDuLivre(livre(2))).toEndWith("2 factures ont été réglées sans que la console voie tout leur règlement : elles ne comptent pas dans le reste dû des mois passés.");
+    // Ce soir, tout est su : le doute est celui d'un mois passé.
+    expect(limitesDuLivre({ ...livre(0), mois: [mois(), mois({ inconnues: 1 })] })).toContain("Une facture a été réglée sans que la console voie");
+    expect(limitesDuLivre({ ...livre(0), mois: [] })).toContain("depuis octobre 2026");
+  });
+  test("ce qu'une facture est devenue", () => {
+    const p = { net: 236810, reste: 236810, annulee: false, sortie: false };
+    expect([p, { ...p, reste: 100000 }, { ...p, reste: 0, sortie: true }, { ...p, annulee: true }, { ...p, annulee: true, sortie: true }].map((x) => devenue(x).dit))
+      .toEqual(["À payer", "Payée en partie", "Soldée", "À ne pas payer : avoir à faire", "À ne pas payer"]);
+  });
 });

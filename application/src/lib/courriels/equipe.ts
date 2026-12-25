@@ -4,6 +4,7 @@ import { clientService } from "@/lib/console/service";
 import { dateFr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { numeroLisible } from "@/lib/legal";
+import { formatePrix } from "@/lib/prix";
 import { adresseHote } from "./commandes";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
@@ -17,14 +18,15 @@ import { rendre, type Courriel, type Marque } from "./modele";
    (commande.courriel_equipe, « Aussi par e-mail »), comme pour une
    commande. La base met l'e-mail dans une file ; on la vide ici : après la
    demande, à l'ouverture du backoffice, aux tâches de fond.
+
+   La même file porte le rappel des commandes qui attendent un appel
+   (…_rappel_au_commercant, réglage commande.rappel_equipe_jours) : personne
+   n'a rien demandé ce matin, c'est l'heure qui le met.
    ========================================================================== */
 
 /** Ce que la file rend pour un e-mail (courriels_equipe_file). */
-export type DemandeAEcrire = {
-  id: number;
+export type DemandeAEcrire = { id: number; a: string[]; boutique: { id: string; slug: string; nom: string } } & ({ genre: "attente"; demande: RappelCommandes } | {
   genre: "compte_pro" | "devis" | "devis_reponse" | "sav";
-  a: string[];
-  boutique: { id: string; slug: string; nom: string };
   demande: {
     client_id: string; nom: string; telephone: string | null; message: string | null;
     /** Un compte pro. */
@@ -36,6 +38,16 @@ export type DemandeAEcrire = {
     /** Une demande de SAV : la commande, et les photos jointes. */
     commande?: string; photos?: number; souhait?: string | null;
   };
+});
+
+/** Les commandes à confirmer que personne n'a touchées depuis `jours` jours ouvrés (private.rappel_commandes). */
+export type RappelCommandes = {
+  nombre: number; montant_millimes: number;
+  /** La plus ancienne. */
+  depuis: string;
+  /** À confirmer aussi, mais plus récentes. */
+  autres: number;
+  jours: number;
 };
 
 const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
@@ -43,7 +55,27 @@ const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" })
 /** Au-delà, l'e-mail dit combien il en reste : la liste entière est dans le backoffice. */
 const LIGNES_MAX = 20;
 
+/** Le jour d'une commande, tel qu'on le dit : « samedi 27 février ». */
+const JOUR_DIT = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+
+/** « 11 commandes attendent votre appel » : combien, pour combien, depuis quand, et la liste à ouvrir. */
+function courrielRappel(m: Marque, slug: string, d: RappelCommandes, console: string | null): Courriel {
+  const x = t.courrielEquipe.attente;
+  const depuis = JOUR_DIT.format(new Date(d.depuis)).replace(/ 1 /, " 1er ");
+  return rendre(m, {
+    sujet: x.sujet(d.nombre),
+    apercu: x.apercu(formatePrix(d.montant_millimes), depuis),
+    titre: x.titre(d.nombre),
+    paragraphes: [x.texte(d.nombre, d.jours)],
+    encarts: [{ titre: x.encart, lignes: [x.somme(formatePrix(d.montant_millimes)), x.depuis(d.nombre, depuis), ...(d.autres ? [x.autres(d.autres)] : [])] }],
+    bouton: console ? { libelle: x.bouton(d.nombre), url: `${console}/gestion/${slug}?etape=a_confirmer` } : undefined,
+    notes: [x.arret],
+    raison: x.raison,
+  });
+}
+
 export function courrielPourEquipe(m: Marque, e: DemandeAEcrire, console: string | null): Courriel {
+  if (e.genre === "attente") return courrielRappel(m, e.boutique.slug, e.demande, console);
   const d = e.demande;
   const tc = t.courrielEquipe;
   const garde = (l: (string | null | undefined)[]) => l.filter((x): x is string => Boolean(x && x.trim()));

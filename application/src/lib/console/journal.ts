@@ -42,6 +42,7 @@ export const ACTIONS: Record<string, string> = {
   "equipe.ajouter": "Membre invité",
   "equipe.modifier": "Accès modifié",
   "equipe.lien": "Lien d'accès remis",
+  "equipe.nommer": "Nom d'un membre",
   "support.ouvert": "Accès support ouvert",
   "support.ferme": "Accès support fermé",
   // Ce que l'assistance change dans le backoffice pendant un accès (private.support_trace) : toujours noté.
@@ -56,6 +57,7 @@ export const ACTIONS: Record<string, string> = {
   "facturation.abonnement_suspendu": "Abonnement suspendu",
   "facturation.abonnement_repris": "Abonnement repris",
   "facturation.consigne": "Facture : ce que le client doit faire",
+  "facturation.dite_payee": "Le client dit avoir payé",
   "facturation.pdf": "Facture en PDF pour le client",
   "facturation.relance": "Client relancé",
   "boutique.fermeture_prevue": "Fermeture notée pour une date",

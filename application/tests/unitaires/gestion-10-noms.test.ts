@@ -37,7 +37,7 @@ mock.module("@/lib/console/session", () => ({
   },
 }));
 
-const { nomsEquipe } = await import("@/lib/gestion/noms");
+const { avecLesNoms, nomsEquipe } = await import("@/lib/gestion/noms");
 
 afterAll(() => {
   mock.module("@/lib/console/session", () => vraieSession);
@@ -122,5 +122,20 @@ describe("nomsEquipe — le nom d'un membre à la place de son adresse", () => {
     await nomsEquipe("b-1");
     await nomsEquipe("b-1");
     expect(rpcs).toHaveLength(2);
+  });
+});
+
+describe("avecLesNoms : un refus de la base qui nomme un collègue (alpha, mourad N012)", () => {
+  test("son nom à la place de son adresse, une ou plusieurs", async () => {
+    expect(await avecLesNoms("b-1", "amel@maymar.tn vient de prendre cette commande : la fiche est à jour.")).toBe("Amel Ben Salah vient de prendre cette commande : la fiche est à jour.");
+    expect(await avecLesNoms("b-1", "amel@maymar.tn, sami@maymar.tn ne travaille qu'à ce lieu : changez son lieu.")).toBe("Amel Ben Salah, sami@maymar.tn ne travaille qu'à ce lieu : changez son lieu.");
+    // Le point qui finit la phrase n'est pas de l'adresse.
+    expect(await avecLesNoms("b-1", "Prise par amel@maymar.tn. Rechargez.")).toBe("Prise par Amel Ben Salah. Rechargez.");
+    expect(await avecLesNoms("b-1", "Prise par sami@maymar.tn.")).toBe("Prise par sami@maymar.tn.");
+  });
+
+  test("sans adresse, rien n'est lu", async () => {
+    expect(await avecLesNoms("b-1", "Commande introuvable")).toBe("Commande introuvable");
+    expect(rpcs).toEqual([]);
   });
 });

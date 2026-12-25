@@ -1,10 +1,10 @@
 import { themeDeLaBoutique } from "@/lib/theme";
 import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
-import { phrasePrixCasses, type PrixCasses } from "./prix-casses";
+import { chuteAnormale, phrasePrixCasses, type ChuteDePrix, type PrixCasses } from "./prix-casses";
 import { arretDeLEquipe, colisQuiDorment, relancesDites, resteAFinir, type Attente } from "./attente";
 import { auSoir, echeance, jourEntier, type DepartLu } from "./depart";
-import { relanceDite, type RelanceLue } from "./relance";
+import { relanceDite, type DitePayee, type RelanceLue } from "./relance";
 import { formateMontant } from "@/lib/prix";
 import { seReference } from "@/lib/seo";
 import { SEUIL_RETARD_JOURS, jourLisible, joursDepuis, type SituationSkanFact } from "./skanfact";
@@ -53,6 +53,10 @@ export type LignePilotage = {
   arret_demande?: { numero: number; le: string } | null;
   /** La première facture convenue avec elle, passée sans que rien ne parte. */
   premiere_passee?: string | null;
+  /** La même, dès trois jours avant : rien n'est prêt pour qu'elle parte (private.premiere_facture_due). */
+  premiere_due?: string | null;
+  /** Des prix tombés de moitié ou plus ces sept jours, et restés là (private.chute_de_prix). */
+  chute?: ChuteDePrix | null;
   /** Des commandes pas encore parties, passées à un prix corrigé depuis (…_commandes_au_prix_casse). */
   prix_casses?: PrixCasses | null;
   /** Son client SkanFact et la dernière situation lue (cadrage 06, migration 79) ;
@@ -69,6 +73,8 @@ export type LignePilotage = {
     /** La dernière relance notée, et s'il y a quelqu'un à relancer. */
     relance?: RelanceLue | null;
     joignable?: boolean;
+    /** Une facture que le client dit avoir payée, et que SkanFact réclame encore (alpha, console N123). */
+    dite_payee?: (DitePayee & { numero: string; reste: string }) | null;
   } | null;
 };
 
@@ -108,6 +114,9 @@ export type Vigilance = {
   /** Dans un groupe, ce qu'on dit de la boutique à côté de son nom (« 2/10 »). */
   court?: string;
   href: string;
+  /** Ce qu'il y a en jeu (millimes) et depuis quand : à gravité égale, le plus gros puis le plus ancien passe devant. */
+  argent?: number;
+  depuis?: string | null;
 };
 
 /** Le genre d'un signal, lu dans sa clé : « <boutique>:<genre>[:…] », « plateforme:<genre> ». */
@@ -270,6 +279,7 @@ export function vigilances(
       if (jours > (fa.seuil_retard ?? SEUIL_RETARD_JOURS)) {
         out.push({
           cle: `${b.id}:facturation`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation#relancer`,
+          argent: Math.round(Number(fa.situation?.soldes?.find((x) => x.devise === "TND")?.echu ?? 0) * 1000), depuis: fa.echeance,
           texte: `facture${fa.numero ? ` ${fa.numero}` : ""} échue depuis ${jours} jours, non réglée dans SkanFact. ${fa.relance ? relanceDite(fa.relance, maintenant) : "Personne ne l'a encore relancée"}${fa.joignable === false ? " ; sa fiche n'a ni propriétaire, ni téléphone, ni e-mail : trouvez-en un d'abord" : ""}`,
         });
       }
@@ -279,20 +289,42 @@ export function vigilances(
         texte: "ouverte sans client SkanFact : ses factures ne se suivent pas ici",
       });
     }
-    // La date convenue est passée, et rien n'est parti : la boutique doute, et l'argent ne rentre pas (alpha, console N112).
-    if (b.premiere_passee && !b.demonstration) {
+    // Il dit avoir payé : deux jours laissés au virement, puis le relevé est à lire. Sans cela, plus rien ne la réclamerait jamais.
+    const dite = b.demonstration ? null : fa?.dite_payee;
+    if (dite && joursDepuis(dite.le, maintenant) > 2) {
       out.push({
-        cle: `${b.id}:premiere-facture`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation`,
-        texte: `sa première facture était convenue pour le ${jourEntier(b.premiere_passee)}, et rien n'est parti : créez son abonnement, ou convenez d'une autre date`, court: "première facture passée",
+        cle: `${b.id}:dite-payee`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation#relancer`, depuis: dite.le, argent: Math.round(Number(dite.reste) * 1000),
+        texte: `dit avoir payé la facture ${dite.numero}, ${formateMontant(Math.round(Number(dite.reste) * 1000))} TND, le ${jourEntier(dite.le)} : vérifiez votre relevé, puis saisissez le règlement dans SkanFact`,
+        court: `dit avoir payé ${dite.numero}`,
+      });
+    }
+    // La date convenue arrive, ou elle est passée, et rien n'est prêt : la boutique doute, et l'argent ne rentre pas (alpha, console N112).
+    const premiere = b.premiere_passee ?? b.premiere_due;
+    if (premiere && !b.demonstration) {
+      const dans = -joursDepuis(premiere, maintenant);
+      const quand = dans === 0 ? "aujourd'hui" : dans === 1 ? "demain" : `dans ${dans} jours`;
+      out.push({
+        cle: `${b.id}:premiere-facture`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation`, depuis: premiere,
+        texte: b.premiere_passee ? `sa première facture était convenue pour le ${jourEntier(premiere)}, et rien n'est parti : créez son abonnement, ou convenez d'une autre date`
+          : `sa première facture est convenue pour ${quand}, le ${jourEntier(premiere)}, et aucun abonnement n'est créé : rien ne partira seul`,
+        court: b.premiere_passee ? "première facture passée" : `première facture ${quand}`,
+      });
+    }
+    // Des prix tombés d'un coup : chaque heure, un client commande à ce prix (alpha, console N111 : onze à −92 %, et rien ici).
+    if (chuteAnormale(b.chute) && !b.demonstration) {
+      out.push({
+        cle: `${b.id}:chute`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}/diagnostic`, depuis: b.chute.le,
+        texte: `${b.chute.n} prix tombés de moitié ou plus sur ${b.chute.total}${b.chute.import ? `, après l'import « ${b.chute.import.fichier} »` : ""}${b.chute.commandes ? ` ; ${b.chute.commandes} commande${b.chute.commandes > 1 ? "s" : ""} déjà passée${b.chute.commandes > 1 ? "s" : ""} à ce prix` : ""} : une erreur, probablement`,
+        court: `${b.chute.n} prix tombés`,
       });
     }
     const c = b.commandes;
     // Un prix cassé par erreur, corrigé depuis : la commande, elle, l'a gardé (alpha, console N110).
     if (b.prix_casses && !b.demonstration) {
-      out.push({ cle: `${b.id}:prix-casse`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/diagnostic`, texte: phrasePrixCasses(b.prix_casses) });
+      out.push({ cle: `${b.id}:prix-casse`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/diagnostic`, texte: phrasePrixCasses(b.prix_casses), argent: Math.max(b.prix_casses.manque, 0) + (b.prix_casses.trop ?? 0) });
     }
     const dorment = b.demonstration ? null : colisQuiDorment(c, maintenant);
-    if (dorment) out.push({ cle: `${b.id}:colis`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: dorment });
+    if (dorment) out.push({ cle: `${b.id}:colis`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: dorment, argent: c.colis_en_retard_millimes, depuis: c.colis_depuis });
     if (b.ferme_le && !b.demonstration) {
       const jours = -joursDepuis(b.ferme_le, maintenant);
       out.push({
@@ -302,24 +334,25 @@ export function vigilances(
     } else if (b.arret_demande && b.statut !== "fermee") {
       out.push({
         cle: `${b.id}:arret-demande`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/depart`,
-        texte: `demande à arrêter son abonnement depuis ${depuis(b.arret_demande.le, maintenant)}`, court: "veut arrêter",
+        texte: `demande à arrêter son abonnement depuis ${depuis(b.arret_demande.le, maintenant)}`, court: "veut arrêter", depuis: b.arret_demande.le,
       });
     }
-    // Trois jours que rien n'avance : ce n'est plus une commande à confirmer, c'est une boutique à appeler.
+    // Deux jours ouvrés que rien n'avance : ce n'est plus une commande à confirmer, c'est une boutique à appeler.
     const arret = b.demonstration ? null : arretDeLEquipe(c, maintenant);
     const aFinir = b.statut === "fermee" ? resteAFinir(c) : null;
+    const enJeu = { argent: c.a_confirmer_millimes, depuis: c.attente_depuis ?? c.preparer_depuis };
     if (b.statut === "fermee") {
       // Fermée, elle n'a pas à « traiter ses commandes » : il lui reste celles-là à finir (alpha, console N102).
       if (aFinir && !b.demonstration) {
-        out.push({ cle: `${b.id}:reste`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `fermée, avec ${aFinir} : son équipe doit les finir` });
+        out.push({ cle: `${b.id}:reste`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `fermée, avec ${aFinir} : son équipe doit les finir`, ...enJeu });
       }
     } else if (arret) {
-      out.push({ cle: `${b.id}:arret`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `ne traite plus ses commandes : ${arret}` });
+      out.push({ cle: `${b.id}:arret`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `ne traite plus ses commandes : ${arret}`, ...enJeu });
     } else if (c.a_confirmer > 0 && c.attente_depuis && !b.demonstration) {
       const heures = (maintenant - new Date(c.attente_depuis).getTime()) / 3_600_000;
       if (heures >= 2) {
         out.push({
-          cle: `${b.id}:attente`, niveau: heures >= 24 ? "urgent" : "attention", boutique: b,
+          cle: `${b.id}:attente`, niveau: heures >= 24 ? "urgent" : "attention", boutique: b, ...enJeu,
           // Vers l'accès support, motif prérempli : la fiche, elle, propose aussi d'appeler le commerçant.
           href: `/boutiques/${b.slug}/support?${new URLSearchParams({ motif: `Aider à confirmer ${c.a_confirmer} commande${c.a_confirmer > 1 ? "s" : ""} en attente` })}#ouvrir`,
           texte: `${c.a_confirmer} commande${c.a_confirmer > 1 ? "s" : ""} à confirmer, la plus ancienne depuis ${depuis(c.attente_depuis, maintenant)}${c.relances ? `, ${relancesDites(c)}` : ""}`,
@@ -348,7 +381,7 @@ export function vigilances(
     if (b.ouverture_demandee && (b.statut === "en_preparation" || (pauseB && attendOuverture(pauseB.message)))) {
       out.push({
         cle: `${b.id}:ouverture`, niveau: "attention", boutique: b, href: `/assistance/${b.ouverture_demandee.numero}`,
-        texte: `demande l'ouverture au public depuis ${depuis(b.ouverture_demandee.le, maintenant)}`, court: "à ouvrir",
+        texte: `demande l'ouverture au public depuis ${depuis(b.ouverture_demandee.le, maintenant)}`, court: "à ouvrir", depuis: b.ouverture_demandee.le,
       });
     }
     if (pauseB && attendOuverture(pauseB.message)) {
@@ -378,8 +411,17 @@ export function vigilances(
       });
     }
   }
-  const rang = { urgent: 0, attention: 1, info: 2 } as const;
-  return out.map((v) => ({ ...v, type: typeDe(v.cle) })).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
+  return out.map((v) => ({ ...v, type: typeDe(v.cle) })).sort(parGravite);
+}
+
+const RANG = { urgent: 0, attention: 1, info: 2 } as const;
+/** Le plus grave, puis le plus d'argent en jeu, puis le plus ancien (alpha, console N125 : « pas encore validée chez Google » passait
+ *  entre 156 TND chez le transporteur et 24 clients qui attendent). */
+export function parGravite(a: Vigilance, b: Vigilance): number {
+  const age = (v: Vigilance) => (v.depuis ? new Date(v.depuis).getTime() : Number.MAX_SAFE_INTEGER);
+  // Une panne de la plateforme touche tout le monde : avant n'importe quelle boutique.
+  const partout = (v: Vigilance) => (v.niveau === "urgent" && !v.boutique ? 0 : 1);
+  return RANG[a.niveau] - RANG[b.niveau] || partout(a) - partout(b) || (b.argent ?? 0) - (a.argent ?? 0) || age(a) - age(b);
 }
 
 

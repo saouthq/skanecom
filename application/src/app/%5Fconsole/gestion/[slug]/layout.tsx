@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import { tourLettres } from "@/lib/courriels/lettre";
 import { parRequete } from "@/lib/par-requete";
 import type { Metadata } from "next";
@@ -342,7 +343,7 @@ export default async function BackofficeBoutique({
           {pause ? <BandeauMaintenance plateforme={pause.plateforme} message={pause.message} depuis={pause.depuis} /> : null}
           {suspension ? <BandeauSuspension s={suspension} slug={slug} /> : null}
           {conditionsAAccepter ? (
-            <BandeauConditions slug={slug} version={conditions!.version!} peutAccepter={Boolean(conditions!.peut_accepter)} proprietaire={conditions!.proprietaire ?? null} />
+            <BandeauConditions slug={slug} version={conditions!.version!} peutAccepter={Boolean(conditions!.peut_accepter)} proprietaire={conditions!.proprietaire ? (await nomsEquipe(boutique.boutique_id))(conditions!.proprietaire) : null} />
           ) : null}
           {boutique.demonstration && !pasOuverte ? <BandeauDemonstration vitrine={(await mesVitrines()).get(boutique.boutique_id)} fermer={boutique.support_jusqu_a ? slug : null} /> : null}
           {enPreparation ? (

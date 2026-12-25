@@ -644,6 +644,25 @@
         ]
       }
     },
+    "commande.rappel_equipe_jours": {
+      "effet": "des commandes à confirmer que personne n'a touchées depuis ce nombre de jours ouvrés : la boutique reçoit un rappel, une fois par jour",
+      "etats": {
+        "jamais": [
+          "supabase/tests/465_rappel_au_commercant.sql » éteint : la tâche passe son chemin"
+        ],
+        "1": [
+          "supabase/tests/465_rappel_au_commercant.sql » lundi, un jour : vendredi",
+          "supabase/tests/465_rappel_au_commercant.sql » réglé à un jour : la commande d'avant-hier est du rappel"
+        ],
+        "2": [
+          "supabase/tests/465_rappel_au_commercant.sql » mercredi, 10 h : une boutique rappelée",
+          "supabase/tests/465_rappel_au_commercant.sql » deux attendent depuis plus de deux jours, une est récente"
+        ],
+        "3": [
+          "supabase/tests/465_rappel_au_commercant.sql » réglé à trois jours : la commande d'avant-hier n'en est pas encore"
+        ]
+      }
+    },
     "commande.prevenir_retard": {
       "effet": "le lendemain du jour annoncé, le client dont le colis n'est pas arrivé l'apprend",
       "etats": {

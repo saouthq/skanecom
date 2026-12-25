@@ -277,7 +277,8 @@ describe("rangeVigilances — « À surveiller » rangé", () => {
 
 describe("compteAlertes — le compteur de la navigation", () => {
   test("il compte ce qui presse, et rougit s'il y a de l'urgent", () => {
-    expect(compteAlertes([signal("a:x", "attention"), signal("b:y", "urgent")])).toEqual({ n: 2, urgent: true });
+    const a = ligne({ id: "a", nom: "A" }), b = ligne({ id: "b", nom: "B" });
+    expect(compteAlertes([signal("a:x", "attention", a), signal("b:y", "urgent", b), signal("b:z", "attention", b)])).toEqual({ n: 2, urgent: true });
   });
   test("sans urgent, il reste neutre", () => {
     expect(compteAlertes([signal("a:x", "attention")])).toEqual({ n: 1, urgent: false });

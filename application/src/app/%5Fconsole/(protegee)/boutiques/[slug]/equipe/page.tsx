@@ -5,6 +5,7 @@ import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { dateJournal, deNom } from "@/lib/console/libelles";
 import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, cheminEquipe, lienWhatsAppPartage, messageLien, type LienRemis, type MembreEquipe } from "@/lib/console/equipe";
+import { sansRole } from "@/lib/console/relance";
 import { boutiqueDe, equipeDe, modeRemise } from "@/lib/console/equipe-serveur";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
@@ -16,6 +17,7 @@ import { ReinitialiserDoubleAuth } from "@/components/console/ReinitialiserDoubl
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { Liste } from "@/components/console/Liste";
 import { ChampLieu, ListeLieu } from "@/components/console/LieuDuMembre";
+import { ChampNom, NomDuMembre } from "@/components/console/NomDuMembre";
 import { DEXECUTION } from "@/lib/gestion/roles";
 import type { ChoixLieu } from "@/lib/gestion/lieux";
 
@@ -69,7 +71,7 @@ async function lieuxDeTravail(boutiqueId: string): Promise<ChoixLieu[]> {
    passe oublié ». */
 export default async function Equipe({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; ok?: string; email?: string; role?: string; lieu?: string }>;
+  searchParams: Promise<{ erreur?: string; ok?: string; email?: string; nom?: string; role?: string; lieu?: string }>;
 }) {
   const { role: roleAdmin, user } = await exigeAdmin();
   // Le support n'ouvre ni ne touche les rôles qui engagent la boutique (la base le redit).
@@ -143,7 +145,8 @@ export default async function Equipe({ params, searchParams }: {
             <ul className="equipe" role="list">
               {equipe.map((m) => {
                 const etat = etatDe(m);
-                const qui = m.email ?? m.telephone ?? "compte sans adresse";
+                const adresse = m.email ?? m.telephone ?? "compte sans adresse";
+                const qui = m.nom ?? adresse;
                 const aal2 = m.role === "proprietaire" || m.role === "admin";
                 return (
                   <li key={m.user_id} className={`membre${m.actif ? "" : " membre-inactif"}`}>
@@ -151,6 +154,7 @@ export default async function Equipe({ params, searchParams }: {
                       <span className="avatar" style={styleAvatar(qui)} aria-hidden="true">{initiales(qui)}</span>
                       <div>
                         <p className="membre-nom">{qui}</p>
+                        {qui !== adresse ? <p className="membre-infos">{adresse}</p> : null}
                         <p className="membre-infos">
                           <span className={etat.classe}>{etat.texte}</span>
                           {m.actif && !m.en_attente
@@ -163,6 +167,7 @@ export default async function Equipe({ params, searchParams }: {
                             </span>
                           ) : null}
                         </p>
+                        {m.nom !== undefined && !m.nom_choisi ? <div className="membre-infos"><NomDuMembre userId={m.user_id} adresse={adresse} nom={m.nom} action={`${action}/nommer`} /></div> : null}
                       </div>
                     </div>
                     {!superAdmin && engage(m.role) ? (
@@ -243,6 +248,7 @@ export default async function Equipe({ params, searchParams }: {
                 ? "Son identifiant. Le lien d'invitation s'affiche ensuite : vous l'envoyez par e-mail d'un clic, ou le transmettez vous-même (WhatsApp, SMS)."
                 : "Son identifiant : l'invitation part à cette adresse, et à elle seule."}</p>
             </div>
+            <ChampNom valeur={messages.nom ?? (roleParDefaut === "proprietaire" ? sansRole(contact?.nom)?.slice(0, 60) : "")} />
             <fieldset className="choix">
               <legend>Rôle</legend>
               {rolesPermis.map((r) => (

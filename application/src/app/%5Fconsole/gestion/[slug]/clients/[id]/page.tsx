@@ -257,7 +257,7 @@ export default async function FicheClientBackoffice({
 
           <aside className="pile">
             {fichePro && (fichePro.actif || fichePro.compte) ? (
-              <CarteComptePro fiche={{ ...fichePro, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action}
+              <CarteComptePro fiche={{ ...fichePro, compte: fichePro.compte ? { ...fichePro.compte, decide_par: nomDe(fichePro.compte.decide_par) } : fichePro.compte, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action}
                 ouvrir={`/gestion/${slug}/clients/pros/ouvrir?client=${c.id}`} enLigne={c.compte}
                 whatsapp={lienWhatsApp(appel, messageCompteOuvert(boutique.nom, prenom, hote ? adresseVitrine(hote, hoteConsole) : null, accesDe(fichePro.verification, fichePro.compte?.acces_email)))}
                 aDire={proADire ? lienWhatsApp(appel, proADire) : null}

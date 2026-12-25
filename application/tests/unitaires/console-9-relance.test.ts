@@ -28,6 +28,7 @@ describe("ce qui est échu", () => {
     expect(R.echues([
       f("FAC-2027-009", "2027-02-01", "59.310"), f("FAC-2026-005", "2026-12-07", "236.810"), f("A", "2027-02-08", "10.000"), f("B", "2027-03-01", "10.000"),
       f("C", "2026-12-07", "10.000", { consigne: { genre: "ne_pas_payer" } }), f("D", "2026-12-07", "10.000", { devise: "EUR" }), f(null, "2026-12-07", "10.000"), f("E", null, "10.000"), f("F", "2026-12-07", "0.000"),
+      f("G", "2026-12-07", "10.000", { dite_payee: { le: "2027-02-08", moyen: "virement" } }),
     ], MAINTENANT)).toEqual({ total: 296120, factures: [
       { numero: "FAC-2026-005", reste: 236810, echeance: "2026-12-07", jours: 63 }, { numero: "FAC-2027-009", reste: 59310, echeance: "2027-02-01", jours: 7 }] });
     expect(R.echues([f("X", "2027-03-01", "10.000")], MAINTENANT)).toBeNull();
@@ -73,16 +74,45 @@ describe("à ne pas payer, à payer plus tard (alpha, mourad N066)", () => {
     expect(R.consigneDite({ genre: "repoussee" }, "2027-03-15")).toBe("SkanEcom a repoussé son échéance au 15 mars 2027.");
     expect(R.consigneDite({ genre: "repoussee" }, null)).toBe("SkanEcom a repoussé son échéance.");
   });
-  test("ce qu'on lui écrit : ne pas payer, plus tard, finalement oui", () => {
-    const m = { nom: "Dar Zitouna", numero: "FAC-2026-005", reste: "236.810", devise: null, lien: "https://b.test/abonnement" };
-    const non = C.courrielConsigne({ ...m, consigne: { genre: "ne_pas_payer", mot: null }, echeance: null }, K);
+  test("ce qu'on lui écrit, à relire : ne pas payer, plus tard, finalement oui (alpha, console N124)", () => {
+    const m = { nom: "Dar Zitouna", contact: "Mourad Khelil, patron", numero: "FAC-2026-005", reste: "236.810", devise: null };
+    const non = R.messageConsigne({ ...m, consigne: { genre: "ne_pas_payer", mot: "Elle est en double." }, echeance: null });
     expect(non.sujet).toBe("Ne payez pas la facture FAC-2026-005");
-    expect(non.texte.replace(/\s/g, " ")).toContain("Facture FAC-2026-005 de 236,810 TND, pour votre boutique Dar Zitouna. Ne la payez pas : SkanEcom s'en occupe.");
-    expect(C.courrielConsigne({ ...m, consigne: { genre: "repoussee" }, echeance: "2027-03-15" }, K).sujet).toBe("Facture FAC-2026-005 : vous avez jusqu'au 15 mars 2027");
-    const oui = C.courrielConsigne({ ...m, consigne: null, echeance: null }, K);
+    expect(non.texte.replace(/\u00a0/g, " ")).toBe("Bonjour Mourad Khelil,\n\nLa facture FAC-2026-005 de Dar Zitouna, 236,810 TND : ne la payez pas, SkanEcom s'en occupe.\n\nElle est en double.\n\nSkanEcom");
+    const tard = R.messageConsigne({ ...m, contact: null, consigne: { genre: "repoussee" }, echeance: "2027-03-15" });
+    expect(tard.sujet).toBe("Facture FAC-2026-005 : vous avez jusqu'au 15 mars 2027");
+    expect(tard.texte).toStartWith("Bonjour,\n\nLa facture");
+    expect(tard.texte).toContain("vous avez jusqu'au 15 mars 2027 pour la payer.");
+    const oui = R.messageConsigne({ ...m, consigne: null, echeance: null, deja: true });
     expect(oui.sujet).toBe("Facture FAC-2026-005 : à payer, finalement");
-    expect(oui.texte.replace(/\s/g, " ")).toContain("Elle est de nouveau à payer : 236,810 TND.");
+    expect(oui.texte).toContain("est de nouveau à payer. Nous vous avions dit d'attendre.");
   });
+  test("un second mot sur la même facture le dit dans son sujet : les deux se ressemblaient", () => {
+    const r = R.messageConsigne({ nom: "Dar Zitouna", contact: null, numero: "FAC-2026-005", reste: "236.810", devise: "TND", consigne: { genre: "ne_pas_payer", mot: "En double, pas offerte." }, echeance: null, deja: true });
+    expect(r.sujet).toBe("Rectification : ne payez pas la facture FAC-2026-005");
+    expect(r.texte).toContain("Ce message remplace le précédent au sujet de cette facture.");
+  });
+});
+
+describe("il dit avoir payé (alpha, console N123)", () => {
+  test("le moyen, le jour, la référence", () => {
+    expect(R.payeeDite({ le: "2027-02-08", moyen: "virement", reference: "VIR 8841" })).toBe("payée par virement le 8 février 2027 (VIR 8841)");
+    expect(R.payeeDite({ le: "2027-02-01", moyen: "especes" })).toBe("payée en espèces le 1er février 2027");
+    expect(R.payeeDite({ le: "2027-02-01", moyen: "autre", reference: null })).toBe("payée le 1er février 2027");
+    expect(R.commentPayee({ le: "2027-02-08", moyen: "cheque", reference: null })).toBe("par chèque le 8 février 2027");
+  });
+});
+
+test("on salue une personne, pas son rôle (alpha, console N128 : « Bonjour Mourad Khelil, patron, »)", () => {
+  expect(R.sansRole("Mourad Khelil, patron")).toBe("Mourad Khelil");
+  expect(R.sansRole("Sonia (comptable)")).toBe("Sonia");
+  expect(R.sansRole("Amel Ben-Salah - gérante")).toBe("Amel Ben-Salah");
+  expect(R.sansRole("Karim / magasin")).toBe("Karim");
+  expect(R.sansRole("  ")).toBeNull();
+  expect(R.sansRole(null)).toBeNull();
+  expect(R.sansRole(", patron")).toBe(", patron");
+  const echu = R.echues([f("A", "2026-12-07", "1.000")], MAINTENANT)!;
+  expect(R.messageRelance({ nom: "A", contact: "Mourad Khelil, patron", echu, paiement: null }).texte).toStartWith("Bonjour Mourad Khelil,\n");
 });
 
 test("la première facture passée ne se tait plus, chez le commerçant (alpha, console N112)", () => {

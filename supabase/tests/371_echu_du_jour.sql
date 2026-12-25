@@ -58,7 +58,7 @@ select is(private.situation_du_jour('{"soldes": []}', '[]') -> 'retard', 'null':
 -- Ce qui est déjà parti.
 select tests.service();
 create temp table e as select x from jsonb_array_elements(public.console_echeances(tests.id('admin_plateforme'))) x where x ->> 'slug' = 'essai-b';
-select is((select x -> 'factures' -> 0 from e), jsonb_build_object('numero', 'FAC-1', 'date', tests.jour(-20), 'echeance', tests.jour(-42), 'devise', 'TND', 'net', '773.190', 'reste', '773.190', 'consigne', null), 'les échéances disent les factures parties');
+select is((select x -> 'factures' -> 0 from e), jsonb_build_object('numero', 'FAC-1', 'date', tests.jour(-20), 'echeance', tests.jour(-42), 'devise', 'TND', 'net', '773.190', 'reste', '773.190', 'consigne', null, 'dite_payee', null), 'les échéances disent les factures parties');
 select ok((select x ->> 'lue_le' is not null from e), 'et quand elles ont été lues');
 reset role;
 select ok(not has_function_privilege('service_role', 'private.situation_du_jour(jsonb, jsonb)', 'execute'), 'le calcul ne s''appelle pas de l''extérieur');

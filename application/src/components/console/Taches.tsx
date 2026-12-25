@@ -1,4 +1,5 @@
 import { Icone } from "./Icone";
+import { pagesRetenues, passageDit } from "@/lib/console/etat";
 import { dateJournal } from "@/lib/console/libelles";
 import { ilYa } from "@/lib/console/pilotage";
 
@@ -61,11 +62,18 @@ function etatDe(t: TacheLue, maintenant: number): { niveau: Niveau; mot: string 
   return { niveau: "ok", mot: "En marche" };
 }
 
-export function CarteTaches({ d, maintenant, superAdmin, message }: { d: DonneesTaches; maintenant: number; superAdmin: boolean; message: React.ReactNode }) {
+export function CarteTaches({ d, lents, essai, maintenant, superAdmin, message }: {
+  d: DonneesTaches;
+  /** Les réponses lentes du dernier passage : dites ici comme plus haut dans la page. */
+  lents: number;
+  /** Cette console est un environnement d'essai : aucun moteur n'y est prévenu. */
+  essai: boolean; maintenant: number; superAdmin: boolean; message: React.ReactNode;
+}) {
   const etats = d.taches.map((t) => etatDe(t, maintenant));
   const niveau: Niveau = etats.some((e) => e.niveau === "panne") ? "panne" : etats.some((e) => e.niveau === "attention") ? "attention"
     : etats.every((e) => e.niveau === "neutre") ? "neutre" : "ok";
   const sv = d.surveillance;
+  const passage = sv ? passageDit({ verifies: sv.verifies, defauts: sv.defauts, lents }) : null;
   return (
     <section className="carte et-carte et-large" aria-labelledby="t-taches" data-niveau={niveau}>
       <header className="et-tete">
@@ -84,14 +92,17 @@ export function CarteTaches({ d, maintenant, superAdmin, message }: { d: Donnees
             <span className="aide">chaque heure (le déclencheur planifié du Worker)</span>
           </div>
           <div className="tf-tour">
-            {sv ? <span className="tf-ligne">{ilYa(sv.debut, maintenant)} · {sv.verifies.toLocaleString("fr-FR")} points vérifiés{sv.defauts ? <>, <b className="et-manque">{n(sv.defauts, ["défaut", "défauts"])}</b></> : ", aucun défaut"}
+            {sv && passage ? <span className="tf-ligne">{ilYa(sv.debut, maintenant)} · {passage.points}, {passage.defauts ? <b className="et-manque">{passage.defauts}</b> : "aucun défaut"}{passage.lents ? `, ${passage.lents}` : ""}
               <span className="aide"> · {sv.declencheur === "heure" ? "celui de l'heure" : "demandé depuis la console"}</span></span> : <span className="discret">aucun passage</span>}
           </div>
           <div className="tf-etat"><a href="#t-surveillance" className="btn-lien aide">Le détail</a></div>
         </li>
         {d.taches.map((t, i) => {
           const nom = NOMS[t.tache];
-          const e = etats[i];
+          // Bing : ce qui attend l'ouverture ou le vrai domaine d'une boutique n'est pas une file qui bloque.
+          const retenues = t.tache === "indexnow" ? pagesRetenues(t, essai) : null;
+          const enFile = retenues ? t.en_file - retenues.n : t.en_file;
+          const e = !t.dernier && retenues && enFile === 0 ? { niveau: "neutre" as const, mot: "Rien à annoncer" } : etats[i];
           return (
             <li key={t.tache} data-tache={t.tache}>
               <div className="tf-nom">
@@ -108,11 +119,12 @@ export function CarteTaches({ d, maintenant, superAdmin, message }: { d: Donnees
                     </span>
                     {t.dernier.detail ? <span className="tf-detail aide">« {t.dernier.detail} »</span> : null}
                   </>
-                ) : <span className="discret">aucun tour encore</span>}
+                ) : <span className="discret">{e.mot === "Rien à annoncer" ? "aucune page à annoncer pour l'instant" : "aucun tour encore"}</span>}
                 <span className="tf-jour aide">
                   Ces 24 heures : {n(t.tours_24h, ["tour", "tours"])}, {n(t.faits_24h, ["parti", "partis"])}{t.echecs_24h ? `, ${t.echecs_24h} en échec` : ""}
-                  {" · "}en file : {t.en_file ? <b>{n(t.en_file, nom.unite)}{t.dus ? ` (${t.dus} ${du(t)} maintenant)` : ""}</b> : "rien"}
+                  {" · "}en file : {enFile ? <b>{n(enFile, nom.unite)}{t.dus ? ` (${t.dus.toLocaleString("fr-FR")} ${du(t)} maintenant)` : ""}</b> : "rien"}
                 </span>
+                {retenues ? <span className="tf-detail aide">{retenues.dit}.</span> : null}
               </div>
               <div className="tf-etat"><span className={PASTILLE[e.niveau]}>{e.mot}</span></div>
             </li>

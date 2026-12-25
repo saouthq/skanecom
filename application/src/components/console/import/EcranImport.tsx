@@ -524,7 +524,7 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
       <EtapesImport etape={4} />
       {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
       {annule
-        ? <p className="message" role="status">{ok ?? `Import annulé le ${dateJournal(imp.annule_le!)}${imp.annule_par ? ` par ${imp.annule_par}` : ""}.`}</p>
+        ? <p className="message" role="status">{ok ?? `Import annulé le ${dateJournal(imp.annule_le!)}${imp.annule_par ? ` par ${nomDe(imp.annule_par)}` : ""}.`}</p>
         : <p className="message message-succes" role="status">{ok ?? (b ? phraseBilan(b) : "C'est importé.")}</p>}
       {annule ? <CommandesAuPrix commandes={imp.commandes} slug={imp.boutique.slug} dansLaConsole={dansLaConsole} /> : null}
 

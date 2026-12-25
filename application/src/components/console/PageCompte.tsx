@@ -24,6 +24,8 @@ export type DonneesCompte = {
   email: string;
   /** Le nom que l'on s'est donné (lu à la place de l'adresse), s'il y en a un. */
   nom: string | null;
+  /** Ce qu'on lit de lui quand le champ est vide : son adresse, ou le nom que sa boutique lui a donné (écran Équipe). */
+  nomVide?: string;
   role: string;
   retour: string;
   /** Une application enregistrée (un facteur validé). */
@@ -78,7 +80,7 @@ export function PageCompte({ d }: { d: DonneesCompte }) {
             <div className="champ">
               <label htmlFor="cp-nom">Prénom et nom</label>
               <input id="cp-nom" name="nom" maxLength={60} defaultValue={d.nom ?? ""} autoComplete="name" placeholder="Karim Ben Salah" aria-describedby="cp-nom-aide" />
-              <span className="aide" id="cp-nom-aide">Laissez vide pour apparaître par votre adresse.</span>
+              <span className="aide" id="cp-nom-aide">{d.nomVide ?? "Laissez vide pour apparaître par votre adresse."}</span>
             </div>
             <div className="carte-pied">
               <button type="submit" className="btn btn-primaire">Enregistrer</button>

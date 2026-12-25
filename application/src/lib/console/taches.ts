@@ -164,6 +164,15 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     console.error("échéances rappelées :", enClair(e));
   }
 
+  // Des commandes que personne n'a appelées depuis un, deux ou trois jours ouvrés : la boutique se le rappelle
+  // (public.commandes_attente_rappeler ; alpha, console N121). La base met en file, le tour qui suit envoie.
+  try {
+    const { error } = await service.rpc("commandes_attente_rappeler");
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error("commandes qui attendent :", enClair(e));
+  }
+
   // 1. Les e-mails de commande, ceux des demandes (compte pro, devis) à l'équipe, puis les notifications,
   //    et le rappel aux commerçants partis (leurs données bientôt effacées : la tâche écrit, elle n'efface rien),
   //    les factures SkanEcom que l'avis de SkanFact n'a pas pu écrire, et une nouvelle version des conditions :

@@ -12,7 +12,7 @@ import { envoiePush, paireNeuve, type AppareilPush, type ClesPush } from "@/lib/
    verrouillé se lit par-dessus l'épaule.
    ========================================================================== */
 
-export type GenreNotification = "commande" | "annulation" | "contact" | "sav" | "devis" | "compte_pro" | "demande";
+export type GenreNotification = "commande" | "annulation" | "contact" | "sav" | "devis" | "compte_pro" | "demande" | "attente";
 export type NotificationDue = {
   id: number;
   genre: GenreNotification | "essai";
@@ -20,6 +20,8 @@ export type NotificationDue = {
   faits: {
     numero?: string; total_millimes?: number; pieces?: number; gouvernorat?: string | null; retrait?: boolean;
     sujet?: string | null; /** « suivi » : demandé sans se connecter. */ voie?: string | null; article?: string | null; client_id?: string; societe?: string;
+    /** Le rappel des commandes qui attendent un appel (private.rappel_commandes). */
+    nombre?: number; montant_millimes?: number; jours?: number;
   };
   appareils: (AppareilPush & { id: string })[];
 };
@@ -47,6 +49,8 @@ export function contenuNotification(n: Pick<NotificationDue, "genre" | "boutique
       return { titre: tn.devis, chemin: `${base}/devis/${numero}`, etiquette: `devis-${f.numero}`, texte: suite(boutique.nom, tn.pieces(f.pieces ?? 0), f.numero) };
     case "compte_pro":
       return { titre: tn.comptePro, chemin: `${base}/clients/${f.client_id}`, etiquette: `pro-${f.client_id}`, texte: suite(boutique.nom, f.societe) };
+    case "attente":
+      return { titre: tn.attente(f.nombre ?? 0), chemin: `${base}?etape=a_confirmer`, etiquette: "attente", texte: suite(boutique.nom, formatePrix(f.montant_millimes ?? 0), tn.attenteTexte(f.jours ?? 1)) };
     default:
       return { titre: tn.essai, chemin: `${base}/aujourdhui`, etiquette: "essai", texte: suite(boutique.nom, tn.essaiTexte) };
   }

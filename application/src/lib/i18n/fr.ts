@@ -17,6 +17,7 @@
 
 import type { Verification } from "@/lib/connexion";
 import { deNom } from "@/lib/de-nom";
+import { enNombre } from "@/lib/gestion/mots";
 import { chezBoutique } from "@/lib/typographie";
 
 /** Un compte se lit par milliers, comme au backoffice : « 3 057 références », jamais « 3057 » (alpha, Mourad N059). */
@@ -3246,6 +3247,9 @@ export const fr = {
     demandeSansSeConnecter: "Écrit sans se connecter : vérifiez avec lui",
     devis: "Une demande de devis",
     comptePro: "Une demande de compte professionnel",
+    /** Le rappel des commandes que personne n'a appelées (…_rappel_au_commercant). */
+    attente: (n: number) => (n > 1 ? `${enNombre(n)} commandes attendent votre appel` : "Une commande attend votre appel"),
+    attenteTexte: (jours: number) => (jours > 1 ? `depuis plus de ${jours} jours ouvrés` : "depuis plus d'un jour ouvré"),
     essai: "C'est branché",
     essaiTexte: "Vos prochaines commandes sonneront ici.",
   },
@@ -3298,6 +3302,24 @@ export const fr = {
       souhait: "Ce que le client souhaite",
       photos: (n: number) => (n > 1 ? `Avec ${n} photos, à voir dans la demande.` : "Avec une photo, à voir dans la demande."),
       bouton: "Voir la demande",
+    },
+    /** Des commandes que personne n'a appelées : la sonnerie qui manquait (alpha, console N121). */
+    attente: {
+      sujet: (n: number) => (n > 1 ? `${enNombre(n)} commandes attendent votre appel` : "Une commande attend votre appel"),
+      apercu: (somme: string, depuis: string) => `${somme}, depuis le ${depuis}.`,
+      titre: (n: number) => (n > 1 ? `${enNombre(n)} commandes attendent votre appel` : "Une commande attend votre appel"),
+      texte: (n: number, jours: number) => {
+        const duree = jours > 1 ? `depuis plus de ${jours} jours ouvrés` : "depuis plus d'un jour ouvré";
+        return n > 1 ? `Personne ne les a touchées ${duree}. Un client qui attend trop longtemps achète ailleurs, ou refuse le colis.`
+          : `Personne ne l'a touchée ${duree}. Un client qui attend trop longtemps achète ailleurs, ou refuse le colis.`;
+      },
+      encart: "Ce qui attend",
+      somme: (x: string) => `En tout : ${x}`,
+      depuis: (n: number, le: string) => (n > 1 ? `La plus ancienne : ${le}` : `Passée le ${le}`),
+      autres: (n: number) => (n > 1 ? `${enNombre(n)} autres, plus récentes, sont aussi à confirmer` : "Une autre, plus récente, est aussi à confirmer"),
+      bouton: (n: number) => (n > 1 ? "Voir les commandes à confirmer" : "Voir la commande à confirmer"),
+      arret: "Appelez, puis notez la réponse sur la commande, même « Injoignable » : le rappel s'arrête de lui-même. Une fois par jour au plus, jamais le week-end ni un jour où votre boutique est fermée.",
+      raison: "Ce rappel se règle, ou s'éteint, dans votre backoffice : Réglages, Commandes, « Rappeler les commandes qui attendent ».",
     },
   },
 

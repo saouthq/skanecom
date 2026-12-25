@@ -17,7 +17,7 @@ import { dateFr } from "@/lib/dates";
 export type EtatAppareils = { genres: string[]; appareils: { id: string; nom: string; cree_le: string; empreinte: string }[] };
 
 const GENRES: Record<string, string> = {
-  commande: "une nouvelle commande", annulation: "une commande annulée par son client", contact: "un message de la vitrine",
+  commande: "une nouvelle commande", attente: "le rappel des commandes qui attendent", annulation: "une commande annulée par son client", demande: "la demande d'un client sur sa commande", contact: "un message de la vitrine",
   sav: "une demande de service après-vente", devis: "une demande de devis", compte_pro: "une demande de compte professionnel",
 };
 const LE = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });

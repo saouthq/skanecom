@@ -1,5 +1,6 @@
 import { formeUnique, memeMatricule, noyauMatricule } from "@/lib/matricule";
 import { PIECES, type Piece } from "@/lib/identite";
+import { sansRole } from "./relance";
 
 /* ============================================================================
    EST-CE BIEN SON CLIENT SKANFACT ? (alpha, console N072, nadia N087) — la
@@ -71,7 +72,7 @@ export function ficheARecopier(d: {
   // Sans matricule, la facture porte le nom de la pièce d'identité : c'est une personne, pas une enseigne.
   const personne = !d.matricule && d.piece ? d.piece.nom : null;
   return [
-    { nom: "Raison sociale", valeur: premier(personne, d.mentions["legal.raison_sociale"], d.contact?.nom, d.nom) },
+    { nom: "Raison sociale", valeur: premier(personne, d.mentions["legal.raison_sociale"], sansRole(d.contact?.nom), d.nom) },
     d.matricule || !d.piece
       ? { nom: "Matricule fiscal", valeur: premier(d.matricule), manque: "Pas donné : demandez-le-lui, ou une pièce d'identité." }
       : { nom: "Pièce d'identité", valeur: null, manque: `${PIECES[d.piece.genre].court} finissant par ${d.piece.fin} : son numéro se lit sur sa vue d'ensemble, carte «\u00a0Le client\u00a0».` },

@@ -111,3 +111,24 @@ export function taille(octets: number): string {
 export const LIBELLES_FOURNISSEUR: Record<string, string> = {
   resend: "Resend", brevo: "Brevo", apercu: "Aperçu (rien ne part)", relais: "Relais local", aucun: "Aucun",
 };
+
+/** Un passage de la surveillance, dit partout pareil : une page qui répond, mais lentement, n'est pas un défaut (alpha, console N128 :
+ *  « 6 défauts » en haut de l'écran, « aucun défaut » plus bas, pour le même passage). */
+export function passageDit(p: { verifies: number; defauts: number; lents: number }): { points: string; defauts: string | null; lents: string | null } {
+  const n = (x: number, un: string, plusieurs: string) => `${x.toLocaleString("fr-FR")} ${x > 1 ? plusieurs : un}`;
+  return {
+    points: n(p.verifies, "point vérifié", "points vérifiés"),
+    defauts: p.defauts ? n(p.defauts, "défaut", "défauts") : null,
+    lents: p.lents ? n(p.lents, "réponse lente", "réponses lentes") : null,
+  };
+}
+
+/** Les pages notées pour Bing qui n'ont pas à partir (alpha, console N128 : « 3 230 en file, aucun tour encore ») : celles des boutiques
+ *  pas encore ouvertes ou sans leur vrai domaine ; toutes, sur un environnement d'essai. null : chacune part au prochain tour. */
+export function pagesRetenues(t: { en_file: number; dus: number }, essai: boolean): { n: number; dit: string } | null {
+  const n = essai ? t.en_file : Math.max(0, t.en_file - t.dus);
+  if (n === 0) return null;
+  const pages = `${n.toLocaleString("fr-FR")} page${n > 1 ? "s" : ""}`;
+  return { n, dit: essai ? `${pages} notée${n > 1 ? "s" : ""}, qui ne ${n > 1 ? "partiront" : "partira"} pas d'ici : cette adresse d'essai ne se montre à aucun moteur`
+    : `${pages} de boutiques pas encore ouvertes ou sans leur vrai domaine : rien à annoncer d'ici là` };
+}

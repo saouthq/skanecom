@@ -76,6 +76,12 @@ export function echeance(p: Prospect, jour = aujourdhui()): "retard" | "aujourdh
 export const aRelancer = (liste: Prospect[], jour = aujourdhui()) =>
   liste.filter((p) => { const e = echeance(p, jour); return e === "retard" || e === "aujourdhui"; }).length;
 
+/** Ce qu'il a écrit (ou ce qu'on en a noté), lu sur sa carte et, une fois client, sur la fiche de sa boutique :
+ *  replié dans « Étape, prochaine action, fiche », son message ne se lisait pas (alpha, console N128). La
+ *  première ligne d'une demande du site ne dit que d'où il vient. */
+export const motDuProspect = (note: string | null | undefined): string | null =>
+  (note ?? "").split("\n").filter((l) => l.trim() !== "Demande laissée sur le site de SkanEcom.").join("\n").replace(/\n{3,}/g, "\n\n").trim() || null;
+
 /** « Créer sa boutique » : l'assistant de création, déjà rempli de ce qu'on sait. */
 export function lienCreation(p: Prospect): string {
   const q = new URLSearchParams({ nom: p.nom, prospect: p.id });

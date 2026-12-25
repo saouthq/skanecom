@@ -8,6 +8,7 @@ import {
   echeance,
   enCours,
   lienCreation,
+  motDuProspect,
   type EtapeProspect,
   type Prospect,
 } from "@/lib/console/prospects";
@@ -136,5 +137,21 @@ describe("lienCreation", () => {
     expect(lien).not.toContain(" ");
     expect(lien).not.toContain("#");
     expect(lis(lien).nom).toBe("Électro & Fils #1");
+  });
+});
+
+describe("motDuProspect : ce qu'il a écrit se lit sans rien ouvrir (alpha, console N128)", () => {
+  test("une demande du site : sans la ligne qui ne dit que d'où elle vient", () => {
+    expect(motDuProspect("Demande laissée sur le site de SkanEcom.\nLe modèle qui lui plaît : Selma.\nSon message : « Je vends des bijoux à Sfax »"))
+      .toBe("Le modèle qui lui plaît : Selma.\nSon message : « Je vends des bijoux à Sfax »");
+  });
+  test("deux demandes le même jour : les deux messages, séparés", () => {
+    expect(motDuProspect("Demande laissée sur le site de SkanEcom.\nSon message : « A »\n\nDemande laissée sur le site de SkanEcom.\nSon message : « B »"))
+      .toBe("Son message : « A »\n\nSon message : « B »");
+  });
+  test("une note de l'équipe telle quelle ; rien d'écrit, rien à montrer", () => {
+    expect(motDuProspect("Vend des valises.")).toBe("Vend des valises.");
+    expect(motDuProspect("Demande laissée sur le site de SkanEcom.")).toBeNull();
+    expect(motDuProspect(null)).toBeNull();
   });
 });
