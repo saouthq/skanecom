@@ -90,7 +90,7 @@ export function SuiviCommande({ exemple, joindre = null }: {
           ) : null}
           {commande.annulable && !commande.compte && !attendAnnulation ? <AnnulerMaCommande numero={commande.numero} telephone={telephone} surAnnulation={() => void chercher()} /> : null}
           <JoindreBoutique c={commande} joindre={joindre} />
-          <LireSuites s={commande} finie={["livree", "refusee", "annulee"].includes(commande.statut)} boutique={joindre?.boutique ?? t.compte.laBoutique} />
+          <LireSuites s={commande} finie={["livree", "refusee", "annulee"].includes(commande.statut)} boutique={joindre?.boutique ?? t.compte.laBoutique} numero={commande.numero} telephone={telephone} surDemande={() => void chercher()} />
           <DireALaBoutique numero={commande.numero} telephone={telephone} lignes={commande.lignes} s={commande} surDemande={() => void chercher()} />
         </div>
         <button type="button" className="btn-lien legende" onClick={() => { retourAuFormulaire.current = true; setCommande(null); setNumero(""); }}>

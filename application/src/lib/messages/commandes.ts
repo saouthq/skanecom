@@ -23,13 +23,14 @@ import { phraseArgent, phraseSIlArrive, type AnnulationDite, type FaitsDits, typ
    s'il arrive). Pour les réglages « Prévenir d'un retard », « Prévenir
    quand ça n'a pas marché » et « Vos réponses sur son téléphone » : commande_retard (le
    détail est le jour annoncé), commande_refusee (le numéro à rappeler) et
-   commande_reponse (la réponse). Le secret WHATSAPP_ENVOI :
+   commande_reponse (la réponse) ; pour « Prévenir d'une demande faite sans se connecter » :
+   commande_demande_suivi (le numéro où le dire, si ce n'est pas lui). Le secret WHATSAPP_ENVOI :
    « meta:<id du numéro>:<jeton> ». Sans lui : rien ne part, la file le note.
    ========================================================================== */
 
 export type MessageDu = {
   id: number;
-  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "appel_manque" | "retard" | "refusee" | "reponse";
+  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "appel_manque" | "retard" | "refusee" | "reponse" | "demande_suivi";
   /** Ce qu'il porte en plus : le jour annoncé (« 2027-01-22 »), la réponse de la boutique. */
   detail?: { arrivee?: string; reponse?: string } | null;
   canal: "sms" | "whatsapp";
@@ -69,7 +70,7 @@ export function detailMessage(m: MessageDu): string {
     case "expediee":
       if (c.mode_livraison === "retrait") return c.magasin ? `prête au retrait, ${c.magasin.nom ?? c.magasin.ville}` : "prête au retrait";
       return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && c.total_millimes > 0 ? `${formatePrix(c.total_millimes)} ${c.autre_recoit ? "à régler par la personne qui reçoit" : "à la livraison"}` : null].filter(Boolean).join(", ");
-    case "appel_manque": case "refusee": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
+    case "appel_manque": case "refusee": case "demande_suivi": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
     // Pour qui n'a pas donné d'e-mail, c'est le seul message : il ne paie pas un colis annulé, et sait ce que devient son argent.
     case "annulee": return [phraseSIlArrive(c, c.annulation, true), phraseArgent(c, ARGENT), (c.avoir_revenu_millimes ?? 0) > 0 && !c.avoir_arrete ? `Les ${formatePrix(c.avoir_revenu_millimes!)} de votre avoir sont revenus dessus.` : null].filter(Boolean).join(" ");
     case "retard": return m.detail?.arrivee ? jourAnnonce(m.detail.arrivee) : "";
@@ -96,6 +97,8 @@ export function texteMessage(m: MessageDu): string {
   if (m.evenement === "refusee") {
     return `${b} : ${m.commande.colis_perdu ? `le livreur a perdu votre colis ${n}.` : `votre colis ${n} n'a pas pu être livré, il revient chez nous.`} ${joindre ? `Appelez-nous au ${joindre} pour la suite.` : "Une question ? Répondez-nous."}`;
   }
+  // Quelqu'un, au suivi, sans se connecter (clients N079) : que cela a eu lieu, jamais ce qui est écrit.
+  if (m.evenement === "demande_suivi") return `${b} : demande reçue sur votre commande ${n}, sans se connecter. Pas vous ? ${joindre ? `Appelez le ${joindre}.` : "Répondez-nous."}`;
   if (m.evenement === "reponse") return `${b}, commande ${n} : ${d}${d.endsWith("…") && joindre ? ` La suite au ${joindre}.` : ""}`;
   if (m.evenement === "annulee") {
     const dit = `${b} : ${m.commande.echange ? `votre échange ${n} est annulé` : `commande ${n} annulée`}.${d ? ` ${d}` : ""}`;

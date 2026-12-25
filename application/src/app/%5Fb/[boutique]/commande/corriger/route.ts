@@ -7,6 +7,7 @@ import { COOKIE_COMMANDE } from "@/lib/commande";
 import { ADRESSE_VIDE, CHAMPS_VIDES, type ReponseCorrection } from "@/lib/correction";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { enFond } from "@/lib/gestion/skanfact";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { tourNotifications } from "@/lib/notifications";
 
 /* ============================================================================
@@ -60,6 +61,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   // L'équipe l'apprend par e-mail et sur son téléphone, si elle les reçoit : en fond.
   if (res.ok && res.enregistree && !res.inchangee) {
     enFond(envoyerCourrielsCommandes(cadre.boutique.id));
+    enFond(envoyerMessagesCommandes(cadre.boutique.id));
     if (res.demande) enFond(tourNotifications(cadre.boutique.id));
   }
   return reponse(res);

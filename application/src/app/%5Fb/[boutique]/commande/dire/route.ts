@@ -2,6 +2,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { enFond } from "@/lib/en-fond";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { tourNotifications } from "@/lib/notifications";
 import { memeOrigine } from "@/lib/origine";
 import { clientAcheteur } from "@/lib/supabase-acheteur";
@@ -10,7 +11,9 @@ import { clientAcheteur } from "@/lib/supabase-acheteur";
    DIRE QUELQUE CHOSE DE SA COMMANDE — « la boutique tarde », « je ne l'ai pas
    reçue », « elle tarde », « échanger une pièce », ou un simple message
    (public.demander_a_la_boutique). La boutique le voit sur la commande et dans « Aujourd'hui » ; son e-mail et sa
-   notification partent aussitôt.
+   notification partent aussitôt. `retirer` : il change d'avis, sa demande se ferme et la boutique le lit
+   (clients N082). Écrit sans se connecter, la voie se dit partout, et le client peut en être prévenu
+   (réglage commande.prevenir_demande, …_la_voie_se_dit_partout).
 
    Comme la correction d'une adresse : avec un téléphone (le suivi sans
    compte), le numéro et le téléphone font foi, et la base compte les essais
@@ -33,7 +36,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const commun = {
     p_boutique_id: cadre.boutique.id, p_numero: c.numero.slice(0, 40),
     p_champs: {
-      genre: ["relance", "non_recue", "retard", "plus_voulue", "echange", "message"].includes(String(c.genre)) ? String(c.genre) : "", message: typeof c.message === "string" ? c.message.slice(0, 500) : "",
+      ...(c.retirer === true ? { retirer: true } : {}),
+      genre: ["relance", "non_recue", "retard", "plus_voulue", "echange", "message", ...(c.retirer === true ? ["a_annuler", "a_corriger"] : [])].includes(String(c.genre)) ? String(c.genre) : "", message: typeof c.message === "string" ? c.message.slice(0, 500) : "",
       ligne_id: id(c.ligne_id), variante_id: id(c.variante_id), quantite: Number.isInteger(quantite) && quantite > 0 && quantite < 1000 ? quantite : 1,
     },
   };
@@ -50,6 +54,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const r = data as { ok: boolean; raison?: string };
   if (r.ok) {
     enFond(envoyerCourrielsCommandes(cadre.boutique.id));
+    enFond(envoyerMessagesCommandes(cadre.boutique.id));
     enFond(tourNotifications(cadre.boutique.id));
   }
   return reponse(r);

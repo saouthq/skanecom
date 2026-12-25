@@ -146,7 +146,7 @@ export const messageAvoir = (c: { prenom: string; boutique: string; numero: stri
   `Tapez ce code au moment de commander sur le site, ou donnez-le-nous au magasin ou au téléphone.${c.jusquau ? ` Il est valable jusqu'au ${c.jusquau}.` : ""}`;
 
 /** Ce que la liste des commandes dit d'une commande déjà partie ou livrée (public.gestion_signes). */
-export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" | "message" | "crayon" | "croix" | "cadeau" }> = {
+export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" | "message" | "crayon" | "croix" | "cadeau" | "bouclier" }> = {
   echange: { texte: "Échange", classe: "ui-etat ui-etat-bleu", icone: "echange" },
   // Qui prépare le colis doit le voir dès la liste : ni prix sur l'étiquette, ni reçu dedans (…_cadeau).
   cadeau: { texte: "Cadeau", classe: "ui-etat ui-etat-bleu", icone: "cadeau" },
@@ -159,6 +159,8 @@ export const SIGNES: Record<string, { texte: string; classe: string; icone: "ech
   demande_correction: { texte: "Corrigée par le client", classe: "ui-etat ui-etat-bleu", icone: "crayon" },
   demande_a_corriger: { texte: "Correction demandée", classe: "ui-etat ui-etat-ambre", icone: "crayon" },
   demande_a_annuler: { texte: "Annulation demandée", classe: "ui-etat ui-etat-rouge", icone: "croix" },
+  // À côté de la demande : elle a été écrite au suivi, par le client ou par un autre (…_la_voie_se_dit_partout).
+  sans_se_connecter: { texte: "Écrit sans se connecter", classe: "ui-etat ui-etat-ambre", icone: "bouclier" },
   retractation: { texte: "Rétractation demandée", classe: "ui-etat ui-etat-ambre", icone: "rendre" },
   doublon: { texte: "Doublon ?", classe: "ui-etat ui-etat-ambre", icone: "fichier" },
   a_prevenir: { texte: "Client à prévenir", classe: "ui-etat ui-etat-ambre", icone: "cloche" },

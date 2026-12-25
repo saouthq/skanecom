@@ -598,8 +598,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       aide="Le colis revient sans avoir été livré, ou le livreur l'a perdu : le client l'apprend, sauf s'il l'a refusé lui-même. Et, par e-mail, un remboursement annoncé que vous annulez ensuite." />
                     <Interrupteur cle="commande.messages_reponse" ferme={ferme("commande.messages_reponse")} valeur={Boolean(v("commande.messages_reponse"))} titre="Vos réponses sur son téléphone"
                       aide="Vous répondez à un client qui n'a pas donné d'adresse e-mail : votre réponse part aussi par SMS ou WhatsApp. Au-delà de 200 caractères, elle est coupée et l'invite à vous appeler." />
+                    <Interrupteur cle="commande.prevenir_demande" ferme={ferme("commande.prevenir_demande")} valeur={Boolean(v("commande.prevenir_demande"))} titre="Prévenir d'une demande faite sans se connecter"
+                      aide="Avec le numéro de la commande et le téléphone, quelqu'un d'autre peut écrire ou demander une annulation depuis « Suivre ma commande ». Le client reçoit aussitôt : « Une demande vient d'être faite sur votre commande. Ce n'est pas vous ? » Les mots écrits n'y sont pas. Un SMS par jour au plus." />
                   </ul>
-                  <p className="aide">Ces trois-là suivent les voies choisies au-dessus : sans e-mail, ni SMS, ni WhatsApp, rien ne part. La fiche de la commande vous prépare alors le message à envoyer vous-même.</p>
+                  <p className="aide">Ces quatre-là suivent les voies choisies au-dessus : sans e-mail, ni SMS, ni WhatsApp, rien ne part. La fiche de la commande vous prépare alors le message à envoyer vous-même.</p>
                   {/* Ce qu'on règle une fois, ou jamais : replié, chacun disant où il en est. L'écran faisait sept hauteurs de téléphone (alpha, 23/12). */}
                   <Pli titre={"Le site et l'achat"} etat={[v("vitrine.site_vitrine") ? "Site vitrine" : "Boutique en ligne", v("commande.achat_express") ? "achat express" : null, v("commande.relance_paniers") ? "paniers relancés" : null, v("commande.facture_societe") ? "facture société" : null].filter(Boolean).join(", ")}>
                       <Alternative

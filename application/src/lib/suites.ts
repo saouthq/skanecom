@@ -22,7 +22,11 @@ export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" 
  *  `boutique` : elle a écrit la première, dans `reponse` (…_ecrire_la_premiere). */
 export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "plus_voulue" | "boutique";
 export type DemandeDite = {
-  genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
+  genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | "retiree" | null; reponse: string | null;
+  /** « suivi » : écrit au suivi, sans se connecter, donc peut-être pas par lui (…_la_voie_se_dit_partout). */
+  voie?: "compte" | "suivi" | null;
+  /** Il peut encore la retirer. */
+  retirable?: boolean;
   /** Au suivi sans compte : on lui a répondu, sans que les mots s'y lisent. */
   repondue?: boolean;
   piece: string | null; voulue: string | null; echange: string | null;
@@ -166,6 +170,8 @@ export type AnnulationDite = {
   partie?: boolean; cause?: string | null;
   /** Le colis est de retour à la boutique : il n'arrivera plus chez lui. */
   revenu?: boolean;
+  /** Sur une demande faite au suivi, sans se connecter : pas « à votre demande ». */
+  au_suivi?: boolean;
 };
 /** « Refusez-le s'il arrive » : tant qu'on ne le sait ni perdu (d'emblée, ou plus tard), ni revenu à la boutique.
  *  … et à qui le dire : ce n'est pas toujours l'acheteur qui ouvre la porte. `court` : dans un SMS. */
@@ -188,11 +194,12 @@ export function phraseAnnulee(c: Annulee, a: AnnulationDite): string {
   const p = t.compte.annuleePartie;
   const motif = motifDit(a);
   const fin = [phraseAvoir(c), phraseSIlArrive(c, a), motif ? p.motif(motif) : null];
-  const cause = a.cause && a.cause in p.cause ? a.cause : "autre";
+  const cause = a.cause === "plus_voulue" && a.au_suivi ? "plus_voulue_suivi" : a.cause && a.cause in p.cause ? a.cause : "autre";
+  const par = a.par === "demande" && a.au_suivi ? "suivi" : a.par;
   const x = t.compte.etatAnnulee;
   const debut = a.partie ? [p.cause[cause](le), phraseArgent(c, p, t.compte.colisRefuse.rienDu)]
-    : aVerse(c) ? [x.sansLivraison(le, a.par), phraseArgent(c, { ...p, payee: x.payee })]
-    : [x[a.par](le)];
+    : aVerse(c) ? [x.sansLivraison(le, par), phraseArgent(c, { ...p, payee: x.payee })]
+    : [x[par](le)];
   return [...debut, ...fin].filter(Boolean).join(" ");
 }
 
@@ -276,17 +283,40 @@ export function phraseChangement(change: Changement): string {
 /** Ce qu'il a dit, et où ça en est. `annulableDes` : relancée sans réponse, quand il pourra l'annuler (« ici » : maintenant) ;
  *  `seul` : lui-même, ou en le demandant, au suivi d'une commande sans compte (qui n'annonce jamais de date). */
 export function phraseDemande(d: DemandeDite, annulableDes: string | null = null, seul = true): string {
-  const x = t.suites.demande;
   const le = jourDit(d.cree_le);
+  if (d.issue === "retiree") return `${ceQuiEstDit(d, le)} ${t.suites.demande.retiree}`;
+  return `${ouElleEnEst(d, le, annulableDes, seul)}${vientDuSuivi(d) ? ` ${t.suites.demande.auSuivi.pasVous}` : ""}`;
+}
+
+/** Écrite au suivi, sans se connecter : par lui, ou par qui a son numéro de commande et son téléphone (clients N079). */
+export const vientDuSuivi = (d: Pick<DemandeDite, "voie">): boolean => d.voie === "suivi";
+/** Une suite écrite d'une autre voie le dit dans le message même (private.mots_a_la_suite). */
+const MELE = /\n\((Au suivi, sans se connecter|Depuis le compte)\) /;
+/** Dans son compte, sous ce qui a été demandé au suivi : « Ce n'est pas moi ». Il y a déjà répondu, ou elle est close : non. */
+export const peutDirePasMoi = (d: DemandeDite, s: Pick<SuitesClient, "peut_dire">): boolean =>
+  vientDuSuivi(d) && !d.retirable && d.issue !== "retiree" && !MELE.test(d.message ?? "") && (s.peut_dire ?? []).includes("message");
+
+/** « Le 1er mars, vous avez écrit à la boutique. » ; au suivi, « un message a été laissé au suivi, sans se connecter ». */
+function ceQuiEstDit(d: DemandeDite, le: string): string {
+  const x = t.suites.demande;
+  if (d.genre === "boutique" || d.genre === "correction") return x[d.genre](le);
+  const y = vientDuSuivi(d) ? x.auSuivi : x;
+  if (d.genre === "echange") return y.echange(d.piece ?? "", d.voulue, le);
+  return vientDuSuivi(d) && MELE.test(d.message ?? "") ? x.auSuivi.mele(le) : y[d.genre](le);
+}
+
+function ouElleEnEst(d: DemandeDite, le: string, annulableDes: string | null, seul: boolean): string {
+  const x = t.suites.demande;
+  const attente = vientDuSuivi(d) ? x.auSuivi : x;
+  const dit = ceQuiEstDit(d, le);
   if (d.genre === "echange") {
-    const quoi = x.echange(d.piece ?? "", d.voulue, le);
-    if (d.issue === "acceptee") return `${quoi} ${d.echange ? x.accepte(d.echange) : x.accepteSans}`;
-    if (d.issue === "refusee") return `${quoi} ${x.refuse}`;
-    return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
+    if (d.issue === "acceptee") return `${dit} ${d.echange ? x.accepte(d.echange) : x.accepteSans}`;
+    if (d.issue === "refusee") return `${dit} ${x.refuse}`;
+    return d.traitee_le ? dit : `${dit} ${attente.attend}`;
   }
-  if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci(seul) : x.annulableDes(momentDit(annulableDes))}`;
-  if (d.genre === "boutique") return x.boutique(le);
-  if (d.genre === "a_corriger" || d.genre === "a_annuler") return `${x[d.genre](le)}${d.issue === "acceptee" ? ` ${x.faite}` : d.traitee_le ? "" : ` ${x.verifie}`}`;
+  if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${dit} ${annulableDes === "ici" ? x.annulableIci(seul) : x.annulableDes(momentDit(annulableDes))}`;
+  if (d.genre === "boutique") return dit;
+  if (d.genre === "a_corriger" || d.genre === "a_annuler") return `${dit}${d.issue === "acceptee" ? ` ${x.faite}` : d.traitee_le ? "" : ` ${x.verifie}`}`;
   // Un message lu n'attend pas toujours une réponse : on ne lui dit pas que la boutique tarde.
-  return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${d.genre === "message" ? x.pasLu : x.attend}`}`;
+  return `${dit}${d.traitee_le ? "" : ` ${d.genre === "message" ? attente.pasLu : attente.attend}`}`;
 }

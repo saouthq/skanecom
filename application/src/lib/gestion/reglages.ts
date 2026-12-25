@@ -78,6 +78,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.prevenir_retard", genre: "booleen" },
     { cle: "commande.prevenir_echec", genre: "booleen" },
     { cle: "commande.messages_reponse", genre: "booleen" },
+    // Une demande faite au suivi, sans se connecter : le client en est prévenu (…_la_voie_se_dit_partout).
+    { cle: "commande.prevenir_demande", genre: "booleen" },
     { cle: "commande.max_en_attente", genre: "entier" },
     // Audit du 07/12 (…_audit_abus) : les garde-fous contre les commandes de robots.
     { cle: "commande.max_par_visiteur", genre: "entier" },
@@ -395,6 +397,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "commande.prevenir_retard": "Prévenir d'un retard",
   "commande.prevenir_echec": "Prévenir quand ça n'a pas marché",
   "commande.messages_reponse": "Vos réponses sur son téléphone",
+  "commande.prevenir_demande": "Prévenir d'une demande faite sans se connecter",
   "fidelite.actif": "Fidélité",
   "fidelite.palier_millimes": "Palier de fidélité",
   "fidelite.remise_pourcentage": "Remise de fidélité",

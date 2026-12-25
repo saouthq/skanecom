@@ -657,6 +657,18 @@
         ]
       }
     },
+    "commande.prevenir_demande": {
+      "effet": "le client apprend qu'une demande a été faite sur sa commande au suivi, sans se connecter",
+      "etats": {
+        "non": [
+          "supabase/tests/458_la_voie_se_dit_partout.sql » réglage éteint : rien ne part au client"
+        ],
+        "oui": [
+          "supabase/tests/458_la_voie_se_dit_partout.sql » l'e-mail connu est prévenu, sans ce qui est écrit",
+          "supabase/tests/458_la_voie_se_dit_partout.sql » un SMS aussi : la boutique en envoie"
+        ]
+      }
+    },
     "commande.messages_reponse": {
       "effet": "la réponse de la boutique arrive sur le téléphone du client qui n'a pas laissé d'e-mail",
       "etats": {

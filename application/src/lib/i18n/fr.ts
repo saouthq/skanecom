@@ -1524,6 +1524,7 @@ export const fr = {
         jamais_arrivee: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : le colis n'est jamais arrivé.`,
         perdue: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : le colis s'est perdu ou abîmé en route.`,
         plus_voulue: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme vous l'avez demandé.`,
+        plus_voulue_suivi: (le: string | null) => `La boutique l'a annulée${le ? ` le ${le}` : ""}, sur une demande faite au suivi, sans se connecter. Si ce n'est pas vous, dites-le-lui.`,
         autre: (le: string | null) => `La boutique l'a annulée${le ? ` le ${le}` : ""}, après son départ.`,
       } as Record<string, (le: string | null) => string>,
       payee: "Elle est déjà payée : la boutique vous rembourse.",
@@ -1539,11 +1540,13 @@ export const fr = {
       client: (le: string | null) => `Annulée par vous${le ? ` le ${le}` : ""} : rien ne vous sera livré ni demandé.`,
       appel: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme convenu au téléphone : rien ne vous sera livré ni demandé.`,
       demande: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, à votre demande : rien ne vous sera livré ni demandé.`,
+      /** Demandée au suivi, sans se connecter : par lui, ou par qui a son numéro et son téléphone (clients N079). */
+      suivi: (le: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""}, sur une demande faite au suivi, sans se connecter : rien ne vous sera livré ni demandé. Si ce n'est pas vous, dites-le-lui.`,
       delai: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : la boutique ne l'a pas confirmée à temps. Vous n'avez rien à payer.`,
       boutique: (le: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée, et vous n'avez rien à payer.`,
       /** Il avait versé quelque chose : on ne dit pas « rien à payer » à qui a déjà payé. Ce que devient cet argent suit. */
       sansLivraison: (le: string | null, par: string) =>
-        `Annulée${par === "client" ? " par vous" : par === "appel" || par === "demande" ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${par === "appel" ? ", comme convenu au téléphone" : par === "demande" ? ", à votre demande" : ""} : elle ne vous sera pas livrée.`,
+        `Annulée${par === "client" ? " par vous" : par === "appel" || par === "demande" ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${par === "appel" ? ", comme convenu au téléphone" : par === "demande" ? ", à votre demande" : par === "suivi" ? ", sur une demande faite au suivi, sans se connecter" : ""} : elle ne vous sera pas livrée.${par === "suivi" ? " Si ce n'est pas vous, dites-le-lui." : ""}`,
       payee: "Vous l'aviez payée en ligne : la boutique vous rembourse.",
     },
     /** Ce qu'il avait versé et qui lui est déjà revenu : dit pareil dans son compte, au suivi, par e-mail et par SMS. */
@@ -2606,6 +2609,9 @@ export const fr = {
         delai: (numero: string) => `Nous n'avons pas confirmé votre commande ${numero} à temps : elle est annulée, et vous n'avez rien à payer.`,
         /** Payée en ligne : jamais « rien à payer » à qui a déjà payé. */
         payee: (numero: string, par: "appel" | "demande" | null) => `${par === "appel" ? "Comme convenu au téléphone, votre" : par ? "À votre demande, votre" : "Votre"} commande ${numero} est annulée : elle ne vous sera pas livrée.`,
+        /** Sur une demande du suivi, sans se connecter : ce n'est peut-être pas la sienne. */
+        suivi: (numero: string) => `La commande ${numero} est annulée, sur une demande faite au suivi, sans se connecter : rien ne vous sera livré ni demandé. Si ce n'est pas vous, dites-le-nous tout de suite.`,
+        payeeSuivi: (numero: string) => `La commande ${numero} est annulée, sur une demande faite au suivi, sans se connecter : elle ne vous sera pas livrée. Si ce n'est pas vous, dites-le-nous tout de suite.`,
         /** En route, et il n'en voulait plus : sa demande, pas notre décision (…_annuler_apres_le_depart). */
         demande: (numero: string) => `À votre demande, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
         /** Ce que devient l'argent qu'il avait versé (lib/suites.ts, phraseArgent). */
@@ -2667,6 +2673,9 @@ export const fr = {
         titre: "La boutique vous répond",
         texte: (numero: string) => `À propos de votre commande ${numero} :`,
         vousDisiez: "Vous nous disiez",
+        /** Écrit au suivi, sans se connecter : par lui, ou par un autre (clients N079). */
+        onNousDisait: "Écrit au suivi, sans se connecter",
+        pasVous: "Si ce message n'est pas de vous, dites-le-nous tout de suite.",
         nous: (marque: string) => `La réponse ${deNom(marque)}`,
         /** Elle écrit la première (…_ecrire_la_premiere). */
         ecrit: {
@@ -2758,12 +2767,31 @@ export const fr = {
         /** Demandé sans se connecter, avec le numéro de commande et le téléphone (clients N062). */
         aVerifier: (qui: string, quoi: string) => `Commande ${deNom(qui)} : ${quoi}, sans se connecter. Appelez le numéro de la commande avant de l'appliquer : d'autres peuvent connaître ce numéro et ce téléphone.`,
         titreAVerifier: "Une demande à vérifier au téléphone",
+        /** Un mot, une relance, « Je n'en veux plus »… écrits au suivi : rien ne prouve que c'est lui (clients N079). */
+        sansSeConnecter: (qui: string, quoi: string) => `Commande ${deNom(qui)} : ${quoi}. Écrit au suivi, sans se connecter : d'autres peuvent connaître ce numéro de commande et ce téléphone. Appelez le numéro de la commande avant de vous y fier.`,
+        apercuSansSeConnecter: "Écrit sans se connecter : à vérifier au téléphone.",
+        encartSansSeConnecter: "Ce qui est écrit",
         apercuAVerifier: "À appliquer depuis la commande, une fois le client rappelé.",
         boutonAVerifier: "Voir la demande",
         encart: "Ce qu'il dit",
         contre: (piece: string, voulue: string | null | undefined) => `${piece}${voulue ? `, contre : ${voulue}` : ""}`,
         bouton: "Lui répondre",
         raison: "Vous recevez cet e-mail parce que votre boutique prévient son équipe à chaque commande (réglage « Prévenir l'équipe par e-mail »).",
+      },
+      /** Au client, quand on demande quelque chose au suivi, sans se connecter (réglage commande.prevenir_demande).
+       *  Jamais les mots écrits : cet e-mail peut être lu par un autre. */
+      demandeSuivi: {
+        sujet: (numero: string, marque: string) => `Une demande sur votre commande ${numero} — ${marque}`,
+        apercu: "Ce n'est pas vous ? Dites-le-nous.",
+        titre: "Une demande vient d'être faite sur votre commande",
+        texte: (numero: string, quoi: string) => `Sur la page « Suivre ma commande », sans se connecter, quelqu'un qui a le numéro de votre commande ${numero} et votre téléphone ${quoi}.`,
+        quoi: {
+          message: "nous a laissé un message", relance: "nous a relancés", retard: "nous a dit que le colis tarde", non_recue: "nous a dit que le colis n'est pas arrivé",
+          plus_voulue: "nous a dit ne plus vouloir de cette commande", echange: "a demandé un échange", a_corriger: "a demandé de la corriger", a_annuler: "a demandé de l'annuler",
+        } as Record<string, string>,
+        autre: "nous a écrit",
+        vous: "C'est vous ? Vous n'avez rien à faire.",
+        pasVous: (telephone: string | null, compte: boolean) => `Ce n'est pas vous ? ${telephone ? `Appelez-nous au ${telephone}, ou ` : ""}${telephone ? (compte ? "connectez-vous pour nous l'écrire" : "écrivez-le-nous depuis le suivi") : compte ? "Connectez-vous pour nous l'écrire" : "Écrivez-le-nous depuis le suivi"} : nous n'en tiendrons pas compte.`,
       },
       /** Un échange : la pièce donnée à la place, dans sa propre commande (…_echange_contre). */
       echange: {
@@ -2985,6 +3013,34 @@ export const fr = {
       // Demandé au suivi : par lui, ou par qui a son numéro et son téléphone. Sans dire « vous ».
       a_corriger: (le: string) => `Le ${le}, une correction a été demandée.`,
       a_annuler: (le: string) => `Le ${le}, l'annulation a été demandée.`,
+      /** Au suivi, sans se connecter : par lui, ou par qui a son numéro de commande et son téléphone. Jamais « vous »
+       *  (clients N079 : « annulez tout », écrit par un autre, se lisait « vous avez écrit à la boutique »). */
+      auSuivi: {
+        relance: (le: string) => `Le ${le}, la boutique a été relancée au suivi, sans se connecter.`,
+        non_recue: (le: string) => `Le ${le}, ce colis a été dit non reçu, au suivi, sans se connecter.`,
+        retard: (le: string) => `Le ${le}, ce colis a été dit en retard, au suivi, sans se connecter.`,
+        plus_voulue: (le: string) => `Le ${le}, « Je n'en veux plus » a été dit au suivi, sans se connecter.`,
+        message: (le: string) => `Le ${le}, un message a été laissé au suivi, sans se connecter.`,
+        a_corriger: (le: string) => `Le ${le}, une correction a été demandée au suivi, sans se connecter.`,
+        a_annuler: (le: string) => `Le ${le}, l'annulation a été demandée au suivi, sans se connecter.`,
+        echange: (piece: string, voulue: string | null, le: string) => `Le ${le}, un échange a été demandé au suivi, sans se connecter : ${piece}${voulue ? `, contre ${voulue}` : ""}.`,
+        /** Il a répondu depuis son compte, sous des mots écrits au suivi. */
+        mele: (le: string) => `Le ${le}, vous avez écrit à la boutique. Une partie de ce message a été écrite au suivi, sans se connecter.`,
+        attend: "La boutique n'a pas encore répondu.",
+        pasLu: "La boutique ne l'a pas encore lu.",
+        pasVous: "Si ce n'est pas vous, dites-le à la boutique.",
+      },
+      /** « Ce n'est pas moi » : son message s'ouvre, déjà commencé. */
+      pasMoi: { bouton: "Ce n'est pas moi", amorce: "Ce n'est pas moi qui ai écrit au suivi. Ne changez rien à ma commande." },
+      /** Il change d'avis : ce qu'il avait demandé se retire (clients N082). `pasMoi` : demandé au suivi, il le lit dans son compte. */
+      retirer: {
+        plus_voulue: { bouton: "Finalement, je la garde", pasMoi: "Ce n'est pas moi : je la garde", confirme: "Garder ma commande" },
+        a_annuler: { bouton: "Finalement, je la garde", pasMoi: "Ce n'est pas moi : je la garde", confirme: "Garder ma commande" },
+        a_corriger: { bouton: "Finalement, ne rien corriger", pasMoi: "Ce n'est pas moi : ne rien corriger", confirme: "Garder la commande comme elle est" },
+        echange: { bouton: "Finalement, je garde ma pièce", pasMoi: "Ce n'est pas moi : je garde ma pièce", confirme: "Garder ma pièce" },
+      } as Record<string, { bouton: string; pasMoi: string; confirme: string }>,
+      retirerTexte: "La boutique le lit tout de suite. Si elle s'en est déjà occupée, elle vous appelle.",
+      retiree: "Cette demande a été retirée.",
       // Elle a écrit la première, sans attendre qu'il le fasse.
       boutique: (le: string) => `Le ${le}, la boutique vous a écrit.`,
       messageDe: (boutique: string) => `Message ${deNom(boutique)}`,
@@ -3055,6 +3111,8 @@ export const fr = {
         exemple: "Trop petit aux épaules…",
         envoyer: "Demander l'échange",
       },
+      /** Au suivi, avant d'envoyer : ce que la boutique et le client en sauront. */
+      sansCompte: "Vous n'êtes pas connecté : la boutique le voit, et vérifie avec le numéro de la commande avant d'agir.",
       enCours: "Envoi…",
       annuler: "Fermer",
       refus: {
@@ -3102,6 +3160,7 @@ export const fr = {
     demandeTexte: "Il attend votre réponse",
     demandeALire: "À lire sur sa commande",
     demandeAVerifier: "Appelez le client avant de l'appliquer",
+    demandeSansSeConnecter: "Écrit sans se connecter : vérifiez avec lui",
     devis: "Une demande de devis",
     comptePro: "Une demande de compte professionnel",
     essai: "C'est branché",

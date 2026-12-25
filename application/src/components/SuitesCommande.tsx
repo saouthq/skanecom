@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { previensEquipe } from "@/lib/prevenir-equipe";
 import { resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { documentsOuvrables, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
+import { documentsOuvrables, jourDit, momentDit, peutDirePasMoi, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, vientDuSuivi, type DemandeDite, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE — sous « Mes commandes » et au suivi sans compte :
@@ -16,13 +16,17 @@ import { documentsOuvrables, jourDit, momentDit, phraseChangement, phraseDemande
      n'ai pas reçu ce colis », « Mon colis tarde », « Échanger une pièce », ou
      lui écrire.
      Chacun ouvre son petit formulaire, ici même (/commande/dire) ;
+   · il change d'avis : « Finalement, je la garde » (clients N082) ; et, dans
+     son compte, sous ce qu'on a demandé au suivi : « Ce n'est pas moi » ;
    · « Annuler ma commande », quand il le peut lui-même.
    ========================================================================== */
 
 type LigneSuite = { id: string; produit_nom: string; variante_libelle: string | null; quantite: number };
 
-/** Ce qui se lit : jamais un message promis, seulement ce qui est fait. */
-export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; boutique: string; finie?: boolean }) {
+/** Ce qui se lit : jamais un message promis, seulement ce qui est fait. `pasMoi` : dans son compte, ouvre son message commencé. */
+export function LireSuites({ s, boutique, numero, telephone, surDemande, pasMoi, finie = false }: {
+  s: SuitesClient; boutique: string; numero: string; telephone?: string; surDemande: () => void; pasMoi?: () => void; finie?: boolean;
+}) {
   // Arrivée, ou annulée : où elle allait et à qui ne se redit plus ; les articles et le total, si.
   const changements = (s.changements ?? []).filter((c) => !finie || c.quoi === "articles");
   const demandes = s.demandes ?? [];
@@ -39,10 +43,46 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
           {d.genre === "message" && d.message ? <p className="compte-mot">« {d.message} »</p> : null}
           {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} titre={d.genre === "boutique" ? t.suites.demande.messageDe : undefined} />
             : d.repondue ? <p>{(d.genre === "boutique" ? t.suites.demande.ecrit : t.suites.demande.repondue)[s.reponse_ou ?? "boutique"]}</p> : null}
+          {d.retirable && t.suites.demande.retirer[d.genre] ? <RetirerDemande d={d} numero={numero} telephone={telephone} surRetrait={surDemande} /> : null}
+          {pasMoi && peutDirePasMoi(d, s) ? <p className="compte-dire"><button type="button" className="btn-lien" onClick={pasMoi}>{t.suites.demande.pasMoi.bouton}</button></p> : null}
         </div>
       ))}
       {s.appel_manque ? <p className="compte-suite" data-genre="changement">{t.suites.appelManque(momentDit(s.appel_manque))}</p> : null}
       {s.appel_prevu ? <p className="compte-suite" data-genre="changement">{t.suites.appelPrevu(jourDit(s.appel_prevu))}</p> : null}
+    </div>
+  );
+}
+
+type ReponseDire = { ok: boolean; raison?: string };
+const envoieADire = (corps: object): Promise<ReponseDire> =>
+  fetch("/commande/dire", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) })
+    .then((y) => y.json() as Promise<ReponseDire>).catch(() => ({ ok: false, raison: "erreur" }));
+
+/** « Finalement, je la garde » : ce qu'il avait demandé se retire, et la boutique le lit. Une confirmation d'abord. */
+function RetirerDemande({ d, numero, telephone, surRetrait }: { d: DemandeDite; numero: string; telephone?: string; surRetrait: () => void }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [refus, setRefus] = useState<string | null>(null);
+  const x = t.suites.demande.retirer[d.genre];
+  // Dans son compte, ce qu'on a demandé au suivi n'est peut-être pas de lui.
+  const libelle = !telephone && vientDuSuivi(d) ? x.pasMoi : x.bouton;
+  async function retirer() {
+    setEnvoi(true);
+    setRefus(null);
+    const r = await envoieADire({ numero, ...(telephone ? { telephone } : {}), genre: d.genre, retirer: true });
+    setEnvoi(false);
+    if (!r.ok) { setRefus(t.suites.dire.refus[r.raison ?? "erreur"] ?? t.suites.dire.refus.erreur); return; }
+    surRetrait();
+  }
+  if (!ouvert) return <p className="compte-dire"><button type="button" className="btn-lien" onClick={() => setOuvert(true)}>{libelle}</button></p>;
+  return (
+    <div className="compte-annuler-ouvert" role="group" aria-label={libelle}>
+      <p>{t.suites.demande.retirerTexte}</p>
+      {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
+      <div className="compte-supprimer-actions">
+        <button type="button" className="btn btn-primaire" disabled={envoi} aria-busy={envoi || undefined} onClick={() => void retirer()}>{envoi ? t.suites.dire.enCours : x.confirme}</button>
+        <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setRefus(null); }}>{t.suites.dire.annuler}</button>
+      </div>
     </div>
   );
 }
@@ -102,10 +142,8 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
     setEnvoi(true);
     setRefus(null);
     const choisie = ligne || (echangeables.length === 1 ? echangeables[0].id : "");
-    const r = await fetch("/commande/dire", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ numero, ...(telephone ? { telephone } : {}), genre, message: mot, ...(genre === "echange" ? { ligne_id: choisie, variante_id: voulue === "autre" ? null : voulue || null, quantite: combien || 1 } : {}) }),
-    }).then((y) => y.json() as Promise<{ ok: boolean; raison?: string }>).catch(() => ({ ok: false, raison: "erreur" }));
+    const r = await envoieADire({ numero, ...(telephone ? { telephone } : {}), genre, message: mot,
+      ...(genre === "echange" ? { ligne_id: choisie, variante_id: voulue === "autre" ? null : voulue || null, quantite: combien || 1 } : {}) });
     setEnvoi(false);
     if (!r.ok) { setRefus(x.refus[r.raison ?? "erreur"] ?? x.refus.erreur); return; }
     setOuvert(null);
@@ -175,6 +213,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
         <label htmlFor={`${id}-mot`}>{f.mot} {libre ? null : <span className="legende">{x.facultatif}</span>}</label>
         <textarea id={`${id}-mot`} rows={amorce ? 4 : ouvert === "message" ? 3 : 2} maxLength={500} value={mot} required={libre} placeholder={f.exemple} onChange={(e) => setMot(e.target.value)} autoFocus={ouvert !== "echange"} />
       </div>
+      {telephone ? <p className="legende">{x.sansCompte}</p> : null}
       {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
       <div className="compte-supprimer-actions">
         <button type="submit" className="btn btn-primaire" disabled={envoi} aria-busy={envoi || undefined}>{envoi ? x.enCours : f.envoyer}</button>

@@ -12,7 +12,9 @@ export type AvantDePartir = {
   numero: string; nom: string;
   /** Ce que l'écran a montré : renvoyé avec le geste, pour voir ce qui est arrivé entre-temps. */
   cle: string;
-  genre: "message" | "relance" | "retard" | "non_recue" | "echange" | "correction" | "a_corriger" | "a_annuler" | "appel";
+  genre: "message" | "relance" | "retard" | "non_recue" | "plus_voulue" | "echange" | "correction" | "a_corriger" | "a_annuler" | "appel";
+  /** « suivi » : écrit sans se connecter ; ce n'est peut-être pas lui (…_la_voie_se_dit_partout). */
+  voie?: "compte" | "suivi" | null;
   message: string | null; le: string;
   /** Un appel demandé : ce qui a été noté depuis. */
   appele_le: string | null; repondu_le: string | null; au_livreur: boolean;
@@ -26,7 +28,13 @@ export const attendEncore = (x: AvantDePartir): boolean => x.genre !== "appel" |
 /** Une phrase : qui, et ce qui attend. */
 export function phraseAvant(x: AvantDePartir, maintenant: Date): string {
   const p = prenomDe(x.nom);
+  if (x.voie === "suivi" && x.genre !== "appel") {
+    const quoi = x.genre === "a_annuler" ? "on demande d'annuler cette commande" : x.genre === "a_corriger" ? "on demande de la corriger, et rien n'est encore changé"
+      : x.genre === "plus_voulue" ? "on dit ne plus en vouloir" : "on vous a écrit, et personne n'a répondu";
+    return typographie(`Au suivi, sans se connecter, ${quoi} : appelez ${p} avant.`);
+  }
   switch (x.genre) {
+    case "plus_voulue": return typographie(`${p} n'en veut plus : appelez-le, ou annulez.`);
     case "appel": return typographie(`${p} a demandé qu'on l'appelle. ${
       x.appele_le ? `Appel noté ${quand(x.appele_le, maintenant)}.`
         : x.repondu_le ? `Vous lui avez répondu par écrit ${quand(x.repondu_le, maintenant)}.`

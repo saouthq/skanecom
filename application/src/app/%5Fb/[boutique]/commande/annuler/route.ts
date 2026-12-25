@@ -2,6 +2,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { enFond } from "@/lib/en-fond";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { tourNotifications } from "@/lib/notifications";
 import { memeOrigine } from "@/lib/origine";
 
@@ -34,6 +35,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const r = data as { ok: boolean; raison?: string };
   if (r.ok) {
     enFond(envoyerCourrielsCommandes(cadre.boutique.id));
+    enFond(envoyerMessagesCommandes(cadre.boutique.id));
     enFond(tourNotifications(cadre.boutique.id));
   }
   return reponse(r);
