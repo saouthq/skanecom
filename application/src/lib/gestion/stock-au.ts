@@ -4,18 +4,19 @@ import { dateFr } from "@/lib/dates";
 /* ============================================================================
    LE STOCK À UNE DATE (…_stock_au.sql) — ce que rend gestion_stock_au : les
    pièces du commerçant au soir d'un jour passé, rayon par rayon, au prix
-   d'achat hors taxe connu ce jour-là. La base remonte le journal ; ici, les
+   d'achat moyen hors taxe de ce jour-là. La base remonte le journal ; ici, les
    jours qu'on demande et leurs mots.
    ========================================================================== */
 
 export type StockAu = {
-  le: string; achats: boolean; lieux: ChoixLieu[] | null; lieu: { id: string; nom: string } | null;
+  /** `achats_reserves` : la boutique suit ses achats, sans les montrer à ce rôle (equipe.comptable_achats). */
+  le: string; achats: boolean; achats_reserves?: boolean; lieux: ChoixLieu[] | null; lieu: { id: string; nom: string } | null;
   /** Le premier jour du journal du stock (null : pas encore de stock). */
   depuis: string | null;
   versions: number; pieces: number; a_vendre: number; promises: number; en_livraison: number;
   /** En millimes ; null quand le suivi des achats est coupé. */
   valeur_achat: number | null; valeur_vente: number;
-  /** Versions sans prix d'achat ; versions dont on ne connaît que le prix d'aujourd'hui. */
+  /** Versions sans prix d'achat ; versions dont il n'était pas encore noté (le premier noté ensuite, …_stock_au_premier_prix_connu). */
   sans_prix: number | null; prix_actuel: number | null;
   rayons: { nom: string; versions: number; pieces: number; valeur_achat: number | null; valeur_vente: number; sans_prix: number | null }[];
 };

@@ -55,7 +55,7 @@ select is((public.gestion_client(tests.id('A'), (select client from c)::text) ->
 select is((public.gestion_client(tests.id('A'), (select client from c)::text) -> 'chiffres' ->> 'rembourse')::bigint, 5000::bigint,
   'et dit ce qui lui a été rendu');
 select is((public.gestion_tableau_de_bord(tests.id('A'), 30) -> 'argent' ->> 'rembourse_millimes')::bigint, 5000::bigint, 'la ventilation le compte');
-select is((public.gestion_retours_commande(tests.id('A'), pg_temp.numero('commande_a')) -> 'remboursements' -> 0) - 'le' - 'auteur' - 'caisse' - 'de_la_caisse',
+select is((public.gestion_retours_commande(tests.id('A'), pg_temp.numero('commande_a')) -> 'remboursements' -> 0) - 'le' - 'auteur' - 'caisse' - 'de_la_caisse' - 'sortie_le',
   '{"montant_millimes": 5000, "deduit_millimes": 0, "mode": "especes"}'::jsonb, 'la fiche de la commande le garde à l''historique');
 
 -- ---------------------------------------------------------------------

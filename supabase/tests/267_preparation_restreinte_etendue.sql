@@ -29,8 +29,8 @@ insert into vu select 'apres', tests.ouvertes();
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'avant')) x where x <> all ((select liste from vu where qui = 'apres')::text[])),
   (select array_agg(f order by f) from unnest('{accueil,alertes_etat,alertes_retour,apercu_soldes,apparence,avancer_demande,avis_etat,client,codes_promo,compte_pro,comptes_pro,conditions,conditions_etat,conditions_version,conseils,demandes_etat,devis,devis_etat,ecrire_a_la_demande,fidelite_client,formule,journal,lettre_etat,liste_avis,liste_clients,liste_demandes,liste_devis,lots,pages,paniers,paniers_etat,pro_etat,promotions_etat,rayons_a_choisir,reglages,search_console,simulation_permise,soldes,visites_etat,vitesse}'::text[]) f),
   'allumé : ceci se ferme, d''un coup');
-select ok((select liste from vu where qui = 'apres') @> '{liste_commandes,commande,bordereaux,expedier,livrer,refuser,liste_produits,produit,rayons,attributs,referencement,stock_tableau,inventaire,transferer_stock,sav,liste_sav,avancer_sav,ticket,aujourdhui}'::text[],
-  'elle garde les commandes, le catalogue, le stock, le SAV et l''assistance');
+select ok((select liste from vu where qui = 'apres') @> '{liste_commandes,commande,bordereaux,expedier,livrer,refuser,liste_produits,produit,rayons,attributs,referencement,stock_tableau,inventaire,transferer_stock,sav,liste_sav,avancer_sav,ticket,aujourdhui,ma_caisse}'::text[],
+  'elle garde les commandes, sa caisse, le catalogue, le stock, le SAV et l''assistance');
 select throws_like($$ select public.gestion_paniers(tests.id('A')) $$, '%seuls les commandes, le catalogue, le stock et le SAV%', 'le refus dit pourquoi : les paniers');
 select throws_ok($$ select public.gestion_liste_demandes(tests.id('A'), 'toutes') $$, '42501', null, 'les demandes de contact');
 select throws_ok($$ select public.gestion_avancer_demande(tests.id('A'), 'D-1', 'nouvelle', 'en_cours', null) $$, '42501', null, 'ni les lire, ni les prendre');

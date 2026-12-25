@@ -125,6 +125,8 @@ export default async function TvaDuMois({ params, searchParams }: {
             </details>
           </section>
         ) : null}
+        {/* Le journal des factures dit autre chose : une facture compte le jour où elle est faite (alpha, Mourad N077). */}
+        {t.factures && !ici ? <p className="discret">Le total de vos factures du mois n&apos;est pas celui-ci ? <Link className="lien" href={`/gestion/${slug}/encaissements/factures?mois=${mois.cle}#rapprochement`}>Voir ce qui les sépare</Link></p> : null}
         {t.skanfact ? <p className="discret"><Icone nom="billet" taille={14} /> Vos factures partent chez SkanFact : pour la déclaration, ce sont elles qui font foi. Ce tableau aide à les rapprocher.</p> : null}
       </div>
     </>

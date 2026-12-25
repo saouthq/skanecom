@@ -6,7 +6,8 @@ import { demandeOption } from "@/components/console/OptionFermee";
 import { Icone, type NomIcone } from "@/components/console/Icone";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
-import { LIBELLES_RESULTAT, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
+import { resteDuStock, type ArticlesEnAlerte } from "@/lib/gestion/stock";
+import { LIBELLES_RESULTAT, PEUT_REPONDRE, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { rappelEnvois, type EtatEnvois } from "@/lib/gestion/envois";
@@ -23,7 +24,8 @@ import { PEUT_RELANCER } from "@/lib/gestion/paniers";
 import { duMois, enTnd, PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages";
-import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
+import { joursDepuis, type Encaissements, type MaCaisse } from "@/lib/gestion/encaissements";
+import { VotreCaisse } from "@/components/console/CaisseDuSoir";
 import { formateMontant } from "@/lib/prix";
 
 import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
@@ -91,6 +93,8 @@ type Etat = {
     ruptures: number;
     bas: number;
     pieces: { produit_id: string; produit: string; declinaison: string | null; sku: string; stock: number; seuil: number }[];
+    /** Combien d'articles « Tout le stock » montrera, dans ce qu'il regarde : son magasin, ou toute la boutique. */
+    articles?: ArticlesEnAlerte;
   };
 };
 
@@ -108,12 +112,12 @@ type Tache = {
 /** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
 type CleSuite = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "facture";
 const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, string]; detail: string; alerte?: boolean; ancre?: string }][] = [
-  ["relance", { icone: "telephone", roles: CONFIRMER, alerte: true, titres: ["Client qui vous relance", "Clients qui vous relancent"], detail: "Il attend de vos nouvelles depuis des jours : appelez-le, ou répondez-lui. Sans réponse d'ici un jour, il peut annuler." }],
-  ["non_recue", { icone: "camion", roles: CONFIRMER, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
-  ["retard", { icone: "camion", roles: CONFIRMER, titres: ["Client qui attend son colis", "Clients qui attendent leur colis"], detail: "Il trouve que son colis tarde : relancez le livreur, puis répondez-lui." }],
-  ["echange", { icone: "echange", roles: CONFIRMER, titres: ["Échange demandé", "Échanges demandés"], detail: "Depuis son compte : enregistrez l'échange, ou répondez-lui." }],
-  ["message", { icone: "message", roles: CONFIRMER, alerte: true, titres: ["Message d'un client", "Messages de clients"], detail: "Écrit depuis sa commande : lisez-le avant de l'appeler ou d'envoyer le colis." }],
-  ["correction", { icone: "crayon", roles: CONFIRMER, titres: ["Commande corrigée par le client", "Commandes corrigées par le client"], detail: "Adresse, téléphone ou articles : relisez-la avant de l'appeler." }],
+  ["relance", { icone: "telephone", roles: PEUT_REPONDRE, alerte: true, titres: ["Client qui vous relance", "Clients qui vous relancent"], detail: "Il attend de vos nouvelles depuis des jours : appelez-le, ou répondez-lui. Sans réponse d'ici un jour, il peut annuler." }],
+  ["non_recue", { icone: "camion", roles: PEUT_REPONDRE, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
+  ["retard", { icone: "camion", roles: PEUT_REPONDRE, titres: ["Client qui attend son colis", "Clients qui attendent leur colis"], detail: "Il trouve que son colis tarde : relancez le livreur, puis répondez-lui." }],
+  ["echange", { icone: "echange", roles: PEUT_REPONDRE, titres: ["Échange demandé", "Échanges demandés"], detail: "Depuis son compte : enregistrez l'échange, ou répondez-lui." }],
+  ["message", { icone: "message", roles: PEUT_REPONDRE, alerte: true, titres: ["Message d'un client", "Messages de clients"], detail: "Écrit depuis sa commande : lisez-le avant de l'appeler ou d'envoyer le colis." }],
+  ["correction", { icone: "crayon", roles: PEUT_REPONDRE, titres: ["Commande corrigée par le client", "Commandes corrigées par le client"], detail: "Adresse, téléphone ou articles : relisez-la avant de l'appeler." }],
   ["a_annuler", { icone: "croix", roles: CONFIRMER, alerte: true, titres: ["Annulation demandée au suivi", "Annulations demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant d'annuler." }],
   ["a_corriger", { icone: "crayon", roles: CONFIRMER, alerte: true, titres: ["Correction demandée au suivi", "Corrections demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant de l'appliquer." }],
   ["a_prevenir", { icone: "cloche", roles: LIVRER, titres: ["Client à prévenir : c'est prêt", "Clients à prévenir : c'est prêt"], detail: "Sa commande l'attend au magasin, et personne ne le lui a dit." }],
@@ -168,7 +172,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const confirme = CONFIRMER.includes(boutique.role);
-  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }, { data: enc }, { data: lues }] = await Promise.all([
+  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }, { data: enc }, { data: lues }, { data: maC }] = await Promise.all([
     sb.rpc("gestion_aujourdhui", { p_boutique_id: boutique.boutique_id }),
     // Qui appeler maintenant : la plus ancienne « à confirmer », sauf celles qu'on vient d'essayer.
     confirme ? prochaineAAppeler(sb, boutique.boutique_id) : Promise.resolve({ data: null }),
@@ -188,6 +192,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     COMPTES.includes(boutique.role) ? sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
     // Ce qui suit les commandes parties ou livrées : ce que les clients en disent, qui prévenir, les échanges, les factures.
     sb.rpc("gestion_suites", { p_boutique_id: boutique.boutique_id }),
+    // Ce que ceux qui vendent au comptoir doivent trouver dans la caisse ce soir (alpha, Mourad N082).
+    boutique.role === "vendeur" || boutique.role === "preparateur" ? sb.rpc("gestion_ma_caisse", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
   ]);
   // Référence → la date du premier arrivage attendu qui l'apporte (recette du 05/10).
   const arrivePar = new Map<string, string>();
@@ -466,6 +472,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
         </div>
       )}
 
+      {maC ? <VotreCaisse m={maC as MaCaisse} /> : null}
+
       {stockAlerte ? (
         <section className="carte jd-stock" aria-labelledby="jd-stock">
           <div className="jd-stock-tete">
@@ -499,12 +507,12 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
             <Link className="btn btn-primaire btn-petit" href={`${base}/stock#a-commander`}>
               Préparer la commande fournisseur <Icone nom="droite" taille={14} />
             </Link>
-            {/* La liste montre les plus urgentes ; le catalogue, toutes. */}
-            {e.stock.ruptures + e.stock.bas > e.stock.pieces.length ? (
-              <Link className="btn btn-second btn-petit" href={`${base}/produits?filtre=stock_bas`}>
-                Toutes les {e.stock.ruptures + e.stock.bas} au catalogue <Icone nom="droite" taille={14} />
+            {/* La liste montre les plus urgentes ; « Tout le stock », toutes, dans le même magasin (alpha, Mourad N083). */}
+            {resteDuStock(e.stock).map((l) => (
+              <Link key={l.filtre} className="btn btn-second btn-petit" href={`${base}/stock/etat?filtre=${l.filtre}`}>
+                {l.texte} <Icone nom="droite" taille={14} />
               </Link>
-            ) : null}
+            ))}
             {PREPARER.includes(boutique.role) ? (
               <>
                 <Link className="btn btn-second btn-petit" href={`${base}/produits/reception`}>

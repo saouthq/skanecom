@@ -168,6 +168,19 @@ describe("ventilation : où est l'argent livré", () => {
     expect(ventilation(argent({ dont_frais_millimes: 52000 }))[3]).toEqual(["Reçu en trop", -2000]);
   });
 
+  test("une traite pas encore portée à la banque n'est pas reçue (alpha, Mourad R5)", () => {
+    const v = ventilation(argent({ a_porter_millimes: 250000 }));
+    expect(v.slice(0, 2)).toEqual([["Reçu", 70000], ["Chèques et traites à porter à la banque", 250000]]);
+    expect(v.reduce((s, [, m]) => s + m, 0)).toBe(500000);
+  });
+
+  test("des versements sans frais notés : ce qu'ils ont retenu n'est pas un manque (alpha, Mourad R6)", () => {
+    const v = ventilation(argent({ dont_frais_millimes: 17000, retenu_sans_detail_millimes: 33000 }));
+    expect(v.slice(2, 4)).toEqual([["Frais des livreurs", 17000], ["Retenu, frais non notés", 33000]]);
+    expect(ventilation(argent({ dont_frais_millimes: 10000, retenu_sans_detail_millimes: 33000 }))[4]).toEqual(["Manque aux versements", 7000]);
+    expect(ventilation(argent({ retenu_sans_detail_millimes: 50000 }))[2]).toEqual(["Retenu par les livreurs", 50000]);
+  });
+
   test("les lignes font le livré : le reçu est ce qui est entré, le rendu en ressort (15,500 livrés dont 4,900 rendus)", () => {
     expect(ventilation(argent()).reduce((s, [, m]) => s + m, 0)).toBe(500000);
     expect(ventilation(argent({ livre_millimes: 10600, recu_millimes: 10600, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 4900 })))

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, compteDuVersement, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
+import { TRESORERIE, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -122,7 +122,31 @@ describe("etatVersement : ce qui se lit au journal", () => {
     expect(v({ ecart_millimes: 2_000 })).toEqual({ texte: "+2 TND", ton: "bleu" });
     expect(v({ ecart_millimes: -2_000 })).toEqual({ texte: "-2 TND", ton: "rouge" });
   });
+  test("ses frais jamais notés : ce qu'il a retenu n'est pas un manque (Mourad R6)", () => {
+    expect(v({ ecart_millimes: -9_000, frais_colis_millimes: null })).toEqual({ texte: "9 TND retenus, frais non notés", ton: "" });
+    expect(v({ ecart_millimes: -9_000, frais_colis_millimes: 0 }).ton).toBe("rouge");
+  });
   test("annulé passe avant le reste", () => {
     expect(v({ annule_le: "2026-12-05", manque_millimes: 9_000 }).texte).toContain("nnulé");
+  });
+});
+
+describe("ecartTrenteJours : ce qui manque, et ce qui ne se sait pas (alpha, Mourad R6)", () => {
+  const montant = (m: number) => `${m / 1000}`;
+  const dit = (t: Partial<Parameters<typeof ecartTrenteJours>[0]>) => ecartTrenteJours({ nombre: 4, recu_millimes: 1_000_000, frais_millimes: 0, ecart_millimes: 0, ...t }, montant);
+  test("trois anciens versements sans frais notés, un quatrième juste : rien n'a manqué, 33 se disent à part", () => {
+    expect(dit({ frais_millimes: 56_000, ecart_millimes: -33_000, sans_frais: 3, ecart_sans_frais_millimes: -33_000 }))
+      .toEqual({ millimes: 0, dit: "rien n'a manqué · leurs frais : 56 · et 33 retenus sur 3 versements où leurs frais n'étaient pas notés" });
+    expect(dit({ frais_millimes: 56_000, ecart_millimes: -14_000, sans_frais: 1, ecart_sans_frais_millimes: -9_000 }))
+      .toEqual({ millimes: -5_000, dit: "ce qui a manqué, en dehors de leurs frais · leurs frais : 56 · et 9 retenus sur un versement où leurs frais n'étaient pas notés" });
+  });
+  test("tous les frais notés", () => {
+    expect(dit({ frais_millimes: 56_000, sans_frais: 0, ecart_sans_frais_millimes: 0 })).toEqual({ millimes: 0, dit: "rien n'a manqué · leurs frais : 56" });
+    expect(dit({ frais_millimes: 56_000, ecart_millimes: 2_000, sans_frais: 0 }).dit).toStartWith("reçu en plus de l'attendu");
+  });
+  test("aucun frais noté : comme avant", () => {
+    expect(dit({ ecart_millimes: -9_000 })).toEqual({ millimes: -9_000, dit: "retenu par les livreurs (frais, colis manquants)" });
+    expect(dit({ ecart_millimes: 9_000, sans_frais: 4 }).dit).toBe("reçu en plus de l'attendu");
+    expect(dit({ sans_frais: 4 }).dit).toBe("rien de retenu");
   });
 });

@@ -5,6 +5,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { FormSaisie } from "@/components/console/FormSaisie";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { numeroDuClient } from "@/lib/gestion/clients";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { PEUT_SAISIR, saisieFermee, type Saisie } from "@/lib/gestion/saisie";
 
@@ -17,7 +18,8 @@ export const metadata: Metadata = { title: "Saisir une commande" };
    dans le catalogue, la livraison ou le retrait ; le total suit en direct,
    calculé par la base comme à la vitrine. Propriétaire, administrateur,
    appels ; la base revérifie tout (…_saisie_commande.sql).
-   ?tel= : depuis la fiche d'un client, son numéro déjà tapé.
+   ?client= : depuis la fiche d'un client, son numéro déjà tapé (lu ici :
+   un numéro n'a rien à faire dans une adresse ni dans un historique).
    ========================================================================== */
 
 export default async function NouvelleCommande({
@@ -25,7 +27,7 @@ export default async function NouvelleCommande({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; tel?: string }>;
+  searchParams: Promise<{ erreur?: string; client?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -35,8 +37,9 @@ export default async function NouvelleCommande({
   const fermee = saisieFermee(boutique.statut);
 
   const sb = await clientSession();
-  const [{ data, error }, { data: gouvernorats }] = await Promise.all([
+  const [{ data, error }, telephone, { data: gouvernorats }] = await Promise.all([
     sb.rpc("gestion_saisie", { p_boutique_id: boutique.boutique_id }),
+    numeroDuClient(sb, boutique.boutique_id, messages.client),
     sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position"),
   ]);
   if (error) throw new Error(`Saisie illisible : ${error.message}`);
@@ -67,7 +70,7 @@ export default async function NouvelleCommande({
           base={`${commandes}/commandes/nouvelle`}
           saisie={{ ...saisie, jour: new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date()) }}
           gouvernorats={((gouvernorats ?? []) as { code: string; nom_fr: string }[]).map((g) => ({ code: g.code, nom: g.nom_fr }))}
-          telephoneInitial={(messages.tel ?? "").replace(/[^\d+ ]/g, "").slice(0, 20)}
+          telephoneInitial={telephone ?? ""}
           cle={crypto.randomUUID()}
           auMagasin={boutique.role === "vendeur"}
           transfert={PEUT_STOCKER.includes(boutique.role) && !boutique.lieu_id ? `${commandes}/stock/transfert` : null}

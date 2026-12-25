@@ -351,7 +351,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       v("achats.suivi") ? "prix d'achat et marges suivis" : null,
       v("catalogue.tva_defaut") ? `TVA ${v("catalogue.tva_defaut")} %` : null].filter(Boolean).join(" · "),
     equipe: [v("equipe.preparation_restreinte") ? "Préparation : commandes, catalogue et stock" : "Préparation : tout le backoffice",
-      v("backoffice.accueil") === "aujourdhui" ? "on arrive sur Aujourd'hui" : "on arrive sur les commandes"].join(" · "),
+      v("equipe.caisse_du_magasin") ? "le magasin voit toute sa caisse" : null,
+      v("equipe.comptable_achats") ? "la comptabilité lit les prix d'achat" : null,
+      v("backoffice.accueil") === "aujourdhui" ? "on arrive sur Aujourd'hui" : "on arrive sur les commandes"].filter(Boolean).join(" · "),
     livraison: [
       parZone ? `${e.zones.filter((z) => z.actif).length} zone${e.zones.length > 1 ? "s" : ""} de tarif` : `${formateMontant(Number(v("livraison.frais_fixes_millimes") ?? 0))} TND partout`,
       Number(v("livraison.seuil_gratuite_millimes") ?? 0) ? `offerte dès ${formateMontant(Number(v("livraison.seuil_gratuite_millimes")))} TND` : null,
@@ -757,6 +759,20 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     options={[
                       { valeur: "0", titre: "Tout, comme le reste de l'équipe", aide: "La préparation ouvre aussi les clients, les devis, les paniers abandonnés, les demandes de contact, les avis, les promotions et les réglages. Pour une petite équipe où chacun fait un peu tout." },
                       { valeur: "1", titre: "Les commandes, le catalogue et le stock seulement", aide: "La préparation n'ouvre rien d'autre, sauf le SAV (les pièces qui reviennent, c'est elle qui les reçoit). Elle garde, sur chaque commande à préparer, le nom, le numéro et l'adresse du client." },
+                    ]}
+                  />
+                  <Alternative
+                    nom="equipe.caisse_du_magasin" legende="La caisse du soir, pour les rôles Magasin et Préparation" valeur={v("equipe.caisse_du_magasin") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Ce qu'ils ont encaissé eux-mêmes", aide: "Dans Aujourd'hui, chacun lit ce qu'il a encaissé et rendu dans la journée. Le total de la caisse reste à la direction et à la comptabilité, dans Encaissements." },
+                      { valeur: "1", titre: "Toute la caisse de leur magasin", aide: "Ils lisent aussi ce que leurs collègues y ont encaissé : pour qui compte la caisse seul, le soir." },
+                    ]}
+                  />
+                  <Alternative
+                    nom="equipe.comptable_achats" legende="Les prix d'achat et les marges, pour le rôle Comptabilité" valeur={v("equipe.comptable_achats") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Réservés à la direction", aide: "La comptabilité a les pièces du stock et leur prix de vente, pas ce qu'elles vous ont coûté." },
+                      { valeur: "1", titre: "La comptabilité les lit aussi", aide: `Le stock à une date au prix d'achat (l'inventaire de fin d'année) et son tableur, les achats du mois et les marges. Elle ne peut pas les changer.${v("achats.suivi") ? "" : " Le suivi des achats est coupé pour l'instant : il s'allume dans « Stock et achats »."}` },
                     ]}
                   />
                   <Alternative

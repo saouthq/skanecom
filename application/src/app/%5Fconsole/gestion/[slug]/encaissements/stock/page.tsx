@@ -85,7 +85,11 @@ export default async function StockAUneDate({ params, searchParams }: {
           </div>
         ) : (
           <>
-            {!s.achats ? (
+            {s.achats_reserves ? (
+              <p className="message message-attention" role="note">
+                <span><b>Au prix de vente : les prix d&apos;achat sont réservés à la direction.</b> Pour l&apos;inventaire au prix d&apos;achat, demandez-lui de les ouvrir à la comptabilité, dans Réglages, ou de vous envoyer le tableur.</span>
+              </p>
+            ) : !s.achats ? (
               <p className="message message-attention" role="note">
                 <span><b>Sans prix d&apos;achat, le stock est compté au prix de vente.</b> Votre comptable a besoin du prix d&apos;achat{horsTva ? "" : " hors taxe"}.{" "}
                   {regle ? <Link href={lienReglages(slug, "stock")}>Allumer le suivi des achats</Link> : "La direction peut allumer le suivi des achats."}</span>
@@ -129,7 +133,7 @@ export default async function StockAUneDate({ params, searchParams }: {
                 <ul className="tva-regles">
                   <li>Le stock d&apos;aujourd&apos;hui, et tous les mouvements d&apos;après cette date défaits un à un.</li>
                   <li>Une pièce vendue mais pas encore livrée est toujours à vous : sur l&apos;étagère ou chez le livreur, elle compte.</li>
-                  {s.achats ? <li>Au dernier prix d&apos;achat connu ce jour-là.{s.prix_actuel ? ` Pour ${pl(s.prix_actuel, "version", "versions")}, on ne connaît que celui d'aujourd'hui.` : ""}</li> : null}
+                  {s.achats ? <li>Au prix d&apos;achat moyen de ce jour-là, le même que dans vos marges : un arrivage reçu depuis n&apos;y change rien.{s.prix_actuel ? ` Pour ${pl(s.prix_actuel, "version", "versions")}, il n'était pas encore noté : c'est le premier que vous avez écrit ensuite.` : ""}</li> : null}
                   <li>Un inventaire enregistré plus tard ne corrige pas cette date : comptez vos étagères le jour même.</li>
                 </ul>
               </details>

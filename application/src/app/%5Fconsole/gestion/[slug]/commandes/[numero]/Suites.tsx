@@ -114,8 +114,11 @@ export function CaseReponse({ id, courriel, compte = true, exemple, facultatif }
 }
 
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, colisParti, telephone, prenom }: {
-  demandes: DemandeLue[]; action: string; peutRepondre: boolean; nomDe: NomDe; maintenant: Date; transporteur: string | null; suivi: string | null; echangeable: boolean;
+export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, colisParti, telephone, prenom }: {
+  demandes: DemandeLue[]; action: string;
+  /** Le magasin répond aux clients de ses commandes ; corriger ou annuler, demandé au suivi, reste à ceux qui confirment. */
+  peutRepondre: boolean; peutAppliquer: boolean;
+  nomDe: NomDe; maintenant: Date; transporteur: string | null; suivi: string | null; echangeable: boolean;
   /** Pas encore confirmée ; et rien de payé : relancé, le client annule lui-même un jour plus tard. */
   aAppeler: boolean; annuleSeul: boolean;
   /** Pas encore partie : l'annulation demandée au suivi s'applique d'un geste. */
@@ -149,7 +152,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
         ) : !d.traitee_le && d.voie === "suivi" ? (
           <p className="aide">Écrit depuis « Suivre ma commande », sans se connecter : si le mot change la commande, rappelez {prenom} avant de vous y fier.</p>
         ) : null}
-        {!d.traitee_le && aAppliquer(d.genre) && peutRepondre ? (
+        {!d.traitee_le && aAppliquer(d.genre) && peutAppliquer ? (
           <form action={action} method="post" className="bo-boutons bo-demande-appliquer">
             <input type="hidden" name="action" value="appliquer-demande" />
             <input type="hidden" name="demande" value={d.id} />
@@ -173,7 +176,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
         {!d.traitee_le && d.genre === "echange" && echangeable ? (
           <p className="aide">D&apos;accord ? <a href="#echange">Enregistrez l&apos;échange</a> : la pièce demandée y est déjà choisie, et le client le lit sur sa commande. Sinon, répondez-lui ici.</p>
         ) : null}
-        {!d.traitee_le && peutRepondre ? (
+        {!d.traitee_le && (aAppliquer(d.genre) ? peutAppliquer : peutRepondre) ? (
           <form action={action} method="post" className="bo-formulaire bo-demande-form">
             <input type="hidden" name="action" value="repondre" />
             <input type="hidden" name="demande" value={d.id} />

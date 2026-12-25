@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
+import { CaisseDuSoir } from "@/components/console/CaisseDuSoir";
 import { Compteur } from "@/components/console/Compteur";
 import { FormVersement } from "@/components/console/FormVersement";
 import { VersementRecu } from "@/components/console/VersementRecu";
@@ -14,8 +15,9 @@ import { formateMontant } from "@/lib/prix";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
-import { compteDuVersement, joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
+import { compteDuVersement, ecartTrenteJours, joursDepuis, nomTransporteur, TRESORERIE, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
 import { dateFr } from "@/lib/dates";
+import { typographie } from "@/lib/typographie";
 
 export const metadata: Metadata = { title: "Encaissements" };
 
@@ -35,33 +37,6 @@ export const metadata: Metadata = { title: "Encaissements" };
    ========================================================================== */
 
 const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** Une caisse, ce soir : les espèces entrées moins celles rendues ; la carte, le chèque et le virement à part ; hier, et trente jours. */
-function CaisseDuSoir({ m }: { m: Caisse }) {
-  const c = m.caisse;
-  const ailleurs = ([["carte", "par carte"], ["cheque", "par chèque"], ["virement", "par virement"]] as const).filter(([k]) => c[k]);
-  const n = m.ventes + m.retraits;
-  const rang = (quoi: string, v: number, signe = "") => <div><dt>{quoi}</dt><dd className="tabular-nums">{signe}{formateMontant(v)}</dd></div>;
-  return (
-    <article className="ec-caisse">
-      {m.nom ? <h3>{m.nom}</h3> : null}
-      <p className="ec-caisse-fort"><span>À trouver en espèces ce soir</span><b className="tabular-nums">{formateMontant(c.dans_la_caisse)} <small>TND</small></b></p>
-      <dl>
-        {rang("Espèces reçues", c.especes)}
-        {c.reglements ? rang("Réglé par des professionnels", c.reglements) : null}
-        {c.rendu ? rang("Rendu à des clients", c.rendu, "− ") : null}
-      </dl>
-      {ailleurs.length || c.carte_rendue ? (
-        <p className="ec-caisse-ailleurs">
-          Pas dans la caisse : {ailleurs.map(([k, dit], i) => <span key={k}>{i ? ", " : ""}<b className="tabular-nums">{formateMontant(c[k])}</b> {dit}</span>)}
-          {/* Ce que le terminal a rendu : son total du soir en est diminué, pas le tiroir (alpha, Mourad N086). */}
-          {c.carte_rendue ? <span>{ailleurs.length ? ", et " : ""}<b className="tabular-nums">{formateMontant(c.carte_rendue)}</b> rendus sur des cartes</span> : null}.
-        </p>
-      ) : null}
-      <p className="ec-caisse-pied">Hier : <b className="tabular-nums">{formateMontant(m.hier.dans_la_caisse)}</b> en espèces. Sur 30 jours : <b className="tabular-nums">{formateMontant(m.trente_millimes)}</b>{n ? `, ${[m.ventes ? `${m.ventes} vente${m.ventes > 1 ? "s" : ""}` : "", m.retraits ? `${m.retraits} retrait${m.retraits > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")}` : ""}.</p>
-    </article>
-  );
-}
 
 export default async function EncaissementsPage({
   params,
@@ -98,7 +73,7 @@ export default async function EncaissementsPage({
   const ecartFait = Number(messages.ecart ?? 0);
   // Un versement incomplet : cet argent-là aussi est encore chez eux (bêta, Slim S025).
   const manque = e.manque?.millimes ?? 0;
-  const frais30 = e.trente_jours.frais_millimes ?? 0;
+  const ecart30 = ecartTrenteJours(e.trente_jours, formateMontant);
   const versement = (v: Versement) => <VersementRecu key={v.id} v={v} slug={slug} action={action} saisit={saisit} aujourdhui={aujourdhui} nomDe={nomDe} />;
 
   // Ce qui ne passe par aucun livreur : le comptoir et les retraits, une caisse par magasin (alpha, Mourad N071, N073).
@@ -190,11 +165,8 @@ export default async function EncaissementsPage({
           </article>
           <article className="carte tb-chiffre">
             <p className="tb-libelle">Écart sur 30 jours</p>
-            <p className="tb-valeur">{formateMontant(e.trente_jours.ecart_millimes)} <span>TND</span></p>
-            <p className="tb-detail">
-              {e.trente_jours.ecart_millimes < 0 ? (frais30 ? "ce qui a manqué, en dehors de leurs frais" : "retenu par les livreurs (frais, colis manquants)") : e.trente_jours.ecart_millimes > 0 ? "reçu en plus de l'attendu" : frais30 ? "rien n'a manqué" : "rien de retenu"}
-              {frais30 ? ` · leurs frais : ${formateMontant(frais30)}` : ""}
-            </p>
+            <p className="tb-valeur">{formateMontant(ecart30.millimes)} <span>TND</span></p>
+            <p className="tb-detail">{typographie(ecart30.dit)}</p>
           </article>
           {pros ? (
             <article className="carte tb-chiffre">

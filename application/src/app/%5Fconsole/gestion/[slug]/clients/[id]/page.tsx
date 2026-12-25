@@ -101,7 +101,7 @@ export default async function FicheClientBackoffice({
             </a>
             <a className="btn btn-primaire" href={lienAppel(c.telephone)}><Icone nom="telephone" /> Appeler</a>
             {PEUT_SAISIR.includes(boutique.role) ? (
-              <Link className="btn btn-second" href={`/gestion/${slug}/commandes/nouvelle?tel=${encodeURIComponent(c.telephone)}`}>
+              <Link className="btn btn-second" href={`/gestion/${slug}/commandes/nouvelle?client=${c.id}`}>
                 <Icone nom="plus" /> Nouvelle commande
               </Link>
             ) : null}

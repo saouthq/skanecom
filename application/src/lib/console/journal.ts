@@ -156,7 +156,7 @@ export const ACTIONS: Record<string, string> = {
   "page.creer": "Page créée", "page.modifier": "Page modifiée", "page.ordonner": "Pages réordonnées", "page.retirer": "Page retirée",
   "arrivage.annoncer": "Arrivage annoncé", "arrivage.modifier": "Arrivage modifié", "arrivage.annuler": "Arrivage annulé", "arrivage.recevoir": "Arrivage reçu",
   "avis.publier": "Avis publié", "avis.ecarter": "Avis écarté", "avis.repondre": "Réponse à un avis", "avis.retirer_photo": "Photo d'un avis retirée",
-  "clients.compte_pro": "Compte pro d'un client", "clients.confiance": "Confiance accordée à un client", "clients.conditions": "Conditions de règlement d'un client",
+  "clients.compte_pro": "Compte pro d'un client", "clients.siege": "Siège d'un client professionnel", "clients.confiance": "Confiance accordée à un client", "clients.conditions": "Conditions de règlement d'un client",
   "code_promo.creer": "Code promo créé", "code_promo.modifier": "Code promo modifié", "code_promo.retirer": "Code promo retiré",
   "code_promo.couper": "Code promo coupé", "code_promo.reactiver": "Code promo réactivé",
   "soldes.lancer": "Prix barrés lancés", "soldes.terminer": "Prix barrés terminés", "soldes.dater": "Prix barrés : dernier jour changé",
@@ -395,6 +395,11 @@ export function changementsJournal(
     case "reglement.annuler": {
       const r = (l.action === "reglement.noter" ? apres : avant) as { montant?: number; moyen?: string; reference?: string | null } | null | undefined;
       if (typeof r?.montant === "number") dits.push(`${l.cible ?? ""} · ${formateMontant(r.montant)} TND ${parMoyen(r.moyen)}${r.reference ? ` (${r.reference})` : ""}`);
+      break;
+    }
+    case "clients.siege": {
+      const dit = (e: Etat) => (e?.ligne1 ? `${String(e.ligne1)}, ${String(e.ville ?? "")}` : "aucun");
+      dits.push(`${dit(avant)} → ${dit(apres)}`);
       break;
     }
     case "clients.conditions": {

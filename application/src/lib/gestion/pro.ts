@@ -14,6 +14,8 @@ export type ComptePro = {
   raison_sociale: string;
   matricule_fiscal: string | null;
   metier: string | null;
+  /** L'adresse de son siège : celle de ses factures. */
+  adresse?: { ligne1: string; ville: string; code_postal: string | null } | null;
   message: string | null;
   motif: string | null;
   demande_le: string;
@@ -85,6 +87,13 @@ export const CLASSES_STATUT_PRO: Record<StatutPro, string> = {
 /** Qui ouvre, refuse ou retire un compte pro, et fixe les prix pro : un prix. */
 export const PEUT_DECIDER_PRO: Role[] = ["proprietaire", "admin"];
 
+/** Les trois champs d'un siège (components/console/ChampsSiege.tsx) ; null : tous vides. La base juge le reste. */
+export function lisSiege(f: { get(cle: string): unknown }): { ligne1: string; ville: string; code_postal: string } | null {
+  const t = (cle: string) => String(f.get(cle) ?? "").trim();
+  const siege = { ligne1: t("ligne1"), ville: t("ville"), code_postal: t("code_postal") };
+  return siege.ligne1 || siege.ville || siege.code_postal ? siege : null;
+}
+
 /** Par où il se connectera : son numéro, son adresse, ou l'un des deux ; null : il lui faut une adresse que la boutique n'a pas. */
 export function accesDe(verification: string | null | undefined, email: string | null | undefined): string | null {
   if (verification === "sms") return "avec ce numéro";
@@ -121,6 +130,8 @@ export function messagePro(indice: string | undefined, message: string): string 
     case "telephone":
     case "email":
     case "raison_sociale":
+    case "adresse":
+    case "pro":
     case "bloque":
     case "deja":
       return `${message}.`;

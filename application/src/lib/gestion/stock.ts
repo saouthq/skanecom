@@ -67,6 +67,8 @@ export type TableauStock = {
     /** Promis à des commandes pas encore parties : encore sur l'étagère, plus à vendre. */
     reserve?: number;
     ruptures_a_commander?: number;
+    /** Sous leur seuil d'alerte, sans vente récente ni client qui attend : pas proposées. */
+    bas_sans_vente?: number;
     /** À commander parce qu'elles manqueront avant trois semaines, au rythme des ventes ; les autres sont sous leur seuil (…_rythme_des_ventes). */
     bientot?: number;
     /** En alerte, mais un arrivage annoncé les couvre. */
@@ -205,3 +207,16 @@ export const MOTIFS: Record<string, string> = {
   interne: "Échantillon, usage interne",
   transfert: "Transfert entre lieux",
 };
+
+/** Les articles sous leur seuil d'alerte, et ceux dont une déclinaison au moins est épuisée. */
+export type ArticlesEnAlerte = { bas: number; rupture: number };
+
+/** Où lire ce que la carte « Stock à réassortir » ne montre pas : la liste des épuisés, celle des stocks bas. Chaque lien annonce le nombre de la liste qu'il ouvre. */
+export function resteDuStock(s: { ruptures: number; bas: number; pieces: { stock: number }[]; articles?: ArticlesEnAlerte }): { filtre: "rupture" | "bas"; texte: string }[] {
+  const epuisees = s.pieces.filter((p) => p.stock <= 0).length;
+  const dit = (n: number | undefined, un: string, plusieurs: string) => (n === 1 ? un : `${n ? `Les ${n.toLocaleString("fr-FR")} ` : "Tous les "}${plusieurs}`);
+  return [
+    ...(s.ruptures > epuisees ? [{ filtre: "rupture" as const, texte: dit(s.articles?.rupture, "L'article épuisé", "articles épuisés") }] : []),
+    ...(s.bas > s.pieces.length - epuisees ? [{ filtre: "bas" as const, texte: dit(s.articles?.bas, "L'article sous son seuil", "articles sous leur seuil") }] : []),
+  ];
+}

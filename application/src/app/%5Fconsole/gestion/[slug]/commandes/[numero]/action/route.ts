@@ -91,7 +91,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       ({ error: erreur } = await sb.rpc("gestion_paye_par", { ...base, p_paye_par: texte("paye_par"), p_reference: texte("paye_reference") }));
       break;
     case "sortie-caisse":
-      ({ error: erreur } = await sb.rpc("gestion_sortie_caisse", { ...base, ...caisseDe(texte("caisse")) }));
+      ({ error: erreur } = await sb.rpc("gestion_sortie_caisse", { ...base, ...caisseDe(texte("caisse")), p_le: texte("caisse") ? texte("caisse_le") : null }));
       break;
     case "annuler-retour":
       // Le dernier retour, enregistré par erreur (24 heures, rien d'engagé après) : la base dit pourquoi sinon.

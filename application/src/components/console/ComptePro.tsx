@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChampsSiege } from "./ChampsSiege";
 import { ChoixReglement } from "./ChoixReglement";
 import { Icone } from "./Icone";
 import { quand } from "@/lib/gestion/libelles";
@@ -48,7 +49,7 @@ export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, aDire, action
           <h2 id="t-pro" className="carte-titre-icone"><Icone nom="etoile" /> Compte professionnel</h2>
           <p>
             {fiche.actif
-              ? "Ouvert, le client voit ses prix pro dans la boutique en ligne, et les paie à la commande."
+              ? "Ouvert, le client voit ses prix pro dans la boutique en ligne et commande à ces prix."
               : "Le module est coupé : aucun prix pro ne s'applique."}
           </p>
         </div>
@@ -67,6 +68,8 @@ export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, aDire, action
           <dl className="pro-fiche-faits">
             <div><dt>Raison sociale</dt><dd>{c.raison_sociale}</dd></div>
             <div><dt>Matricule fiscal</dt><dd className="tabular-nums">{c.matricule_fiscal ?? <span className="discret">non donné</span>}</dd></div>
+            {c.adresse ? <div><dt>Siège</dt><dd>{c.adresse.ligne1}, {c.adresse.code_postal ? `${c.adresse.code_postal} ` : ""}{c.adresse.ville}</dd></div>
+              : ouvert ? <div><dt>Siège</dt><dd><span className="discret">non donné</span></dd></div> : null}
             {c.metier ? <div><dt>Métier</dt><dd>{c.metier}</dd></div> : null}
             {ouvert && fiche.echeance ? <div><dt>Règlement</dt><dd>{reglement ? direReglement(reglement) : "à la livraison"}</dd></div> : null}
           </dl>
@@ -104,6 +107,15 @@ export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, aDire, action
                 <p className="aide">D&apos;office sur ses prochaines commandes et ses devis ; vous pouvez en changer une à la fois.</p>
               </form>
             ) : null}
+            <details className="bo-pli">
+              <summary><Icone nom={c.adresse ? "crayon" : "plus"} /> {c.adresse ? "Corriger son siège" : "Noter l'adresse de son siège"} <Icone nom="bas" className="bo-pli-chevron" /></summary>
+              <form action={action} method="post" className="bo-formulaire bo-facture-form">
+                <input type="hidden" name="action" value="siege" />
+                <ChampsSiege id="pro-siege" titre="Adresse du siège" facultatif="(vide : aucune)" adresse={c.adresse}
+                  aide="Écrite sur ses prochaines factures, à la place de l'adresse de livraison." />
+                <div className="bo-boutons"><button className="btn btn-second btn-petit">Enregistrer le siège</button></div>
+              </form>
+            </details>
             <form action={action} method="post">
               {cache("retire")}
               <div className="champ">

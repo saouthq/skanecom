@@ -175,6 +175,8 @@ export type Membre = {
   /** Le seul lieu où travaille ce membre (sa commande, son stock) ; null : tous. */
   lieu_id?: string | null;
   lieu?: string | null;
+  /** La comptabilité, dans une boutique qui lui a ouvert les prix d'achat et les marges (equipe.comptable_achats). */
+  lit_achats?: boolean;
 };
 
 /** Les rôles à qui la double authentification est proposée à la connexion

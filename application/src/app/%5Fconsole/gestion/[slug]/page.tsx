@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
+import { bilanLot } from "@/lib/gestion/tournee";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
@@ -89,28 +90,12 @@ const PAR_PAGE = 50;
 /* Les gestes groupés (…_gestes_groupes.sql) : remettre au livreur, le point du livreur. */
 const FORMULAIRE_LOT = "lot-commandes";
 
-function bilanLot(fait: string | undefined, n: string | undefined, ignorees: string | undefined, attendent: string | undefined): string | null {
-  if (fait !== "lot-expedier" && fait !== "lot-livrer") return null;
-  const k = Number(n ?? 0);
-  const s = k > 1 ? "s" : "";
-  const fait_ = fait === "lot-expedier"
-    ? (k ? `${k} commande${s} remise${s} au livreur.` : "Aucune commande remise au livreur.")
-    : (k ? `${k} colis livré${s}.` : "Aucun colis marqué livré.");
-  const cote = (ignorees ?? "").split(",").filter(Boolean);
-  const pieces = (attendent ?? "").split(",").filter(Boolean);
-  return [
-    fait_,
-    cote.length ? `Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne va pas au livreur) : ${cote.join(", ")}.` : null,
-    pieces.length ? `Pas partie${pieces.length > 1 ? "s" : ""}, des pièces sont encore dans un autre magasin : ${pieces.join(", ")}.` : null,
-  ].filter(Boolean).join(" ");
-}
-
 export default async function Commandes({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; attendent?: string; colis?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
+  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; attendent?: string; recevoir?: string; colis?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -204,7 +189,7 @@ export default async function Commandes({
     ? await sb.rpc("gestion_envois_etat", { p_boutique_id: boutique.boutique_id, p_lieu: ici })
     : { data: null };
   const envois = rappelEnvois(ev as EtatEnvois | null);
-  const bilan = bilanLot(recherche.fait, recherche.n, recherche.ignorees, recherche.attendent);
+  const bilan = bilanLot(recherche);
   const remis = recherche.fait === "lot-expedier" ? (recherche.colis ?? "").split(",").filter((x) => /^[A-Z0-9-]{3,40}$/.test(x)) : [];
   const lien = (e: string, p = 1, m = moi, l = ici) => `/gestion/${slug}?etape=${e}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}${m ? "&moi=1" : ""}${l ? `&lieu=${l}` : ""}`;
   const lienLivreur = (l: string | null) => `${lien(etape.cle)}${l ? `&livreur=${encodeURIComponent(l)}` : ""}`;

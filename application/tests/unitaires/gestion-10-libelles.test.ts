@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ETAPES, LIBELLES_CANAL, LIBELLES_ORIGINE_NON_RETRAIT, LIBELLES_ORIGINE_REFUS, LIBELLES_RESULTAT, LIBELLES_ROLE, LIBELLES_STATUT, PEUT_CONFIRMER,
+  ETAPES, LIBELLES_CANAL, LIBELLES_ORIGINE_NON_RETRAIT, LIBELLES_ORIGINE_REFUS, LIBELLES_RESULTAT, LIBELLES_ROLE, LIBELLES_STATUT, PEUT_CONFIRMER, PEUT_REPONDRE,
   age, libelleStatut, lienAppel, lienWhatsApp, messageConfirmation, messagePrete, messageRefus, quand, telephoneLisible, messageDernierEssai, sansPoint } from "@/lib/gestion/libelles";
 
 /* Les mots du backoffice et ses petits outils : statuts, dates à l'heure de
@@ -18,6 +18,8 @@ describe("les libellés du métier", () => {
 
   test("seuls ceux qui appellent les clients confirment : ni la préparation, ni la lecture seule", () => {
     expect(PEUT_CONFIRMER).toEqual(["proprietaire", "admin", "confirmateur"]);
+    // Le magasin ne confirme pas, mais répond au client qui lui écrit (N078).
+    expect(PEUT_REPONDRE).toEqual(["proprietaire", "admin", "confirmateur", "vendeur"]);
   });
 
   test("une commande reçue est « À confirmer », une commande à arbitrer « À vérifier »", () => {

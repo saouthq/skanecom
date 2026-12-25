@@ -125,3 +125,20 @@ export function messagesTournee(boutique: string, colis: ColisTournee[], le = ne
 
 /** Sans numéro : WhatsApp demande à qui l'envoyer. Le livreur n'a pas de fiche ici. */
 export const lienTournee = (message: string) => `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+/** Le bilan d'un geste groupé (commandes/lot) : combien de colis, ce que le livreur doit remettre pour eux, et ceux laissés de côté. null : on ne revient pas d'un geste groupé. */
+export function bilanLot({ fait, n, ignorees, attendent, recevoir }: { fait?: string; n?: string; ignorees?: string; attendent?: string; recevoir?: string }): string | null {
+  if (fait !== "lot-expedier" && fait !== "lot-livrer") return null;
+  const k = Number(n ?? 0);
+  const s = k > 1 ? "s" : "";
+  const fait_ = fait === "lot-expedier"
+    ? (k ? `${k} commande${s} remise${s} au livreur.` : "Aucune commande remise au livreur.")
+    : (k ? `${k} colis livré${s}${/^[1-9]\d{0,11}$/.test(recevoir ?? "") ? `, ${formatePrix(Number(recevoir))} à recevoir du livreur` : ""}.` : "Aucun colis marqué livré.");
+  const cote = (ignorees ?? "").split(",").filter(Boolean);
+  const pieces = (attendent ?? "").split(",").filter(Boolean);
+  return [
+    fait_,
+    cote.length ? `Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne v${cote.length > 1 ? "ont" : "a"} pas au livreur) : ${cote.join(", ")}.` : null,
+    pieces.length ? `Pas partie${pieces.length > 1 ? "s" : ""}, des pièces sont encore dans un autre magasin : ${pieces.join(", ")}.` : null,
+  ].filter(Boolean).join(" ");
+}

@@ -55,10 +55,14 @@ export type Versement = {
   part?: { nombre: number; attendu: number; recu: number } | null;
 };
 
+/** Les versements de trente jours. `sans_frais` : ceux où personne n'a noté ce que le livreur garde, et leur écart, qui
+ *  mêle ses frais et ce qui manque (…_recu_pour_de_vrai). */
+export type TrenteJours = { nombre: number; recu_millimes: number; frais_millimes?: number; ecart_millimes: number; sans_frais?: number; ecart_sans_frais_millimes?: number };
+
 export type Encaissements = {
   a_recevoir: GroupeARecevoir[];
   versements: Versement[];
-  trente_jours: { nombre: number; recu_millimes: number; frais_millimes?: number; ecart_millimes: number };
+  trente_jours: TrenteJours;
   /** Ce que les livreurs doivent encore sur des versements incomplets. */
   manque?: { nombre: number; millimes: number };
   /** Plusieurs lieux de stock (…_voir_par_magasin) : le choix ; null à un seul. Payé sur place : une caisse par lieu. */
@@ -80,6 +84,10 @@ export type Caisse = Omit<ChoixLieu, "id" | "nom"> & {
   id: string | null; nom: string | null; ventes: number; retraits: number; jour_millimes: number; trente_millimes: number;
   caisse: JourDeCaisse; hier: JourDeCaisse;
 };
+
+/** Celle du vendeur ou du préparateur qui regarde (public.gestion_ma_caisse) : ce qu'il y a mis et en a sorti ; `d_autres`, ses collègues aussi ;
+    `magasin`, toute la caisse, quand la boutique l'a réglé (equipe.caisse_du_magasin). */
+export type MaCaisse = { nom: string | null; caisse: JourDeCaisse; hier: JourDeCaisse; d_autres: boolean; magasin: JourDeCaisse | null };
 
 /** Qui enregistre et annule un versement (la base revérifie). */
 export const TRESORERIE = ["proprietaire", "admin", "comptable"];
@@ -112,12 +120,31 @@ export function compteDuVersement(attendu: number, colis: number, fraisColis: nu
   return { frais, aRendre, ecart: recu === null || attendu < 0 ? null : recu - aRendre };
 }
 
+/** « Écart sur 30 jours » : le montant et ce qu'il veut dire. Ce qui manque ne se sait que des versements dont les frais
+ *  sont notés ; ce que les autres ont retenu se dit à part, sans accuser (alpha, Mourad R6 : 33,000 de frais). */
+export function ecartTrenteJours(t: TrenteJours, montant: (m: number) => string): { millimes: number; dit: string } {
+  const frais = t.frais_millimes ?? 0;
+  const sans = t.sans_frais ?? (frais ? 0 : t.nombre);
+  if (sans >= t.nombre) {
+    return { millimes: t.ecart_millimes, dit: t.ecart_millimes < 0 ? "retenu par les livreurs (frais, colis manquants)" : t.ecart_millimes > 0 ? "reçu en plus de l'attendu" : "rien de retenu" };
+  }
+  const nonDit = Math.min(0, t.ecart_sans_frais_millimes ?? 0);
+  const ecart = t.ecart_millimes - nonDit;
+  return {
+    millimes: ecart,
+    dit: [ecart < 0 ? "ce qui a manqué, en dehors de leurs frais" : ecart > 0 ? "reçu en plus de l'attendu" : "rien n'a manqué",
+      frais ? `leurs frais : ${montant(frais)}` : null,
+      nonDit < 0 ? `et ${montant(-nonDit)} retenus sur ${sans > 1 ? `${sans} versements où leurs frais n'étaient pas notés` : "un versement où leurs frais n'étaient pas notés"}` : null].filter(Boolean).join(" · "),
+  };
+}
+
 /** Où en est un versement : son mot, et sa couleur. */
-export function etatVersement(v: Pick<Versement, "ecart_millimes" | "manque_millimes" | "solde_le" | "annule_le">, montant: (m: number) => string): { texte: string; ton: "" | "vert" | "rouge" | "bleu" } {
+export function etatVersement(v: Pick<Versement, "ecart_millimes" | "manque_millimes" | "solde_le" | "annule_le" | "frais_colis_millimes">, montant: (m: number) => string): { texte: string; ton: "" | "vert" | "rouge" | "bleu" } {
   if (v.annule_le) return { texte: "Annulé", ton: "" };
   if (v.manque_millimes) return { texte: `Il manque ${montant(v.manque_millimes)}`, ton: "rouge" };
   if (v.ecart_millimes === 0) return { texte: "Le compte est bon", ton: "vert" };
   if (v.solde_le) return { texte: `${montant(v.ecart_millimes)}, plus attendus`, ton: "" };
+  if (v.ecart_millimes < 0 && v.frais_colis_millimes === null) return { texte: `${montant(-v.ecart_millimes)} retenus, frais non notés`, ton: "" };
   return { texte: `${v.ecart_millimes > 0 ? "+" : ""}${montant(v.ecart_millimes)}`, ton: v.ecart_millimes < 0 ? "rouge" : "bleu" };
 }
 

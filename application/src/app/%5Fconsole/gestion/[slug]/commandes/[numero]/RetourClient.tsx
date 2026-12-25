@@ -7,6 +7,7 @@ import { formateMontant, valeurRendue, type LigneRendue } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { dateFr } from "@/lib/dates";
+import { jourTunis } from "@/lib/console/libelles";
 import { choixDeRendre, deduitDe, direRendu, libelleRendre, modesDeRendre, parAvoirDe, plafondRendu, sortiDe, toutEnAvoir, type PeutRendre } from "@/lib/gestion/rendre";
 import type { Reprise } from "@/lib/gestion/reprise";
 
@@ -42,6 +43,8 @@ export type RetoursCommande = {
   remboursements: { montant_millimes: number; /** La part déduite de ce qu'il devait. */ deduit_millimes?: number; mode: string; le: string; auteur: string | null; echange?: string;
     /** Des espèces : sorties d'une caisse (…_caisse_du_magasin), et laquelle quand il y en a plusieurs. */
     de_la_caisse?: boolean; caisse?: string | null;
+    /** Le jour où elles en sont sorties, si ce n'est pas celui du remboursement (…_tiroir_du_magasin). */
+    sortie_le?: string | null;
     /** Le code donné au client pour un avoir (…_restes_relecture) : à taper au moment de commander, ou à dire à la boutique (…_avoir_au_comptoir). */
     avoir?: { code: string; fin: string | null; solde_millimes: number } | null }[];
 };
@@ -56,6 +59,10 @@ const REMBOURSER = {
 
 const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+
+/** Le jour d'un moment, à Tunis, pour un champ date. */
+const JOUR_CHAMP = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+const jourDe = (le: string) => JOUR_CHAMP.format(new Date(le));
 
 /** D'où sortent les espèces rendues : une caisse du magasin, ou le livreur, une poche, ailleurs (alpha, Mourad N073). */
 function ListeCaisses({ caisses, choisie, id }: { caisses: { id: string | null; nom: string | null }[]; choisie: string; id: string }) {
@@ -166,16 +173,19 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
               <Icone nom="billet" taille={14} />
               <span>
                 <b>{r.mode === "echange" ? "Échangé contre une autre pièce" : direRendu(r)}</b>
-                {r.mode === "especes" && caisses.length ? <span className="discret">{r.de_la_caisse ? `, de la caisse${r.caisse ? ` de ${r.caisse}` : ""}` : ", pas de la caisse"}</span> : null}
+                {r.mode === "especes" && caisses.length ? <span className="discret">{r.de_la_caisse ? `, de la caisse${r.caisse ? ` de ${r.caisse}` : ""}${r.sortie_le ? ` le ${JOUR.format(new Date(`${r.sortie_le}T12:00:00`))}` : ""}` : ", pas de la caisse"}</span> : null}
                 <span className="discret">{" · "}{JOUR.format(new Date(r.le))}{r.auteur ? `, ${r.auteur}` : ""}</span>
                 {r === dernieres && caisses.length && peutRetourner ? (
                   <>{" "}<Confirmation
                     id="sortie-caisse" declencheur="Changer la caisse" classeDeclencheur="bo-lien-geste" titre="D'où sortent ces espèces ?"
-                    texte={`${formateMontant(sortiDe(r))} TND rendus au client : la caisse choisie les compte en moins, le jour où vous les avez rendus.`}
+                    texte={`${formateMontant(sortiDe(r))} TND rendus au client : la caisse choisie les compte en moins, le jour où vous les lui avez donnés.`}
                     action={action} champs={{ action: "sortie-caisse" }} bouton="Enregistrer" classeBouton="btn btn-primaire btn-petit"
                   >
                     <div className="champ"><label htmlFor="sortie-caisse-liste">Elles sortent de</label>
                       <ListeCaisses id="sortie-caisse-liste" caisses={caisses} choisie={r.de_la_caisse ? caisses.find((c) => c.nom === (r.caisse ?? null))?.id ?? "oui" : ""} /></div>
+                    <div className="champ"><label htmlFor="sortie-caisse-le">Données au client le</label>
+                      <input id="sortie-caisse-le" type="date" name="caisse_le" defaultValue={r.sortie_le ?? jourDe(r.le)} min={jourDe(r.le)} max={jourTunis()} aria-describedby="sortie-caisse-aide" />
+                      <p className="aide" id="sortie-caisse-aide">Le jour où l&apos;argent a quitté la caisse, s&apos;il n&apos;est pas parti tout de suite. Votre TVA et vos marges ne changent pas.</p></div>
                   </Confirmation></>
                 ) : null}
                 {r.avoir ? <AvoirADonner avoir={r.avoir} montant={sortiDe(r)} a={a} commande={numero} /> : null}

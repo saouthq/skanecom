@@ -7,11 +7,11 @@ import { Dits } from "@/components/console/Dits";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { jourFacture } from "@/lib/factures";
-import type { LigneRegistre, RegistreFactures } from "@/lib/gestion/factures";
+import { ditEcartTva, type LigneRegistre, type Rapprochement, type RegistreFactures } from "@/lib/gestion/factures";
 import { enNombre } from "@/lib/gestion/mots";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { duMois, moisDeTva } from "@/lib/gestion/tva-mois";
-import { formatePrix } from "@/lib/prix";
+import { formateMontant, formatePrix } from "@/lib/prix";
 import { typographie } from "@/lib/typographie";
 
 export const metadata: Metadata = { title: "Factures" };
@@ -20,7 +20,8 @@ const PAR_PAGE = 50;
 /* ============================================================================
    LES FACTURES DU MOIS — celles faites dans la boutique et leurs avoirs, dans
    l'ordre de leurs numéros ; ce qu'elles totalisent, les avoirs qui manquent,
-   et le tableur du comptable. Une recherche passe tous les mois.
+   comment on va d'elles à la TVA du mois, et le tableur du comptable. Une
+   recherche passe tous les mois.
    La direction et la comptabilité (migration …_facture_simple).
    ========================================================================== */
 export default async function Factures({ params, searchParams }: {
@@ -98,7 +99,7 @@ export default async function Factures({ params, searchParams }: {
               <button type="submit" className="btn btn-second"><Icone nom="recherche" taille={16} /> Chercher</button>
               {q ? <Link className="btn btn-fantome" href={base}>Tout voir</Link> : null}
             </form>
-            {f.nombre ? (
+            {f.nombre ? (<>
               <section className="carte" aria-labelledby="t-factures">
                 <div className="carte-tete">
                   <div>
@@ -131,7 +132,8 @@ export default async function Factures({ params, searchParams }: {
                   </nav>
                 ) : null}
               </section>
-            ) : (
+              {f.rapprochement ? <VersLaTva r={f.rapprochement} f={f} mois={mois} slug={slug} document={document} /> : null}
+            </>) : (
               <div className="vide">
                 <span className="vide-icone"><Icone nom="fichier" taille={20} /></span>
                 <strong>{q ? `Rien pour « ${q} »` : `Aucune facture en ${mois.nom}`}</strong>
@@ -149,3 +151,56 @@ function resume(f: RegistreFactures): string {
   const dit = (n: number, mot: string) => `${enNombre(n)} ${mot}${n > 1 ? "s" : ""}`;
   return [f.factures ? dit(f.factures, "facture") : null, f.avoirs ? dit(f.avoirs, "avoir") : null].filter(Boolean).join(", ");
 }
+
+/** Du total des factures à la TVA du mois : une facture porte la date où elle est faite, la TVA suit la livraison.
+ *  Les lignes tombent juste au millime ; rien à rapprocher à la main (alpha, Mourad N077). */
+function VersLaTva({ r, f, mois, slug, document }: { r: Rapprochement; f: RegistreFactures; mois: { cle: string; nom: string }; slug: string; document: (d: { commande: string; numero: string }) => string }) {
+  const PLACE = 8;
+  return (
+    <section className="carte" id="rapprochement" aria-labelledby="t-rapprochement">
+      <div className="carte-tete">
+        <div>
+          <h2 id="t-rapprochement" className="carte-titre-icone"><Icone nom="billet" /> Des factures à la TVA</h2>
+          <p>
+            {r.lignes.length ? `Une facture compte le jour où elle est faite, la TVA le jour où la vente est livrée. Voici ce qui les sépare ${duMois(mois.nom)}, en dinars.`
+              : `Vos factures et votre TVA ${duMois(mois.nom)} disent la même chose, au millime.`}
+          </p>
+        </div>
+      </div>
+      <table className="tb-table tva-table fc-tva">
+        <caption className="sr-only">Des factures {duMois(mois.nom)} à la TVA du même mois</caption>
+        <thead><tr><th scope="col"><span className="sr-only">Ce qui les sépare</span></th><th scope="col">TTC</th><th scope="col">Dont TVA</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Factures du mois{f.avoirs ? <span className="fc-detail">Avoirs déduits.</span> : null}</th><td>{formateMontant(f.total_millimes)}</td><td>{formateMontant(f.total_millimes - f.ht_millimes)}</td></tr>
+          {r.lignes.map((l) => {
+            const { quoi, detail } = ditEcartTva(l, mois.cle);
+            return (
+              <tr key={`${l.genre}${l.mois ?? ""}`}>
+                <th scope="row">
+                  {typographie(quoi)}
+                  {detail ? <span className="fc-detail">{typographie(detail)}</span> : null}
+                  {l.documents.length ? (
+                    <span className="fc-detail">
+                      {l.documents.slice(0, PLACE).map((d, i) => (
+                        <span key={i}>{i ? ", " : ""}{d.numero ? <Link className="lien" href={document({ commande: d.commande, numero: d.numero })}>{d.numero}</Link>
+                          : <Link className="lien" href={`/gestion/${slug}/commandes/${d.commande}`}>{d.commande}</Link>}</span>
+                      ))}
+                      {l.documents.length > PLACE ? ` et ${enNombre(l.documents.length - PLACE)} de plus` : ""}
+                    </span>
+                  ) : null}
+                </th>
+                <td>{signe(l.ttc)}</td><td>{signe(l.tva)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr><th scope="row"><Link className="lien" href={`/gestion/${slug}/encaissements/tva?mois=${mois.cle}`}>TVA {duMois(mois.nom)}</Link></th><td>{formateMontant(r.ttc)}</td><td className="tva-montant">{formateMontant(r.tva)}</td></tr>
+        </tfoot>
+      </table>
+    </section>
+  );
+}
+
+/** Ce qui s'ajoute et ce qui se retire, signe compris. */
+const signe = (m: number) => `${m > 0 ? "+ " : m < 0 ? "− " : ""}${formateMontant(Math.abs(m))}`;

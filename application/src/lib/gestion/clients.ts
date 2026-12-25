@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Role } from "@/lib/console/session";
 import type { Du } from "@/lib/gestion/reglements";
 import { telephoneLisible } from "@/lib/gestion/libelles";
@@ -158,4 +159,13 @@ export function lisClient(f: { get(cle: string): unknown }): { client: ClientDon
   garde("raison_sociale", "client_raison");
   garde("matricule_fiscal", "client_matricule");
   return client.id || client.telephone || client.nom || client.raison_sociale ? { client, pro: f.get("client_pro") === "on" } : null;
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Le numéro du client désigné par ?client= : l'adresse d'une page porte sa fiche, jamais son numéro (alpha, Mourad N074). null : pas un client de cette boutique, ou pas à lire pour ce membre. */
+export async function numeroDuClient(sb: SupabaseClient, boutiqueId: string, id: string | undefined): Promise<string | null> {
+  if (!id || !UUID.test(id)) return null;
+  const { data } = await sb.from("clients").select("telephone").eq("boutique_id", boutiqueId).eq("id", id).maybeSingle();
+  return (data as { telephone: string | null } | null)?.telephone ?? null;
 }

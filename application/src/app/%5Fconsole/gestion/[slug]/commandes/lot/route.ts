@@ -44,9 +44,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         })
       : { data: null, error: { hint: "", message: "Geste inconnu" } };
   if (error) return versAvecErreur(liste, (error.hint && MESSAGES[error.hint]) || error.message, { etape });
-  const r = data as { faites: string[]; ignorees: string[]; attendent?: string[] };
+  const r = data as { faites: string[]; ignorees: string[]; attendent?: string[]; a_recevoir_millimes?: number };
   if (r.faites.length) await envoyerApres(boutique.boutique_id);
   const bilan = new URLSearchParams({ etape, fait: `lot-${geste}`, n: String(r.faites.length) });
+  // Le point du livreur : ce qu'il doit remettre pour ces colis, redit après le geste (alpha, Mourad R4).
+  if (r.a_recevoir_millimes) bilan.set("recevoir", String(r.a_recevoir_millimes));
   if (r.ignorees.length) bilan.set("ignorees", r.ignorees.join(","));
   // Elles attendent une pièce d'un autre magasin : pas parties, et dites à part.
   if (r.attendent?.length) bilan.set("attendent", r.attendent.join(","));
