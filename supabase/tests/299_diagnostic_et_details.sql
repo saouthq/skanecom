@@ -39,7 +39,8 @@ delete from public.commande_evenements where boutique_id = tests.id('A');
 insert into public.commande_evenements (boutique_id, commande_id, statut_apres, auteur_id, created_at) values
   (tests.id('A'), tests.id('commande_ab_a'), 'confirmee', tests.id('confirm_a'), now() - interval '4 days'),
   (tests.id('A'), tests.id('commande_a'), 'recue', tests.id('client_a'), now() - interval '1 hour');
-select is(private.commandes_en_attente(tests.id('A')) - 'preparer_depuis' - 'dernier_geste' - 'equipe', '{"relances": 0, "a_preparer": 1}'::jsonb, 'une commande confirmée attend de partir');
+select is(private.commandes_en_attente(tests.id('A')) - 'preparer_depuis' - 'dernier_geste' - 'equipe',
+  '{"relances": 0, "a_preparer": 1, "en_route_millimes": 0, "colis_en_retard": 0, "colis_en_retard_millimes": 0, "colis_depuis": null}'::jsonb, 'une commande confirmée attend de partir');
 select is((private.commandes_en_attente(tests.id('A')) ->> 'dernier_geste')::timestamptz, now() - interval '4 days', 'le dernier geste est celui de l''équipe, pas celui d''un client');
 select tests.service();
 select is((select x -> 'commandes' ->> 'a_preparer' from jsonb_array_elements(public.console_pilotage()) x where x ->> 'slug' = 'essai-a'), '1', 'l''accueil le lit');

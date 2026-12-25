@@ -25,7 +25,7 @@ select is(private.abonnement_ht(49000), 41176, '49,000 tout compris : 41,176 hor
 select ok((select bool_and(t - private.abonnement_ttc(private.abonnement_ht(t)) in (0, 1)) from generate_series(0, 250000, 13) t), 'l''arrondi vaut toujours zéro ou un millime');
 
 -- 2. L'offre, dite partout.
-select is(private.offre_de(tests.id('A')) - 'periode', '{"formule": "Essai", "prix": 49000, "ttc": 58310, "ttc_fixe": false, "prochaine_le": null, "convenue": false}'::jsonb, 'le prix de la formule, et son tout compris');
+select is(private.offre_de(tests.id('A')) - 'periode', '{"formule": "Essai", "prix": 49000, "ttc": 58310, "ttc_fixe": false, "prochaine_le": null, "convenue": false, "premiere_passee": null}'::jsonb, 'le prix de la formule, et son tout compris');
 select tests.service();
 select throws_ok(format($$ select public.console_personnaliser_formule(%L, %L, tests.droits(), 49000, true) $$, tests.id('support_plateforme'), tests.id('A')), '42501', null, 'le support ne fixe pas un prix');
 select throws_ok(format($$ select public.console_personnaliser_formule(%L, %L, tests.droits(), 49000, true, tests.jour(-1)) $$, tests.id('admin_plateforme'), tests.id('A')), '22023', null, 'une première facture ne se convient pas pour hier');
