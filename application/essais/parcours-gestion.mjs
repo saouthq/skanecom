@@ -531,7 +531,7 @@ if (section("2")) {
     await page.setViewportSize(taille);
     await envoie(page.getByRole("button", { name: "Corriger le jour" }));
     champ = await ouvreLe();
-    verifie(await champ.inputValue() === plusTot && /et non le .+\s:\sjour corrigé/.test(await page.locator("main").innerText()), "le jour est corrigé, et l'historique dit les deux");
+    verifie(await champ.inputValue() === plusTot && /Jour de la livraison corrigé\s+Livrée le .+, et non le /.test(await page.locator("main").innerText()), "le jour est corrigé, et l'historique dit les deux");
     await champ.fill(avant);
     await envoie(page.getByRole("button", { name: "Corriger le jour" }));
   });
@@ -2006,7 +2006,7 @@ if (section("2")) {
     const chiffres = await page.locator(".tb-chiffres").innerText();
     verifie(["Chez les livreurs", "Reçu sur 30 jours", "Écart sur 30 jours"].every((x) => chiffres.includes(x)), "l'argent en un coup d'œil : chez les livreurs, reçu, écart");
     const demo = page.locator(".ec-versement", { hasText: "VIR ARAMEX 0915" });
-    verifie((await demo.count()) === 1 && (await demo.innerText()).includes("−6,000 TND"), "le journal garde le versement d'Aramex du jeu de démo, 6 TND retenus");
+    verifie((await demo.count()) === 1 && (await demo.innerText()).includes("6,000 TND retenus"), "le journal garde le versement d'Aramex du jeu de démo, 6 TND retenus");
     const groupe = page.locator(".ec-groupe").first();
     const livreur = (await groupe.locator("h2").innerText()).trim();
     const colis = await groupe.locator(".ec-colis-ligne").count();
@@ -2026,7 +2026,7 @@ if (section("2")) {
     await page.waitForURL(/fait=verse/);
     verifie((await page.locator(".message-succes").innerText()).includes("écart de −5,000 TND"), "le versement est enregistré, son écart annoncé");
     const saisi = page.locator(".ec-versement", { hasText: "VIR-PARCOURS" });
-    verifie((await saisi.innerText()).includes("−5,000 TND") && (await saisi.innerText()).includes("gerant@maymar.test"), "il entre au journal, avec son auteur");
+    verifie((await saisi.innerText()).includes("5,000 TND retenus") && (await saisi.innerText()).includes("gerant@maymar.test"), "il entre au journal, avec son auteur");
     await clic(page, saisi.locator("summary", { hasText: "attendu" }));
     // Un geste lourd : il demande d'abord (la même confirmation que tous les retraits).
     await clic(page, saisi.getByRole("button", { name: "Annuler ce versement" }));
@@ -5768,8 +5768,8 @@ if (section("12")) {
     verifie((await page.locator(".jr-lieu").allInnerTexts()).some((x) => x.includes("Magasin Gabès")), "une colonne pour le lieu de chaque mouvement");
     await capture(page, "gestion-magasins-journal");
     // Une facture faite avant la livraison : la TVA du mois la nomme, sans la compter (alpha, Nadia N110).
-    const identite = { "legal.raison_sociale": "Quincaillerie d'essai SARL", "legal.adresse": "Route de Gabès, Sfax", "legal.matricule_fiscal": "0000000A/A/M/000" };
-    const deja = await lit(`reglages?select=cle,valeur&boutique_id=eq.${SUD}&cle=like.legal.*`);
+    const identite = { "legal.raison_sociale": "Quincaillerie d'essai SARL", "legal.adresse": "Route de Gabès, Sfax", "legal.matricule_fiscal": "0000000A/A/M/000", "catalogue.tva_defaut": "19" };
+    const deja = await lit(`reglages?select=cle,valeur&boutique_id=eq.${SUD}&cle=in.(${Object.keys(identite).map((x) => `"${x}"`).join(",")})`);
     for (const [c, v] of Object.entries(identite)) await regle(c, v);
     await page.goto(`${G}/commandes/${encodeURIComponent(colis)}`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#facture").getByRole("button", { name: "Faire la facture" }).first());
