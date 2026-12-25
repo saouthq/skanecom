@@ -8,10 +8,13 @@ import { nomPour, reduireEnDeux } from "@/lib/reduire-photo";
 import { aIgnorer, rapprocher, type ProduitReference } from "@/lib/console/photos-import";
 
 /* ============================================================================
-   LES PHOTOS À L'IMPORT (C5) — déposer un dossier de photos (ou un .zip) ;
-   le navigateur rapproche chaque fichier d'un produit (lib/console/
+   LES PHOTOS EN LOT (C5) — déposer des photos, un dossier ou un .zip ; le
+   navigateur rapproche chaque fichier d'un article (lib/console/
    photos-import.ts), montre le rapport, puis réduit et envoie les photos
    une à une, dans un même lot. Rien ne part avant « Envoyer ».
+
+   Le même écran à la console et au backoffice (constat N104). Les photos
+   d'un téléphone n'ont pas de nom : on dit pour quel article, sous chacune.
    ========================================================================== */
 
 type Lu = { chemin: string; blob: Blob; url: string };
@@ -23,6 +26,8 @@ type Etat =
   | { phase: "envoi"; fait: number; total: number }
   | { phase: "fini"; ajoutees: number; produits: number; erreurs: string[] };
 
+/** Les photos à ranger à la main, montrées par quarante (chacune porte la liste des articles). */
+const PAS = 40;
 const ZIP_MAX = 400 * 1024 * 1024;
 const TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
@@ -33,10 +38,14 @@ function dezipper(octets: Uint8Array): Promise<Record<string, Uint8Array>> {
   return new Promise((ok, ko) => unzip(octets, { filter: (e) => !aIgnorer(e.name) }, (erreur, contenu) => (erreur ? ko(erreur) : ok(contenu))));
 }
 
-export function ImportPhotos({ slug, produits }: { slug: string; produits: ProduitReference[] }) {
+/** `base` : la page (`${base}/envoyer` reçoit les photos). */
+export function ImportPhotos({ base, produits }: { base: string; produits: ProduitReference[] }) {
   const router = useRouter();
   const [fichiers, setFichiers] = useState<Lu[]>([]);
   const [completer, setCompleter] = useState(false);
+  // L'article dit à la main, photo par photo (son rang parmi les fichiers → l'article).
+  const [choix, setChoix] = useState<Record<number, string>>({});
+  const [montrees, setMontrees] = useState(PAS);
   const [etat, setEtat] = useState<Etat>({ phase: "choix" });
   const [note, setNote] = useState<string | null>(null);
   const [survol, setSurvol] = useState(false);
@@ -56,13 +65,17 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
   };
 
   const rapport = useMemo(
-    () => rapprocher(fichiers.map((f) => ({ chemin: f.chemin, taille: f.blob.size })), produits, completer),
-    [fichiers, produits, completer],
+    () => rapprocher(fichiers.map((f) => ({ chemin: f.chemin, taille: f.blob.size })), produits, completer, choix),
+    [fichiers, produits, completer, choix],
   );
   const aEnvoyer = rapport.groupes.reduce((n, g) => n + g.envoyer.length, 0);
   const produitsServis = rapport.groupes.filter((g) => g.envoyer.length > 0).length;
   const gardes = rapport.groupes.filter((g) => g.gardees.length > 0);
   const enTrop = rapport.groupes.reduce((n, g) => n + g.enTrop.length, 0);
+  // Celles qu'aucun nom ne place, dites ou non : elles restent là, pour changer d'avis.
+  const aRanger = [...rapport.sansProduit, ...Object.keys(choix).map(Number)].sort((a, b) => a - b);
+  const [sansPhoto, avecPhotos] = [produits.filter((p) => p.photos === 0), produits.filter((p) => p.photos > 0)];
+  const dire = (i: number, id: string) => setChoix((avant) => Object.fromEntries(Object.entries({ ...avant, [i]: id }).filter(([, x]) => x)));
   const restentSansPhoto = produits.filter((p) => p.photos === 0 && !rapport.groupes.some((g) => g.produit.id === p.id && g.envoyer.length > 0));
 
   async function lire(liste: File[]) {
@@ -102,6 +115,8 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
   function recommencer() {
     apercus.current.splice(0).forEach((u) => URL.revokeObjectURL(u));
     setFichiers([]);
+    setChoix({});
+    setMontrees(PAS);
     setNote(null);
     setEtat({ phase: "choix" });
   }
@@ -123,11 +138,11 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
       donnees.set("lot", lot);
       donnees.set("produit_id", g.produit.id);
       if (e.varianteId) donnees.set("variante_id", e.varianteId);
-      donnees.set("alt", e.libelle ? `${g.produit.nom} — ${e.libelle}` : g.produit.nom);
+      donnees.set("alt", e.libelle ? `${g.produit.nom}, ${e.libelle}` : g.produit.nom);
       donnees.set("photo", reduit, nomPour(fichier, reduit));
       if (demi) donnees.set("demi", demi, `demi-${nomPour(fichier, reduit)}`);
       try {
-        const r = await fetch(`/boutiques/${slug}/import/photos/envoyer`, { method: "POST", body: donnees, headers: { accept: "application/json" } });
+        const r = await fetch(`${base}/envoyer`, { method: "POST", body: donnees, headers: { accept: "application/json" } });
         const reponse = r.redirected ? null : ((await r.json().catch(() => null)) as { ok: boolean; message?: string } | null);
         if (!reponse) {
           erreurs.push("La session a pris fin : reconnectez-vous, puis renvoyez les photos qui manquent.");
@@ -140,7 +155,7 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
         ajoutees += 1;
         servis.add(g.produit.id);
       } catch {
-        erreurs.push(`${nomSimple(lu.chemin)} : l'envoi n'a pas abouti (réseau coupé ?). Renvoyez le dossier : les produits servis ne recevront rien de plus.`);
+        erreurs.push(`${nomSimple(lu.chemin)} : l'envoi n'a pas abouti (réseau coupé ?). Renvoyez les mêmes photos : les articles déjà servis ne recevront rien de plus.`);
         break;
       }
     }
@@ -154,9 +169,9 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
         <div className="carte-tete">
           <div>
             <h2 id="t-pi-fin" className="carte-titre-icone">
-              <Icone nom={etat.ajoutees ? "succes" : "alerte"} /> {etat.ajoutees ? `${pluriel(etat.ajoutees, "photo ajoutée", "photos ajoutées")} à ${pluriel(etat.produits, "produit", "produits")}` : "Aucune photo ajoutée"}
+              <Icone nom={etat.ajoutees ? "succes" : "alerte"} /> {etat.ajoutees ? `${pluriel(etat.ajoutees, "photo ajoutée", "photos ajoutées")} à ${pluriel(etat.produits, "article", "articles")}` : "Aucune photo ajoutée"}
             </h2>
-            <p>La vitrine les montre dans les cinq minutes (le temps de son cache). En cas d&apos;erreur de rapprochement, « Retirer ces photos » ci-dessous annule l&apos;envoi entier.</p>
+            <p>La vitrine les montre dans les cinq minutes. Une erreur ? « Retirer ces photos », ci-dessous, annule l&apos;envoi entier.</p>
           </div>
         </div>
         {etat.erreurs.length ? (
@@ -179,8 +194,8 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
         <div>
           <h2 id="t-pi-import" className="carte-titre-icone"><Icone nom="photo" /> Déposer les photos</h2>
           <p>
-            Nommées d&apos;après la référence — <code>PP18-KIT.jpg</code>, <code>PP18-KIT-2.jpg</code> — ou le nom du produit, ou rangées
-            dans un dossier par référence. Photos JPEG, PNG ou WebP, ou un .zip.
+            Choisissez-les toutes. Celles qui portent une référence (<code>PP18-KIT.jpg</code>, <code>PP18-KIT-2.jpg</code>) ou le nom d&apos;un article,
+            ou rangées dans un dossier à ce nom, se placent seules. Les autres, vous dites pour quel article. Photos JPEG, PNG ou WebP, ou un .zip.
           </p>
         </div>
       </div>
@@ -211,9 +226,9 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
         <div className="pi-rapport">
           <div className="pi-bilan">
             <p className="pi-bilan-texte">
-              <b>{pluriel(aEnvoyer, "photo", "photos")}</b> pour <b>{pluriel(produitsServis, "produit", "produits")}</b>
-              {rapport.sansProduit.length ? <> · <span className="pi-alerte">{pluriel(rapport.sansProduit.length, "fichier", "fichiers")} sans produit</span></> : null}
-              {gardes.length ? <> · {pluriel(gardes.length, "produit a", "produits ont")} déjà des photos</> : null}
+              <b>{pluriel(aEnvoyer, "photo", "photos")}</b> pour <b>{pluriel(produitsServis, "article", "articles")}</b>
+              {rapport.sansProduit.length ? <> · <span className="pi-alerte">{pluriel(rapport.sansProduit.length, "photo", "photos")} sans article</span></> : null}
+              {gardes.length ? <> · {pluriel(gardes.length, "article a", "articles ont")} déjà des photos</> : null}
               {enTrop ? <> · {pluriel(enTrop, "photo", "photos")} au-delà de douze</> : null}
             </p>
             <div className="pi-bilan-gestes">
@@ -226,10 +241,33 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
           <label className="opt pi-completer">
             <input type="checkbox" checked={completer} onChange={(e) => setCompleter(e.currentTarget.checked)} disabled={occupe} />
             <span>
-              Compléter aussi les produits qui ont déjà des photos
-              <span className="aide"> — sinon, seuls les produits sans photo en reçoivent : renvoyer le même dossier ne double rien.</span>
+              Compléter aussi les articles qui ont déjà des photos.
+              <span className="aide"> Sinon, seuls les articles sans photo en reçoivent : renvoyer le même dossier ne double rien.</span>
             </span>
           </label>
+
+          {aRanger.length ? (
+            <section className="pi-ranger" aria-labelledby="t-pi-ranger">
+              <h3 id="t-pi-ranger">Pour quel article ?</h3>
+              <p className="aide">Le nom de ces photos ne dit rien. Choisissez l&apos;article sous chacune ; plusieurs photos peuvent aller au même.</p>
+              <ul className="pi-a-ranger" role="list">
+                {aRanger.slice(0, montrees).map((i) => (
+                  <li key={i} data-range={choix[i] ? "" : undefined}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (adresse blob:), pas une image du site */}
+                    <img src={fichiers[i].url} alt="" />
+                    <span className="pi-fichier" title={fichiers[i].chemin}>{nomSimple(fichiers[i].chemin)}</span>
+                    <select className="entree" value={choix[i] ?? ""} disabled={occupe} aria-label={`L'article de la photo ${nomSimple(fichiers[i].chemin)}`}
+                      onChange={(e) => dire(i, e.currentTarget.value)}>
+                      <option value="">Choisir l&apos;article</option>
+                      {sansPhoto.length ? <optgroup label="Sans photo">{sansPhoto.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</optgroup> : null}
+                      {avecPhotos.length ? <optgroup label="Ont déjà des photos">{avecPhotos.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</optgroup> : null}
+                    </select>
+                  </li>
+                ))}
+              </ul>
+              {aRanger.length > montrees ? <button type="button" className="btn btn-second btn-petit" onClick={() => setMontrees((x) => x + PAS)}>Voir les suivantes ({(aRanger.length - montrees).toLocaleString("fr-FR")})</button> : null}
+            </section>
+          ) : null}
 
           <ul className="pi-groupes" role="list">
             {rapport.groupes.map((g) => {
@@ -258,15 +296,11 @@ export function ImportPhotos({ slug, produits }: { slug: string; produits: Produ
           </ul>
 
           {rapport.sansProduit.length ? (
-            <details className="pi-details" open={rapport.groupes.length === 0}>
-              <summary>{pluriel(rapport.sansProduit.length, "fichier", "fichiers")} sans produit</summary>
-              <p className="aide">Renommez-les d&apos;après une référence du catalogue (ou le nom du produit), puis déposez-les de nouveau.</p>
-              <ul role="list">{rapport.sansProduit.map((i) => <li key={i}><code>{fichiers[i].chemin}</code></li>)}</ul>
-            </details>
+            <p className="message message-attention" role="status">{rapport.sansProduit.length > 1 ? `${rapport.sansProduit.length.toLocaleString("fr-FR")} photos attendent leur article : elles ne partiront pas.` : "Une photo attend son article : elle ne partira pas."}</p>
           ) : null}
           {restentSansPhoto.length ? (
             <details className="pi-details">
-              <summary>{pluriel(restentSansPhoto.length, "produit restera", "produits resteront")} sans photo</summary>
+              <summary>{pluriel(restentSansPhoto.length, "article restera", "articles resteront")} sans photo</summary>
               <ul role="list">{restentSansPhoto.slice(0, 50).map((p) => <li key={p.id}>{p.nom} <span className="discret">· {p.variantes.map((v) => v.sku).join(", ")}</span></li>)}</ul>
             </details>
           ) : null}

@@ -542,7 +542,7 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
             {brouillon && !dansLaConsole
               ? <Link href={`${catalogue}?filtre=brouillons`} className="btn btn-primaire">Voir les brouillons</Link>
               : <Link href={catalogue} className="btn btn-primaire">{dansLaConsole ? "Retour à la boutique" : "Voir le catalogue"}</Link>}
-            {dansLaConsole ? <Link href={`${base}/photos`} className="btn btn-second">Déposer les photos</Link> : null}
+            <Link href={`${base}/photos`} className="btn btn-second">Déposer leurs photos</Link>
             <Link href={base} className="btn btn-second">Importer un autre fichier</Link>
           </div>
         </section>

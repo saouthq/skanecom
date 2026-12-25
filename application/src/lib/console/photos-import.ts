@@ -12,6 +12,9 @@
    « (3) »), puis le nom du dossier qui le contient. Majuscules, accents,
    espaces et ponctuation ne comptent pas.
 
+   Une photo prise au téléphone s'appelle IMG_2041.jpg : aucun nom n'y mène.
+   La personne dit alors elle-même pour quel article (`choix`, constat N104).
+
    Pur : ni navigateur ni serveur, pour pouvoir le relire et l'essayer.
    ========================================================================== */
 
@@ -111,10 +114,13 @@ export function cibleDe(chemin: string, index: Map<string, Cible>): { cible: Cib
 
 /** Le rapport : ce qui part, où, et ce qui reste. `completer` : ajouter aussi
  *  aux produits qui ont déjà des photos (sinon, seuls les produits sans photo
- *  en reçoivent — un second envoi du même dossier ne double rien). */
-export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[], completer: boolean): Rapport {
+ *  en reçoivent — un second envoi du même dossier ne double rien). `choix` :
+ *  l'article dit à la main pour une photo (son index → l'article) ; elle part,
+ *  même vers un article qui a déjà des photos, après celles que leur nom place. */
+export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[], completer: boolean, choix: Record<number, string> = {}): Rapport {
   const index = indexer(produits);
-  type Photo = { index: number; rang: number; nom: string; varianteId: string | null; libelle: string | null };
+  const parId = new Map(produits.map((p) => [p.id, p]));
+  type Photo = { index: number; rang: number; nom: string; varianteId: string | null; libelle: string | null; choisie: boolean };
   const parProduit = new Map<string, { produit: ProduitReference; photos: Photo[] }>();
   const parDossier = new Map<string, Photo[]>();
   const sansProduit: number[] = [];
@@ -128,14 +134,15 @@ export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[
       return;
     }
     vus.add(signature);
-    const trouve = cibleDe(f.chemin, index);
+    const choisi = parId.get(choix[i] ?? "");
+    const trouve = choisi ? { cible: { produit: choisi, varianteId: null, libelle: null }, rang: 1000 + i } : cibleDe(f.chemin, index);
     if (!trouve) {
       sansProduit.push(i);
       return;
     }
     const { cible, rang } = trouve;
     const g = parProduit.get(cible.produit.id) ?? { produit: cible.produit, photos: [] };
-    const photo: Photo = { index: i, rang: rang ?? 0, nom: f.chemin, varianteId: cible.varianteId, libelle: cible.libelle };
+    const photo: Photo = { index: i, rang: rang ?? 0, nom: f.chemin, varianteId: cible.varianteId, libelle: cible.libelle, choisie: Boolean(choisi) };
     g.photos.push(photo);
     parProduit.set(cible.produit.id, g);
     if (rang === null) {
@@ -156,13 +163,14 @@ export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[
   const groupes: Groupe[] = [...parProduit.values()]
     .map(({ produit, photos }) => {
       photos.sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom, "fr", { numeric: true }));
-      if (!completer && produit.photos > 0) return { produit, envoyer: [], gardees: photos.map((p) => p.index), enTrop: [] };
+      const garde = (p: Photo) => !completer && produit.photos > 0 && !p.choisie;
+      const partent = photos.filter((p) => !garde(p));
       const place = Math.max(0, PHOTOS_MAX - produit.photos);
       return {
         produit,
-        envoyer: photos.slice(0, place).map((p) => ({ index: p.index, varianteId: p.varianteId, libelle: p.libelle })),
-        gardees: [],
-        enTrop: photos.slice(place).map((p) => p.index),
+        envoyer: partent.slice(0, place).map((p) => ({ index: p.index, varianteId: p.varianteId, libelle: p.libelle })),
+        gardees: photos.filter(garde).map((p) => p.index),
+        enTrop: partent.slice(place).map((p) => p.index),
       };
     })
     .sort((a, b) => a.produit.nom.localeCompare(b.produit.nom, "fr"));

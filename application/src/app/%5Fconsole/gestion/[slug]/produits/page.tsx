@@ -114,6 +114,7 @@ export default async function Catalogue({
     ...(peutCreer
       ? [
           { href: `${base}/importer`, icone: "importer" as const, titre: "Importer un fichier", aide: "Celui de votre caisse, ou d'un tableur" },
+          { href: `${base}/importer/photos`, icone: "photo" as const, titre: "Photos en lot", aide: "Toutes d'un coup, au lieu d'une fiche après l'autre" },
           { href: vers("saisie", { manque: filtre.cle === "sans_poids" ? "poids" : "" }), icone: "liste" as const, titre: "Saisie en série", aide: "Prix d'achat, poids, TVA : une ligne par article" },
           { href: vers("prix"), icone: "etiquette" as const, titre: "Prix en série", aide: "Un pourcentage et un arrondi, sur toute une liste" },
         ]

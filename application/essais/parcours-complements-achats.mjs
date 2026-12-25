@@ -1177,6 +1177,32 @@ await etape("importer en vitrine : l'article s'y vend, son stock est dans chaque
   await v.close();
 });
 
+/* Deux photos : l'une nommée d'après sa référence, l'autre comme les nomme un téléphone. */
+const photoDemo = await readFile(new URL("../../supabase/fichiers-demo/quincaillerie-demo/produits/perceuse-percussion-1000.webp", import.meta.url));
+await etape("les photos des articles importés, d'un coup, au téléphone ; puis l'envoi se retire", async () => {
+  await mobile.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  await clic(mobile, mobile.locator(".cat-outils summary"));
+  await clic(mobile, mobile.getByRole("link", { name: /Photos en lot/ }));
+  await mobile.waitForURL(/\/importer\/photos$/);
+  await mobile.waitForLoadState("networkidle");
+  await mobile.locator(".pi-entree").setInputFiles([
+    { name: `${REF}-1.webp`, mimeType: "image/webp", buffer: photoDemo },
+    { name: "IMG_2041.webp", mimeType: "image/webp", buffer: photoDemo },
+  ]);
+  await mobile.locator(".pi-bilan").waitFor();
+  verifie(/1 photo pour 1 article · 1 photo sans article/.test(espaces(await mobile.locator(".pi-bilan-texte").innerText())), `« ${espaces(await mobile.locator(".pi-bilan-texte").innerText())} »`);
+  await mobile.getByLabel("L'article de la photo IMG_2041.webp").selectOption({ label: `Étiquette de bagage ${ID}` });
+  verifie(await sansDebord(mobile) && /2 photos pour 2 articles/.test(espaces(await mobile.locator(".pi-bilan-texte").innerText())), "l'article dit sous la photo du téléphone : elle partira aussi");
+  await capture(mobile, "achats-photos-en-lot-telephone", true);
+  await clic(mobile, mobile.getByRole("button", { name: "Envoyer 2 photos" }));
+  await mobile.locator("#t-pi-fin").waitFor({ timeout: 60_000 });
+  verifie(/2 photos ajoutées à 2 articles/.test(espaces(await mobile.locator("#t-pi-fin").innerText())), "2 photos ajoutées à 2 articles");
+  await mobile.waitForLoadState("networkidle");
+  await clic(mobile, mobile.locator(".pi-lot").first().locator("summary"));
+  await envoie(mobile.getByRole("button", { name: "Oui, retirer" }), mobile);
+  verifie(/2 photos retirées de 2 articles/.test(espaces(await mobile.getByRole("status").first().innerText())), "l'envoi se retire d'un geste");
+});
+
 await etape("au téléphone : le même fichier est « déjà à jour », puis l'import s'annule", async () => {
   await deposeCaisse(mobile);
   verifie(await sansDebord(mobile), "« Vos colonnes » tient dans l'écran d'un téléphone");
