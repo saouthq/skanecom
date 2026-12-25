@@ -12,22 +12,32 @@
 --   commandes en attente d'un arrivage n'en sont pas).
 -- =====================================================================
 
-create or replace function private.incident_json(i plateforme.incidents)
-returns jsonb
-language sql
-stable
-security definer
-set search_path = ''
+create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
+returns void
+language plpgsql
 as $$
-  select jsonb_build_object(
-    'id', i.id, 'genre', i.genre, 'cible', i.cible, 'detail', i.detail, 'echecs', i.echecs,
-    'ouvert_le', i.ouvert_le, 'dernier_le', i.dernier_le, 'clos_le', i.clos_le,
-    'alerte_ouverture_le', i.alerte_ouverture_le, 'alerte_cloture_le', i.alerte_cloture_le,
-    'alerte_erreur', i.alerte_erreur, 'seuil', private.incident_seuil(i.genre),
+declare
+  v_corps text := pg_get_functiondef(p_fonction::regprocedure);
+  v_avant text;
+  v_fois  integer;
+begin
+  for i in 1 .. cardinality(p_avant_apres) by 2 loop
+    v_avant := p_avant_apres[i];
+    v_fois := (length(v_corps) - length(replace(v_corps, v_avant, ''))) / length(v_avant);
+    if v_fois <> 1 then
+      raise exception 'retouche de % : « % » trouvé % fois', p_fonction, left(v_avant, 80), v_fois;
+    end if;
+    v_corps := replace(v_corps, v_avant, p_avant_apres[i + 1]);
+  end loop;
+  execute v_corps;
+end;
+$$;
+
+select pg_temp.retouche('private.incident_json(plateforme.incidents)',
+  $a$'seuil', private.incident_seuil(i.genre),$a$,
+  $b$'seuil', private.incident_seuil(i.genre),
     'restent', case when i.genre = 'commandes' then
       (select count(*) from public.commandes c
         where c.boutique_id = i.boutique_id
-          and (c.statut in ('a_arbitrer', 'recue') or (c.statut = 'confirmee' and not c.en_attente_arrivage))) end,
-    'boutique', (select jsonb_build_object('nom', b.nom, 'slug', b.slug, 'fermee', b.statut = 'fermee') from plateforme.boutiques b where b.id = i.boutique_id))
-$$;
-revoke execute on function private.incident_json(plateforme.incidents) from public, anon, authenticated;
+          and (c.statut in ('a_arbitrer', 'recue') or (c.statut = 'confirmee' and not c.en_attente_arrivage))) end,$b$,
+  $a$'slug', b.slug)$a$, $b$'slug', b.slug, 'fermee', b.statut = 'fermee')$b$);
