@@ -19,6 +19,9 @@ export function moyensDeJoindre(c: ContactSkanEcom): MoyenDeJoindre[] {
   return out;
 }
 
+/** Le téléphone et le WhatsApp seulement : là où l'e-mail a déjà son bouton, ou serait trop lent. */
+export const moyensDirects = (c: ContactSkanEcom): MoyenDeJoindre[] => moyensDeJoindre(c).filter((m) => m.cle !== "email");
+
 /** « au +216 71 000 000, sur WhatsApp au +216 20 000 000 ou à bonjour@skanecom.tn » ; null si rien n'est réglé. */
 export function phraseJoindre(c: ContactSkanEcom): string | null {
   const m = moyensDeJoindre(c).map((x) => x.avant + x.texte);

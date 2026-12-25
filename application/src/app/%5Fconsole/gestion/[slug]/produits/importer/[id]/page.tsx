@@ -19,7 +19,7 @@ export default async function ImportEnCours({ params, searchParams }: { params: 
   return (
     <div className="imp">
       <EnTetePage avant={<Link href={`/gestion/${slug}/produits/importer`}><Icone nom="retour" taille={14} /> Importer un autre fichier</Link>} titre="Importer un fichier" />
-      {await PageImport({ porte: await porteGestion(slug, boutique.boutique_id), id, recherche, nomDe: await nomsEquipe(boutique.boutique_id) })}
+      {await PageImport({ porte: await porteGestion(slug, boutique.boutique_id), id, recherche, boutique: { slug, statut: boutique.statut }, nomDe: await nomsEquipe(boutique.boutique_id) })}
     </div>
   );
 }

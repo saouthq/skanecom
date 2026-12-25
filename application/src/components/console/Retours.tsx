@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { montreLeChamp } from "./ChampEnCause";
+import { ATTENTE_FIGEE, ATTENTE_SUITE, attendRendu } from "@/lib/console/attente-rendu";
 
 /* ============================================================================
    LES RETOURS DE L'INTERFACE — ce que l'utilisateur doit voir tout de suite
@@ -81,22 +82,18 @@ const repere = () => document.querySelector("[data-rendu]")?.getAttribute("data-
 
 /** La page rafraîchie est posée : le repère n'est plus celui d'avant le
  *  geste (React pose tout un rendu d'un coup : l'observateur le voit fini).
- *  Au-delà du délai, on n'attend plus. Pas d'attente d'une image
+ *  Au-delà du délai, faux : l'ancienne page est encore là. Pas d'attente d'une image
  *  (requestAnimationFrame) : pendant une transition de vue, le navigateur
  *  suspend l'affichage jusqu'à ce que cette promesse soit tenue — elle ne
  *  le serait qu'à l'abandon de la transition, au bout de 4 s. */
-function rendu(avant: string | null, delai: number): Promise<void> {
-  return new Promise((resoudre) => {
-    const observateur = new MutationObserver(() => {
-      if (repere() !== avant) fin();
-    });
-    const minuterie = window.setTimeout(fin, delai);
-    function fin() {
-      observateur.disconnect();
-      window.clearTimeout(minuterie);
-      resoudre();
-    }
-    observateur.observe(document.body, { childList: true, subtree: true, attributeFilter: ["data-rendu"] });
+function rendu(avant: string | null, delai: number): Promise<boolean> {
+  return attendRendu({
+    avant, delai, lire: repere,
+    observe: (change) => {
+      const observateur = new MutationObserver(change);
+      observateur.observe(document.body, { childList: true, subtree: true, attributeFilter: ["data-rendu"] });
+      return () => observateur.disconnect();
+    },
   });
 }
 
@@ -254,18 +251,22 @@ export function EnvoiFormulaires() {
       if (ancreDemandee) retourUrl.searchParams.delete("ancre");
       const cible = retourUrl.pathname + retourUrl.search + (ancreDemandee ? `#${ancreDemandee}` : retourUrl.hash || window.location.hash);
       const avant = repere();
-      const miseAJour = async () => {
-        if (cible !== window.location.pathname + window.location.search + window.location.hash) {
-          window.history.replaceState(null, "", cible);
-        }
-        router.refresh();
-        await rendu(avant, 3000);
+      let posee = false;
+      const pose = () => {
         // Un message effacé parce qu'il parlait d'un envoi d'avant (MessagesChamps) : celui-ci est neuf.
         document.querySelectorAll<HTMLElement>("[data-perime]").forEach((m) => { delete m.dataset.perime; });
         // La page dit déjà le résultat : le formulaire se libère tout de suite,
         // pas à la fin de l'animation — une saisie faite aussitôt part (au
         // lieu d'être tenue pour un double clic).
         libere(form, bouton);
+      };
+      const miseAJour = async () => {
+        if (cible !== window.location.pathname + window.location.search + window.location.hash) {
+          window.history.replaceState(null, "", cible);
+        }
+        router.refresh();
+        posee = await rendu(avant, ATTENTE_FIGEE);
+        if (posee) pose();
       };
 
       const doc = document as AvecTransitions;
@@ -281,6 +282,13 @@ export function EnvoiFormulaires() {
         if (ligne) delete ligne.dataset.vtLigneGeste;
       } else {
         await miseAJour();
+      }
+      // La page neuve tarde : le bouton reste « en cours » jusqu'à elle. Libéré ici, le formulaire se vidait
+      // sur l'ancienne page, comme si rien n'était fait : après l'effacement d'une boutique, « Effacer ses
+      // données » se proposait de nouveau (alpha, console N103).
+      if (!posee) {
+        if (avant !== null) await rendu(avant, ATTENTE_SUITE); // (sans repère, rien ne dirait qu'elle est là)
+        pose();
       }
       annonce(true);
 

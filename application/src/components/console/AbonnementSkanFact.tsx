@@ -5,6 +5,7 @@ import {
 import { deNom } from "@/lib/console/libelles";
 import { prixDit, type Offre } from "@/lib/console/formules";
 import { auPrixConvenu } from "@/lib/console/factures-du-mois";
+import { TIMBRE, aVirer } from "@/lib/console/payer";
 import { formateMontant } from "@/lib/prix";
 import { Icone } from "./Icone";
 import { Liste } from "@/components/console/Liste";
@@ -39,7 +40,7 @@ function Contrat({ k, config, suivi }: { k: ContratSkanFact; config: ConfigSkanF
           <div>
             <dt>Prix</dt>
             <dd className="tabular-nums">
-              {total ? <>{formateMontant(total.ht)} TND HT · TVA {l.tauxTva} % · <b>{formateMontant(total.ttc)} TND TTC</b></>
+              {total ? <>{formateMontant(total.ht)} TND HT · TVA {l.tauxTva} % · {formateMontant(total.ttc)} TND TTC · <b>{formateMontant(aVirer(total.ttc))} TND à virer, timbre compris</b></>
                 : <>{montant(prixHT(l.prixUnitaire))} HT · TVA {l.tauxTva} %</>}
             </dd>
           </div>
@@ -188,7 +189,7 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
                     <option value="ttc">TTC</option>
                   </Liste>
                 </span>
-                <p className="aide">{convenu ? `Le prix convenu : ${convenu.phrase}. ` : ""}SkanFact ajoute le timbre fiscal (1,000 TND) à chaque facture.</p>
+                <p className="aide">{convenu ? `Le prix convenu : ${convenu.phrase}. ` : ""}SkanFact ajoute le timbre fiscal ({formateMontant(TIMBRE)} TND) à chaque facture.</p>
               </div>
               <div className="champ">
                 <label htmlFor="fa-tva">TVA</label>

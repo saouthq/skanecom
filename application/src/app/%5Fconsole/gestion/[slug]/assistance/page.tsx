@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Urgent } from "@/components/console/Appeler";
+import { contactSkanEcom } from "@/lib/console/joindre";
 import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { age, quand } from "@/lib/gestion/libelles";
@@ -38,9 +40,12 @@ export default async function Assistance({
   const { boutique } = await exigeMembre(slug);
   const vue = VUES.find((v) => v.cle === recherche.vue) ?? VUES[0];
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
-  const { data, error } = await (await clientSession()).rpc("gestion_tickets", {
-    p_boutique_id: boutique.boutique_id, p_vue: vue.cle, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
-  });
+  const [{ data, error }, contact] = await Promise.all([
+    (await clientSession()).rpc("gestion_tickets", {
+      p_boutique_id: boutique.boutique_id, p_vue: vue.cle, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
+    }),
+    contactSkanEcom(),
+  ]);
   if (error) throw new Error(`Assistance illisible : ${error.message}`);
   const liste = data as Liste;
   const base = `/gestion/${slug}/assistance`;
@@ -56,6 +61,7 @@ export default async function Assistance({
         description="Un problème, une question, une idée : écrivez à SkanEcom. Chaque ticket garde la trace de ce qui a été dit et fait, pour vous comme pour nous."
         actions={liste.peut_ecrire ? <Link className="btn btn-primaire" href={`${base}/nouveau`}><Icone nom="plus" /> Nouveau ticket</Link> : undefined}
       />
+      <Urgent contact={contact} quand="Votre vitrine ne s'ouvre plus, vos commandes sont bloquées" />
       {recherche.ok ? <p className="message message-succes tk-annonce" role="status">{recherche.ok}</p> : null}
       {recherche.erreur ? <p className="message message-erreur tk-annonce" role="alert">{recherche.erreur}</p> : null}
       {liste.peut_ecrire ? null : (

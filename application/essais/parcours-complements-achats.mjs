@@ -649,7 +649,7 @@ await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le
   // Le taux de la boutique vaut pour les articles sans le leur ; celui de la fiche l'emporte.
   await page.locator("#tva-taux").selectOption("");
   await envoie(page.locator("#tva").getByRole("button", { name: "Enregistrer" }));
-  await page.goto(`${B}/reglages/stock`, { waitUntil: "networkidle" });
+  await page.goto(`${B}/reglages/legal`, { waitUntil: "networkidle" });
   const section = page.locator("section:has(#t-tva)");
   await section.locator("#tva-defaut").selectOption("7");
   await envoie(section.getByRole("button", { name: "Enregistrer" }));
@@ -657,10 +657,10 @@ await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le
   await page.goto(`${B}/marges`, { waitUntil: "networkidle" });
   verifie(await page.locator("#mg-tva").count() === 0 && (await page.locator(".mg-table thead").innerText()).includes("Prix d'achat HT"),
     "les marges : plus rien à réclamer, l'achat est dit hors taxe");
-  await page.goto(`${B}/reglages/stock`, { waitUntil: "networkidle" });
+  await page.goto(`${B}/reglages/legal`, { waitUntil: "networkidle" });
   await section.locator("#tva-defaut").selectOption("");
   await envoie(section.getByRole("button", { name: "Enregistrer" }));
-  verifie(await section.locator(".ui-etat").first().innerText() === "Non suivie", "le taux de la boutique retiré, comme au départ");
+  verifie(await section.locator(".ui-etat").first().innerText() === "Sans TVA", "« non » enregistré : la boutique ne facture pas la TVA");
   await page.goto(`${B}/marges`, { waitUntil: "networkidle" });
   verifie(await page.locator("#mg-tva").count() === 0 && !/\b(HT|TTC)\b/.test(await page.locator(".mg-table thead").innerText())
     && espaces(await page.locator("main").innerText()).includes("Votre boutique ne s'occupe pas de TVA"),
@@ -1219,6 +1219,32 @@ await etape("importer en vitrine : l'article s'y vend, son stock est dans chaque
   await v.goto(`${t.adresse("maymar.localhost")}/recherche?q=${encodeURIComponent(`décontracté ${ID}`)}`, { waitUntil: "networkidle" });
   verifie((await v.locator("main").innerText()).includes("89,000"), "la vitrine le vend, au prix du fichier");
   await v.close();
+});
+
+/* Deux photos : l'une nommée d'après sa référence, l'autre comme les nomme un téléphone. */
+const photoDemo = await readFile(new URL("../../supabase/fichiers-demo/quincaillerie-demo/produits/perceuse-percussion-1000.webp", import.meta.url));
+await etape("les photos des articles importés, d'un coup, au téléphone ; puis l'envoi se retire", async () => {
+  await mobile.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  await clic(mobile, mobile.locator(".cat-outils summary"));
+  await clic(mobile, mobile.getByRole("link", { name: /Photos en lot/ }));
+  await mobile.waitForURL(/\/importer\/photos$/);
+  await mobile.waitForLoadState("networkidle");
+  await mobile.locator(".pi-entree").setInputFiles([
+    { name: `${REF}-1.webp`, mimeType: "image/webp", buffer: photoDemo },
+    { name: "IMG_2041.webp", mimeType: "image/webp", buffer: photoDemo },
+  ]);
+  await mobile.locator(".pi-bilan").waitFor();
+  verifie(/1 photo pour 1 article · 1 photo sans article/.test(espaces(await mobile.locator(".pi-bilan-texte").innerText())), `« ${espaces(await mobile.locator(".pi-bilan-texte").innerText())} »`);
+  await mobile.getByLabel("L'article de la photo IMG_2041.webp").selectOption({ label: `Étiquette de bagage ${ID}` });
+  verifie(await sansDebord(mobile) && /2 photos pour 2 articles/.test(espaces(await mobile.locator(".pi-bilan-texte").innerText())), "l'article dit sous la photo du téléphone : elle partira aussi");
+  await capture(mobile, "achats-photos-en-lot-telephone", true);
+  await clic(mobile, mobile.getByRole("button", { name: "Envoyer 2 photos" }));
+  await mobile.locator("#t-pi-fin").waitFor({ timeout: 60_000 });
+  verifie(/2 photos ajoutées à 2 articles/.test(espaces(await mobile.locator("#t-pi-fin").innerText())), "2 photos ajoutées à 2 articles");
+  await mobile.waitForLoadState("networkidle");
+  await clic(mobile, mobile.locator(".pi-lot").first().locator("summary"));
+  await envoie(mobile.getByRole("button", { name: "Oui, retirer" }), mobile);
+  verifie(/2 photos retirées de 2 articles/.test(espaces(await mobile.getByRole("status").first().innerText())), "l'envoi se retire d'un geste");
 });
 
 await etape("au téléphone : le même fichier est « déjà à jour », puis l'import s'annule", async () => {

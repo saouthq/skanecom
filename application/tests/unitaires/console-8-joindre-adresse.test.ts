@@ -7,7 +7,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 const vraiService = { ...(await import("@/lib/console/service")) };
 let reponse: () => Promise<{ data: unknown }> = async () => ({ data: null });
 mock.module("@/lib/console/service", () => ({ ...vraiService, clientService: () => ({ rpc: () => reponse() }) }));
-const { contactSkanEcom, moyensDeJoindre, phraseJoindre } = await import("@/lib/console/joindre");
+const { contactSkanEcom, moyensDeJoindre, moyensDirects, phraseJoindre } = await import("@/lib/console/joindre");
 const { empreinteJeton, nouveauJeton } = await import("@/lib/console/adresse");
 afterAll(() => { mock.module("@/lib/console/service", () => vraiService); });
 beforeEach(() => { reponse = async () => ({ data: null }); });
@@ -25,6 +25,11 @@ describe("joindre SkanEcom", () => {
 
   test("chaque moyen se touche : l'appel, WhatsApp, l'e-mail", () => {
     expect(moyensDeJoindre(TOUT).map((m) => m.href)).toEqual(["tel:+21671000000", "https://wa.me/21620000000", "mailto:bonjour@skanecom.tn"]);
+  });
+
+  test("chez le commerçant, à côté de l'e-mail : le téléphone et le WhatsApp seulement (alpha, console N096)", () => {
+    expect(moyensDirects(TOUT).map((m) => m.cle)).toEqual(["telephone", "whatsapp"]);
+    expect(moyensDirects({ ...TOUT, telephone: null, whatsapp: null })).toEqual([]);
   });
 
   test("en une phrase, le téléphone d'abord", () => {

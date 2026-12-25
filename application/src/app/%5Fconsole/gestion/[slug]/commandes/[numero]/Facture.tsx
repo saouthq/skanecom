@@ -5,7 +5,7 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { ChampsSiege, type AdresseSociete } from "@/components/console/ChampsSiege";
 import { Icone } from "@/components/console/Icone";
 import { jourFacture, type FactureLue } from "@/lib/factures";
-import { aideDuSiege, ceQuiManque, type FactureDeCommande } from "@/lib/gestion/factures";
+import { aideDuSiege, ceQuiManque, sansTvaDit, type FactureDeCommande } from "@/lib/gestion/factures";
 import { jourDit } from "@/lib/suites";
 import { quand } from "@/lib/gestion/libelles";
 import { deNom } from "@/lib/de-nom";
@@ -189,14 +189,22 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                 </Confirmation>
               </>
             ) : <p className="aide mt-2">Pas encore faite : l&apos;équipe qui vend la fait d&apos;ici.</p>}
-          {!skanfact && (!s.empechee || enRoute) && s.sans_tva && droits.faire ? (
-            <p className="aide mt-2">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
-          ) : null}
+          {!skanfact && (!s.empechee || enRoute) && droits.faire ? <SansTva s={s} slug={slug} regler={droits.regler} /> : null}
           {droits.nommer && !fact?.facturee && !sansObjet ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? fact?.compte_pro ?? null} action={action} /> : null}
         </>
       )}
     </section>
   );
+}
+
+/** « Sans TVA », avant de la faire : attendu, ou à vérifier (alpha, console N100). */
+function SansTva({ s, slug, regler }: { s: FactureDeCommande; slug: string; regler: boolean }) {
+  const dit = sansTvaDit(s);
+  if (!dit) return null;
+  const geste = regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>{dit.geste}</Link></> : dit.attention ? " Demandez à la direction." : null;
+  return dit.attention
+    ? <p className="message message-attention bo-facture-a-faire"><span>{typographie(dit.phrase)}{geste}</span></p>
+    : <p className="aide mt-2">{typographie(dit.phrase)}{geste}</p>;
 }
 
 function ditsDocument(d: FactureLue, maintenant: Date): (string | null)[] {

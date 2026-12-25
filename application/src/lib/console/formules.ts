@@ -4,6 +4,7 @@
    dans ses réglages, et des modules que la console active.
    ========================================================================== */
 
+import { enNombre } from "@/lib/gestion/mots";
 import { formateMontant } from "@/lib/prix";
 
 /* Le prix d'une formule est HORS TAXE : c'est celui de la facture que SkanFact établit, la TVA en plus.
@@ -97,6 +98,28 @@ export const GROUPES_DROITS: { cle: string; titre: string; aide: string }[] = [
   { cle: "mesurer", titre: "Mesurer", aide: "Savoir ce que rapportent la vitrine et la publicité." },
   { cle: "modules", titre: "Modules", aide: "Activés par la console, dans la limite de la formule." },
 ];
+
+/** Un module fermé à une boutique, dit à la console : hors de sa formule (et la première qui l'ouvre), ou dans sa
+ *  formule mais retiré à elle seule. On disait « Hors formule, vient avec Pro » d'une boutique en Pro (alpha, N103). */
+export function pourquoiFerme(droit: string, sienne: { nom: string; droits: string[] } | null, formules: { nom: string; droits: string[] }[]): { titre: string; aide: string; geste: string } {
+  if (!sienne || sienne.droits.includes(droit)) {
+    return { titre: "Retiré à cette boutique", aide: sienne ? `La formule ${sienne.nom} l'ouvre` : "« Sur mesure » l'ouvre", geste: "Lui rendre et activer" };
+  }
+  const autre = formules.find((f) => f.droits.includes(droit));
+  return { titre: "Hors formule", aide: autre ? `Vient avec ${autre.nom}` : "Aucune formule ne l'ouvre", geste: "Lui ouvrir et activer" };
+}
+
+/** Ce qui est fermé à une boutique, dit à elle : ce qu'une formule supérieure ouvre, et le reste (retiré à elle seule, ou
+ *  dans aucune formule), que SkanEcom ouvre sur demande. `requises` : la formule qui ouvre chacune, null s'il n'y en a pas.
+ *  On comptait tout ensemble : une boutique en Pro lisait qu'une « formule supérieure » l'attendait (alpha, N103). */
+export function fermeesDites(requises: unknown[]): string {
+  const avec = requises.filter((r) => r !== null).length;
+  const reste = requises.length - avec;
+  return [
+    avec ? `${enNombre(avec)} fonction${avec > 1 ? "s viennent" : " vient"} avec une formule supérieure` : null,
+    reste ? `${enNombre(reste)} ${avec ? "autre" : "fonction"}${reste > 1 ? "s s'ouvrent" : " s'ouvre"} sur demande` : null,
+  ].filter(Boolean).join(", ");
+}
 
 /** « Sur mesure » : une boutique sans formule, où tout est ouvert. */
 export const SANS_FORMULE = "Sur mesure";

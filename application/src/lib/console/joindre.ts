@@ -8,7 +8,7 @@ import { clientService } from "./service";
    dehors ne peut pas ouvrir de ticket : sans cela, il ne savait pas où appeler.
    ========================================================================== */
 
-export { moyensDeJoindre, phraseJoindre, type ContactSkanEcom, type MoyenDeJoindre } from "@/lib/joindre-skanecom";
+export { moyensDeJoindre, moyensDirects, phraseJoindre, type ContactSkanEcom, type MoyenDeJoindre } from "@/lib/joindre-skanecom";
 
 const RIEN: ContactSkanEcom = { email: null, telephone: null, whatsapp: null };
 

@@ -15,6 +15,7 @@ export const DONNEES_EFFACEES = "Données effacées";
 export const MOTIFS_SUSPENSION: Record<string, string> = {
   impaye: "Abonnement impayé",
   demande: "À la demande de la boutique",
+  commandes: "Commandes laissées sans réponse",
   contenu: "Contenu à corriger",
   securite: "Sécurité ou fraude",
   autre: "Autre raison",

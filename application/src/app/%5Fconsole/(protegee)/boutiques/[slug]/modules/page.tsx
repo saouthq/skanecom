@@ -8,7 +8,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { adresseRetourSkanFact, adresseSkanFact, empreinteSecret } from "@/lib/console/skanfact";
 import { chiffrementPret } from "@/lib/gestion/chiffre";
 import { titreBoutique } from "@/lib/console/titre-boutique";
-import type { DonneesFormules } from "@/lib/console/formules";
+import { pourquoiFerme, type DonneesFormules } from "@/lib/console/formules";
 import type { DonneesDroits } from "@/lib/console/droits";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -69,7 +69,6 @@ export default async function Modules({ params, searchParams }: {
   const formule = formules.formules.find((f) => f.code === codeFormule) ?? null;
   const ouverts = new Set(((dd as DonneesDroits | null)?.droits ?? []).filter((x) => x.effectif).map((x) => x.code));
   const horsFormule = (code: string) => !ouverts.has(`module.${code}`);
-  const formuleQuiOuvre = (code: string) => formules.formules.find((f) => f.droits.includes(`module.${code}`))?.nom ?? null;
   // SkanEcom, partenaire déclaré de SkanFact (« Connecter SkanFact ») : ce que SkanFact doit déclarer.
   const partenaire = modules.some((m) => m.code === "skanfact")
     ? { url: adresseSkanFact(), retour: adresseRetourSkanFact(), empreinte: await empreinteSecret(), chiffre: await chiffrementPret() }
@@ -133,12 +132,12 @@ export default async function Modules({ params, searchParams }: {
                       <button type="submit" name="actif" value="false" className="btn btn-second btn-petit" aria-label={`Couper : ${m.libelle}`}>Couper</button>
                     ) : null) : m.disponible && horsFormule(m.code) ? (
                       <span className="md-hors-formule">
-                        <span className="ui-etat">Hors formule</span>
-                        {formuleQuiOuvre(m.code) ? <span className="aide">Vient avec {formuleQuiOuvre(m.code)}</span> : null}
+                        <span className="ui-etat">{pourquoiFerme(`module.${m.code}`, formule, formules.formules).titre}</span>
+                        <span className="aide">{pourquoiFerme(`module.${m.code}`, formule, formules.formules).aide}</span>
                         {peutChanger ? (
                           <button type="submit" name="actif" value="true" formAction={`/boutiques/${slug}/modules/changer?ouvrir=1`}
                             className="btn btn-second btn-petit" aria-label={`L'ouvrir à ${boutique.nom} et l'activer : ${m.libelle}`}>
-                            Lui ouvrir et activer
+                            {pourquoiFerme(`module.${m.code}`, formule, formules.formules).geste}
                           </button>
                         ) : null}
                       </span>

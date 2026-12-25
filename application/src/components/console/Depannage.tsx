@@ -42,12 +42,14 @@ export function DepannagePlateforme({ m, boutiques, choisie, superAdmin, message
   m: DonneesMaintenance; boutiques: BoutiqueChoix[]; choisie: string | null; superAdmin: boolean; message: React.ReactNode;
 }) {
   const p = m.plateforme;
+  // Ouverte pour son équipe seulement, ce n'est pas une panne : elle se liste, sans compter ni alarmer.
+  const arretees = m.boutiques.filter((b) => !attendOuverture(b.message)).length;
   return (
-    <section className="carte et-carte et-large" aria-labelledby="t-depannage" data-niveau={p ? "panne" : m.boutiques.length ? "attention" : "ok"}>
+    <section className="carte et-carte et-large" aria-labelledby="t-depannage" data-niveau={p ? "panne" : arretees ? "attention" : "ok"}>
       <header className="et-tete">
         <h2 id="t-depannage" className="carte-titre-icone"><Icone nom="outil" /> Dépannage</h2>
-        <span className={`ui-etat ui-etat-point ${p ? "ui-etat-rouge" : m.boutiques.length ? "ui-etat-ambre" : "ui-etat-vert"}`}>
-          {p ? "Plateforme en maintenance" : m.boutiques.length ? `${m.boutiques.length} en maintenance` : "Tout est ouvert"}
+        <span className={`ui-etat ui-etat-point ${p ? "ui-etat-rouge" : arretees ? "ui-etat-ambre" : "ui-etat-vert"}`}>
+          {p ? "Plateforme en maintenance" : arretees ? `${arretees} en maintenance` : "Tout est ouvert"}
         </span>
       </header>
       {message}
@@ -58,12 +60,12 @@ export function DepannagePlateforme({ m, boutiques, choisie, superAdmin, message
 
       {m.boutiques.length ? (
         <>
-          <h3 className="et-sous-titre">Boutiques en maintenance</h3>
+          <h3 className="et-sous-titre">{arretees ? "Boutiques en maintenance" : "Pas encore ouvertes au public"}</h3>
           <ul className="dp-liste" role="list">
             {m.boutiques.map((b) => (
               <li key={b.id}>
-                <p><Link href={`/boutiques/${b.slug}#t-depannage`}><b>{b.nom}</b></Link> <span className="aide"><Pause {...b} /></span></p>
-                {superAdmin ? (
+                <p><Link href={`/boutiques/${b.slug}#t-depannage`}><b>{b.nom}</b></Link> <span className="aide"><Pause {...b} />{attendOuverture(b.message) ? ", pas encore ouverte au public" : null}</span></p>
+                {attendOuverture(b.message) ? <Link href={`/boutiques/${b.slug}`} className="btn btn-second btn-petit">Sa fiche</Link> : superAdmin ? (
                   <form action="/etat/remede" method="post">
                     <input type="hidden" name="boutique" value={`${b.id}:${b.slug}`} />
                     <button type="submit" name="geste" value="rouvrir" className="btn btn-second btn-petit">Rouvrir</button>
@@ -148,12 +150,11 @@ export function DepannageBoutique({ b, pause, superAdmin, message }: {
       </div>
       {message}
       {pause && ouverture ? (
-        <form action="/etat/remede" method="post" className="dp-ligne" data-pause="">
-          <input type="hidden" name="boutique" value={valeur} />
-          <input type="hidden" name="retour" value="fiche" />
-          <p><b>Ouverte pour son équipe seulement</b> <Pause {...pause} />. Ses visiteurs voient la page « Ouverture prochaine ».</p>
-          {superAdmin ? <button type="submit" name="geste" value="rouvrir" className="btn btn-primaire btn-petit">Ouvrir au public</button> : null}
-        </form>
+        // Pas de second bouton ici : celui-ci levait la page sans vérifier qu'on peut la joindre, ni prévenir (alpha, console N097).
+        <div className="dp-ligne" data-pause="">
+          <p><b>Ouverte pour son équipe seulement</b> <Pause {...pause} />. Ses visiteurs voient la page « Ouverture prochaine ».
+            {superAdmin ? " Le jour venu : « Ouvrir au public », en haut de cette page." : " Un super-administrateur l'ouvre au public."}</p>
+        </div>
       ) : pause ? (
         <form action="/etat/remede" method="post" className="dp-ligne" data-pause="">
           <input type="hidden" name="boutique" value={valeur} />

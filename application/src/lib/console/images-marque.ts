@@ -118,6 +118,33 @@ export function defautImage(e: Emplacement, largeur: number, hauteur: number, so
   return null;
 }
 
+/**
+ * Comment montrer un logo qu'on vient de choisir : « masque » (peint d'une seule teinte, celle du texte) s'il est
+ * noir, gris ou blanc d'un seul ton ; « image » (avec ses couleurs) dès qu'il a une couleur, ou plusieurs tons.
+ * Vécu (alpha, console N099) : un rond vert avec un cadre, passé d'office en monochrome, devenait un rond noir.
+ * `pixels` : ceux du canevas, quatre octets chacun (rouge, vert, bleu, opacité).
+ */
+export function modeDuLogo(pixels: ArrayLike<number>): "masque" | "image" {
+  const tons = new Array<number>(256).fill(0);
+  let vus = 0;
+  let colores = 0;
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    // Les bords adoucis, à demi transparents, ne disent rien de sûr.
+    if (pixels[i + 3] < 200) continue;
+    const [r, v, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+    vus += 1;
+    if (Math.max(r, v, b) - Math.min(r, v, b) > 32) colores += 1;
+    tons[Math.round(0.299 * r + 0.587 * v + 0.114 * b)] += 1;
+  }
+  if (!vus) return "masque";
+  // Un pixel sur cent : une petite touche de couleur compte, une poussière de l'enregistrement, non.
+  const seuil = vus / 100;
+  if (colores > seuil) return "image";
+  const bord = (sens: number[]) => { let n = 0; return sens.find((t) => (n += tons[t]) > seuil) ?? 0; };
+  const croissant = tons.map((_, t) => t);
+  return bord(croissant.toReversed()) - bord(croissant) > 64 ? "image" : "masque";
+}
+
 export type PhotoAccueil = { chemin: string | null; portrait: string | null; alt: string };
 
 /** Ce que l'écran montre et tient à jour. */

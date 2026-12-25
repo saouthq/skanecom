@@ -218,7 +218,7 @@ describe("remettreLien — tracé, puis déposé dans un cookie limité à la pa
 describe("offreInvitation — ce que paiera le propriétaire", () => {
   test("lue pour le propriétaire seul, dite en une phrase", async () => {
     reponses["/rpc/console_offre"] = () => Response.json({ formule: "Essentiel", prix: 49000, prochaine_le: null, periode: null });
-    expect(await offreInvitation("u1", "b1", "proprietaire")).toBe("Formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA)");
+    expect(await offreInvitation("u1", "b1", "proprietaire")).toBe("Formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA), soit 59,310 TND à virer avec le timbre fiscal");
     expect(await offreInvitation("u1", "b1", "preparateur")).toBeNull();
   });
   test("aucun prix fixé : rien n'est dit", async () => {

@@ -1,4 +1,5 @@
 import { dateFr } from "@/lib/dates";
+import { enNombre } from "@/lib/gestion/mots";
 /* ============================================================================
    LES COMMANDES QUI ATTENDENT L'ÉQUIPE D'UNE BOUTIQUE — ce que la base compte
    (private.commandes_en_attente), et quand le dire (alpha, clients N041 : cinq
@@ -35,6 +36,16 @@ export function causesDeLArret(a: Pick<Attente, "equipe">): string[] {
 /** « 2 clients relancent » ; null : aucun. */
 export const relancesDites = (a: Pick<Attente, "relances">): string | null =>
   a.relances ? `${a.relances} client${a.relances > 1 ? "s relancent" : " relance"}` : null;
+
+/** Une boutique fermée ne « traite plus » rien : elle a des commandes à finir avant l'effacement (alpha, console N102).
+ *  « 2 commandes à confirmer et 1 à préparer » ; null : rien. */
+export function resteAFinir(a: Attente): string | null {
+  const c = a.a_confirmer, p = a.a_preparer ?? 0;
+  return [
+    c > 0 ? `${enNombre(c)} commande${c > 1 ? "s" : ""} à confirmer` : null,
+    p > 0 ? `${enNombre(p)}${c > 0 ? "" : ` commande${p > 1 ? "s" : ""}`} à préparer` : null,
+  ].filter(Boolean).join(" et ") || null;
+}
 
 export const JOURS_ARRET = 3;
 const JOUR = 86_400_000;

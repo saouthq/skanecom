@@ -1,3 +1,4 @@
+import { tauxRefus } from "@/lib/console/refus";
 import { acces } from "@/lib/console/session";
 import { clientService } from "@/lib/console/service";
 import { ipDe, vers } from "@/lib/console/http";
@@ -20,7 +21,7 @@ const jour = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "2-digit",
 
 type LigneTableau = {
   id: string; slug: string; nom: string; statut: string; demonstration: boolean; formule: string | null;
-  recues: number; livrees: number; refusees: number; chiffre: number;
+  recues: number; livrees: number; livres_colis?: number; refusees: number; chiffre: number;
   precedent: { recues: number; chiffre: number };
 };
 
@@ -52,7 +53,7 @@ export async function GET(req: Request) {
       b.nom, b.slug, LIBELLES_STATUT[b.statut] ?? b.statut, b.formule ? noms.get(b.formule) ?? b.formule : SANS_FORMULE,
       b.demonstration ? "oui" : "non", jour(t.du), jour(t.au),
       String(b.recues), String(b.livrees), String(b.refusees),
-      pct(b.refusees + b.livrees > 0 ? b.refusees / (b.refusees + b.livrees) : null),
+      pct(tauxRefus(b)),
       formateMontant(b.chiffre), b.livrees ? formateMontant(Math.round(b.chiffre / b.livrees)) : "",
       String(b.precedent.recues), formateMontant(b.precedent.chiffre),
     ]),

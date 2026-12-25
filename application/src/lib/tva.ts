@@ -20,6 +20,18 @@ export function tauxTva(v: unknown): TauxTva | null {
 /** « 19 % », et « 0 % (exonéré) ». */
 export const libelleTva = (t: number) => (t === 0 ? "0 % (exonéré)" : `${t} %`);
 
+/** La question « Facturez-vous la TVA ? » attend encore : le choix montré, et refusé, tant que rien n'est choisi. */
+export const TVA_A_DIRE = "?";
+
+/** Où en est la question : « TVA à 19 % », « Sans TVA » (un « non » enregistré : ""), « TVA au taux posé
+ *  sur vos articles » quand elle n'a pas de taux à elle mais que ses articles portent le leur, sinon « TVA à dire ».
+ *  `articles` : tous, pour dire « TVA sur 1 article sur 4 » : les autres partent sans TVA sur une facture. */
+export function etatTva(reponse: string | null, articlesAvecTaux: number, articles = articlesAvecTaux): string {
+  if (reponse) return `TVA à ${libelleTva(Number(reponse))}`;
+  if (articlesAvecTaux > 0) return articlesAvecTaux < articles ? `TVA sur ${articlesAvecTaux.toLocaleString("fr-FR")} article${articlesAvecTaux > 1 ? "s" : ""} sur ${articles.toLocaleString("fr-FR")}` : "TVA au taux posé sur vos articles";
+  return reponse === null ? "TVA à dire" : "Sans TVA";
+}
+
 /** 412 750 TTC à 7 % → 385 748 HT, au millime (null : taux inconnu). */
 export function htDe(ttc: number, tva: number | null | undefined): number | null {
   return tva === null || tva === undefined ? null : Math.round((ttc * 100) / (100 + tva));

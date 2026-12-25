@@ -286,6 +286,22 @@ await etape("il donne un numéro où le joindre, depuis les premiers pas", async
   verifie(await nabil.locator(".pp-etape[data-fait]", { hasText: "Un numéro pour vous joindre" }).count() === 1, "fait : l'étape est cochée");
 });
 
+await etape("« Facturez-vous la TVA ? », posée avant la première facture", async () => {
+  const pas = nabil.locator(".pp-etape", { hasText: "Facturez-vous la TVA ?" });
+  verifie(await pas.count() === 1 && await pas.getAttribute("data-fait") === null, "la question est dans les premiers pas, et attend");
+  await clic(nabil, pas.getByRole("link", { name: "Répondre" }));
+  await nabil.waitForURL(/reglages\/legal/);
+  await nabil.waitForLoadState("networkidle");
+  const carte = nabil.locator("section:has(#t-tva)");
+  await envoie(nabil, carte.getByRole("button", { name: /Enregistrer/ }));
+  verifie((await carte.innerText()).includes("Choisissez votre réponse"), "« À choisir » n'est pas pris pour un « non »");
+  await carte.locator("#tva-defaut").selectOption({ label: "Non, ma boutique ne facture pas la TVA" });
+  await envoie(nabil, carte.getByRole("button", { name: /Enregistrer/ }));
+  verifie(await carte.locator(".ui-etat").first().innerText() === "Sans TVA", "« non » est une réponse, et se garde");
+  await nabil.goto(`${GESTION}/gestion/${SLUG}/aujourdhui`, { waitUntil: "networkidle" });
+  verifie(await nabil.locator(".pp-etape[data-fait]", { hasText: "Facturez-vous la TVA ?" }).count() === 1, "fait : l'étape est cochée");
+});
+
 await etape("SkanEcom ouvre la boutique au public", async () => {
   await console_.goto(`${CONSOLE}/boutiques/${SLUG}`, { waitUntil: "networkidle" });
   await clic(console_, console_.locator("summary", { hasText: "Ouvrir au public" }).first());

@@ -28,7 +28,7 @@ import { joursDepuis, type Encaissements, type MaCaisse } from "@/lib/gestion/en
 import { VotreCaisse } from "@/components/console/CaisseDuSoir";
 import { formateMontant } from "@/lib/prix";
 
-import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
+import { pasEncoreOuverte } from "@/lib/maintenance";
 import { mesVitrines } from "@/lib/gestion/vitrines";
 import { PartagerBoutique } from "@/components/console/PartagerBoutique";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
@@ -439,13 +439,12 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const total = aFaire.reduce((n, x) => n + (x.enCours ? 0 : x.nombre), 0) + c.en_retard;
   // En préparation, ou ouverte à son équipe seulement : les premiers pas en tête (revue de Luna n° 2, P7).
   const visible = boutique.statut === "active";
-  const pasEncoreOuverte = boutique.statut === "en_preparation"
-    || (visible && attendOuverture((await etatMaintenance()).boutiques[slug]?.message));
+  const aOuvrir = await pasEncoreOuverte(boutique.statut, slug);
   // Une boutique qui n'a pas encore ouvert entre son stock : rien à réassortir (« 34 sous le seuil », le premier soir).
-  const stockAlerte = vitrineSeule || pasEncoreOuverte ? 0 : e.stock.ruptures + e.stock.bas;
+  const stockAlerte = vitrineSeule || aOuvrir ? 0 : e.stock.ruptures + e.stock.bas;
   // Ouverte au public : le lien à envoyer, à portée de pouce de qui la dirige.
-  const adresse = visible && !pasEncoreOuverte && DIRECTION.includes(boutique.role) ? (await mesVitrines()).get(boutique.boutique_id) : undefined;
-  const premiersPas = pasEncoreOuverte && mene(`${base}/reglages`) ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
+  const adresse = visible && !aOuvrir && DIRECTION.includes(boutique.role) ? (await mesVitrines()).get(boutique.boutique_id) : undefined;
+  const premiersPas = aOuvrir && mene(`${base}/reglages`) ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
 
   return (
     <>

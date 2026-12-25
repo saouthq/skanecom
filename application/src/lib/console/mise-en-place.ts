@@ -81,7 +81,9 @@ export function detailEtape(e: EtapeBrute): string | null {
     case "legal": {
       // Dans l'ordre du formulaire du backoffice (la base les rend triés par clé).
       const manquants = Object.keys(LEGAUX).filter((c) => ((d.manquants ?? []) as string[]).includes(c)).map((c) => LEGAUX[c]);
-      return manquants.length ? `Manque : ${manquants.join(", ")}.` : "Complètes : les pages légales de la vitrine les reprennent.";
+      // Une facture faite sans TVA ne se corrige plus : à savoir avant d'ouvrir (…_facturez_vous_la_tva).
+      const tva = d.tva_dite === false ? " Reste à savoir si elle facture la TVA." : "";
+      return `${manquants.length ? `Manque : ${manquants.join(", ")}.` : "Complètes : les pages légales de la vitrine les reprennent."}${tva}`;
     }
     case "conditions": {
       if (!d.en_vigueur) return "Aucune version publiée pour l'instant (console, Conditions de service).";

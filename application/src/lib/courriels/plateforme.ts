@@ -304,8 +304,9 @@ export function courrielFacture(f: FactureEcrite, k: ContactSkanEcom): Courriel 
 
 /* ---- Une nouvelle version des conditions de service (…_conditions_annoncees) ---- */
 
-export function courrielConditions(d: { nom: string; version: number; changements: string | null; lien: string }, k: ContactSkanEcom): Courriel {
-  const premiere = d.version === 1;
+/** `deja_signe` : false à qui n'a jamais accepté une version. Rien ne « change » pour elle (alpha, console N103). */
+export function courrielConditions(d: { nom: string; version: number; changements: string | null; lien: string; deja_signe?: boolean }, k: ContactSkanEcom): Courriel {
+  const premiere = d.version === 1 || d.deja_signe === false;
   return rendre(MARQUE_PLATEFORME, {
     sujet: premiere ? "Les conditions de service de SkanEcom sont à lire" : "Les conditions de service de SkanEcom changent",
     apercu: premiere ? "À lire et à accepter dans votre backoffice." : "Ce qui change, et où les accepter.",
@@ -315,7 +316,7 @@ export function courrielConditions(d: { nom: string; version: number; changement
         ? `Elles disent ce que SkanEcom fait pour ${d.nom}, ce que vous faites, et comment les données de vos clients sont traitées. Lisez-les, puis acceptez-les au nom de votre entreprise.`
         : `Une nouvelle version vient de paraître. Lisez-la, puis acceptez-la pour ${d.nom} : votre boutique continue de tourner entre-temps.`,
     ],
-    encarts: d.changements ? [{ titre: "Ce qui change", lignes: d.changements.split(/\n+/) }] : [],
+    encarts: d.changements && !premiere ? [{ titre: "Ce qui change", lignes: d.changements.split(/\n+/) }] : [],
     bouton: { libelle: "Lire les conditions", url: d.lien },
     notes: [...(premiere ? [] : ["La version que vous aviez acceptée reste à relire au même endroit."]), question(k)],
     raison: RAISON_PROPRIETAIRE,

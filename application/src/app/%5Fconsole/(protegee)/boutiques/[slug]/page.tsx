@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { ETAPES_MISE_EN_PLACE, type MiseEnPlace as DonneesMiseEnPlace } from "@/lib/console/mise-en-place";
+import { type MiseEnPlace as DonneesMiseEnPlace } from "@/lib/console/mise-en-place";
 import { clientService } from "@/lib/console/service";
 import { boutiqueConsole } from "@/lib/console/boutique-lue";
 import { lecture } from "@/lib/console/lecture";
@@ -21,21 +21,24 @@ import { CarteClient, type Contact } from "@/components/console/CarteClient";
 import { MOTIFS_SUSPENSION } from "@/lib/console/libelles";
 import { ChoixMetier } from "@/components/console/ChoixMetier";
 import type { Metier } from "@/lib/console/metiers";
+import { aFaireMaintenant } from "@/lib/console/ouverture";
+import { attendOuverture } from "@/lib/maintenance";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { DepannageBoutique, type DonneesMaintenance } from "@/components/console/Depannage";
 import { BranchementDomaine } from "@/components/console/BranchementDomaine";
 import { configDomaines, hotePlateforme, type Branchement } from "@/lib/console/domaines-cloudflare";
-import { depuis, vigilances, type ConditionsLues, type ErreursLues, type LignePilotage, type Quotas, type Sante, type SurveillanceLue } from "@/lib/console/pilotage";
+import { colisFinis, tauxRefus } from "@/lib/console/refus";
+import { SEUILS, depuis, vigilances, type ConditionsLues, type ErreursLues, type LignePilotage, type Quotas, type Sante, type SurveillanceLue } from "@/lib/console/pilotage";
 import { CANAUX, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 import { Mesure } from "@/components/console/JaugeEnvois";
 import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { configSkanFact } from "@/lib/console/skanfact";
 import { Liste } from "@/components/console/Liste";
 import type { Piece } from "@/lib/identite";
-import { enCoursDit, enumere, type DepartLu, type EnCours } from "@/lib/console/depart";
+import { enCoursDit, type DepartLu, type EnCours } from "@/lib/console/depart";
 
 /** Ce que rend public.console_tableau pour une boutique, sur la période. */
-type Activite = { id: string; recues: number; livrees: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
+type Activite = { id: string; recues: number; livrees: number; livres_colis?: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
 
 type Fiche = {
   boutique: { id: string; slug: string; nom: string; statut: string; langue_defaut: string; created_at: string; demonstration: boolean };
@@ -138,28 +141,13 @@ export default async function FicheBoutique({ params, searchParams }: {
   const enPause = maintenance.boutiques.find((x) => x.id === b.id) ?? null;
   const erreurs = ((Array.isArray(der) ? der : []) as ErreursLues).filter((x) => x.boutique_id === b.id);
   const signaux = ligne ? vigilances([ligne], maintenant, { skanfact: configSkanFact() !== null, sante: sante ? [sante] : [], quotas, surveillance, conditions, erreurs, maintenance, departs: sonDepart ? [sonDepart] : [] }) : [];
-  const clos = activite ? activite.livrees + activite.refusees : 0;
+  const refus = activite ? tauxRefus(activite) : null;
   const suspension = (dsu ?? null) as { motif: string | null; message: string | null; le: string } | null;
-  // « À faire maintenant » : le signal le plus pressant ; sinon, en préparation, l'étape suivante.
-  const pressants = signaux.filter((v) => v.niveau !== "info");
-  const etapeSuivante = (miseEnPlace as DonneesMiseEnPlace | null)?.etapes.find((e) => !e.fait) ?? null;
-  // Ouverte sans un produit en vitrine : elle « tournait », disait la page.
-  const vitrineVide = b.statut === "active" && (miseEnPlace as DonneesMiseEnPlace | null)?.etapes.some((e) => e.cle === "catalogue" && !e.fait);
-  // Des commandes à confirmer : ce n'est pas à nous de les confirmer. Appeler le commerçant, ou entrer l'aider.
   const contact = (dc ?? null) as Contact | null;
   const enCours = dec ? enCoursDit(dec as EnCours) : [];
-  const attente = pressants[0]?.cle === `${b.id}:attente` || pressants[0]?.cle === `${b.id}:arret`;
+  const pourEquipe = b.statut === "active" && attendOuverture(enPause?.message);
   const numeroClient = contact?.telephone ?? contact?.whatsapp ?? null;
-  const maintenantFaire: { niveau: string; texte: string; href?: string; geste?: string } = pressants.length
-    ? { niveau: pressants[0].niveau, texte: `${pressants[0].texte}${pressants.length > 1 ? ` (et ${pressants.length - 1} autre${pressants.length > 2 ? "s" : ""} signal${pressants.length > 2 ? "s" : ""} plus bas)` : ""}`, href: pressants[0].cle.endsWith(":arret") ? `/boutiques/${b.slug}/support?${new URLSearchParams({ motif: "Aider à traiter les commandes en attente" })}#ouvrir` : pressants[0].href, geste: attente ? "Entrer l'aider" : "Voir" }
-    : vitrineVide
-      ? { niveau: "attention", texte: "sa vitrine est ouverte sans un produit à vendre : importez son catalogue.", href: `/boutiques/${b.slug}/import`, geste: "Le catalogue" }
-    : b.statut === "en_preparation" && etapeSuivante
-      ? { niveau: "info", texte: `${ETAPES_MISE_EN_PLACE[etapeSuivante.cle].titre.toLowerCase()}, l'étape suivante de sa mise en place.`, href: "#t-mise-en-place", geste: "La mise en place" }
-    : enCours.length
-      // Vitrine arrêtée, clients qui attendent encore : « rien à faire » était faux (alpha, N066).
-      ? { niveau: "attention", texte: `${b.statut === "fermee" ? "fermée" : "suspendue"}, avec ${enumere(enCours)} : son équipe doit les finir.`, href: `/boutiques/${b.slug}/support`, geste: "Entrer l'aider" }
-      : { niveau: "calme", texte: b.statut === "suspendue" ? "la boutique est suspendue ; rien d'autre n'attend." : b.statut === "fermee" ? "la boutique est fermée, et plus aucune commande n'est en cours." : "rien ne presse, la boutique tourne." };
+  const maintenantFaire = aFaireMaintenant({ slug: b.slug, statut: b.statut, signaux, enCours, pourEquipe, etapes: (miseEnPlace as DonneesMiseEnPlace | null)?.etapes ?? [] });
   const notes = (dn ?? []) as { id: number; texte: string; epinglee: boolean; le: string; auteur: string | null; vous: boolean; rappel: string | null; rappel_fait_le: string | null }[];
   const aujourdhui = jourTunis();
   // Un rappel venu passe devant (après les épinglées) : c'est ce qu'il y a à faire.
@@ -216,7 +204,7 @@ export default async function FicheBoutique({ params, searchParams }: {
       <p className="fb-maintenant" data-niveau={maintenantFaire.niveau}>
         <Icone nom={maintenantFaire.niveau === "calme" ? "succes" : "alerte"} taille={16} />
         <span><b>{maintenantFaire.niveau === "calme" ? "Rien à faire maintenant" : "À faire maintenant"}</b> : {maintenantFaire.texte}</span>
-        {(attente || (!pressants.length && enCours.length > 0)) && numeroClient ? <a href={`tel:${numeroClient}`} className="btn btn-primaire btn-petit"><Icone nom="telephone" taille={13} /> Appeler {contact?.nom ?? "le commerçant"}</a> : null}
+        {maintenantFaire.appeler && numeroClient ? <a href={`tel:${numeroClient}`} className="btn btn-primaire btn-petit"><Icone nom="telephone" taille={13} /> Appeler {contact?.nom ?? "le commerçant"}</a> : null}
         {maintenantFaire.href ? <Link href={maintenantFaire.href} className="btn btn-second btn-petit">{maintenantFaire.geste} <Icone nom="droite" taille={13} /></Link> : null}
       </p>
 
@@ -236,8 +224,8 @@ export default async function FicheBoutique({ params, searchParams }: {
             <dl className="bt-activite">
               <div><dt>Reçues</dt><dd className="tabular-nums">{activite.recues}</dd></div>
               <div><dt>Livrées</dt><dd className="tabular-nums">{activite.livrees}</dd></div>
-              <div data-alerte={clos >= 5 && activite.refusees / clos >= 0.25 ? "" : undefined}>
-                <dt>Refus</dt><dd className="tabular-nums">{clos ? `${Math.round((activite.refusees / clos) * 100)} %` : "—"}</dd>
+              <div data-alerte={refus !== null && colisFinis(activite) >= SEUILS.refusMinimum && refus >= SEUILS.refusAttention ? "" : undefined}>
+                <dt>Refus</dt><dd className="tabular-nums">{refus === null ? "—" : `${Math.round(refus * 100)} %`}{refus === null ? null : <small className="bt-base"> sur {colisFinis(activite)} colis terminés</small>}</dd>
               </div>
               <div><dt>Chiffre livré</dt><dd className="tabular-nums">{formateMontant(activite.chiffre)} <small>TND</small></dd></div>
             </dl>
@@ -255,7 +243,7 @@ export default async function FicheBoutique({ params, searchParams }: {
         ) : null}
       </div>
 
-      {miseEnPlace ? <MiseEnPlace slug={b.slug} boutiqueId={b.id} donnees={miseEnPlace as DonneesMiseEnPlace} replie={b.statut !== "en_preparation"} /> : null}
+      {miseEnPlace ? <MiseEnPlace slug={b.slug} boutiqueId={b.id} donnees={miseEnPlace as DonneesMiseEnPlace} replie={b.statut !== "en_preparation" && !pourEquipe} /> : null}
 
       <div className="grille-2">
         <div className="pile">

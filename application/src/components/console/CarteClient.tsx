@@ -20,14 +20,30 @@ export type Contact = {
   whatsapp: string | null;
   email: string | null;
   matricule: string | null;
+  /** Celui que la boutique a rempli dans ses informations légales : la facture le prend d'abord. */
+  matricule_boutique?: string | null;
   adresse: string | null;
   note: string | null;
-  modifie_le: string;
+  modifie_le: string | null;
   par: string | null;
 };
 
 /** « +21620123456 » → « 21620123456 » : le numéro de wa.me. */
 const pourWhatsApp = (n: string) => n.replace(/\D/g, "");
+
+/** Le matricule, et d'où il vient. La fiche en dit un autre : les deux se lisent, la facture prend celui de la boutique. */
+function Matricule({ valeur, declare, note }: { valeur: string | null; declare: boolean; note: string | null }) {
+  const autre = declare && note && note.replace(/\W/g, "").toUpperCase() !== valeur!.replace(/\W/g, "").toUpperCase() ? note : null;
+  return (
+    <div>
+      <dt>Matricule fiscal</dt>
+      <dd>
+        {valeur ?? <span className="discret">à noter</span>}
+        {declare ? <span className="aide"> · rempli par la boutique{autre ? ` ; noté ici : ${autre}` : ""}</span> : null}
+      </dd>
+    </div>
+  );
+}
 
 export function CarteClient({ slug, boutiqueId, contact, retour, piece = null, peutLire = false }: {
   slug: string;
@@ -41,6 +57,9 @@ export function CarteClient({ slug, boutiqueId, contact, retour, piece = null, p
   const c = contact;
   // Sans WhatsApp à part, celui du téléphone (c'est le cas le plus courant), sauf un fixe.
   const whatsapp = c?.whatsapp ?? (c?.telephone && !numeroFixe(c.telephone) ? c.telephone : null);
+  // La commerçante l'a donné dans son backoffice : la fiche le demandait encore (alpha, console N098).
+  const declare = c?.matricule_boutique ?? null;
+  const matricule = declare ?? c?.matricule ?? null;
   const rien = !c || ![c.nom, c.telephone, c.whatsapp, c.email, c.matricule, c.adresse, c.note].some(Boolean);
   return (
     <section className="carte fb-client" aria-labelledby="t-client" id="client">
@@ -52,7 +71,10 @@ export function CarteClient({ slug, boutiqueId, contact, retour, piece = null, p
       </div>
       {retour}
       {rien ? (
-        <p className="aide fb-client-vide">Personne à joindre pour l&apos;instant : notez le gérant et son téléphone, on l&apos;appelle ensuite d&apos;un geste.</p>
+        <>
+          <p className="aide fb-client-vide">Personne à joindre pour l&apos;instant : notez le gérant et son téléphone, on l&apos;appelle ensuite d&apos;un geste.</p>
+          {declare ? <dl className="fb-client-infos"><Matricule valeur={declare} declare note={null} /></dl> : null}
+        </>
       ) : (
         <>
           <div className="fb-client-qui">
@@ -76,18 +98,18 @@ export function CarteClient({ slug, boutiqueId, contact, retour, piece = null, p
           <dl className="fb-client-infos">
             {c!.whatsapp && c!.whatsapp !== c!.telephone ? <div><dt>WhatsApp</dt><dd className="tabular-nums">{numeroLisible(c!.whatsapp)}</dd></div> : null}
             {c!.email ? <div><dt>E-mail</dt><dd>{c!.email}</dd></div> : null}
-            <div><dt>Matricule fiscal</dt><dd>{c!.matricule ?? <span className="discret">à noter</span>}</dd></div>
+            <Matricule valeur={matricule} declare={Boolean(declare)} note={c!.matricule} />
             {c!.adresse ? <div><dt>Adresse</dt><dd>{c!.adresse}</dd></div> : null}
             {c!.note ? <div className="fb-client-note"><dt>À savoir</dt><dd>{c!.note}</dd></div> : null}
           </dl>
-          <p className="aide fb-client-maj">Mis à jour le {dateJournal(c!.modifie_le)}{c!.par ? ` par ${c!.par}` : ""}.</p>
+          {c!.modifie_le ? <p className="aide fb-client-maj">Mis à jour le {dateJournal(c!.modifie_le)}{c!.par ? ` par ${c!.par}` : ""}.</p> : null}
         </>
       )}
       {piece ? (
         <dl className="fb-client-infos fb-client-piece">
           <div><dt>{PIECES[piece.genre].court}</dt><dd>{peutLire ? <LirePiece slug={slug} resume={`${piece.nom}, se terminant par ${piece.fin}`} /> : `${piece.nom}, ${pieceDite(piece)}`}</dd></div>
         </dl>
-      ) : !rien && !c!.matricule ? (
+      ) : !rien && !matricule ? (
         <p className="aide">Sans matricule fiscal ? Le propriétaire donne sa pièce d&apos;identité dans son Abonnement, chiffrée : jamais dans un ticket.{" "}
           <Link className="btn-lien" href={`/assistance?${new URLSearchParams({ pour: slug, categorie: "abonnement", sujet: "Votre pièce d'identité, pour la facture",
             texte: "Bonjour, vous n'avez pas de matricule fiscal : pour établir votre facture, il nous faut votre pièce d'identité. Donnez-la dans votre backoffice : Réglages, Abonnement, « Qui est facturé ». Ne l'écrivez pas ici." })}`}>La lui demander</Link>
@@ -116,7 +138,7 @@ export function CarteClient({ slug, boutiqueId, contact, retour, piece = null, p
             </div>
             <div className="champ">
               <label htmlFor="cl-matricule">Matricule fiscal</label>
-              <input id="cl-matricule" name="matricule" className="entree" maxLength={40} defaultValue={c?.matricule ?? ""} autoComplete="off" placeholder="1234567A/M/000" />
+              <input id="cl-matricule" name="matricule" className="entree" maxLength={40} defaultValue={c?.matricule ?? ""} autoComplete="off" placeholder={declare ?? "1234567A/M/000"} />
             </div>
             <div className="champ">
               <label htmlFor="cl-adresse">Adresse</label>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bilanRevenus, retardAujourdhui, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, retardDit, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 /* Les revenus : ce que comptent les boutiques ouvertes au public, ce qui
@@ -30,6 +30,10 @@ describe("bilanRevenus", () => {
     const v = bilanRevenus(donnees([boutique("a", "active", "essentiel", null), boutique("b", "active", null, null), boutique("c", "en_preparation", null, null)], [null, null]), new Set());
     expect(v).toMatchObject({ ouvertes: 2, payantes: 0, mensuel: 0, aVenir: 0, aOuvrir: 1, aFixer: 1, sansFormule: 1, aucunPrix: true });
   });
+  test("aucune formule n'a de prix, mais une boutique a le sien : son montant, pas « Prix à fixer »", () => {
+    const v = bilanRevenus(donnees([boutique("maymar", "active", "essentiel", 99000)], [null, null]), new Set());
+    expect(v).toMatchObject({ payantes: 1, mensuel: 99000, aucunPrix: false });
+  });
 });
 
 describe("slugsPourEquipe", () => {
@@ -39,14 +43,8 @@ describe("slugsPourEquipe", () => {
   });
 });
 
-describe("retardAujourdhui", () => {
-  const le4 = Date.parse("2027-01-04T09:00:00Z");
-  test("lu il y a sept jours : les sept s'ajoutent", () => {
-    expect(retardAujourdhui({ retard: 21, lue_le: "2026-12-28T08:00:00Z" }, le4)).toBe(28);
-  });
-  test("lu aujourd'hui, ou aucun retard : rien ne change", () => {
-    expect(retardAujourdhui({ retard: 21, lue_le: "2027-01-04T07:00:00Z" }, le4)).toBe(21);
-    expect(retardAujourdhui({ retard: null, lue_le: "2026-12-28T08:00:00Z" }, le4)).toBeNull();
-    expect(retardAujourdhui({ retard: 3, lue_le: null }, le4)).toBe(3);
-  });
+test("quand un retard se signale, en mots (alpha, console N095)", () => {
+  expect(retardDit(15)).toBe("dans « À surveiller » après 15 jours de retard");
+  expect(retardDit(1)).toBe("dans « À surveiller » après 1 jour de retard");
+  expect(retardDit(0)).toBe("dans « À surveiller » dès le premier jour de retard");
 });

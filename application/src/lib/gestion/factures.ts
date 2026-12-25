@@ -25,6 +25,10 @@ export type FactureDeCommande = {
   /** L'identité qui manque, par clé de réglage. */
   manque: string[];
   sans_tva: boolean;
+  /** La boutique a répondu à « Facturez-vous la TVA ? » (private.tva_dite). */
+  tva_dite: boolean;
+  /** Des articles de la boutique portent un taux : une commande sans aucun taux est peut-être un oubli. */
+  tva_ailleurs: boolean;
   timbre_millimes: number;
   client: { societe: boolean; nom: string | null; matricule_fiscal: string | null; adresse: string | null; telephone: string | null };
   /** Connu comme société (compte pro, fiche, dernière facture), et la commande ne le dit pas ; matricule null : il manque ou n'est pas complet. */
@@ -70,6 +74,15 @@ export type RegistreFactures = {
   mois: string[];
   a_faire: { commande: string; facture: string; client: string; montant_millimes: number; le: string; raison: RaisonAvoir }[];
 };
+
+/** La facture part sans TVA : ce qu'on en dit avant de la faire (alpha, console N100). `attention` : à regarder d'abord,
+ *  une facture faite ne se corrige plus. « Votre boutique n'en facture pas » ne se dit que si c'est vrai de tous ses articles. */
+export function sansTvaDit(s: Pick<FactureDeCommande, "sans_tva" | "tva_dite" | "tva_ailleurs">): { attention: boolean; phrase: string; geste: string } | null {
+  if (!s.sans_tva) return null;
+  if (!s.tva_dite) return { attention: true, phrase: "Facturez-vous la TVA ? Répondez avant de faire cette facture : pour l'instant, elle part sans TVA.", geste: "Répondre" };
+  if (s.tva_ailleurs) return { attention: true, phrase: "Cette facture part sans TVA : ses articles n'ont pas de taux, alors que d'autres articles de votre boutique en ont un.", geste: "Vérifier" };
+  return { attention: false, phrase: "Sans TVA : votre boutique n'en facture pas.", geste: "Changer" };
+}
 
 /** Le message WhatsApp : ce que c'est, combien, et le lien. */
 export function messageFacture(d: DocumentFacture, boutique: string, lien: string): string {

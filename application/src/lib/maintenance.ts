@@ -86,6 +86,11 @@ export const MOT_OUVERTURE = "Ouverture prochaine : la boutique se prépare.";
 /** Ce message est celui d'une boutique ouverte pour son équipe seulement (une ouverture à venir, pas une panne). */
 export const attendOuverture = (message: string | null | undefined): boolean => (message ?? "").trim() === MOT_OUVERTURE;
 
+/** Ses visiteurs ne la voient pas encore : elle se prépare, ou elle n'est ouverte qu'à son équipe. */
+export async function pasEncoreOuverte(statut: string, slug: string): Promise<boolean> {
+  return statut === "en_preparation" || (statut === "active" && attendOuverture((await etatMaintenance()).boutiques[slug]?.message));
+}
+
 export function pageMaintenance(nom: string | null, message: string | null, marque?: MarqueAttente | null, genre: "entretien" | "panne" = "entretien"): Response {
   const panne = genre === "panne";
   const ouverture = !panne && attendOuverture(message);

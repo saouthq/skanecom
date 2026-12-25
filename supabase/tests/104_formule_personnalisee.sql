@@ -63,7 +63,7 @@ select ok(not private.droit(tests.id('B'), 'pub.pixel_meta') and private.droit(t
   'sur mesure, moins le pixel Meta : le reste reste ouvert');
 select tests.connecte('proprio_b');
 select throws_like(format($$ select public.gestion_enregistrer_reglages(%L, '{"pub.pixel_meta": true}') $$, tests.id('B')),
-  '%n''est pas dans la formule%', 'le commerçant ne rallume pas ce qui lui a été retiré');
+  '%n''est pas ouvert à votre boutique%', 'le commerçant ne rallume pas ce qui lui a été retiré');
 select is((public.gestion_formule(tests.id('B')) -> 'fermes') ? 'pub.pixel_meta', true, 'son back-office le voit fermé');
 
 -- Un seul droit, d'un geste (l'onglet Modules) : ouvrir les devis à A, puis les refermer.

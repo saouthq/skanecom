@@ -9,7 +9,7 @@ import { libelleTva } from "@/lib/tva";
 import { dateJournal } from "@/lib/console/libelles";
 import { LIMITE_LIGNES, type LigneImport } from "@/lib/console/import";
 import { caracteristiqueDe, GROUPES_CHAMPS, libelleCible, manques, rapproche, type Colonne } from "@/lib/console/import-colonnes";
-import { changementsDits, choixDeClair, colonneDouteuse, groupesAlertes, phraseBilan, poidsLisible, resumeChangements, type AnnulationImport, type ArticleChange, type ImportListe, type ImportLu, type LigneDite } from "@/lib/console/import-ecran";
+import { changementsDits, choixDeClair, colonneDouteuse, enVitrineDit, groupesAlertes, phraseBilan, poidsLisible, resumeChangements, type AnnulationImport, type ArticleChange, type ImportListe, type ImportLu, type LigneDite } from "@/lib/console/import-ecran";
 
 /* ============================================================================
    L'IMPORT D'UN FICHIER, ÉTAPE PAR ÉTAPE — le même écran au backoffice du
@@ -315,7 +315,7 @@ function colonnesApercu(imp: ImportLu): ColonneApercu[] {
   return toutes.filter((c) => imp.apercu.some((l) => c.valeur(l) !== ""));
 }
 
-export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { imp: ImportLu; base: string; console: boolean; erreur?: string }) {
+export function VerifierImport({ imp, base, console: dansLaConsole, erreur, ouverte }: { imp: ImportLu; base: string; console: boolean; erreur?: string; ouverte: boolean }) {
   const r = imp.rapport;
   const page = `${base}/${imp.id}`;
   const { lieux, achats, pros, tva_defaut } = imp.contexte;
@@ -373,7 +373,7 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
               </label>
               <label className="choix-carte">
                 <input type="radio" name="etat" value="vitrine" />
-                <span><b>En vitrine tout de suite</b><span className="aide">Vos clients les voient et les commandent dès maintenant, même sans photo.{imp.colonnes.some((c) => c.cible === "rayon" || c.cible === "sous_rayon") ? "" : " Votre fichier n'a pas de rayon : ils ne seront que dans « Tout le catalogue » et la recherche."}</span></span>
+                <span><b>En vitrine tout de suite</b><span className="aide">{enVitrineDit(ouverte)}{imp.colonnes.some((c) => c.cible === "rayon" || c.cible === "sous_rayon") ? "" : " Votre fichier n'a pas de rayon : ils ne seront que dans « Tout le catalogue » et la recherche."}</span></span>
               </label>
               {r.avec_publie ? <p className="aide">Votre fichier le dit déjà pour {s(r.avec_publie, "ligne")} : c&apos;est lui qui décide pour {r.avec_publie > 1 ? "elles" : "elle"}.</p> : null}
             </fieldset>
@@ -542,7 +542,7 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
             {brouillon && !dansLaConsole
               ? <Link href={`${catalogue}?filtre=brouillons`} className="btn btn-primaire">Voir les brouillons</Link>
               : <Link href={catalogue} className="btn btn-primaire">{dansLaConsole ? "Retour à la boutique" : "Voir le catalogue"}</Link>}
-            {dansLaConsole ? <Link href={`${base}/photos`} className="btn btn-second">Déposer les photos</Link> : null}
+            <Link href={`${base}/photos`} className="btn btn-second">Déposer leurs photos</Link>
             <Link href={base} className="btn btn-second">Importer un autre fichier</Link>
           </div>
         </section>

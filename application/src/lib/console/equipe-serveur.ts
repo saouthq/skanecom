@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { parRequete } from "@/lib/par-requete";
 import { clientService } from "./service";
 import { COOKIE_LIEN, DUREE_COOKIE_LIEN, cheminEquipe, lienBienvenue, type LienRemis, type MembreEquipe, type TypeLien } from "./equipe";
-import { phraseOffre, type Offre } from "./formules";
+import type { Offre } from "./formules";
+import { phraseAVirer } from "./payer";
 import { MARQUE_PLATEFORME, courrielAcces, courrielInvitation, courrielMotDePasse, marqueDeBoutique } from "@/lib/courriels/messages";
 import type { Marque } from "@/lib/courriels/modele";
 import { cadre } from "@/lib/boutique";
@@ -104,7 +105,7 @@ export async function remettreLien(req: Request, contexte: {
 export async function offreInvitation(acteur: string, boutiqueId: string, role: string): Promise<string | null> {
   if (role !== "proprietaire") return null;
   const { data } = await clientService().rpc("console_offre", { p_acteur: acteur, p_boutique_id: boutiqueId });
-  return phraseOffre(data as Offre | null);
+  return phraseAVirer(data as Offre | null);
 }
 
 /** Qui écrit : la boutique (son nom, ses couleurs) pour son équipe, SkanEcom pour la sienne. */

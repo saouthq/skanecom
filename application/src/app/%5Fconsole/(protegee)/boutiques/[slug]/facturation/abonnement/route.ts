@@ -4,6 +4,7 @@ import { aujourdhui } from "@/lib/console/prospects";
 import {
   PERIODES, changerContrat, configSkanFact, contratsDuClient, creerContrat, jourLisible, lignesDuPrix, objetLisible, totauxContrat, type ContratSkanFact,
 } from "@/lib/console/skanfact";
+import { aVirer } from "@/lib/console/payer";
 import { formateMontant } from "@/lib/prix";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
 
@@ -73,7 +74,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (e) return refus(`Le contrat est créé dans SkanFact, mais la console n'a pas pu le garder : ${messageBase(e)}`);
       await echeance(r.donnees.id, prochaine, periode);
       const t = totauxContrat({ lignes });
-      return ok(`Abonnement créé dans SkanFact : ${t ? `${formateMontant(t.ht)} TND HT, ${formateMontant(t.ttc)} TND TTC, ` : ""}${PERIODES[periode]}, première facture le ${jourLisible(prochaine)}${emettreSeul ? ", émise par SkanFact" : ""}.`);
+      return ok(`Abonnement créé dans SkanFact : ${t ? `${formateMontant(t.ht)} TND HT, ${formateMontant(t.ttc)} TND TTC, ${formateMontant(aVirer(t.ttc))} TND à virer avec le timbre fiscal, ` : ""}${PERIODES[periode]}, première facture le ${jourLisible(prochaine)}${emettreSeul ? ", émise par SkanFact" : ""}.`);
     }
 
     if (geste === "reprendre-contrat") {

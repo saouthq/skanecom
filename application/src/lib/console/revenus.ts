@@ -1,4 +1,3 @@
-import { joursDepuis } from "@/lib/console/skanfact";
 import { attendOuverture } from "@/lib/maintenance";
 
 /* ============================================================================
@@ -9,6 +8,11 @@ import { attendOuverture } from "@/lib/maintenance";
    (alpha, 23/12 : 447 TND annoncés au lieu de 248).
    ========================================================================== */
 
+/** Quand un client en retard passe dans « À surveiller » : dit à côté du compte des retards (alpha, console N095 :
+ *  « 1 client en retard » ici, et rien là-bas, sans un mot pour dire pourquoi). */
+export const retardDit = (jours: number): string =>
+  `dans « À surveiller » ${jours ? `après ${jours} jour${jours > 1 ? "s" : ""} de retard` : "dès le premier jour de retard"}`;
+
 export type FormuleRevenus = { code: string; nom: string; prix: number | null; actives: number; en_preparation: number; suspendues: number };
 export type BoutiqueRevenus = {
   slug: string; nom: string; statut: string; formule: string | null; formule_nom: string | null;
@@ -16,12 +20,15 @@ export type BoutiqueRevenus = {
   prix: number | null; prix_propre?: boolean; personnalisee?: boolean;
   /** Ouverte pour son équipe seulement (posé par bilanRevenus). */
   pour_equipe?: boolean;
+  /** L'échu et les jours de retard sont ceux d'aujourd'hui, comptés par la base (private.situation_du_jour). */
   skanfact: { raison_sociale: string; contrat: boolean; lue_le: string | null; reste: string | null; echu: string | null; retard: number | null } | null;
 };
 export type DonneesRevenus = {
   formules: FormuleRevenus[];
   boutiques: BoutiqueRevenus[];
   skanfact: { reliees: number; lues: number; reste: string; echu: string; en_retard: number; lue_le: string | null };
+  /** Après combien de jours un retard se signale (…_seuil_de_retard). */
+  seuil_retard?: number;
 };
 
 /** Les boutiques (slug) qui n'attendent que leur ouverture au public. */
@@ -46,17 +53,8 @@ export function bilanRevenus(r: DonneesRevenus, pourEquipe: Set<string>) {
     mensuel: somme(payantes), aVenir: somme(aOuvrir), aOuvrir: aOuvrir.length, enPause: somme(suspendues),
     aFixer: ouvertes.filter((b) => b.formule && b.prix === null).length,
     sansFormule: ouvertes.filter((b) => !b.formule).length,
-    aucunPrix: r.formules.every((f) => f.prix === null),
+    // Une boutique à son propre prix compte, même quand aucune formule n'a encore le sien.
+    aucunPrix: !payantes.length && r.formules.every((f) => f.prix === null),
     totaux: { actives: total("actives"), en_preparation: total("en_preparation"), suspendues: total("suspendues") },
   };
-}
-
-const JOUR_TUNIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
-
-/** Les jours de retard aujourd'hui : ceux que SkanFact comptait le jour de la
-    lecture, plus ceux passés depuis (alpha, console N081 : « 21 jours » lus
-    le 28 décembre en faisaient 28 le 4 janvier). */
-export function retardAujourdhui(s: { retard: number | null; lue_le: string | null }, maintenant = Date.now()): number | null {
-  if (!s.retard || !s.lue_le) return s.retard;
-  return s.retard + Math.max(0, joursDepuis(JOUR_TUNIS.format(new Date(s.lue_le)), maintenant));
 }

@@ -24,13 +24,14 @@ import { autresHoraires, etatDe, horairesDuJour, ouSontLesHoraires, periodeDe, p
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
+import { fermeesDites } from "@/lib/console/formules";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { descriptionBoutique, titreBoutique } from "@/lib/seo";
 import { etatCompte } from "@/lib/search-console";
 import { Liste } from "@/components/console/Liste";
 import { nomsEquipe } from "@/lib/gestion/noms";
 import { t } from "@/lib/i18n";
-import { TAUX_TVA, libelleTva } from "@/lib/tva";
+import { TAUX_TVA, TVA_A_DIRE, etatTva, libelleTva } from "@/lib/tva";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE — « quand t'as un doute, fais les deux et
@@ -146,10 +147,10 @@ function Verrou({ titre, aide, formule, element = "li" }: { titre: string; aide:
     <Balise className="rg-inter rg-verrou">
       <div className="rg-inter-rang">
         <span className="rg-inter-texte">
-          <b>{titre} <span className="ui-etat rg-verrou-etat"><Icone nom="cle" taille={12} /> {formule ? `Formule ${formule}` : "Hors formule"}</span></b>
+          <b>{titre} <span className="ui-etat rg-verrou-etat"><Icone nom="cle" taille={12} /> {formule ? `Formule ${formule}` : "Fermé"}</span></b>
           <span className="aide">{typographie(aide)}</span>
           <span className="aide rg-verrou-aide">
-            {formule ? `Vient avec la formule ${formule} : demandez-la à SkanEcom.` : "Pas dans votre formule : demandez-la à SkanEcom."}
+            {formule ? `Vient avec la formule ${formule} : demandez-la à SkanEcom.` : "SkanEcom ne l'a pas ouvert à votre boutique : demandez-le dans Assistance."}
           </span>
         </span>
         <span className="rg-bascule" aria-hidden="true">
@@ -299,9 +300,15 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     .eq("boutique_id", boutique.boutique_id).eq("actif", true).is("poids_grammes", null);
 
   // Combien d'articles ont leur propre taux de TVA (le réglage vaut pour les autres).
-  const tva = groupe === "stock"
+  const tva = groupe === "legal" || !groupe
     ? ((await sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id })).data as { articles: number; avec_taux: number } | null)
     : null;
+  // Une réponse, même « non » (une ligne à ""), ou des articles qui portent déjà leur taux (private.tva_dite).
+  const reponseTva = r.get("catalogue.tva_defaut")?.personnalise ? texteDe("catalogue.tva_defaut") : null;
+  const tvaConnue = reponseTva !== null || Boolean(tva?.avec_taux);
+  const tvaDite = etatTva(reponseTva, tva?.avec_taux ?? 0, tva?.articles);
+  // Pas de taux d'office, et des articles sans le leur à côté d'autres qui l'ont : à regarder (une facture sans TVA).
+  const tvaEnPartie = !reponseTva && Boolean(tva?.avec_taux) && tva!.avec_taux < tva!.articles;
 
   // Les thèmes de cette boutique : le service client n'existe qu'avec l'un de ses modules.
   const groupes = GROUPES.filter((g) => (g.cle !== "service" || savActif || avisActif) && (g.cle !== "donnees" || modifie));
@@ -326,6 +333,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const attentions: { groupe: Groupe | null; ancre?: string; href?: string; texte: string }[] = [
     ...(!enVitrine ? [{ groupe: null, href: `/gestion/${slug}/produits`, texte: "Aucun produit en vitrine : ajoutez vos premiers produits au catalogue" }] : []),
     ...(manquants.length ? [{ groupe: "legal" as Groupe, texte: `Informations légales : ${manquants.join(", ")}` }] : []),
+    ...(!tvaConnue ? [{ groupe: "legal" as Groupe, ancre: "tva", texte: "Facturez-vous la TVA ? Répondez avant votre prochaine facture" }] : []),
     ...(sansContact ? [{ groupe: "contact" as Groupe, texte: "Aucun numéro pour vous joindre : ni WhatsApp, ni téléphone" }] : []),
     // Une formule qui ouvre tout, et rien d'allumé : le dire ici (revue de Luna n° 2, P6) — les fonctions
     // restent coupées tant que la boutique ne les choisit pas (rien ne s'allume à sa place).
@@ -351,8 +359,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
         v("commande.courriels_client") ? "e-mails au client" : null].filter(Boolean).join(" · "),
     stock: [v("stock.lieux") ? "Plusieurs lieux de stock" : "Un seul stock",
       v("stock.retour_au_colis_revenu") ? "le stock revient avec le colis" : "le stock revient au refus",
-      v("achats.suivi") ? "prix d'achat et marges suivis" : null,
-      v("catalogue.tva_defaut") ? `TVA ${v("catalogue.tva_defaut")} %` : null].filter(Boolean).join(" · "),
+      v("achats.suivi") ? "prix d'achat et marges suivis" : null].filter(Boolean).join(" · "),
     equipe: [v("equipe.preparation_restreinte") ? "Préparation : commandes, catalogue et stock" : "Préparation : tout le backoffice",
       v("equipe.caisse_du_magasin") ? "le magasin voit toute sa caisse" : null,
       v("equipe.comptable_achats") ? "la comptabilité lit les prix d'achat" : null,
@@ -376,7 +383,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       v("seo.flux_google") ? "flux produits" : null, v("seo.robots_ia") === "refuser" ? "assistants refusés" : null,
       v("seo.rapport_mensuel") ? "rapport mensuel" : null]
       .filter(Boolean).join(" · ") || "À déclarer à Google",
-    legal: manquants.length ? `${manquants.length} information${manquants.length > 1 ? "s" : ""} à compléter` : "Complètes",
+    legal: manquants.length ? `${manquants.length} information${manquants.length > 1 ? "s" : ""} à compléter` : `Complètes · ${tvaDite}`,
     donnees: `${exports.length} fichiers à télécharger`,
     journal: e.journal[0] ? `Dernier changement ${quand(e.journal[0].le, maintenant)}${e.journal[0].auteur ? `, par ${nomDe(e.journal[0].auteur)}` : ""}` : "Aucun changement",
   };
@@ -399,11 +406,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   ) : null;
   // La formule, dite là où elle limite : l'accueil, les fonctions de la vitrine, la publicité.
   // Le même compte que l'écran « Abonnement » (alpha, 23/12 : trois écrans, trois chiffres).
-  const nbFermes = Object.keys(formule.fermes).length;
-  const bandeauFormule = formule.formule && nbFermes > 0 ? (
+  const fermees = Object.values(formule.fermes);
+  const bandeauFormule = formule.formule && fermees.length ? (
     <p className="rg-formule">
       <Icone nom="cle" taille={15} />
-      <span>Formule <b>{formule.formule.nom}</b> : {nbFermes} fonction{nbFermes > 1 ? "s" : ""} {nbFermes > 1 ? "viennent" : "vient"} avec une formule supérieure ; ici, une clé les marque. SkanEcom vous l&apos;ouvre sur demande.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
+      <span>Formule <b>{formule.formule.nom}</b> : {fermeesDites(fermees)}. Ici, une clé {fermees.length > 1 ? "les" : "la"} marque ; demandez-{fermees.length > 1 ? "les" : "la"} à SkanEcom.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
     </p>
   ) : null;
 
@@ -722,31 +729,6 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   />
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("stock")} />
-              </form>
-            </Section>
-          ) : null}
-
-          {/* ---------------- La TVA (migration 134200) ---------------- */}
-          {groupe === "stock" ? (
-            <Section id="tva" titre="La TVA de vos articles"
-              etat={v("catalogue.tva_defaut") ? <span className="ui-etat ui-etat-point ui-etat-vert">{libelleTva(Number(v("catalogue.tva_defaut")))}</span> : <span className="ui-etat">Non suivie</span>}
-              description="Vos prix de vente sont TTC. Le taux donne leur hors taxe : la marge juste, le devis d'une société, la facture.">
-              <form action={action} method="post">
-                <input type="hidden" name="section" value="tva" />
-                <fieldset className="pile rg-corps" disabled={!modifie}>
-                  <div className="champ">
-                    <label htmlFor="tva-defaut">Taux par défaut</label>
-                    <Liste id="tva-defaut" name="catalogue.tva_defaut" className="entree" defaultValue={texteDe("catalogue.tva_defaut")}>
-                      <option value="">La boutique ne s&apos;occupe pas de TVA</option>
-                      {TAUX_TVA.map((x) => <option key={x} value={x}>{libelleTva(x)}</option>)}
-                    </Liste>
-                    <span className="aide">
-                      Celui des articles qui n&apos;ont pas le leur, et de la livraison tant que SkanFact n&apos;en dit pas un autre. Un article à un autre taux le porte sur sa fiche
-                      (Prix et stock){tva && tva.avec_taux ? <> : {tva.avec_taux > 1 ? `${tva.avec_taux} articles sur ${tva.articles} ont le leur` : `un article sur ${tva.articles} a le sien`}</> : null}.
-                    </span>
-                  </div>
-                </fieldset>
-                <Pied modifie={modifie} retour={retourDe("tva")} />
               </form>
             </Section>
           ) : null}
@@ -1707,6 +1689,33 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   </p>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("legal")} />
+              </form>
+            </Section>
+          ) : null}
+
+          {/* ---------------- « Facturez-vous la TVA ? » (…_facturez_vous_la_tva) : posée avec l'identité, avant de faire une facture ---------------- */}
+          {groupe === "legal" ? (
+            <Section id="tva" titre="Facturez-vous la TVA ?"
+              etat={<span className={`ui-etat${!tvaConnue || tvaEnPartie ? " ui-etat-point ui-etat-ambre" : reponseTva || tva?.avec_taux ? " ui-etat-point ui-etat-vert" : ""}`}>{tvaDite}</span>}
+              description="Répondez avant votre prochaine facture : une facture faite ne se corrige plus. Vous ne savez pas ? Votre comptable vous le dira.">
+              <form action={action} method="post">
+                <input type="hidden" name="section" value="tva" />
+                <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <div className="champ">
+                    <label htmlFor="tva-defaut">Votre réponse</label>
+                    <Liste id="tva-defaut" name="catalogue.tva_defaut" className="entree" defaultValue={reponseTva ?? TVA_A_DIRE} aria-describedby="tva-defaut-aide">
+                      {reponseTva === null ? <option value={TVA_A_DIRE}>À choisir</option> : null}
+                      <option value="">Non, ma boutique ne facture pas la TVA</option>
+                      {TAUX_TVA.map((x) => <option key={x} value={x}>{x ? `Oui, à ${libelleTva(x)}` : "Oui, mais mes articles sont exonérés (0 %)"}</option>)}
+                    </Liste>
+                    <span className="aide" id="tva-defaut-aide">
+                      Oui&nbsp;: choisissez le taux de la plupart de vos articles&nbsp;; la livraison le suit, tant que SkanFact n&apos;en dit pas un autre. Un article à un autre taux le porte sur sa fiche
+                      (Prix et stock){tva && tva.avec_taux ? <> : {tva.avec_taux > 1 ? `${tva.avec_taux} articles sur ${tva.articles} ont le leur` : `un article sur ${tva.articles} a le sien`}</> : null}.
+                      Vos prix de vente restent les mêmes&nbsp;: ils sont TTC, le taux en donne le hors taxe pour la facture, le devis et la marge.
+                    </span>
+                  </div>
+                </fieldset>
+                <Pied modifie={modifie} retour={retourDe("tva")} repos="Une facture déjà faite ne change plus." />
               </form>
             </Section>
           ) : null}

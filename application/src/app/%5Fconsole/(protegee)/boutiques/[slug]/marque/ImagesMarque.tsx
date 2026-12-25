@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icone } from "@/components/console/Icone";
-import { REGLES, defautImage, type Emplacement, type ImagesMarque as Images, type Regle } from "@/lib/console/images-marque";
+import { REGLES, defautImage, modeDuLogo, type Emplacement, type ImagesMarque as Images, type Regle } from "@/lib/console/images-marque";
 import { urlFichier } from "@/lib/photos";
 
 /* ============================================================================
@@ -17,7 +17,9 @@ import { urlFichier } from "@/lib/photos";
    · une photo est réduite (WebP) et perd ses informations cachées (lieu de
      la prise de vue).
    Un logo sans transparence est affiché avec ses couleurs : en monochrome,
-   ce serait un rectangle plein.
+   ce serait un rectangle plein. Un logo qui a des couleurs, ou plusieurs
+   tons, aussi (lib/console/images-marque.ts, modeDuLogo). La ligne du logo
+   laisse toujours changer d'avis.
 
    Chaque réponse rend les images à jour et la nouvelle version du thème :
    le formulaire de marque la garde, et reste enregistrable.
@@ -27,7 +29,8 @@ import { urlFichier } from "@/lib/photos";
    ========================================================================== */
 
 type Etat = { phase: "repos" | "preparation" | "envoi"; message?: { ok: boolean; texte: string } };
-type Prepare = { blob: Blob; nom: string; opaque: boolean } | { erreur: string };
+/** `mode` : comment montrer un logo, d'après ses pixels. */
+type Prepare = { blob: Blob; nom: string; mode?: "masque" | "image" } | { erreur: string };
 
 const rien = () => () => {};
 
@@ -128,7 +131,7 @@ async function preparer(fichier: File, e: Emplacement): Promise<Prepare> {
     let blob = await versBlob(canvas, "image/webp", 0.85);
     if (!blob || blob.type !== "image/webp") blob = await versBlob(canvas, "image/jpeg", 0.88);
     if (!blob) return { erreur: "Le navigateur ne sait pas préparer cette photo." };
-    return { blob, nom: `${e}.${blob.type === "image/webp" ? "webp" : "jpg"}`, opaque: true };
+    return { blob, nom: `${e}.${blob.type === "image/webp" ? "webp" : "jpg"}` };
   }
 
   // Un tracé : on rogne les marges transparentes, puis l'icône est mise au carré.
@@ -162,7 +165,8 @@ async function preparer(fichier: File, e: Emplacement): Promise<Prepare> {
   }
   const blob = await versBlob(sortie, "image/png");
   if (!blob) return { erreur: "Le navigateur ne sait pas préparer cette image." };
-  return { blob, nom: `${e}.png`, opaque: !zone };
+  const mode = e !== "logo" ? undefined : zone ? modeDuLogo(ctx.getImageData(zone.x, zone.y, zone.l, zone.h).data) : "image";
+  return { blob, nom: `${e}.png`, mode };
 }
 
 /* --- L'écran ------------------------------------------------------------- */
@@ -234,7 +238,7 @@ export function ImagesMarque({
       return;
     }
     const champs: Record<string, string | [Blob, string]> = { [`fichier.${e}`]: [p.blob, p.nom] };
-    if (e === "logo") champs.logo_mode = p.opaque ? "image" : (images.logo?.mode ?? "masque");
+    if (p.mode) champs.logo_mode = p.mode;
     await envoyer(e, "deposer", champs);
   }
 

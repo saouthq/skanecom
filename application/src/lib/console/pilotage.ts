@@ -1,7 +1,7 @@
 import { themeDeLaBoutique } from "@/lib/theme";
 import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
-import { arretDeLEquipe, relancesDites, type Attente } from "./attente";
+import { arretDeLEquipe, relancesDites, resteAFinir, type Attente } from "./attente";
 import { echeance, jourEntier, type DepartLu } from "./depart";
 import { SEUIL_RETARD_JOURS, jourLisible, joursDepuis, type SituationSkanFact } from "./skanfact";
 import { dateFr } from "@/lib/dates";
@@ -42,6 +42,8 @@ export type LignePilotage = {
   publies: number;
   equipe: number;
   support: { jusqua: string; role: "lecture" | "admin" } | null;
+  /** Son ticket « Demander l'ouverture », encore à traiter (private.ouverture_demandee) ; absent d'une réponse d'avant. */
+  ouverture_demandee?: { numero: number; le: string } | null;
   /** Son client SkanFact et la dernière situation lue (cadrage 06, migration 79) ;
    *  `echeance` : la plus ancienne des factures qui restaient à payer, et sa facture. */
   facturation: {
@@ -51,6 +53,8 @@ export type LignePilotage = {
     lue_le: string | null;
     echeance: string | null;
     numero: string | null;
+    /** Après combien de jours de retard on le signale : réglé sur Revenus (alpha, console N095). */
+    seuil_retard?: number;
   } | null;
 };
 
@@ -68,11 +72,12 @@ export function ilYa(iso: string, maintenant: number): string {
 }
 
 export function depuis(iso: string, maintenant: number): string {
-  const minutes = Math.max(0, Math.round((maintenant - new Date(iso).getTime()) / 60_000));
+  // Le temps ÉCOULÉ, jamais arrondi au-dessus : l'alerte comptait 26 jours, la tuile d'à côté 27 (alpha, console N103).
+  const minutes = Math.max(0, Math.floor((maintenant - new Date(iso).getTime()) / 60_000));
   if (minutes < 60) return `${minutes}\u00a0min`;
-  const heures = Math.round(minutes / 60);
+  const heures = Math.floor(minutes / 60);
   if (heures < 48) return `${heures}\u00a0h`;
-  return `${Math.round(heures / 24)}\u00a0j`;
+  return `${Math.floor(heures / 24)}\u00a0j`;
 }
 
 export const titreEtape = (cle: CleEtape | null) => (cle ? ETAPES_MISE_EN_PLACE[cle]?.titre ?? cle : null);
@@ -243,7 +248,7 @@ export function vigilances(
     const fa = b.facturation;
     if (fa?.echeance && !b.demonstration) {
       const jours = joursDepuis(fa.echeance, maintenant);
-      if (jours > SEUIL_RETARD_JOURS) {
+      if (jours > (fa.seuil_retard ?? SEUIL_RETARD_JOURS)) {
         out.push({
           cle: `${b.id}:facturation`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation`,
           texte: `facture${fa.numero ? ` ${fa.numero}` : ""} échue depuis ${jours} jours, non réglée dans SkanFact`,
@@ -258,7 +263,13 @@ export function vigilances(
     const c = b.commandes;
     // Trois jours que rien n'avance : ce n'est plus une commande à confirmer, c'est une boutique à appeler.
     const arret = b.demonstration ? null : arretDeLEquipe(c, maintenant);
-    if (arret) {
+    const aFinir = b.statut === "fermee" ? resteAFinir(c) : null;
+    if (b.statut === "fermee") {
+      // Fermée, elle n'a pas à « traiter ses commandes » : il lui reste celles-là à finir (alpha, console N102).
+      if (aFinir && !b.demonstration) {
+        out.push({ cle: `${b.id}:reste`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `fermée, avec ${aFinir} : son équipe doit les finir` });
+      }
+    } else if (arret) {
       out.push({ cle: `${b.id}:arret`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `ne traite plus ses commandes : ${arret}` });
     } else if (c.a_confirmer > 0 && c.attente_depuis && !b.demonstration) {
       const heures = (maintenant - new Date(c.attente_depuis).getTime()) / 3_600_000;
@@ -289,6 +300,13 @@ export function vigilances(
       out.push({ cle: `${b.id}:suspendue`, niveau: "info", boutique: b, href: `/boutiques/${b.slug}`, texte: "suspendue : sa vitrine est fermée" });
     }
     const pauseB = pauses.get(b.id);
+    // Elle est prête et l'attend : la seule chose à faire pour elle ce jour-là (alpha, console N098).
+    if (b.ouverture_demandee && (b.statut === "en_preparation" || (pauseB && attendOuverture(pauseB.message)))) {
+      out.push({
+        cle: `${b.id}:ouverture`, niveau: "attention", boutique: b, href: `/assistance/${b.ouverture_demandee.numero}`,
+        texte: `demande l'ouverture au public depuis ${depuis(b.ouverture_demandee.le, maintenant)}`, court: "à ouvrir",
+      });
+    }
     if (pauseB && attendOuverture(pauseB.message)) {
       // Ouverte pour son équipe seulement : voulu, pas une panne — un rappel, pas une alerte.
       out.push({

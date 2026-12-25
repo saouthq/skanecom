@@ -4,8 +4,9 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { TexteConditions } from "@/components/TexteConditions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { aDejaSigne } from "@/lib/console/conditions-serveur";
 import { phraseOffre, type Offre } from "@/lib/console/formules";
-import { TIMBRE_DIT } from "@/lib/console/payer";
+import { timbreDit } from "@/lib/console/payer";
 import { jourLisible } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 
@@ -95,12 +96,12 @@ export default async function PageConditions({ params, searchParams }: { params:
             ) : d.peut_accepter ? (
               <form action={`/gestion/${slug}/conditions/accepter`} method="post" className="formulaire cdt-accepter">
                 <input type="hidden" name="version" value={d.conditions.version} />
-                {d.conditions.changements ? <div className="message"><p className="cdt-champs"><b>Ce qui change depuis la version d&apos;avant :</b> {d.conditions.changements}</p></div> : null}
+                {d.conditions.changements && aDejaSigne(d.accords, d.version) ? <div className="message"><p className="cdt-champs"><b>Ce qui change depuis la version d&apos;avant :</b> {d.conditions.changements}</p></div> : null}
                 {/* Le prix à côté de la case, pas « le prix convenu » : ce qu'on accepte se lit ici. */}
                 <div className="message cdt-offre">
                   <Icone nom="billet" taille={16} />
                   <span>
-                    {offre ? <><b>Votre abonnement</b> : {offre}. {TIMBRE_DIT}{d.offre?.prochaine_le ? ` ${d.offre.convenue ? "Première" : "Prochaine"} facture le ${jourLisible(d.offre.prochaine_le)}.` : " Aucune facture n'est encore programmée : SkanEcom vous dira la date avant."}</>
+                    {offre ? <><b>Votre abonnement</b> : {offre}. {timbreDit(d.offre)}{d.offre?.prochaine_le ? ` ${d.offre.convenue ? "Première" : "Prochaine"} facture le ${jourLisible(d.offre.prochaine_le)}.` : " Aucune facture n'est encore programmée : SkanEcom vous dira la date avant."}</>
                       : <><b>Votre prix n&apos;est pas encore fixé.</b> Demandez-le à SkanEcom avant d&apos;accepter : <Link href={`/gestion/${slug}/assistance/nouveau`}>écrire à l&apos;assistance</Link>.</>}
                   </span>
                 </div>

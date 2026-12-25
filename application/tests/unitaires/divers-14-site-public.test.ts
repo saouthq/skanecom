@@ -124,7 +124,7 @@ describe("ce que la page dit d'une fonction et du prix", () => {
     expect(site.reserveA([...formules, f("Reine", ["b"]), f("Vide", [])], ["b"])).toBe("Formules Pro, Complète et Reine");
   });
   test("combien ça coûte : le plus petit prix fixé, sinon quand on le dit", () => {
-    expect(site.reponsePrix([f("Pro", [], 99000), f("Essentiel", [], 49000), f("Libre", [])])).toStartWith(`À partir de ${site.prixFormule(49000)}, avec la formule Essentiel.`);
+    expect(site.reponsePrix([f("Pro", [], 99000), f("Essentiel", [], 49000), f("Libre", [])])).toStartWith(`À partir de ${site.prixFormule(49000)} (59,310\u00a0TND à payer, TVA et timbre fiscal compris), avec la formule Essentiel.`);
     expect(site.reponsePrix([f("Pro", [])])).toContain("au premier appel");
   });
 });
@@ -147,8 +147,8 @@ describe("le comparatif des formules", () => {
     expect(t[1].lignes[0]).toEqual({ code: "prix_barres", libelle: "Prix barrés", description: null, formules: { essentiel: false, pro: true } });
     expect(t[2].lignes[0].formules).toEqual({ essentiel: true, pro: true });
     // La facture simple est partout : la seule ligne qui en parlait la disait « Non incluse » en Essentiel.
-    expect(t[0].lignes.find((l) => l.code === "factures")).toEqual({ code: "factures", libelle: "Une facture pour chaque commande",
-      description: "Un bouton la fait : son numéro, votre matricule fiscal, la TVA.", formules: { essentiel: true, pro: true } });
+    expect(t[0].lignes.find((l) => l.code === "factures")).toEqual({ code: "factures", libelle: "Une facture par commande, d'un bouton",
+      description: "Son numéro, votre matricule fiscal, la TVA : à imprimer, par e-mail ou sur WhatsApp.", formules: { essentiel: true, pro: true } });
     expect(site.comparatif({ formules, droits: [] })).toEqual([]);
   });
 

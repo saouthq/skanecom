@@ -3,13 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { BoutonsAppeler } from "@/components/console/Appeler";
+import { contactSkanEcom } from "@/lib/console/joindre";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE, prixDit, ttcAbonnement, type Offre } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, fermeesDites, prixDit, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
-import { TIMBRE_DIT, ribLisible, type Paiement } from "@/lib/console/payer";
+import { ribLisible, timbreDit, toutCompris, type Paiement } from "@/lib/console/payer";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
 import { PIECES, pieceDite, type GenrePiece, type Piece } from "@/lib/identite";
@@ -64,9 +66,10 @@ export default async function PageAbonnement({ params, searchParams }: {
   const sb = await clientSession();
   // Sa pièce d'identité, s'il n'a pas de matricule : le propriétaire seul la donne et la voit.
   const proprietaire = boutique.role === "proprietaire" && !boutique.support_jusqu_a;
-  const [{ data, error }, { data: di }] = await Promise.all([
+  const [{ data, error }, { data: di }, contact] = await Promise.all([
     sb.rpc("gestion_abonnement", { p_boutique_id: boutique.boutique_id }),
     proprietaire ? sb.rpc("gestion_identite", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
+    contactSkanEcom(),
   ]);
   const identite = di as { matricule: string | null; piece: Piece | null } | null;
   if (error) throw new Error(`Abonnement illisible : ${error.message}`);
@@ -182,6 +185,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                 {ecrire("Facture") ? (
                   <a href={ecrire("Facture")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
                 ) : null}
+                <BoutonsAppeler contact={contact} />
               </div>
             ) : null}
           </section>
@@ -206,7 +210,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               ) : identite.matricule ? (
                 <p>Matricule fiscal <b className="whitespace-nowrap">{identite.matricule}</b> <span className="discret">(<Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>)</span></p>
               ) : (
-                <p>Votre matricule fiscal n&apos;est pas noté : écrivez-le dans <Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>. Vous n&apos;en avez pas ? Donnez votre pièce d&apos;identité ici.</p>
+                <p>Votre matricule fiscal n&apos;est pas noté&nbsp;: écrivez-le dans <Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>. Vous n&apos;en avez pas&nbsp;? Donnez votre pièce d&apos;identité ici.</p>
               )}
               <details className="ab-piece-pli" open={Boolean(v.erreur) || undefined}>
                 <summary className="btn btn-second btn-petit">{identite.piece ? "Changer la pièce" : "Je n'ai pas de matricule fiscal"}</summary>
@@ -272,7 +276,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                 <p>
                   {!a.droits.length || ouverts === a.droits.length
                     ? `Toutes les fonctions sont ouvertes à ${boutique.nom}.`
-                    : `${ouverts} fonction${ouverts > 1 ? "s" : ""} sur ${a.droits.length} ouverte${ouverts > 1 ? "s" : ""} à ${boutique.nom} ; ${a.droits.length - ouverts > 1 ? `les ${a.droits.length - ouverts} autres viennent` : "la dernière vient"} avec une formule supérieure.`}
+                    : `${ouverts} fonction${ouverts > 1 ? "s" : ""} sur ${a.droits.length} ouverte${ouverts > 1 ? "s" : ""} à ${boutique.nom} ; ${fermeesDites(a.droits.filter((d) => !d.ouvert).map((d) => d.requise))}.`}
                 </p>
               </div>
             </div>
@@ -284,7 +288,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               {prix ? (
                 <p className="ab-formule-prix"><b className="tabular-nums">{prix.montant}</b> <span className="discret">par mois, {prix.suite}</span></p>
               ) : null}
-              {prix && !a.demonstration ? <p className="aide">{TIMBRE_DIT}</p> : null}
+              {prix && !a.demonstration ? <p className="ab-a-virer">{timbreDit(a.offre ?? { prix: a.prix })}</p> : null}
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
               {a.demonstration ? null : (
                 <p className="aide">
@@ -305,7 +309,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                         <Icone nom={d.ouvert ? "coche" : "cle"} taille={14} />
                         <span>
                           {d.libelle}
-                          {d.ouvert ? null : <span className="ab-droit-requise">{d.requise ? `Formule ${d.requise}` : "Hors formule"}</span>}
+                          {d.ouvert ? null : <span className="ab-droit-requise">{d.requise ? `Formule ${d.requise}` : "Fermé, sur demande"}</span>}
                           {d.ouvert && d.jusqu_au ? <span className="ab-droit-requise">Offert jusqu&apos;au {jourLisible(d.jusqu_au)}</span> : null}
                         </span>
                       </li>
@@ -319,6 +323,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               {ecrire("Formule") ? (
                 <a href={ecrire("Formule")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
               ) : null}
+              <BoutonsAppeler contact={contact} />
             </div>
           </section>
 
@@ -333,7 +338,8 @@ export default async function PageAbonnement({ params, searchParams }: {
               <ul className="ab-autres" role="list">
                 {a.formules.map((x) => (
                   <li key={x.nom}>
-                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois, ${formateMontant(x.ttc ?? ttcAbonnement(x.prix))} avec la TVA` : "prix sur demande"}</span></p>
+                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois` : "prix sur demande"}</span></p>
+                    {x.prix ? <p className="aide">{toutCompris(x.prix, x.ttc)}</p> : null}
                     <details>
                       <summary>{x.en_plus.length} fonction{x.en_plus.length > 1 ? "s" : ""} de plus</summary>
                       <ul className="ab-autre-plus">{x.en_plus.map((p) => <li key={p}>{p}</li>)}</ul>

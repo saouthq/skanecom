@@ -1,8 +1,7 @@
 import { SAISIE_MINIMUM_MS } from "@/lib/duree-saisie";
 import { STRUCTURES_CONSOLE } from "@/lib/console/structures";
 import { LIBELLES_THEME } from "@/lib/console/libelles";
-import { ttcAbonnement } from "@/lib/console/formules";
-import { formateMontant } from "@/lib/prix";
+import { toutCompris } from "@/lib/console/payer";
 import { moyensDeJoindre, type ContactSkanEcom, type MoyenDeJoindre } from "@/lib/joindre-skanecom";
 
 /* ============================================================================
@@ -49,9 +48,9 @@ export function contenuSite(brut: unknown, contact?: ContactSkanEcom): ContenuSi
 
 const NOMBRE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
 
-/** Le même prix, avec la TVA de l'abonnement (« 58,310 TND avec la TVA ») : ce que la facture demandera. */
+/** Le même prix, avec la TVA et le timbre (« 59,310 TND à payer, TVA et timbre fiscal compris ») : ce que la facture demandera. */
 export function prixFormuleTtc(millimes: number | null | undefined): string | null {
-  return prixFormule(millimes) === null ? null : `${formateMontant(ttcAbonnement(millimes!))}\u00a0TND avec la TVA`;
+  return prixFormule(millimes) === null ? null : toutCompris(millimes!);
 }
 
 /** Le prix mensuel d'une formule, lisible, hors taxe (« 49 TND HT par mois ») ; null tant que SkanEcom ne l'a pas fixé. */
@@ -75,7 +74,7 @@ export type LigneComparatif = { code: string; libelle: string; description: stri
 export const DANS_TOUTES: { code: string; libelle: string; description: string }[] = [
   { code: "backoffice", libelle: "Votre vitrine et votre backoffice", description: "Au téléphone comme à l'ordinateur." },
   { code: "livraison", libelle: "Le paiement à la livraison", description: "Avec le suivi des colis et de l'argent chez les livreurs." },
-  { code: "factures", libelle: "Une facture pour chaque commande", description: "Un bouton la fait : son numéro, votre matricule fiscal, la TVA." },
+  { code: "factures", libelle: "Une facture par commande, d'un bouton", description: "Son numéro, votre matricule fiscal, la TVA : à imprimer, par e-mail ou sur WhatsApp." },
   { code: "google", libelle: "Le référencement sur Google", description: "Vos fiches et vos rayons préparés pour la recherche." },
 ];
 
@@ -109,8 +108,9 @@ export function reserveA(formules: Pick<FormuleSite, "nom" | "droits">[], droits
 /** « Combien ça coûte ? » : à partir de quel prix, si la console l'a fixé ; sinon, quand on le dit. */
 export function reponsePrix(formules: Pick<FormuleSite, "nom" | "prix_mensuel_millimes">[]): string {
   const fixes = formules.filter((f) => f.prix_mensuel_millimes !== null).sort((a, b) => a.prix_mensuel_millimes! - b.prix_mensuel_millimes!);
+  const complet = prixFormuleTtc(fixes[0]?.prix_mensuel_millimes);
   return fixes.length
-    ? `À partir de ${prixFormule(fixes[0].prix_mensuel_millimes)}, avec la formule ${fixes[0].nom}. Le prix de votre formule vous est redit au téléphone, avant de commencer.`
+    ? `À partir de ${prixFormule(fixes[0].prix_mensuel_millimes)}${complet ? ` (${complet})` : ""}, avec la formule ${fixes[0].nom}. Le prix de votre formule vous est redit au téléphone, avant de commencer.`
     : "Un prix par mois, selon la formule. Nous vous le donnons au premier appel, avant de commencer quoi que ce soit.";
 }
 

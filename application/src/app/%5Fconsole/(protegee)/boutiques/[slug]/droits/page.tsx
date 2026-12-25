@@ -6,6 +6,7 @@ import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { GROUPES_DROITS, SANS_FORMULE, prixDit, type DonneesFormules } from "@/lib/console/formules";
+import { TIMBRE, timbreDit } from "@/lib/console/payer";
 import { champJusqu, resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { formateMontant } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
@@ -72,7 +73,7 @@ export default async function FormuleBoutique({ params, searchParams }: {
               {ouverts} droit{ouverts > 1 ? "s" : ""} ouvert{ouverts > 1 ? "s" : ""} sur {d.droits.length}
               {ajoutes || retires ? ` · ${[ajoutes ? `${ajoutes} ajouté${ajoutes > 1 ? "s" : ""}` : null, retires ? `${retires} retiré${retires > 1 ? "s" : ""}` : null].filter(Boolean).join(", ")} pour cette boutique` : d.formule ? " · exactement sa formule" : " · tout ouvert"}
               {" · "}
-              {prix ? `${prix.phrase}${d.prix_boutique !== null ? " (son prix)" : d.formule ? ` (celui de ${d.formule.nom})` : ""}` : "prix à fixer"}
+              {prix ? `${prix.phrase}${d.prix_boutique !== null ? " (son prix)" : d.formule ? ` (celui de ${d.formule.nom})` : ""}. ${timbreDit(d.offre ?? { prix: d.prix_boutique ?? d.formule?.prix ?? null }) ?? ""}` : "prix à fixer"}
             </p>
           </div>
           {peutChanger ? (
@@ -93,7 +94,7 @@ export default async function FormuleBoutique({ params, searchParams }: {
           <section className="carte dr-prix" aria-labelledby="t-prix">
             <div>
               <h3 id="t-prix">Son prix</h3>
-              <p className="aide">Écrivez le montant promis, tel que vous l&apos;avez promis : hors taxe, ou tout compris. L&apos;invitation, l&apos;abonnement du commerçant, ses conditions et sa facture diront le même.</p>
+              <p className="aide">Écrivez le montant promis, tel que vous l&apos;avez promis : hors taxe, ou tout compris. L&apos;invitation, l&apos;abonnement du commerçant et ses conditions diront le même. Le timbre fiscal ({formateMontant(TIMBRE)} TND) s&apos;ajoute toujours à chaque facture : pour 49,000 à virer, timbre compris, écrivez 48,000 TTC.</p>
             </div>
             <div className="dr-prix-champs">
               <div className="champ">

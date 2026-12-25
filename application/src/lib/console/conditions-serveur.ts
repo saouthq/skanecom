@@ -3,7 +3,10 @@ import { ecrireAuxProprietaires } from "./depart-serveur";
 import { adresseGestion } from "./portes";
 import { clientService } from "./service";
 
-type ConditionsAAnnoncer = { boutique_id: string; slug: string; nom: string; version: number; changements: string | null; courriels: string[] };
+type ConditionsAAnnoncer = { boutique_id: string; slug: string; nom: string; version: number; changements: string | null; courriels: string[]; deja_signe?: boolean };
+
+/** A-t-elle signé une autre version que celle-ci ? Sinon, il n'y a pas de « version d'avant » pour elle. */
+export const aDejaSigne = (accords: { version: number }[], version: number | null): boolean => accords.some((a) => a.version !== version);
 
 /** Écrire la nouvelle version des conditions de service à chaque commerçant, une seule fois
  *  (public.conditions_a_annoncer la marque en la prenant ; un envoi raté la rend, et l'heure suivante réessaie).

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { auPrixConvenu, echeanceDansLeMois, factureDuMois, facturesDuMois, moisVoisin, type Echeance } from "@/lib/console/factures-du-mois";
+import { auPrixConvenu, dejaParties, echeanceDansLeMois, factureDuMois, facturesDuMois, moisVoisin, partiesDites, type Echeance } from "@/lib/console/factures-du-mois";
 import { decoupe, htAbonnement, phraseOffre, prixDit, ttcAbonnement } from "@/lib/console/formules";
 import { lignesDuPrix, type ContratSkanFact } from "@/lib/console/skanfact";
 import { prixFormuleTtc } from "@/lib/site";
@@ -31,8 +31,8 @@ describe("un prix, hors taxe ou tout compris", () => {
     expect(phraseOffre({ formule: "Pro", prix: null })).toBeNull();
   });
 
-  test("le site public dit aussi le prix avec la TVA", () => {
-    expect(prixFormuleTtc(49_000)).toBe(`58,310${INS}TND avec la TVA`);
+  test("le site public dit aussi ce que la facture demandera", () => {
+    expect(prixFormuleTtc(49_000)).toBe(`59,310${INS}TND à payer, TVA et timbre fiscal compris`);
     expect(prixFormuleTtc(null)).toBeNull();
   });
 });
@@ -108,8 +108,68 @@ describe("ce qui sera facturé à une boutique", () => {
   test("la liste : ce qui cloche devant, les totaux de ce qui part et de ce qui manque", () => {
     const r = facturesDuMois([boutique(), boutique({ slug: "encre", nom: "L'Encre", contrat: null }), boutique({ slug: "lac", nom: "Menuiserie", statut: "suspendue", contrat: null })], [contrat()], JANVIER);
     expect(r.lignes.map((l) => l.slug)).toEqual(["encre", "nadia", "lac"]);
-    expect(r.partent).toEqual({ n: 1, ht: 41_176, tva: 7_823, arrondi: 1, ttc: 49_000 });
-    expect(r.manquent).toMatchObject({ n: 1, ttc: 49_000 });
+    expect(r.partent).toEqual({ n: 1, ht: 41_176, tva: 7_823, arrondi: 1, ttc: 49_000, timbre: 1_000, a_payer: 50_000, reste: 0, inconnues: 0 });
+    expect(r.manquent).toMatchObject({ n: 1, ttc: 49_000, a_payer: 50_000 });
+    expect(r.parties.n).toBe(0);
     expect(r.soucis).toBe(1);
+  });
+});
+
+/* Le 18 janvier, chez Khelil : FAC-2026-005 est partie le 1er (alpha, console N093). */
+describe("ce qui est déjà parti ce mois-ci", () => {
+  const pro = { offre: { formule: "Pro", prix: 199_000, ttc: 236_810, prochaine_le: "2027-02-01", periode: "mois" as const }, prochaine_le: "2027-02-01", lue_le: "2027-01-18T08:00:00Z" };
+  const facture = (x: object = {}) => ({ numero: "FAC-2026-005", date: "2027-01-01", echeance: "2027-01-16", devise: "TND", net: "236.810", reste: "236.810", ...x });
+  const k = (x: Partial<ContratSkanFact> = {}) => contrat({ prochaine: "2027-02-01", derniere: "2027-01-01", lignes: lignesDuPrix("Abonnement", 199_000, false, "19"), ...x });
+  const mois = (b: Partial<Echeance>, c: ContratSkanFact[] | null = [k()], m = JANVIER) => facturesDuMois([boutique({ ...pro, ...b })], c, m);
+
+  test("la facture du 1er se dit partie, avec son numéro et ce qui reste ; plus « Pas d'échéance ce mois-ci »", () => {
+    const r = mois({ factures: [facture()] });
+    expect(r.lignes).toHaveLength(1);
+    expect(r.lignes[0]).toMatchObject({ genre: "partie", le: "2027-01-01", etat: "Partie : FAC-2026-005", montant: { ht: 199_000, tva: 37_810, ttc: 236_810 }, timbre: 0, a_payer: 236_810, souci: null });
+    expect(r.lignes[0].detail).toBe("Reste 236,810 TND à payer, échéance le 16 janv. 2027.");
+    expect(r.parties).toMatchObject({ n: 1, a_payer: 236_810, reste: 236_810 });
+    expect(r.partent.n).toBe(0);
+  });
+  test("avec le timbre : le dinar se lit à part, et la somme est celle de la facture", () => {
+    expect(mois({ factures: [facture({ net: "237.810", reste: "100.000", numero: null, echeance: null })] }).lignes[0]).toMatchObject({ etat: "Partie", timbre: 1_000, a_payer: 237_810, reste: 100_000, detail: "Reste 100,000 TND à payer." });
+  });
+  test("une facture à un autre prix : la somme, sans inventer son détail ; et l'abonnement parti ce jour-là se dit aussi", () => {
+    const r = mois({ factures: [facture({ net: "500.000", reste: "500.000", date: "2027-01-10" })] });
+    expect(r.lignes.map((l) => [l.genre, l.a_payer, l.montant === null])).toEqual([["partie", 500_000, true], ["partie", 237_810, false]]);
+  });
+  test("réglée depuis : elle n'est plus à payer, mais elle est bien partie", () => {
+    expect(mois({ factures: [] }).lignes).toMatchObject([{ genre: "partie", le: "2027-01-01", etat: "Partie", a_payer: 237_810, reste: 0, detail: "Plus rien à payer dessus. Montant d'après son contrat." }]);
+    expect(mois({ lue_le: null }).lignes[0].detail).toBe("Payée ou non : SkanFact ne l'a pas encore dit. Montant d'après son contrat.");
+  });
+  test("rien de relu depuis son échéance : on ne sait pas si elle est payée, et le total ne le dit pas", () => {
+    const pasRelue = mois({ lue_le: null });
+    expect(pasRelue.lignes[0]).toMatchObject({ genre: "partie", reste: null });
+    expect(pasRelue.parties).toMatchObject({ n: 1, a_payer: 237_810, reste: 0, inconnues: 1 });
+    expect(partiesDites(pasRelue.parties)).toBe("1 facture, 1 paiement pas encore relu chez SkanFact");
+    expect(partiesDites(mois({ factures: [] }).parties)).toBe("1 facture, tout est payé");
+    expect(partiesDites(mois({ factures: [facture()] }).parties)).toBe("1 facture, reste 236,810 TND à payer");
+    expect(partiesDites({ ...pasRelue.parties, n: 3, reste: 100_000 })).toBe("3 factures, reste 100,000 TND à payer, 1 paiement pas encore relu chez SkanFact");
+    expect(partiesDites({ n: 2, reste: 0, inconnues: 2 })).toBe("2 factures, 2 paiements pas encore relus chez SkanFact");
+    expect(partiesDites(mois({ factures: [facture()] }, [k()], "2027-02").parties)).toBe("Aucune facture n'est encore partie ce mois-ci.");
+  });
+  test("le contrat du 1er refusé, et une autre facture le 10 : le refus se lit toujours", () => {
+    const refus = { le: "2027-01-01", echeance: "2027-01-01", motif: "matricule absent" };
+    const r = mois({ prochaine_le: "2027-01-01", factures: [facture({ net: "500.000", reste: "500.000", date: "2027-01-10" })] }, [k({ prochaine: "2027-01-01", derniere: null, refus })]);
+    expect(r.lignes.map((l) => l.genre)).toEqual(["part", "partie"]);
+    expect(r.lignes[0].souci).toContain("matricule absent");
+  });
+  test("un contrat qui prépare des brouillons : on ne dit pas qu'elle est partie", () => {
+    expect(mois({}, [k({ emettreSeul: false })]).lignes).toMatchObject([{ genre: "brouillon", le: "2027-01-01", detail: "S'il n'est pas déjà émis." }]);
+  });
+  test("un autre mois, une autre devise : rien de parti", () => {
+    expect(mois({ factures: [facture()] }, [k()], "2027-02").lignes).toMatchObject([{ genre: "part", le: "2027-02-01", a_payer: 237_810 }]);
+    expect(dejaParties(boutique({ factures: [facture({ devise: "EUR" })] }), null, JANVIER)).toEqual([]);
+  });
+  test("SkanFact muet, et l'échéance notée encore au 1er : la même facture ne s'annonce pas deux fois", () => {
+    expect(mois({ prochaine_le: "2027-01-01", factures: [facture()] }, null).lignes.map((l) => l.genre)).toEqual(["partie"]);
+  });
+  test("contrat supprimé après sa facture : le mois est couvert ; une autre facture ne couvre rien", () => {
+    expect(mois({ contrat: null, factures: [facture()] }).lignes.map((l) => l.genre)).toEqual(["partie"]);
+    expect(mois({ contrat: null, factures: [facture({ net: "20.000" })] }).lignes.map((l) => l.genre)).toEqual(["manque", "partie"]);
   });
 });
