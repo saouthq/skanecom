@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, argentDesLivreurs, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
+import { TRESORERIE, argentDesLivreurs, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, lisBordereau, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -132,6 +132,37 @@ describe("numerosColles : le bordereau du livreur, collé tel quel", () => {
   });
   test("un préfixe avec un chiffre, comme la console l'accepte", () => {
     expect(numerosColles("KBL3-2026-00007")).toEqual(["KBL3-2026-00007"]);
+  });
+});
+
+describe("lisBordereau : les numéros courts comptent, et rien ne se perd sans le dire (alpha, Mourad N102)", () => {
+  const liste = ["KHE-2027-00030", "KHE-2027-00031", "KHE-2027-00033", "KHE-2027-00036", "KHE-2026-00040", "KHE-2027-00040"];
+  const vide = { trouves: [], courts: [], inconnus: [], ambigus: [], perdus: [] };
+
+  test("« 36 », « 00031;00033 » : cochés, et l'écran dit ce qu'il en a compris", () => {
+    expect(lisBordereau("KHE-2027-00030\n00031;00033\n36\nKHE-2027-99999", liste)).toEqual({
+      ...vide,
+      trouves: ["KHE-2027-00030", "KHE-2027-00031", "KHE-2027-00033", "KHE-2027-00036"],
+      courts: [["00031", "KHE-2027-00031"], ["00033", "KHE-2027-00033"], ["36", "KHE-2027-00036"]],
+      inconnus: ["KHE-2027-99999"],
+    });
+    expect(lisBordereau("N° 31 et 33, 2027-00036", liste).trouves).toEqual(["KHE-2027-00036", "KHE-2027-00031", "KHE-2027-00033"]);
+  });
+  test("un numéro court absent de la liste, ou porté par deux colis, se dit", () => {
+    expect(lisBordereau("36 40 77", liste)).toEqual({ ...vide, trouves: ["KHE-2027-00036"], courts: [["36", "KHE-2027-00036"]], inconnus: ["77"], ambigus: ["40"] });
+    expect(lisBordereau("2027-00040, 2025-00001", liste)).toEqual({ ...vide, trouves: ["KHE-2027-00040"], courts: [["2027-00040", "KHE-2027-00040"]], inconnus: ["2025-00001"] });
+  });
+  test("une quantité, un téléphone, un montant ou une date ne cochent jamais un colis", () => {
+    expect(lisBordereau("KHE-2027-00030\t31\tMohamed\t20 123 456\t85,000", liste)).toEqual({ ...vide, trouves: ["KHE-2027-00030"] });
+    expect(lisBordereau("KHE-2027-00030 36 85,000 DT", liste)).toEqual({ ...vide, trouves: ["KHE-2027-00030"] });
+    expect(lisBordereau("Le 01/03/2027, +216 20 123 456 : 1 250,000\n2027-03-01 · 36 dinars", liste)).toEqual(vide);
+    expect(lisBordereau("", liste)).toEqual(vide);
+  });
+  test("des zéros de tête ne trompent pas, même au milieu d'une phrase", () => {
+    expect(lisBordereau("00036 Mohamed, Sousse 4000, 85,000", liste)).toEqual({ ...vide, trouves: ["KHE-2027-00036"], courts: [["00036", "KHE-2027-00036"]] });
+  });
+  test("une ligne où un nombre reste sans être compris revient à l'écran, telle quelle", () => {
+    expect(lisBordereau("KHE-2027-00030\n 36   Mohamed\t85,000 \nMerci", liste)).toEqual({ ...vide, trouves: ["KHE-2027-00030"], perdus: ["36 Mohamed 85,000"] });
   });
 });
 

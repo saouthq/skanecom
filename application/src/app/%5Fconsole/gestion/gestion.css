@@ -1523,7 +1523,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .ec-coller { display: grid; gap: .5rem; padding: .875rem var(--ec-marge); border-block-end: 1px solid var(--ui-bord); font-size: .875rem; }
 .ec-coller textarea { inline-size: 100%; padding: .625rem .75rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-s, 8px); font: inherit; resize: vertical; }
 .ec-coller-gestes { display: flex; gap: .5rem; }
-.ec-collage { margin: .75rem var(--ec-marge) 0; }
+.ec-collage { display: grid; gap: .25rem; margin: .75rem var(--ec-marge) 0; }
+.ec-collage p { margin: 0; overflow-wrap: anywhere; }
 /* Les semaines : leur case, leur total. */
 .ec-semaine + .ec-semaine { border-block-start: 6px solid var(--ui-survol); }
 .ec-semaine-tete {
