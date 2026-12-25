@@ -23,7 +23,7 @@ function PiecesRendues({ e, slug, ici, peutRanger }: { e: EchangeLu; slug: strin
     <ul className="bo-echange-rendues" role="list">
       {e.rendues.map((p) => (
         <li key={p.id} data-attendue={p.attendue ? "" : undefined}>
-          <span><b>{p.quantite} × {p.nom}{p.libelle ? ` · ${p.libelle}` : ""}</b> <span className="discret">: {etatPieceRendue(p, e.statut)}</span></span>
+          <span><b>{p.quantite} × {p.nom}{p.libelle ? ` · ${p.libelle}` : ""}</b> <span className="discret">: {etatPieceRendue(p, e.statut, e.mode_livraison === "retrait")}</span></span>
           {p.attendue && peutRanger && e.statut === "livree" ? (
             <form action={`${adresse(slug, ici)}/action`} method="post" className="bo-echange-gestes">
               <input type="hidden" name="action" value="piece-echange" />

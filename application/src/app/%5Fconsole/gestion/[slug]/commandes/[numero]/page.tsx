@@ -732,7 +732,9 @@ export default async function FicheCommande({
         description={
           <>
             {estEchange ? `Échange de ${estEchange.origine}, enregistré${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : f.sur_place ? `Vendue au comptoir${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : saisie ? `Reçue ${saisie.par}, saisie${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : "Passée"} {quand(f.cree_le, maintenant)} · {age(f.cree_le, maintenant)} · {articles} article{articles > 1 ? "s" : ""} ·{" "}
-            {rienAEncaisser ? (f.par_avoir_millimes > 0 ? "réglée avec un avoir" : "rien à encaisser") : <><strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? ditDu : f.sur_place ? "payés au comptoir" : payeeEnLigne ? "payés en ligne"
+            {rienAEncaisser ? (f.par_avoir_millimes > 0 ? "réglée avec un avoir" : "rien à encaisser") : <><strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? ditDu
+              // Un échange remis sur place puis annulé : il avait payé, on le lui a rendu (alpha, Mourad N080).
+              : f.sur_place ? (f.statut === "refusee" || f.statut === "annulee" ? "annulés, rien n'est gardé" : "payés au comptoir") : payeeEnLigne ? "payés en ligne"
               // Refusée ou annulée : rien ne sera encaissé (l'en-tête disait encore « à la livraison »).
               : f.statut === "refusee" || f.statut === "annulee" ? "non encaissés"
               : f.statut === "livree" ? (retrait ? "encaissés au retrait" : "encaissés par le livreur")
@@ -1489,7 +1491,7 @@ export default async function FicheCommande({
                 <div className="bo-total">
                   <dt>
                     {rienAEncaisser ? "À encaisser" : plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? (resteDu >= f.total_millimes ? "À régler plus tard" : resteDu > 0 ? `Total, dont ${formatePrix(resteDu)} à régler plus tard` : regleEnPartie ? `Total, dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : plusTard.regle_millimes ? "Réglé" : "Total, déduit depuis")
-                      : f.sur_place ? `Payé au comptoir, ${ditPayePar(f.paye_par)}`
+                      : f.sur_place ? (f.statut === "refusee" || f.statut === "annulee" ? "Annulé, rien n'est gardé" : `Payé au comptoir, ${ditPayePar(f.paye_par)}`)
                       : payeeEnLigne ? "Payé en ligne"
                       : enLigne && !["refusee", "annulee"].includes(f.statut) ? "À payer en ligne"
                       : f.statut === "livree" ? (retrait ? `Payé au retrait, ${ditPayePar(f.paye_par)}` : "Encaissé par le livreur")

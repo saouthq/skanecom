@@ -23,6 +23,8 @@ describe("l'écart de prix d'un échange", () => {
     expect(e({ a_encaisser_millimes: 60_000, statut: "livree" })).toBe("60,000 TND d'écart de prix, encaissés.");
     expect(e({ a_encaisser_millimes: 60_000, statut: "refusee" })).toBe("60,000 TND d'écart de prix, non encaissés.");
     expect(e({ a_encaisser_millimes: 60_000, statut: "annulee" })).toContain("non encaissés");
+    // Remis sur place puis annulé : il avait payé, on le lui a rendu.
+    expect(e({ a_encaisser_millimes: 20_800, statut: "annulee", sur_place: true, mode_livraison: "retrait" })).toBe("20,800 TND d'écart de prix, annulés : rien n'est gardé.");
   });
   test("la livraison, seule ou comprise", () => {
     expect(e({ a_encaisser_millimes: 7_000, frais_livraison_millimes: 7_000 })).toBe("7,000 TND de livraison, à encaisser à la livraison.");
@@ -72,6 +74,9 @@ describe("les pièces d'un échange", () => {
   test("où en est celle que le client rend", () => {
     expect(etatPieceRendue(p({ attendue: true }), "expediee")).toBe("le livreur la reprend en livrant");
     expect(etatPieceRendue(p({ attendue: true }), "livree")).toBe("le livreur doit vous la rapporter");
+    // Au retrait, aucun livreur : le client la rapporte (mourad N080).
+    expect(etatPieceRendue(p({ attendue: true }), "expediee", true)).toBe("le client la rapporte en venant");
+    expect(etatPieceRendue(p({ attendue: true }), "livree", true)).toBe("le client doit vous la rapporter");
     expect(etatPieceRendue(p({ remis_en_stock: true }), "livree")).toBe("revenue, remise en vente");
     expect(etatPieceRendue(p(), "livree")).toBe("revenue, pas remise en vente");
     expect(etatPieceRendue(p({ note: "jamais revenue" }), "livree")).toBe("jamais revenue");

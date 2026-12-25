@@ -73,7 +73,8 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
       return `${quoi}${dont}, ${annule ? "qu'il n'a plus à régler" : reste > 0 ? ouEnEstSaCommande(e.reglement, e.a_encaisser_millimes, formatePrix)
         : (e.reglement.regle_millimes ?? 0) > 0 ? `réglés ${parMoyen(e.reglement.moyen)}` : "qu'il ne doit plus"}.`;
     }
-    if (annule) return `${quoi}${dont}, non encaissés.`;
+    // Remis sur place, il avait payé : l'annulation le lui a rendu.
+    if (annule) return e.sur_place ? `${quoi}${dont}, annulés : rien n'est gardé.` : `${quoi}${dont}, non encaissés.`;
     if (e.statut === "livree") return `${quoi}${dont}, encaissés.`;
     return `${quoi}${dont}, à encaisser ${e.mode_livraison === "retrait" ? "au retrait" : "à la livraison"}.`;
   }
@@ -98,9 +99,10 @@ export const aRemettre = (e: Pick<EchangeLu, "rendu" | "mode_livraison"> | undef
 export const enChemin = (echanges: Pick<EchangeLu, "rendu" | "mode_livraison" | "statut">[] | null | undefined): number =>
   (echanges ?? []).filter((e) => !["livree", "annulee", "refusee"].includes(e.statut)).reduce((s, e) => s + aRemettre(e), 0);
 
-/** Où en est la pièce que le client rend. */
-export function etatPieceRendue(p: PieceRendue, statut: string): string {
+/** Où en est la pièce que le client rend. Au retrait, aucun livreur : c'est lui qui la rapporte (alpha, Mourad N080). */
+export function etatPieceRendue(p: PieceRendue, statut: string, retrait = false): string {
   if (p.gardee) return "le client la garde, rien à reprendre";
+  if (p.attendue && retrait) return statut === "livree" ? "le client doit vous la rapporter" : "le client la rapporte en venant";
   if (p.attendue) return statut === "livree" ? "le livreur doit vous la rapporter" : "le livreur la reprend en livrant";
   if (p.remis_en_stock) return "revenue, remise en vente";
   return p.note?.includes("jamais revenue") ? "jamais revenue" : "revenue, pas remise en vente";

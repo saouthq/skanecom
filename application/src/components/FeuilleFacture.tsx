@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Prix } from "./Prix";
 import { Vendeur, type VendeurDevis } from "./FeuilleDevis";
 import { montantEnLettres } from "@/lib/en-lettres";
-import { jourFacture, phrasePaiement, phraseRendu, sansTva, type DocumentFacture } from "@/lib/factures";
+import { jourFacture, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type DocumentFacture } from "@/lib/factures";
 import { t } from "@/lib/i18n";
 import { nomJuridique, numeroLisible } from "@/lib/legal";
 import { formateMontant } from "@/lib/prix";
@@ -62,13 +62,14 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
         </thead>
         <tbody>
           {lignes.map((l, i) => {
+            const ote = oteDeLaLigne(l, Boolean(c.echange_de));
             const tva = nu || l.taux === null ? null : `${x.tva} ${libelleTva(l.taux)} · ${x.totalLigneHt} ${formateMontant(l.ht)}`;
             return (
               <tr key={i}>
                 <td>
                   {l.nom}
                   {l.detail || l.sku || l.remise_millimes ? (
-                    <span className="fd-detail">{[l.detail, l.sku, l.remise_millimes ? x.dontRemise(formateMontant(l.remise_millimes)) : null].filter(Boolean).join(" · ")}</span>
+                    <span className="fd-detail">{[l.detail, l.sku, ote.rendue ? x.dontRendue(formateMontant(ote.rendue)) : null, ote.remise ? x.dontRemise(formateMontant(ote.remise)) : null].filter(Boolean).join(" · ")}</span>
                   ) : null}
                   {/* Étroite (un téléphone) : la quantité, le prix et le taux se lisent ici. */}
                   <span className="fd-detail fd-pu">{[detaille ? `${l.quantite ?? 1} × ${formateMontant(l.prix_millimes ?? l.ttc)}` : null, tva].filter(Boolean).join(" · ")}</span>
@@ -103,7 +104,9 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
         {paiement ? <p className="ff-paiement">{paiement}</p> : null}
         {!avoir && c.echange_de ? <p>{x.echange(c.echange_de)}</p> : null}
         {!avoir && c.code_promo ? <p>{x.code(c.code_promo)}</p> : null}
-        {d.contenu.mention ? <p className="fd-note-texte">{d.contenu.mention}</p> : null}
+        {/* Elle sert souvent à dire comment régler (un RIB, un délai) : sur un avoir, le client n'a rien à payer (alpha, Mourad
+            R2). Sans TVA, c'est la mention d'exonération, que l'avoir doit porter comme la facture. */}
+        {d.contenu.mention && (!avoir || nu) ? <p className="fd-note-texte">{d.contenu.mention}</p> : null}
         <p>{x.enDinars}</p>
       </div>
       <div className="fd-signature ff-cachet"><p className="fd-signature-place">{x.cachet}</p></div>

@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FeuilleFacture } from "@/components/FeuilleFacture";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
-import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type PaiementFacture } from "@/lib/factures";
+import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type DocumentFacture, type PaiementFacture } from "@/lib/factures";
 import { messageFacture } from "@/lib/gestion/factures";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { phraseFacture, type DocumentDit } from "@/lib/suites";
@@ -24,6 +27,31 @@ describe("la feuille imprimée", () => {
   });
   test("aucune barre de la boutique autour", () => {
     for (const barre of [".ed-annonce", ".te-utilitaire", ".barre-onglets", ".barre-comparaison", ".commande-retrouvee"]) expect(impression("devis-lien")).toContain(barre);
+  });
+});
+
+/* Le RIB et le délai de paiement s'imprimaient sur l'avoir, où le client n'a rien à payer (mourad R2) ; et la pièce
+   rendue d'un échange s'y lisait « remise » (nadia N101). */
+describe("la feuille d'une facture, et de son avoir", () => {
+  const MENTION = "Règlement par virement, RIB 08 000 0000000000000 00";
+  const feuille = (genre: "facture" | "avoir", taux: number | null, echange_de: string | null = null) => clair(renderToStaticMarkup(createElement(FeuilleFacture, { d: {
+    numero: "FA-2026-0001", genre, emise_le: "2026-12-24T10:00:00Z", total_millimes: 24_900, ht_millimes: 20_924, timbre_millimes: 0, client: "Ines", motif: null, jeton: JETON, annulee_par: null, facture: null,
+    commande: "DAR-2", avoirs: [], jeton_facture: null,
+    contenu: {
+      vendeur: { nom: "Dar", raison_sociale: "Dar SARL", adresse: "Tunis", matricule_fiscal: "1234567A/M/000" }, client: { societe: false, nom: "Ines", matricule_fiscal: null, adresse: null, telephone: null },
+      commande: { numero: "DAR-2", cree_le: "2026-12-24T10:00:00Z", livree_le: null, sur_place: true, mode_livraison: "retrait", echange_de },
+      lignes: [{ genre: genre === "avoir" ? "avoir" : "article", nom: "Bottes", quantite: 1, prix_millimes: 92_900, remise_millimes: genre === "avoir" ? 0 : 68_000, ...(echange_de ? { rendue_millimes: 68_000 } : {}), taux, ht: 20_924, ttc: 24_900 }],
+      taux: [{ taux, ttc: 24_900, ht: 20_924 }], mention: MENTION, rendu: null,
+    } } satisfies DocumentFacture })));
+  test("la mention se lit sur la facture, pas sur l'avoir", () => {
+    expect(feuille("facture", 19)).toContain(MENTION);
+    expect(feuille("avoir", 19)).not.toContain("RIB");
+  });
+  test("sauf sans TVA : elle dit pourquoi, et l'avoir le dit aussi", () => expect(feuille("avoir", null)).toContain(MENTION));
+  test("un échange : la pièce rendue est déduite, ce n'est pas une remise", () => {
+    expect(feuille("facture", 19, "DAR-1")).toContain("pièce rendue déduite 68,000");
+    expect(feuille("facture", 19, "DAR-1")).not.toContain("remise 68,000");
+    expect(feuille("facture", 19)).toContain("remise 68,000");
   });
 });
 
@@ -88,6 +116,13 @@ describe("ce que la facture dit du paiement", () => {
     expect(paie({ paye: true, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Payée à la livraison.");
     expect(paie({ par_avoir_millimes: 67_000 })).toBe("67,000 TND réglés avec un avoir.");
     expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000 })).toBeNull();
+  });
+  test("un échange : la pièce rendue n'est pas une remise, un écart offert en est une", () => {
+    expect(oteDeLaLigne({ remise_millimes: 92_900, rendue_millimes: 68_000 }, true)).toEqual({ rendue: 68_000, remise: 24_900 });
+    // Faite avant qu'on les sépare ; une vente ordinaire ; rien d'ôté.
+    expect(oteDeLaLigne({ remise_millimes: 68_000 }, true)).toEqual({ rendue: 68_000, remise: 0 });
+    expect(oteDeLaLigne({ remise_millimes: 5_000 }, false)).toEqual({ rendue: 0, remise: 5_000 });
+    expect(oteDeLaLigne({}, true)).toEqual({ rendue: 0, remise: 0 });
   });
   test("un avoir : comment l'argent revient", () => {
     const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)

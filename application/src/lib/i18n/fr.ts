@@ -1857,6 +1857,7 @@ export const fr = {
     totalLigneTtc: "Total TTC",
     totalLigne: "Total",
     dontRemise: (montant: string) => `remise ${montant}`,
+    dontRendue: (montant: string) => `pièce rendue déduite ${montant}`,
     totalHt: "Total HT",
     tvaDe: (taux: string, base: string) => `TVA ${taux} sur ${base}`,
     totalTtc: "Total TTC",
