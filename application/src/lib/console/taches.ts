@@ -155,6 +155,15 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     console.error("colis en retard :", enClair(e));
   }
 
+  // Les échéances des clients professionnels qui approchent, ou passées d'hier, dans les boutiques qui l'ont réglé
+  // (public.commandes_echeances_rappeler ; alpha, clients N080) : écrites ici, elles partent avec les e-mails qui suivent.
+  try {
+    const { error } = await service.rpc("commandes_echeances_rappeler", { p_limite: 500 });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error("échéances rappelées :", enClair(e));
+  }
+
   // 1. Les e-mails de commande, ceux des demandes (compte pro, devis) à l'équipe, puis les notifications,
   //    et le rappel aux commerçants partis (leurs données bientôt effacées : la tâche écrit, elle n'efface rien),
   //    les factures SkanEcom que l'avis de SkanFact n'a pas pu écrire, et une nouvelle version des conditions :

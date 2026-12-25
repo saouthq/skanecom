@@ -1,5 +1,5 @@
 import { colisAnnules } from "./annuler-partie";
-import { colisRefuses } from "./tableau";
+import { colisRefuses, ditLivrees } from "./tableau";
 import { duMois } from "./tva-mois";
 
 /* ============================================================================
@@ -14,6 +14,8 @@ export type BilanMois = {
   /** Le mois de la première livraison ; null, rien n'a encore été livré. */
   premier: string | null;
   commandes: number;
+  /** Une pièce contre une autre, livrées dans le mois : à part. */
+  echanges?: number;
   ventes_millimes: number; livraison_millimes: number; livre_millimes: number;
   tva_millimes: number;
   /** null : le suivi des achats est coupé, ou ce rôle ne lit pas les prix d'achat. */
@@ -50,7 +52,7 @@ const s = (n: number) => (n > 1 ? "s" : "");
 export function lignesDuMois(b: BilanMois): LigneBilan[] {
   const l = b.livreurs;
   return [
-    { cle: "ventes", nom: "Articles vendus", detail: `${b.commandes} commande${s(b.commandes)} livrée${s(b.commandes)}, remises et retours déduits`, millimes: b.ventes_millimes },
+    { cle: "ventes", nom: "Articles vendus", detail: `${ditLivrees(b.commandes, b.echanges)}, remises et retours déduits`, millimes: b.ventes_millimes },
     ...(b.livraison_millimes ? [{ cle: "livraison", nom: "Livraisons payées par les clients", detail: null, millimes: b.livraison_millimes }] : []),
     ...(b.tva_millimes ? [{ cle: "tva", nom: "TVA comprise dans ces prix", detail: "elle n'est pas à vous : elle se déclare", millimes: -b.tva_millimes }] : []),
     ...(b.achats_millimes === null ? [] : [{ cle: "achats", nom: "Prix d'achat des articles vendus", detail: null, millimes: -b.achats_millimes }]),

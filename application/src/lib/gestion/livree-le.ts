@@ -44,6 +44,26 @@ export function ditDepart(jour: string, { min, max, partie }: Pick<JourDeLivrais
   return retrait ? `Sa confirmation est notée le ${note} : elle passera aussi au ${dit}.` : `Son départ est noté le ${note} : il passera aussi au ${dit}.`;
 }
 
+/** `jours` jours après (ou avant) ce jour-là. */
+export const decaleJour = (jour: string, jours: number): string => new Date(Date.parse(`${jour}T12:00:00Z`) + jours * 86_400_000).toISOString().slice(0, 10);
+
+/** Un compte pro qui règle 30 jours après la livraison : son échéance suit le jour choisi (alpha, clients N080 : du 10 mars
+ *  au 18 février, donc déjà passée, sans un mot). `echeance` : celle d'aujourd'hui, avec le jour de livraison `avant`. */
+export function ditEcheance(echeance: string | null | undefined, avant: string, jour: string, { min, max }: Pick<JourDeLivraison, "min" | "max">, aujourdhui: string): string | null {
+  if (!echeance || !permis(jour, max, min) || jour === avant) return null;
+  const apres = decaleJour(echeance, Math.round((Date.parse(jour) - Date.parse(avant)) / 86_400_000));
+  const [vieille, neuve] = [echeance, apres].map((j) => jourLisible(j, new Date(`${aujourdhui}T12:00:00Z`)));
+  return `L'échéance du client passe du ${vieille} au ${neuve}${apres < aujourdhui ? ", déjà passée : sa commande sera en retard de règlement" : ""}. Pensez à le prévenir : la fiche vous donnera le message.`;
+}
+
+/** À « Livrée le », un jour ancien : le client n'a déjà plus le temps de régler. */
+export function ditEcheancePassee(delai: number | null | undefined, jour: string, { min, max }: Pick<JourDeLivraison, "min" | "max">, aujourdhui: string): string | null {
+  if (!delai || !permis(jour, max, min)) return null;
+  const echeance = decaleJour(jour, delai);
+  return echeance >= aujourdhui ? null
+    : `Le client règle ${delai} jours après la livraison : son échéance sera le ${jourLisible(echeance, new Date(`${aujourdhui}T12:00:00Z`))}, déjà passée.`;
+}
+
 const majuscule = (s: string) => s.replace(/^./, (l) => l.toUpperCase());
 const PREVENIR = "Si votre comptable a déjà ce mois, prévenez-le.";
 
@@ -52,6 +72,12 @@ export function ditMoisDeLivraison(jour: string, aujourdhui: string, nombre = 1,
   const mois = permis(jour, aujourdhui, min) ? moisFini(jour, aujourdhui) : null;
   if (!mois) return null;
   return `${majuscule(mois)} est fini : ${nombre > 1 ? "ces ventes y compteront, avec leur TVA et leur marge" : "cette vente y comptera, avec sa TVA et sa marge"}. ${PREVENIR}`;
+}
+
+/** « Refusée le » : le refus, et la course du livreur, comptent ce mois-là (alpha, Mourad N103). */
+export function ditMoisDuRefus(jour: string, aujourdhui: string, min?: string): string | null {
+  const mois = permis(jour, aujourdhui, min) ? moisFini(jour, aujourdhui) : null;
+  return mois ? `${majuscule(mois)} est fini : ce refus y comptera, avec la course du livreur. Le bilan de ce mois change.` : null;
 }
 
 /** Le jour corrigé : la vente quitte un mois pour un autre. Dans le même mois, seul le jour change. `aujourdhui` dit quels

@@ -1,4 +1,5 @@
 import type { Role } from "@/lib/console/session";
+import { enNombre } from "./mots";
 import type { ChoixLieu } from "./lieux";
 
 /* ============================================================================
@@ -60,7 +61,12 @@ export type ArgentLivre = {
 
 /** Ce qui a été remis aux clients entre deux dates, retours déduits (private.remis_entre) : compté au jour de la
  *  livraison, pas à celui de la commande (bêta, Slim S029 : un colis livré hier manquait aux « 7 jours »). */
-export type Remis = { nombre: number; montant_millimes: number };
+export type Remis = { nombre: number; montant_millimes: number; /** Une pièce contre une autre : à part, ce n'est pas une vente de plus (…_versement_et_comptes). */ echanges?: number };
+/** « 17 commandes livrées et 2 échanges » : les mêmes mots au tableau de bord, au mois en argent et à la TVA, qui disaient
+ *  17 d'un côté et 19 de l'autre (alpha, Nadia N115). */
+export const ditLivrees = (nombre: number, echanges = 0, mot: "commande" | "vente" = "commande"): string =>
+  [nombre || !echanges ? `${enNombre(nombre)} ${mot}${nombre > 1 ? "s" : ""}${mot === "commande" ? ` livrée${nombre > 1 ? "s" : ""}` : ""}` : null,
+    echanges ? `${enNombre(echanges)} échange${echanges > 1 ? "s" : ""}` : null].filter(Boolean).join(" et ");
 
 export type Tableau = {
   jours: number;

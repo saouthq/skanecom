@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ditDepart, ditMoisCorrige, ditMoisDeLivraison, jourSeul, moisFini } from "@/lib/gestion/livree-le";
+import { ditDepart, ditMoisCorrige, ditMoisDeLivraison, ditMoisDuRefus, jourSeul, moisFini } from "@/lib/gestion/livree-le";
 
 // « Livrée le » (…_livree_le ; alpha, Mourad N088).
 describe("le jour de la livraison", () => {
@@ -53,5 +53,16 @@ describe("le jour de la livraison", () => {
     expect(jourSeul("2027-02-01T08:15:00Z", "2027-01-29T08:00:00Z", maintenant)).toBeNull();
     expect(jourSeul("2027-02-01T08:15:00Z", null, maintenant)).toBeNull();
     expect(jourSeul("2027-01-30T14:12:03Z", "2027-01-30T14:12:03.000Z", maintenant)).toBe("le 30 janvier"); // un départ qui recule prend l'heure de la livraison
+  });
+});
+
+describe("« Refusée le » (alpha, Mourad N103)", () => {
+  test("un refus de février noté le 1er mars : le bilan de février change, et ça se dit", () => {
+    expect(ditMoisDuRefus("2027-02-27", "2027-03-01")).toBe("Février 2027 est fini : ce refus y comptera, avec la course du livreur. Le bilan de ce mois change.");
+  });
+  test("ce mois-ci, dans l'avenir ou avant la commande : rien à dire", () => {
+    expect(ditMoisDuRefus("2027-03-01", "2027-03-01")).toBeNull();
+    expect(ditMoisDuRefus("2027-04-02", "2027-03-01")).toBeNull();
+    expect(ditMoisDuRefus("2027-02-01", "2027-03-01", "2027-02-08")).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { jourTunis } from "@/lib/console/libelles";
 import { messageReglement } from "@/lib/gestion/reglements";
 import { lisReglement } from "@/lib/reglement";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
@@ -126,6 +127,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "refuser":
       ({ error: erreur } = await sb.rpc("gestion_refuser", {
         ...base, p_statut_attendu: statut, p_origine: texte("origine"), p_commentaire: texte("commentaire"),
+        // Le jour du refus, s'il n'est pas d'aujourd'hui (…_jour_du_refus).
+        ...(texte("refusee_le") && texte("refusee_le") !== jourTunis() ? { p_refusee_le: texte("refusee_le") } : {}),
       }));
       break;
     case "colis-revenu":

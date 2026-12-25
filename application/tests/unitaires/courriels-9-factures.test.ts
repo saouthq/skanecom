@@ -72,7 +72,7 @@ describe("courrielFacture", () => {
     expect(texte).toContain("Ouvrir la facture : https://dar.tn/facture/x");
   });
   test("le timbre se lit, à la charge de la boutique : le client paie le total de sa commande", () => {
-    const texte = espaces(courrielFacture(marque, d({ timbre_millimes: 1_000 }), null).texte);
+    const texte = espaces(courrielFacture(marque, d({ timbre_millimes: 1_000, regles: { timbre: "boutique" } }), null).texte);
     expect(texte).toContain("Timbre fiscal, à notre charge : 1,000 TND\nNet à payer : 66,000 TND");
     expect(texte).not.toContain("Ouvrir la facture");
   });

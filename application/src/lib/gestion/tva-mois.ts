@@ -22,7 +22,8 @@ export type DocumentHorsDuMois = {
 export type HorsDuMois = { nombre: number; ttc: number; tva: number; documents: DocumentHorsDuMois[] };
 export type TvaPeriode = {
   du: string; au: string; lieux: ChoixLieu[] | null;
-  ventes: number; retours: number;
+  /** `ventes` compte aussi les `echanges` : leur écart de prix porte de la TVA. */
+  ventes: number; echanges?: number; retours: number;
   taux: LigneTva[];
   total: { ht: number; tva: number; ttc: number; ventes_ttc: number; retours_ttc: number };
   /** Les articles sans taux : leur montant, sans HT ni TVA. */

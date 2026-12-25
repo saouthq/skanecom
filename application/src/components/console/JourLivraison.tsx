@@ -2,19 +2,20 @@
 
 import { useId, useState } from "react";
 import { Icone } from "./Icone";
-import { ditDepart, ditMoisCorrige, ditMoisDeLivraison, type JourDeLivraison } from "@/lib/gestion/livree-le";
+import { ditDepart, ditEcheance, ditEcheancePassee, ditMoisCorrige, ditMoisDeLivraison, ditMoisDuRefus, type JourDeLivraison } from "@/lib/gestion/livree-le";
 
 /* ============================================================================
    « LIVRÉE LE » — le jour où le client l'a eue (…_livree_le.sql ; alpha,
    Mourad N088 : livrée le 30 janvier, cliquée le 1er février, la vente et sa
    TVA tombaient en février). Aujourd'hui est proposé : le plus souvent, un
    seul geste comme avant. Un mois déjà fini se dit avant de valider ; un
-   départ noté plus tard que la livraison aussi, puisqu'il recule avec elle.
+   départ noté plus tard que la livraison aussi, puisqu'il recule avec elle ;
+   et l'échéance d'un compte pro, qui suit ce jour-là (clients N080).
 
    Le champ : livree_le. Sans script, il s'envoie tel quel ; la base tient les
    mêmes bornes.
    ========================================================================== */
-export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formulaire }: {
+export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formulaire, delai }: {
   /** Le jour de la commande, et celui où son départ est noté ; rien pour un lot (la base laisse de côté un colis parti après). */
   min?: string;
   partie?: string;
@@ -24,10 +25,12 @@ export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formul
   nombre?: number;
   /** L'identifiant du formulaire, quand le champ est dehors (la barre de la liste). */
   formulaire?: string;
+  /** Le client règle tant de jours après la livraison. */
+  delai?: number | null;
 }) {
   const id = useId();
   const [jour, setJour] = useState(max);
-  const phrase = [min ? ditDepart(jour, { min, max, partie }, retrait, max) : null, ditMoisDeLivraison(jour, max, nombre, min)].filter(Boolean).join(" ");
+  const phrase = [min ? ditDepart(jour, { min, max, partie }, retrait, max) : null, min ? ditEcheancePassee(delai, jour, { min, max }, max) : null, ditMoisDeLivraison(jour, max, nombre, min)].filter(Boolean).join(" ");
   return (
     <div className="jl">
       <div className="champ jl-champ">
@@ -40,12 +43,33 @@ export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formul
   );
 }
 
+/** « Refusée le » : le jour où le client n'en a pas voulu, pas celui du clic (alpha, Mourad N103). Le colis peut revenir plus tard. */
+export function RefuseeLe({ min, partie, max }: { min?: string; partie?: string; max: string }) {
+  const id = useId();
+  const [jour, setJour] = useState(max);
+  const phrase = [min ? ditDepart(jour, { min, max, partie }, false, max) : null, ditMoisDuRefus(jour, max, min)].filter(Boolean).join(" ");
+  return (
+    <div className="jl">
+      <div className="champ jl-champ">
+        <label htmlFor={`${id}-le`}>Refusée le</label>
+        <input id={`${id}-le`} type="date" name="refusee_le" required min={min} max={max} value={jour}
+               onChange={(e) => setJour(e.currentTarget.value)} aria-describedby={phrase ? `${id}-mois` : undefined} />
+      </div>
+      {phrase ? <p id={`${id}-mois`} className="jl-mois" role="status"><Icone nom="calendrier" taille={14} /> {phrase}</p> : null}
+    </div>
+  );
+}
+
 /** Notée le mauvais jour : il se corrige, tant que la facture qui le porte n'est pas faite. */
-export function CorrigerLivreeLe({ action, statut, jour, aujourdhui, retrait }: { action: string; statut: string; jour: JourDeLivraison; aujourdhui: string; retrait: boolean }) {
+export function CorrigerLivreeLe({ action, statut, jour, aujourdhui, retrait, echeance }: {
+  action: string; statut: string; jour: JourDeLivraison; aujourdhui: string; retrait: boolean;
+  /** Ce que le client a encore à régler, et pour quand : l'échéance suit le jour corrigé. */
+  echeance?: string | null;
+}) {
   const id = useId();
   const avant = jour.le ?? jour.max;
   const [choisi, setChoisi] = useState(avant);
-  const phrase = [ditDepart(choisi, jour, retrait, aujourdhui), ditMoisCorrige(avant, choisi, jour, aujourdhui)].filter(Boolean).join(" ");
+  const phrase = [ditDepart(choisi, jour, retrait, aujourdhui), ditEcheance(echeance, avant, choisi, jour, aujourdhui), ditMoisCorrige(avant, choisi, jour, aujourdhui)].filter(Boolean).join(" ");
   return (
     <details className="bo-pli" id="jour-livraison">
       <summary><Icone nom="calendrier" /> Corriger le jour {retrait ? "du retrait" : "de la livraison"} <Icone nom="bas" className="bo-pli-chevron" /></summary>

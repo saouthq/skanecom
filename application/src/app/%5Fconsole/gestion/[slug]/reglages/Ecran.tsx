@@ -20,8 +20,8 @@ import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
 import { journalDuGroupe, phrasesDuJournal, signatureDuJournal, vueJournal, VUES_JOURNAL, type LigneDuJournal, type PageDuJournal } from "@/lib/gestion/journal";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { lisDelai } from "@/lib/delais";
-import { jourLisible, jourTunis, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
-import { autresHoraires, etatDe, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, type AutreHoraire, type PeriodeHoraires } from "@/lib/horaires";
+import { jourLisible, jourTunis, lisFermetures, periodeClaire, prochainesFetes, type Fermeture } from "@/lib/jours";
+import { autresHoraires, etatDe, fermeturesSansHoraires, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, type AutreHoraire, type PeriodeHoraires } from "@/lib/horaires";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -252,6 +252,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const echanges = groupe !== "legal" ? "" : echangesEcrits ? texteDe("legal.echanges") : (await cadreDeGestion(sb, boutique.boutique_id))?.echanges ?? "";
   const konnect = r.get("paiement.konnect_actif");
   const echeance = r.get("paiement.echeance");
+  const rappelEcheance = r.get("paiement.rappel_echeance_jours");
   // Le compte Konnect de la boutique (migration …_konnect) : lu par qui peut le brancher.
   const k = groupe === "paiement" && konnect?.module_actif
     ? ((await sb.rpc("gestion_konnect", { p_boutique_id: boutique.boutique_id })).data as EtatKonnect | null)
@@ -877,7 +878,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           ))}
                         </span>
                       ) : null}
-                      <span className="aide">Pour en retirer un, videz ses dates.</span>
+                      <span className="aide">Pour en retirer un, videz ses dates. Vous fermez aussi ces jours-là ? Dites-le dans <Link href={lien("contact", "contact")}>Horaires d&apos;une période</Link> : la page Contact n&apos;en sait rien.</span>
                     </fieldset>
                     <div className="champ">
                       <label htmlFor="adresse_expediteur">Adresse sur vos bordereaux <span className="discret">(facultatif)</span></label>
@@ -1200,7 +1201,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             <Section id="paiement" titre="Les moyens de paiement" description="Toujours au moins un moyen de paiement actif.">
               <form action={action} method="post">
                 <input type="hidden" name="section" value="paiement" />
-                <fieldset className="rg-corps" disabled={!modifie}>
+                <fieldset className="pile rg-corps" disabled={!modifie}>
                   <legend className="sr-only">Moyens de paiement</legend>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="paiement.cod_actif" valeur={Boolean(v("paiement.cod_actif"))} titre="Paiement à la livraison"
@@ -1241,6 +1242,20 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         aide="Vous l'accordez client par client, sur sa fiche, un devis ou une commande : comptant, à 30 ou 60 jours, à une date. Le livreur n'encaisse rien ; vous notez le chèque ou le virement reçu dans « Encaissements ». Rien ne change pour vos autres clients." />
                     ) : null}
                   </ul>
+                  {/* Le client lisait sa date dans l'e-mail de livraison, puis plus rien (alpha, clients N080) : éteint d'office. */}
+                  {rappelEcheance?.module_actif ? (
+                    <div className="champ rg-court rg-cible" id="rappel-echeance">
+                      <label htmlFor="rappel_echeance_jours">Rappeler l&apos;échéance par e-mail <span className="facultatif">jours avant</span></label>
+                      <span className="rg-unite">
+                        <input id="rappel_echeance_jours" name="paiement.rappel_echeance_jours" type="number" min={0} max={30} inputMode="numeric" defaultValue={Number(v("paiement.rappel_echeance_jours") ?? 0)} aria-describedby="rappel_echeance_aide" />
+                        <span>jours</span>
+                      </span>
+                      <span id="rappel_echeance_aide" className="aide">
+                        0 = aucun rappel. Sinon, le client qui règle plus tard reçoit un e-mail ce nombre de jours avant sa date, et un autre le lendemain si rien n&apos;est réglé. Jamais deux fois pour la même date.
+                        {v("commande.courriels_client") ? null : <> Les e-mails au client sont coupés pour l&apos;instant : rien ne partira avant de <a className="lien" href={lien("commandes")}>les allumer</a>.</>}
+                      </span>
+                    </div>
+                  ) : null}
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("paiement")} />
               </form>
@@ -1376,7 +1391,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <input id="horaires" name="contact.horaires" defaultValue={texteDe("contact.horaires")} maxLength={160} placeholder="Ex. Du lundi au samedi, de 9 h à 19 h" />
                     <span className="aide">Vos horaires de tous les jours. {ouSontLesHoraires(v("vitrine.site_vitrine") === true).tousLesJours}</span>
                   </div>
-                  <HorairesPeriode siteVitrine={v("vitrine.site_vitrine") === true} periode={periodeDe(horairesEcrits)} ecrits={horairesEcrits} autres={autresHoraires(`/gestion/${slug}`, horairesEcrits, retraitActif, magasins)} />
+                  <HorairesPeriode fermetures={fermetures} siteVitrine={v("vitrine.site_vitrine") === true} periode={periodeDe(horairesEcrits)} ecrits={horairesEcrits} autres={autresHoraires(`/gestion/${slug}`, horairesEcrits, retraitActif, magasins)} />
                   <h3 className="rg-sous-titre">Réseaux sociaux</h3>
                   <div className="grille-champs">
                     <div className="champ">
@@ -1913,10 +1928,11 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
 
 /** Les horaires du ramadan, de l'été : une fois pour toute la vitrine, et qui s'en vont seuls (…_horaires_d_une_periode).
  *  L'écran dit où les autres horaires sont écrits : on les changeait ici, et le magasin disait le contraire (Mourad N095). */
-function HorairesPeriode({ siteVitrine, periode, ecrits, autres }: { siteVitrine: boolean; periode: PeriodeHoraires | null; ecrits: Record<string, unknown>; autres: AutreHoraire[] }) {
+function HorairesPeriode({ fermetures, siteVitrine, periode, ecrits, autres }: { fermetures: Fermeture[]; siteVitrine: boolean; periode: PeriodeHoraires | null; ecrits: Record<string, unknown>; autres: AutreHoraire[] }) {
   const jour = jourTunis();
   const etat = periode ? etatDe(periode, jour) : null;
   const ecrit = (cle: string) => (typeof ecrits[cle] === "string" ? (ecrits[cle] as string) : "");
+  const oubliees = fermeturesSansHoraires(fermetures, periode, jour);
   const ramadan = etat === null || etat === "finie" ? prochainRamadan(jour) : null;
   return (
     <fieldset className="champ rg-jours rg-periode">
@@ -1934,6 +1950,11 @@ function HorairesPeriode({ siteVitrine, periode, ecrits, autres }: { siteVitrine
           {etat === "en-cours" ? <>En ce moment, vos clients lisent : « {horairesDuJour(ecrits, null, jour)} ».</>
             : etat === "a-venir" ? `Vos clients les liront à partir du ${jourLisible(periode.du)}.`
             : `Finie depuis le ${jourLisible(periode.au)} : vos clients lisent vos horaires de tous les jours.`}
+        </span>
+      ) : null}
+      {oubliees.length ? (
+        <span className="aide" role="note" id="horaires-fermetures">
+          Vous ne livrez pas {oubliees.map((f) => `${periodeClaire(f)}${f.nom ? ` (${f.nom})` : ""}`).join(", ni ")}, mais ces horaires n&apos;en disent rien. Vous fermez aussi ? Écrivez-le ici : « Fermé pour l&apos;Aïd ».
         </span>
       ) : null}
       {autres.length ? (

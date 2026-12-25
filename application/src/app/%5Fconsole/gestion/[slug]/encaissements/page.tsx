@@ -172,7 +172,8 @@ export default async function EncaissementsPage({
           <article className="carte tb-chiffre">
             <p className="tb-libelle">Reçu sur 30 jours</p>
             <p className="tb-valeur"><Compteur valeur={e.trente_jours.recu_millimes} format="montant" /> <span>TND</span></p>
-            <p className="tb-detail">{e.trente_jours.nombre} versement{e.trente_jours.nombre > 1 ? "s" : ""}</p>
+            {/* Au jour du versement ; le tableau de bord, au jour de la livraison (alpha, Nadia N115 : 1 890,600 ici, 1 921,000 là). */}
+            <p className="tb-detail">{e.trente_jours.nombre} versement{e.trente_jours.nombre > 1 ? "s" : ""}{e.trente_jours.nombre ? ", y compris pour des colis livrés avant" : ""}</p>
           </article>
           <article className="carte tb-chiffre">
             <p className="tb-libelle">Écart sur 30 jours</p>
@@ -212,7 +213,7 @@ export default async function EncaissementsPage({
                   {g.total_millimes < 0 ? <small>{g.frais_colis_millimes ? `${formateMontant(-aRendre(g))} avec ses frais, ` : ""}à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{aRendre(g) < 0 ? `vous lui devez ${formateMontant(-aRendre(g))} avec ses frais` : `${formateMontant(aRendre(g))} après ses frais`}</small> : null}</p>
               </div>
               {saisit ? (
-                <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} sansEncaisser={g.sans_encaisser} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />
+                <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} sansEncaisser={g.sans_encaisser} fraisColis={g.frais_colis_millimes ?? null} proposes={g.frais_proposes} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />
               ) : (
                 <ul className="ec-colis ec-colis-lecture">
                   {g.commandes.map((c) => (

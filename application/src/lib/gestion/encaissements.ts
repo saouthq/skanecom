@@ -4,6 +4,8 @@
    public.gestion_enregistrer_versement (…_encaissements.sql).
    ========================================================================== */
 
+import { millimes } from "@/lib/console/import";
+import { jourLisible } from "@/lib/jours";
 import type { ChoixLieu } from "./lieux";
 
 export type ColisARecevoir = {
@@ -17,12 +19,20 @@ export type ColisARecevoir = {
   suivi: string | null;
   /** Porté sans rien à encaisser (…_frais_par_colis) : pourquoi. */
   motif?: "refuse" | "annule" | "en_ligne" | "echeance" | "echange";
+  /** Refusé : le colis est revenu, ou encore dehors (« Colis revenu ») ; null, la boutique ne le suit pas. */
+  revenu?: boolean | null;
 };
 
 /** Pourquoi un colis porté ne rapporte rien : il se coche dans le versement si le livreur en compte la course. */
 export const SANS_ENCAISSER: Record<NonNullable<ColisARecevoir["motif"]>, string> = {
-  refuse: "refusé, rapporté", annule: "annulé en route", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
+  refuse: "refusé", annule: "annulé en route", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
 };
+
+/** « refusé, pas encore rapporté » : « rapporté » s'écrivait avant que le colis soit revenu (alpha, Mourad N103). */
+export function ditSansEncaisser(c: Pick<ColisARecevoir, "motif" | "revenu">): string {
+  const mot = SANS_ENCAISSER[c.motif ?? "echange"];
+  return c.revenu === true ? `${mot}, rapporté` : c.revenu === false ? `${mot}, pas encore rapporté` : mot;
+}
 
 export type GroupeARecevoir = {
   transporteur: string | null;
@@ -31,10 +41,37 @@ export type GroupeARecevoir = {
   plus_ancienne: string | null;
   /** Ce qu'il garde par colis, dit à son dernier versement ; null : jamais dit (…_frais_du_livreur). */
   frais_colis_millimes?: number | null;
+  /** D'où vient ce prix (…_versement_et_comptes) ; null : jamais dit. */
+  frais_proposes?: FraisProposes | null;
   commandes: ColisARecevoir[];
   /** Portés sans rien à encaisser depuis deux mois, dans aucun versement (alpha, Nadia N109). */
   sans_encaisser?: ColisARecevoir[];
 };
+
+/** Ce qu'il garde par colis, compté sur son dernier versement (private.frais_proposes). `dit` : ce qui avait été écrit pour
+ *  les `nombre` colis cochés ; `oublies` : ceux qu'il avait portés aussi, sans rien à encaisser, et qu'on ne cochait pas. */
+export type FraisProposes = { par_colis: number; dit: number; le: string; nombre: number; oublies: number; total: number };
+
+/** Le prix proposé n'est pas celui qu'on avait écrit : d'où il vient (alpha, Nadia N115 : 55 gardés pour onze colis, 5,500
+ *  écrits pour dix). Null : c'est celui du dernier versement, rien à expliquer. */
+export function ditFraisProposes(f: FraisProposes | null | undefined, montant: (m: number) => string): string | null {
+  if (!f || f.par_colis === f.dit) return null;
+  return `Le ${jourLisible(f.le)}, il a gardé ${montant(f.total)} pour ${f.nombre + f.oublies} colis, dont ${f.oublies} sans rien à encaisser : ${montant(f.par_colis)} chacun.`;
+}
+
+/** Un montant qu'on ne peut pas lire, ou négatif : pourquoi le bouton reste gris (alpha, Nadia N115). Null : il se lit, ou
+ *  il est encore vide. */
+export function pasUnMontant(texte: string, negatif: string, exemple: string): string | null {
+  const m = texte.trim() ? millimes(texte) : null;
+  if (m === null || !Number.isNaN(m)) return null;
+  return /^\s*[-−–]\s*\d/.test(texte) ? negatif : `« ${texte.trim()} » n'est pas un montant : écrivez ${exemple}.`;
+}
+
+/** Le premier champ du versement qui l'empêche de partir, dit en clair. */
+export const refusDuVersement = (c: { garde: string; autres: string; recu: string }): string | null =>
+  pasUnMontant(c.garde, "Ce qu'il garde par colis ne peut pas être négatif : mettez 0 s'il ne garde rien.", "ce qu'il garde par colis comme 5 ou 5,500")
+  ?? pasUnMontant(c.autres, "Des frais ne s'écrivent pas en négatif. Il vous a versé plus, pour un colis perdu par exemple ? Comptez-le dans le montant reçu.", "ses autres frais comme 8 ou 8,500")
+  ?? pasUnMontant(c.recu, "Le montant reçu ne peut pas être négatif.", "ce que vous avez reçu comme 895,500");
 
 /** L'argent arrivé après coup sur un versement incomplet, déjà compté dans le reçu. */
 export type Complement = { montant: number; le: string; auteur: string | null };

@@ -792,6 +792,26 @@ describe("les nouvelles qui n'arrivaient pas", () => {
     expect(c.texte).not.toContain("Sous-total");
     expect(courrielCommande(maymar, du("retard"), liens).texte).not.toContain("Aramex");
   });
+  // Un client professionnel règle plus tard (…_rappel_echeance ; alpha, clients N080).
+  test("l'échéance approche, ou est passée : la date, ce qui reste, comment, et quoi faire", () => {
+    const reglement = { moyen: "cheque", delai: 30, echeance_le: "2027-03-10", regle_millimes: 10000, reste_millimes: 50000 } as unknown as Commande["reglement"];
+    const lit = (ev: "echeance_bientot" | "echeance_passee", x: object = {}, p: object = {}) => {
+      const c = courrielCommande(maymar, du(ev, { statut: "livree", mode_paiement: "echeance", reglement, ...x }, { detail: [{ echeance: "2027-03-10" }], ...p }), liens);
+      return { sujet: c.sujet, texte: c.texte.replace(/[\u00a0\u202f]/g, " ") };
+    };
+    const avant = lit("echeance_bientot");
+    expect(avant.sujet).toBe("À régler avant le 10 mars 2027 : commande CMD-2026-00042 — Maymar");
+    expect(avant.texte).toContain("Votre commande CMD-2026-00042 se règle par chèque avant le 10 mars 2027. Il reste 50,000 TND à régler.");
+    expect(avant.texte).toContain("Une question, ou besoin d'un délai ? Écrivez-nous.");
+    expect(avant.texte).toContain("Vous venez de la régler ? Ne tenez pas compte de cet e-mail.");
+    expect(avant.texte).not.toContain("Sous-total");
+    expect(avant.texte).not.toContain("C'est la facture");
+    const apres = lit("echeance_passee", { facture: { societe: "Abid SARL", numero: "2027-0012", remise_le: null } }, { boutique: { id: "b", slug: "maymar", nom: "Maymar", telephone: "+21671000000" } });
+    expect(apres.sujet).toBe("Échéance du 10 mars 2027 passée : commande CMD-2026-00042 — Maymar");
+    expect(apres.texte).toContain("devait être réglée par chèque avant le 10 mars 2027. Il reste 50,000 TND à régler.");
+    expect(apres.texte).toContain("C'est la facture 2027-0012.");
+    expect(apres.texte).toContain("Appelez-nous au +216 71 000 000.");
+  });
   test("pas livrée : pourquoi, où est le colis, et comment la ravoir", () => {
     const lit = (x: object, p: object = {}) => courrielCommande(maymar, du("refusee", { statut: "refusee", ...x }, p), liens).texte.replace(/[\u00a0\u202f]/g, " ");
     expect(lit({ refus_origine: "injoignable" })).toContain("Le livreur n'a pas pu vous joindre. Le colis retourne à la boutique. Vous ne devez rien.");

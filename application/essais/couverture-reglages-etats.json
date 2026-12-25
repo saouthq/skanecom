@@ -412,6 +412,18 @@
         ]
       }
     },
+    "paiement.rappel_echeance_jours": {
+      "effet": "le client professionnel qui règle plus tard reçoit un e-mail tant de jours avant son échéance, et un autre le lendemain ; à zéro, rien ne part",
+      "etats": {
+        "défaut": [
+          "supabase/tests/445_rappel_echeance.sql » éteint : la tâche ne prépare rien"
+        ],
+        "autre": [
+          "supabase/tests/445_rappel_echeance.sql » à 10 h : deux clients prévenus",
+          "supabase/tests/445_rappel_echeance.sql » de 0 à 30 jours avant"
+        ]
+      }
+    },
     "paiement.echeance": {
       "effet": "un client professionnel règle par chèque ou virement, à échéance ; rien à encaisser à la livraison",
       "etats": {

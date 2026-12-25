@@ -10,7 +10,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
 import { colisAnnules } from "@/lib/gestion/annuler-partie";
-import { calculConfirmation, colisRefuses, sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { calculConfirmation, colisRefuses, sansLieu, delta, ditLivrees, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
@@ -144,11 +144,15 @@ export default async function TableauDeBord({
                   (revue de Luna n° 2, P2). Dessous, ce qui en est vraiment arrivé. */}
               <p className="tb-libelle">Livré</p>
               <p className="tb-valeur"><Compteur valeur={remis.montant_millimes} format="montant" /> <span>TND</span></p>
-              <p className="tb-detail">{remis.nombre} commande{remis.nombre > 1 ? "s" : ""} livrée{remis.nombre > 1 ? "s" : ""} sur la période</p>
+              <p className="tb-detail">{ditLivrees(remis.nombre, remis.echanges)} sur la période</p>
               {ventilation(t.argent).length > 1 || t.argent?.a_regler_millimes || t.argent?.a_porter_millimes ? (
                 <ul className="tb-ventilation" role="list" aria-label="Ce qu'est devenu le livré">
                   {ventilation(t.argent).map(([l, m]) => <li key={l}><span>{l}</span><b className="tabular-nums">{formateMontant(m)}</b></li>)}
                 </ul>
+              ) : null}
+              {/* Les livreurs versent plus tard, parfois pour des colis d'avant : les deux écrans ne se recoupent pas (alpha, Nadia N115). */}
+              {!ici && ventilation(t.argent).some(([l]) => l === "Frais des livreurs" || l.startsWith("Retenu")) ? (
+                <p className="tb-detail">Pour ces livraisons seulement. <Link href={`/gestion/${slug}/encaissements`}>Encaissements</Link> compte les versements au jour où ils arrivent.</p>
               ) : null}
               <Evolution maintenant={remis.montant_millimes} avant={t.remis.precedente.montant_millimes} />
               {ici ? null : <p className="tb-detail"><Link href={`/gestion/${slug}/encaissements/mois`}>Le mois en argent</Link></p>}
@@ -375,7 +379,7 @@ export default async function TableauDeBord({
             ) : (
               <>
                 <dl className="tb-periode-chiffres">
-                  <div><dt>Livré</dt><dd className="tabular-nums">{formateMontant(periode.remis.montant_millimes)} <span>TND</span></dd><dd className="discret">{periode.remis.nombre} commande{periode.remis.nombre > 1 ? "s" : ""} livrée{periode.remis.nombre > 1 ? "s" : ""} ces jours-là</dd>{ventilation(periode.argent).length > 1 ? <dd className="discret">{ventilation(periode.argent).map(([l, m]) => `${l.toLowerCase()} ${formateMontant(m)}`).join(" · ")}</dd> : null}</div>
+                  <div><dt>Livré</dt><dd className="tabular-nums">{formateMontant(periode.remis.montant_millimes)} <span>TND</span></dd><dd className="discret">{ditLivrees(periode.remis.nombre, periode.remis.echanges)} ces jours-là</dd>{ventilation(periode.argent).length > 1 ? <dd className="discret">{ventilation(periode.argent).map(([l, m]) => `${l.toLowerCase()} ${formateMontant(m)}`).join(" · ")}</dd> : null}</div>
                   <div><dt>Commandes passées</dt><dd className="tabular-nums">{periode.recues.toLocaleString("fr-FR")}</dd><dd className="discret">panier moyen {formateMontant(periode.panier_moyen_millimes)} TND</dd></div>
                   <div><dt>Encore en cours</dt><dd className="tabular-nums">{periode.en_cours}</dd><dd className="discret">{periode.en_cours ? `${formateMontant(periode.en_cours_millimes)} TND à venir` : "tout est arrivé au bout"}</dd></div>
                   <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison${periode.colis_perdus ? `, dont ${periode.colis_perdus} colis perdu${periode.colis_perdus > 1 ? "s" : ""}` : ""}` : "aucun refus"}{periode.annulees_parties ? ` · ${colisAnnules(periode.annulees_parties)}` : ""}</dd></div>

@@ -564,6 +564,16 @@ await etape("le conteneur reçu au téléphone : une grande valise manque", asyn
   await qA.tap();
   await qA.fill("");
   await tape(mobile, String(A.recu));
+  // La virgule oubliée : dix fois le prix. La question se pose avant, comme à l'inventaire (alpha, mourad N100).
+  await pA.fill(tape3(A.achat * 10));
+  await form.getByRole("button", { name: "Enregistrer la réception" }).tap();
+  const question = form.locator(".confirmation");
+  verifie(await question.isVisible() && espaces(await question.innerText()).includes("Ce prix d'achat est très différent") && espaces(await question.innerText()).includes(`tapé ${montant(A.achat * 10)}`),
+    `un prix dix fois trop grand : la question avant d'enregistrer (« ${espaces(await question.innerText())} »)`);
+  await capture(mobile, "achats-reception-prix-surprenant-telephone");
+  await question.getByRole("button", { name: "Revoir" }).tap();
+  verifie(!(await question.isVisible()), "« Revoir » ferme la question, rien n'est parti");
+  await pA.fill(A.prix);
   await capture(mobile, "achats-reception-telephone");
   await envoie(form.getByRole("button", { name: "Enregistrer la réception" }), mobile);
   const m = espaces(await message(mobile));
@@ -594,6 +604,37 @@ await etape("un second écran resté ouvert : la même réception refusée", asy
   await clic(page, c.locator("summary", { hasText: "Réceptionner" }));
   await envoie(c.getByRole("button", { name: "Enregistrer la réception" }));
   verifie((await erreur(page)).includes("Cet arrivage est déjà reçu ou annulé."), `recevoir deux fois est refusé (« ${espaces(await erreur(page))} »)`);
+});
+
+await etape("le bon disait un autre prix : il se corrige après la réception, avec sa trace", async () => {
+  await page.goto(`${B}/produits/arrivages`, { waitUntil: "networkidle" });
+  const corrige = async (m) => {
+    const c = carte(page, ARRIVAGE);
+    await clic(page, c.locator("summary", { hasText: "Corriger un prix" }));
+    const champ = c.locator(`form.ar-corriger input[name="p:${art[S.sku].vid}"]`);
+    const avant = millimes(await champ.inputValue());
+    await champ.fill(tape3(m));
+    await capture(page, "achats-corriger-prix");
+    await envoie(c.locator("form.ar-corriger").getByRole("button", { name: "Corriger ce prix" }));
+    return avant;
+  };
+  verifie(await corrige(S.achat + 2_000) === S.achat, "le prix du bon est repris dans la case");
+  const dit = espaces(await message(page));
+  verifie(dit.includes(`« ${ARRIVAGE} » : prix corrigé.`) && dit.includes("Le prix d'achat moyen et la marge suivent."), `corrigé (« ${dit} »)`);
+  const trace = espaces(await carte(page, ARRIVAGE).locator(".ar-corrections").innerText());
+  verifie(!(await carte(page, ARRIVAGE).locator("form.ar-corriger").isVisible()), "le volet se referme, le prix corrigé");
+  verifie(trace.includes(`${montant(S.achat + 2_000)} au lieu de ${montant(S.achat)}`) && trace.includes("corrigé aujourd'hui à"), `la carte garde la trace (« ${trace} »)`);
+  verifie(await corrige(S.achat) === S.achat + 2_000 && await carte(page, ARRIVAGE).locator(".ar-corrections li").count() === 2, "et se corrige encore : deux traces, le premier prix revient");
+  // Entrée dans la case presse le bouton d'envoi du formulaire : la question se pose quand même, rien ne part.
+  const c = carte(page, ARRIVAGE);
+  await clic(page, c.locator("summary", { hasText: "Corriger un prix" }));
+  const champ = c.locator(`form.ar-corriger input[name="p:${art[S.sku].vid}"]`);
+  await champ.fill(tape3(S.achat * 100));
+  await champ.press("Enter");
+  await c.locator("form.ar-corriger .confirmation").waitFor({ state: "visible" });
+  await c.locator("form.ar-corriger .confirmation").getByRole("button", { name: "Revoir" }).click();
+  await page.goto(`${B}/produits/arrivages`, { waitUntil: "networkidle" });
+  verifie(await carte(page, ARRIVAGE).locator(".ar-corrections li").count() === 2, "la touche Entrée sur un prix cent fois trop grand : la question, et rien n'est enregistré");
 });
 
 await etape("le stock a bougé : le journal, dans la réserve", async () => {

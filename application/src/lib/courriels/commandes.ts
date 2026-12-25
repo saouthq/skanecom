@@ -8,7 +8,7 @@ import { numeroLisible } from "@/lib/legal";
 import { lienFacture } from "@/lib/factures";
 import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
-import { direReglement, ouEnEstLeReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, jourLong, ouEnEstLeReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { partsEchange, sortiDe } from "@/lib/rendu";
 import type { Magasin } from "@/lib/commande";
 import { jourAnnonce, livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
@@ -28,7 +28,7 @@ import { dateFr } from "@/lib/dates";
    boutique ; un envoi manqué est retenté.
    ========================================================================== */
 
-export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "rendu" | "sav" | "appel_manque" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande" | "retard" | "refusee" | "retour_annule";
+export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "rendu" | "sav" | "appel_manque" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande" | "retard" | "refusee" | "retour_annule" | "echeance_bientot" | "echeance_passee";
 
 /** Ce qu'un e-mail raconte en plus de la commande : un changement, une réponse, une demande (courriels_commandes.detail). */
 export type DetailCourriel = {
@@ -41,6 +41,8 @@ export type DetailCourriel = {
   mode?: string; deduit_millimes?: number; le?: string;
   /** En retard : le dernier jour annoncé, « 2027-01-22 ». */
   arrivee?: string;
+  /** Le rappel d'une échéance (…_rappel_echeance) : la date rappelée, « 2027-03-10 ». */
+  echeance?: string;
   /** Une demande de SAV : son numéro, son étape (et `avant`, celle qu'elle quitte), l'issue, le mot de la boutique au client. */
   sav?: string; statut?: string; issue?: string | null; mot?: string | null;
 };
@@ -291,6 +293,16 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     const jour = jourAnnonce(detail.at(-1)?.arrivee ?? c.cree_le.slice(0, 10));
     return rendre(m, { sujet: x.sujet(n, marque), apercu: x.apercu(jour), titre: x.titre, paragraphes: [x.texte(n, jour), x.suite, x.dejaRecu], ...commun, recapitulatif: undefined,
       encarts: c.transporteur || c.numero_suivi ? [{ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] }] : undefined });
+  }
+  // Il règle plus tard : sa date approche, ou elle est passée (réglage paiement.rappel_echeance_jours ; clients N080).
+  if (e.evenement === "echeance_bientot" || e.evenement === "echeance_passee") {
+    const x = tc().echeance;
+    const dit = e.evenement === "echeance_bientot" ? x.bientot : x.passee;
+    const jour = jourLong(c.reglement?.echeance_le ?? detail.at(-1)?.echeance ?? c.cree_le);
+    const ou = e.boutique.telephone ? numeroLisible(e.boutique.telephone) : null;
+    return rendre(m, { sujet: dit.sujet(n, jour, marque), apercu: dit.titre, titre: dit.titre,
+      paragraphes: [dit.texte(n, jour, formatePrix(c.reglement ? resteDe(c.reglement, c.total_millimes) : c.total_millimes), parMoyen(c.reglement?.moyen)), ...(c.facture?.numero ? [x.facture(c.facture.numero)] : []), x.delai(ou), x.deja],
+      ...commun, recapitulatif: undefined, encarts: undefined });
   }
   if (e.evenement === "refusee") {
     const x = tc().nonLivree;

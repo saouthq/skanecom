@@ -15,6 +15,10 @@ export type ReglementConvenu = { moyen: Moyen; delai: number | null; echeance_le
   /** Ce qu'il doit encore : ce qui lui a été déduit ou rendu en moins (private.doit_encore). */
   reste_millimes?: number };
 
+/** Une échéance qui n'est plus celle que le client connaissait (private.echeance_changee) : le jour de la livraison
+ *  corrigé, ou le règlement convenu changé après coup. */
+export type EcheanceChangee = { avant: string; apres: string; raison: "livraison" | "reglement"; le: string; livree_le: string };
+
 export const MOYENS: { cle: Moyen; libelle: string; par: string }[] = [
   { cle: "especes", libelle: "Espèces", par: "en espèces" },
   { cle: "cheque", libelle: "Chèque", par: "par chèque" },

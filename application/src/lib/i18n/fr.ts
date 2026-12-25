@@ -2023,6 +2023,9 @@ export const fr = {
     // La boutique le prend sur elle : le client paie le total de sa commande, partout le même (alpha, Nadia N094).
     timbre: "Timbre fiscal, à notre charge",
     net: "Net à payer",
+    // Une facture d'avant cette règle l'ajoutait : elle se relit telle qu'elle a été donnée (alpha, Nadia N112).
+    timbreEnPlus: "Timbre fiscal",
+    avecTimbre: "Total avec le timbre",
     arretee: (genre: "facture" | "avoir", lettres: string) => (genre === "avoir" ? `Arrêté le présent avoir à la somme de : ${lettres}.` : `Arrêtée la présente facture à la somme de : ${lettres}.`),
     motif: (motif: string) => `Motif : ${motif}.`,
     code: (code: string) => `Remise du code ${code}.`,
@@ -2063,6 +2066,7 @@ export const fr = {
     chapo: "Pour la garder, imprimez-la ou enregistrez-la en PDF depuis la fenêtre d'impression.",
     chapoAvoir: "Il corrige une facture : gardez-les ensemble.",
     annulee: (numero: string) => `Cette facture est annulée par l'avoir ${numero}.`,
+    aujourdhui: (dit: string) => `Où en est son règlement aujourd'hui : ${dit}. La feuille garde ce qui était vrai le jour de la facture.`,
     voirAvoir: (numero: string) => `Lire l'avoir ${numero}`,
     voirFacture: (numero: string) => `Lire la facture ${numero}`,
     imprimer: "Imprimer",
@@ -2141,6 +2145,9 @@ export const fr = {
     totalSansTva: "Total",
     net: "Net à payer",
     timbre: "Timbre fiscal, à notre charge",
+    // Les factures d'avant cette règle (feuilleFacture.timbreEnPlus).
+    totalTimbre: "Total avec le timbre",
+    timbreEnPlus: "Timbre fiscal",
     bouton: (genre: "facture" | "avoir") => (genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"),
     lien: "Gardez ce lien pour vous : qui l'a peut lire ce document.",
     raison: (boutique: string) => `Vous recevez cet e-mail parce que ${boutique} vous a fait une facture.`,
@@ -2684,6 +2691,22 @@ export const fr = {
         suite: "Vous pouvez nous écrire depuis votre commande, nous vous répondons.",
         dejaRecu: "Vous l'avez déjà reçue ? Ne tenez pas compte de cet e-mail.",
       },
+      /** Un client professionnel règle plus tard : sa date approche, ou elle est passée (réglage paiement.rappel_echeance_jours). */
+      echeance: {
+        bientot: {
+          sujet: (numero: string, jour: string, marque: string) => `À régler avant le ${jour} : commande ${numero} — ${marque}`,
+          titre: "Votre échéance approche",
+          texte: (numero: string, jour: string, reste: string, par: string) => `Votre commande ${numero} se règle ${par ? `${par} ` : ""}avant le ${jour}. Il reste ${reste} à régler.`,
+        },
+        passee: {
+          sujet: (numero: string, jour: string, marque: string) => `Échéance du ${jour} passée : commande ${numero} — ${marque}`,
+          titre: "Votre échéance est passée",
+          texte: (numero: string, jour: string, reste: string, par: string) => `Votre commande ${numero} devait être réglée ${par ? `${par} ` : ""}avant le ${jour}. Il reste ${reste} à régler.`,
+        },
+        facture: (numero: string) => `C'est la facture ${numero}.`,
+        delai: (telephone: string | null) => (telephone ? `Une question, ou besoin d'un délai ? Appelez-nous au ${telephone}.` : "Une question, ou besoin d'un délai ? Écrivez-nous."),
+        deja: "Vous venez de la régler ? Ne tenez pas compte de cet e-mail.",
+      },
       /** Revenue sans avoir été livrée, ou perdue (réglage commande.prevenir_echec). */
       nonLivree: {
         sujet: (numero: string, marque: string) => `Commande ${numero} non livrée — ${marque}`,
@@ -2965,6 +2988,13 @@ export const fr = {
       avant: (avant: string) => `Avant : ${avant}.`,
       maintenant: (apres: string) => `Maintenant : ${apres}.`,
       total: (avant: string, apres: string) => `Total : ${avant}, maintenant ${apres}.`,
+    },
+    /** La date où il règle n'est plus celle qu'il a lue : la nouvelle, l'ancienne, et pourquoi (clients N080). */
+    echeance: {
+      change: (le: string, avant: string, apres: string) => `L'échéance a changé le ${le} : à régler avant le ${apres}, au lieu du ${avant}.`,
+      livraison: (jour: string) => `La boutique a corrigé le jour où vous avez reçu la commande : le ${jour}.`,
+      reglement: "La boutique a changé le règlement convenu.",
+      passee: "Cette date est déjà passée : voyez avec la boutique.",
     },
     moment: (jour: string, heure: string) => `${jour} à ${heure}`,
     /** Elle a essayé de l'appeler pour confirmer : il croyait à un silence. */

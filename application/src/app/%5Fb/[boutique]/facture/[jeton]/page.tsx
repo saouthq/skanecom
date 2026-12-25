@@ -6,7 +6,7 @@ import { Gabarit } from "@/components/Gabarit";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
 import { contactDe } from "@/lib/contact";
-import { JETON_FACTURE, type DocumentFacture } from "@/lib/factures";
+import { JETON_FACTURE, reglementDepuis, type DocumentFacture } from "@/lib/factures";
 import { urlFichier } from "@/lib/photos";
 import { t } from "@/lib/i18n";
 import "@/app/devis-lien.css";
@@ -33,6 +33,7 @@ export default async function PageLienFacture({ params }: { params: Promise<{ bo
   const x = t.lienFacture;
   const c = contactDe(cadre, x.messageWhatsapp(d.genre, d.numero));
   const logo = cadre.theme.logo;
+  const depuis = reglementDepuis(d);
   // Les autres documents de la même vente : ses avoirs, ou la facture qu'il corrige.
   const autres = d.genre === "avoir"
     ? (d.facture && d.jeton_facture ? [{ libelle: x.voirFacture(d.facture), jeton: d.jeton_facture }] : [])
@@ -44,6 +45,8 @@ export default async function PageLienFacture({ params }: { params: Promise<{ bo
           <h1>{x.titre(d.genre, cadre.boutique.nom)}</h1>
           <p className="legende">{d.genre === "avoir" ? x.chapoAvoir : x.chapo}</p>
           {d.annulee_par ? <p className="dl-fin">{x.annulee(d.annulee_par)}</p> : null}
+          {/* La feuille dit « À régler » pour toujours : ce qu'il en est, à côté d'elle. */}
+          {depuis ? <p className="legende">{x.aujourdhui(depuis)}</p> : null}
         </div>
         <span className="dl-tete-gestes">
           {autres.map((a) => <a key={a.jeton} className="btn-lien" href={`/facture/${a.jeton}`}>{a.libelle}</a>)}

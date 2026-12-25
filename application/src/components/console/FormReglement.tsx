@@ -5,7 +5,8 @@ import { useId, useState } from "react";
 import { formateMontant } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { MOYENS, parMoyen } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, etatEcheance, type CommandeDue } from "@/lib/gestion/reglements";
+import { pasUnMontant } from "@/lib/gestion/encaissements";
+import { CLASSES_ECHEANCE, ditFerme, etatEcheance, type CommandeDue, type JoursSansLivraison } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    NOTER LE RÈGLEMENT REÇU D'UN CLIENT PROFESSIONNEL — son chèque, son
@@ -17,13 +18,15 @@ import { CLASSES_ECHEANCE, etatEcheance, type CommandeDue } from "@/lib/gestion/
    Un formulaire HTML (la base recalcule tout) ; la clé tirée par la page : un
    double envoi ne compte pas deux fois. Envoyé en place, il revient à zéro.
    ========================================================================== */
-export function FormReglement({ action, commandes, base, jour, cle, toutes = false }: {
+export function FormReglement({ action, commandes, base, jour, fermes, cle, toutes = false }: {
   action: string;
   commandes: CommandeDue[];
   /** /gestion/<slug>/commandes */
   base: string;
   /** Aujourd'hui à Tunis (AAAA-MM-JJ). */
   jour: string;
+  /** Une échéance qui tombe un jour sans livraison le dit. */
+  fermes?: JoursSansLivraison;
   cle: string;
   /** Sur la fiche d'une commande : elle seule, déjà cochée. */
   toutes?: boolean;
@@ -39,6 +42,7 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
   const lisible = m !== null && !Number.isNaN(m) && m > 0;
   const reste = lisible ? du - m : null;
   const n = coches.size;
+  const refus = pasUnMontant(texte, "Le montant reçu ne peut pas être négatif.", "ce que vous avez reçu comme 895,500");
   // Une traite est signée pour l'échéance de ce qu'elle paie ; sinon, dans un mois.
   const echeance = commandes.filter((c) => coches.has(c.numero)).map((c) => c.echeance_le ?? "").sort().at(-1) || "";
   const traiteLe = echeance > jour ? echeance : new Date(Date.parse(`${jour}T12:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
@@ -52,7 +56,7 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
       {toutes ? commandes.map((c) => <input key={c.numero} type="hidden" name="numeros" value={c.numero} />) : (
         <ul className="ec-colis">
           {commandes.map((c) => {
-            const e = etatEcheance(c, jour);
+            const e = etatEcheance(c, jour, fermes);
             return (
               <li key={c.numero}>
                 <label className="ec-colis-ligne" data-coche={coches.has(c.numero) ? "" : undefined}>
@@ -60,6 +64,7 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
                   <span className="ec-colis-qui">
                     <Link className="tabular-nums" href={`${base}/${encodeURIComponent(c.numero)}`}>{c.numero}</Link>
                     <span>{parMoyen(c.moyen)}{c.regle_millimes ? ` · ${formateMontant(c.regle_millimes)} déjà reçus` : ""}</span>
+                    {e.ferme !== undefined ? <span className="ec-colis-entier">{ditFerme(e.ferme).replace(/^./, (l) => l.toUpperCase())}</span> : null}
                   </span>
                   <span className="ec-colis-quand"><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span></span>
                   <span className="ec-colis-montant tabular-nums">{formateMontant(c.reste_millimes)} <span className="discret">TND</span></span>
@@ -80,7 +85,7 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
           <div className="champ">
             <label htmlFor={`${id}-montant`}>Montant <span className="facultatif">TND</span></label>
             <input id={`${id}-montant`} className="tabular-nums" name="montant" inputMode="decimal" autoComplete="off" required value={texte}
-                   placeholder="cochez d'abord" onChange={(e) => setMontant(e.target.value)} />
+                   placeholder="cochez d'abord" aria-invalid={refus ? true : undefined} onChange={(e) => setMontant(e.target.value)} />
           </div>
           <div className="champ">
             <label htmlFor={`${id}-le`}>Reçu le</label>
@@ -104,9 +109,9 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
         <div className="ec-pied">
           <p className="ec-bilan" aria-live="polite">
             <span>{toutes ? "Reste dû" : `${n} commande${n > 1 ? "s" : ""}`} <b className="tabular-nums">{formateMontant(du)}</b></span>
-            <span className="ec-ecart" data-sens={n === 0 || reste === null ? "attente" : reste === 0 ? "nul" : reste > 0 ? "plus" : "moins"}>
+            {refus ? <span className="ec-refus">{refus}</span> : <span className="ec-ecart" data-sens={n === 0 || reste === null ? "attente" : reste === 0 ? "nul" : reste > 0 ? "plus" : "moins"}>
               {n === 0 ? "Cochez ce que ce règlement paie" : reste === null ? "Tapez le montant reçu" : reste === 0 ? "Tout sera réglé" : reste > 0 ? `Il restera ${formateMontant(reste)} TND` : `${formateMontant(-reste)} TND de trop`}
-            </span>
+            </span>}
           </p>
           <button type="submit" className="btn btn-primaire" disabled={n === 0 || !lisible || (reste ?? 0) < 0}>Noter le règlement</button>
         </div>

@@ -4,10 +4,11 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { Icone } from "./Icone";
 import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { Liste } from "./Liste";
+import { QuestionPrix } from "./QuestionPrix";
 import { chiffresLatins } from "@/lib/chiffres";
 import { millimes } from "@/lib/console/import";
 import type { LigneArrivage } from "@/lib/gestion/arrivages";
-import { sommeRecue } from "@/lib/gestion/achats";
+import { prixSurprenants, sommeRecue } from "@/lib/gestion/achats";
 import { enNombre } from "@/lib/gestion/mots";
 import { QUANTITE, saisieQuantite } from "@/lib/gestion/quantite";
 import { motsCherches, seLit } from "@/lib/gestion/recherche-articles";
@@ -38,7 +39,7 @@ export function ReceptionArrivage({ action, arrivageId, lignes, lieux, reliquat,
   /** Le suivi des achats est allumé : ce qui manque reste attendu dans un nouvel arrivage. */
   reliquat: boolean;
   /** Les prix d'achat (propriétaire, administrateur) : ceux de l'arrivage, sinon ceux qu'on connaît. */
-  achats?: { prix: Record<string, number>; couts: Record<string, number | null>; sans_tva: boolean };
+  achats?: { prix: Record<string, number>; couts: Record<string, number | null>; ventes: Record<string, number>; sans_tva: boolean };
 }) {
   const annoncees = () => Object.fromEntries(lignes.map((l) => [l.variante_id, String(l.quantite)]));
   const [recues, setRecues] = useState<Record<string, string>>(annoncees);
@@ -61,6 +62,11 @@ export function ReceptionArrivage({ action, arrivageId, lignes, lieux, reliquat,
   const s = sommeRecue(lignes.map((l) => ({ annoncee: l.quantite, recue: recue(l.variante_id), prix: prixDe(l.variante_id), connu: achats?.couts[l.variante_id] ?? null })));
   const ht = achats?.sans_tva ? "" : " HT";
   const pl = (n: number, un: string, plusieurs: string) => `${enNombre(n)} ${n > 1 ? plusieurs : un}`;
+
+  // Une virgule oubliée passait sans un mot (alpha, Mourad N100) : la question se pose avant d'enregistrer.
+  const surprenants = achats ? prixSurprenants(lignes.filter((l) => recue(l.variante_id) > 0).map((l) => ({
+    nom: `${l.produit}${l.libelle ? `, ${l.libelle}` : ""}`, prix: prixDe(l.variante_id), connu: achats.couts[l.variante_id], vente: achats.ventes[l.variante_id],
+  }))) : [];
 
   // Entrée : la case suivante du bon, jamais l'envoi d'un bon à moitié pointé.
   const suivante = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -147,7 +153,9 @@ export function ReceptionArrivage({ action, arrivageId, lignes, lieux, reliquat,
         {illisibles ? <span className="rc-invalide"> {pl(illisibles, "quantité illisible", "quantités illisibles")} : un nombre entier de pièces.</span> : null}
         {prixIllisibles ? <span className="rc-invalide"> {pl(prixIllisibles, "prix illisible", "prix illisibles")} : écrivez par exemple 12,500.</span> : null}
       </p>
-      <button type="submit" className="btn btn-primaire" disabled={s.pieces === 0 || illisibles + prixIllisibles > 0}><Icone nom="colis" taille={15} /> Enregistrer la réception</button>
+      <QuestionPrix id={`r-${arrivageId}`} surprenants={surprenants} ht={ht} disabled={s.pieces === 0 || illisibles + prixIllisibles > 0}>
+        <Icone nom="colis" taille={15} /> Enregistrer la réception
+      </QuestionPrix>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { achatsPourArrivage, boutiqueSansTva, etatAchats, libelleTaux, margeArticle, messageAchats, montantAchat, origineCout, prixTapes, sansCompter, sansTva, sommeRecue, tauxMarge, type ChangementCout } from "@/lib/gestion/achats";
+import { achatsPourArrivage, boutiqueSansTva, ditCorrection, ditPrixCorriges, prixCorriges, ditPrixSurprenant, etatAchats, libelleTaux, margeArticle, messageAchats, montantAchat, origineCout, prixSurprenants, prixTapes, sansCompter, sansTva, sommeRecue, tauxMarge, ventesHt, type ChangementCout, type PrixCorriges } from "@/lib/gestion/achats";
 
 /* Les achats (prix d'achat, marges, fournisseurs) : le taux de marge et son
    libellé, les messages des refus, et ce que l'écran d'un arrivage reçoit.
@@ -216,5 +216,59 @@ describe("un arrivage : ce qu'il coûte, et ce qu'on ne sait pas (alpha, Nadia N
     expect(prixTapes(f)).toBeNull();
     // Reçu sans annonce : le prix commencé en face d'un article pas reçu n'arrête pas la réception (l'écran ne le signale pas).
     expect(prixTapes(f, ["a"])).toEqual([{ variante_id: "a", prix_achat: 12_500 }]);
+  });
+  test("les prix à corriger d'un bon : seulement ceux qu'on a touchés, avec le prix que l'écran montrait", () => {
+    const f = new FormData();
+    f.set("p:a", "17,5"); f.set("a:a", "175,000"); f.set("p:b", "12,000"); f.set("a:b", "12,000");
+    f.set("p:c", "3"); f.set("a:c", ""); f.set("p:d", ""); f.set("a:d", "8,000"); f.set("p:e", "9");
+    expect(prixCorriges(f)).toEqual([{ variante_id: "a", prix_achat: 17_500, avant: 175_000 }, { variante_id: "c", prix_achat: 3_000, avant: null }, { variante_id: "e", prix_achat: 9_000 }]);
+    f.set("p:b", "douze");
+    expect(prixCorriges(f)).toBeNull();
+  });
+});
+
+describe("un prix d'achat qui surprend (alpha, Mourad N100)", () => {
+  const l = (prix: number | null, connu: number | null, vente?: number) => ({ nom: "K7403", prix, connu, vente });
+  test("la virgule oubliée se voit : dix fois le prix habituel, ou un dixième, ou zéro", () => {
+    expect(prixSurprenants([l(175_000, 17_012, 22_521), l(1_750, 17_012), l(0, 17_012)])).toHaveLength(3);
+  });
+  test("au-dessus du prix de vente, même sans prix habituel", () => {
+    expect(prixSurprenants([l(23_000, null, 22_521), l(23_000, 21_000, 22_521)])).toHaveLength(2);
+  });
+  test("une hausse ou une remise ordinaires ne posent pas de question, un prix vide non plus", () => {
+    expect(prixSurprenants([l(19_500, 17_012, 22_521), l(12_000, 17_012, 22_521), l(17_500, null), l(null, 17_012, 22_521), l(22_521, 17_012, 22_521)])).toEqual([]);
+  });
+  test("la question dit ce qu'on a tapé, et à quoi on le compare", () => {
+    expect(ditPrixSurprenant(l(175_000, 17_012, 22_521), " HT")).toBe("tapé 175,000, d'habitude 17,012, vendu 22,521 HT");
+    expect(ditPrixSurprenant(l(1_750, 17_012, 22_521), " HT")).toBe("tapé 1,750, d'habitude 17,012");
+    expect(ditPrixSurprenant(l(23_000, null, 22_521))).toBe("tapé 23,000, vendu 22,521");
+    expect(ditPrixSurprenant(l(null, 17_012))).toBe("tapé 0,000, d'habitude 17,012");
+  });
+  test("le prix de vente hors taxe vient de la base ; une base d'avant ne le donne pas, et rien ne casse", async () => {
+    expect(await ventesHt(fauxClient({ gestion_prix_de_vente_ht: { v1: 22_521 } }).sb, "b-1")).toEqual({ v1: 22_521 });
+    expect(await ventesHt(fauxClient({}).sb, "b-1")).toEqual({});
+  });
+});
+
+describe("le prix d'un bon corrigé (alpha, Mourad N100)", () => {
+  // Sans les espaces insécables de la typographie, vérifiées ailleurs.
+  const nue = (texte: string) => texte.replace(/\s/g, " ");
+  const dit = (x: PrixCorriges) => nue(ditPrixCorriges(x));
+  const r = (x: Partial<PrixCorriges>): PrixCorriges => ({ nom: "Legrand mars", corriges: 1, moyens: 1, repris: 0, ventes: 0, reliquat: 0, ...x });
+  test("ce qui a changé, et ce qui ne bouge pas", () => {
+    expect(dit(r({ ventes: 2, reliquat: 1 }))).toBe("« Legrand mars » : prix corrigé. Le prix d'achat moyen et la marge suivent. 2 ventes faites depuis prennent le bon coût ; les mois passés ne bougent pas. Le reliquat attendu prend le même prix.");
+    expect(dit(r({ corriges: 3, moyens: 2, repris: 1, ventes: 1 }))).toBe("« Legrand mars » : 3 prix corrigés. Le prix d'achat moyen et la marge suivent. Un article a un prix d'achat écrit à la main depuis : il ne change pas. Une vente faite depuis prend le bon coût ; les mois passés ne bougent pas.");
+  });
+  test("le prix d'achat écrit à la main depuis : il reste", () => {
+    expect(dit(r({ moyens: 0, repris: 1 }))).toBe("« Legrand mars » : prix corrigé. Le prix d'achat de l'article a été écrit à la main depuis : il ne change pas.");
+    expect(dit(r({ corriges: 2, moyens: 0, repris: 2 }))).toContain("Le prix d'achat de ces articles a été écrit à la main depuis");
+    expect(dit(r({ corriges: 3, moyens: 1, repris: 2 }))).toContain("2 articles ont un prix d'achat écrit à la main depuis");
+  });
+  test("l'historique du prix d'achat garde l'ancien et le nouveau", () => {
+    expect(ditCorrection(null, 17_500)).toBe("17,500, il n'avait pas de prix");
+    const c: ChangementCout = { variante_id: "v", avant: 24_911, apres: 17_036, le: "2027-03-01T08:26:00Z", provenance: "correction", arrivage: "Legrand mars", prix_arrivage: 17_500, prix_arrivage_avant: 175_000 };
+    expect(nue(origineCout(c))).toBe("arrivage « Legrand mars » corrigé : 17,500 au lieu de 175,000");
+    expect(nue(origineCout({ ...c, prix_arrivage_avant: undefined }))).toContain("17,500, il n'avait pas de prix");
+    expect(origineCout({ ...c, arrivage: null })).toBe("prix d'un arrivage corrigé");
   });
 });

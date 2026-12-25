@@ -138,6 +138,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "paiement.cod_actif", genre: "booleen" },
     { cle: "paiement.konnect_actif", genre: "booleen" },
     { cle: "paiement.echeance", genre: "booleen" },
+    // Un e-mail au client avant sa date, un autre le lendemain (…_rappel_echeance) : 0 = aucun.
+    { cle: "paiement.rappel_echeance_jours", genre: "entier" },
   ],
   vitrine: [
     { cle: "catalogue.afficher_prix_barres", genre: "booleen" },
@@ -425,6 +427,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "paiement.cod_actif": "Paiement à la livraison",
   "paiement.konnect_actif": "Paiement en ligne",
   "paiement.echeance": "Règlement à échéance des professionnels",
+  "paiement.rappel_echeance_jours": "Rappel de l'échéance par e-mail (jours avant)",
   "catalogue.afficher_prix_barres": "Prix barrés",
   "catalogue.prevenir_retour": "Prévenir du retour",
   "catalogue.precommandes": "Précommandes sur arrivage",

@@ -1,6 +1,6 @@
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
-import { lienFacture, sansTva, type DocumentFacture } from "@/lib/factures";
+import { lienFacture, netAPayer, sansTva, timbreEnPlus, type DocumentFacture } from "@/lib/factures";
 import type { Envoi } from "@/lib/gestion/devis";
 import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
@@ -26,7 +26,8 @@ export type FactureAEcrire = DocumentFacture & {
 
 export function courrielFacture(m: Marque, d: FactureAEcrire, lien: string | null): Courriel {
   const x = t.courrielFacture;
-  const total = formatePrix(d.total_millimes);
+  // Renvoyée, une facture d'avant demande ce qu'elle demandait : le timbre en plus (alpha, Nadia N112).
+  const total = formatePrix(netAPayer(d)), enPlus = timbreEnPlus(d) > 0;
   // Un client de passage, une société : pas de prénom à saluer.
   const qui = d.contenu.client.societe || d.nom === "Client comptoir" ? null : d.nom;
   return rendre(m, {
@@ -38,8 +39,8 @@ export function courrielFacture(m: Marque, d: FactureAEcrire, lien: string | nul
       // Un avoir partiel n'a pas de quantité : elle est dans son nom (« 1 × 3 × Disjoncteur » : facture simple relue, 24/12).
       lignes: d.contenu.lignes.map((l) => ({ nom: l.nom, detail: l.detail || null, quantite: l.quantite ?? null, montant: formatePrix(l.ttc) })),
       totaux: [
-        ...(d.timbre_millimes ? [{ libelle: x.timbre, montant: formatePrix(d.timbre_millimes) }] : []),
-        { libelle: d.timbre_millimes ? x.net : sansTva(d.contenu) ? x.totalSansTva : x.total, montant: total, fort: true },
+        ...(d.timbre_millimes ? [{ libelle: enPlus ? x.timbreEnPlus : x.timbre, montant: formatePrix(d.timbre_millimes) }] : []),
+        { libelle: enPlus ? x.totalTimbre : d.timbre_millimes ? x.net : sansTva(d.contenu) ? x.totalSansTva : x.total, montant: total, fort: true },
       ],
     },
     bouton: lien ? { libelle: x.bouton(d.genre), url: lien } : undefined,

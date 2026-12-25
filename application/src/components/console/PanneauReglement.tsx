@@ -5,7 +5,7 @@ import { JournalReglements } from "./ReglementsDus";
 import { factureGarde } from "@/lib/gestion/facture-ou";
 import { formateMontant } from "@/lib/prix";
 import { direReglement } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, etatEcheance, type ReglementDeCommande } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, ditEcheanceFermee, ditRappels, etatEcheance, type ReglementDeCommande } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    LE RÈGLEMENT D'UNE COMMANDE (réglage paiement.echeance) — sur sa fiche : par
@@ -33,7 +33,7 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
 }) {
   const close = statut === "annulee" || statut === "refusee";
   const reste = r.reste_millimes ?? 0;
-  const e = r.a_echeance && reste > 0 && !close ? etatEcheance({ statut, echeance_le: r.echeance_le, delai: r.delai }, jour) : null;
+  const e = r.a_echeance && reste > 0 && !close ? etatEcheance({ statut, echeance_le: r.echeance_le, delai: r.delai }, jour, r.jours_fermes) : null;
   const change = accorde && r.actif && r.pro && ["a_arbitrer", "recue", "confirmee"].includes(statut) && r.regle_millimes === 0;
   const convenu = r.a_echeance && r.moyen ? { moyen: r.moyen, delai: r.delai, date: r.delai === null ? r.echeance_le : null } : null;
   if (!r.a_echeance && !change) return null;
@@ -57,6 +57,8 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
             : <div><dt>Reste dû</dt><dd className="tabular-nums">{formateMontant(Math.max(0, reste))} TND</dd></div>}
         </dl>
       ) : null}
+      {e?.ferme !== undefined && r.echeance_le ? <p className="aide">{ditEcheanceFermee(r.echeance_le, e.ferme)}</p> : null}
+      {r.rappels?.length ? <p className="aide">{ditRappels(r.rappels)}</p> : null}
       {r.reglements.length ? <JournalReglements reglements={r.reglements.map((x) => ({ ...x, client: null }))} commandes={commandes} action={caisse} saisit={saisit} nomDe={nomDe} /> : null}
       {r.a_echeance && !close && reste > 0 && saisit && r.moyen ? (
         <details className="bo-pli" open={statut === "livree" ? true : undefined}>

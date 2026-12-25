@@ -7,6 +7,7 @@ import { FacturesHorsDuMois } from "@/components/console/FacturesHorsDuMois";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { lieuDemande } from "@/lib/gestion/lieux";
+import { ditLivrees } from "@/lib/gestion/tableau";
 import { enNombre } from "@/lib/gestion/mots";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { COMPTES, REGLER, ecranFerme } from "@/lib/gestion/roles";
@@ -85,7 +86,7 @@ export default async function TvaDuMois({ params, searchParams }: {
             <div className="carte-tete">
               <div>
                 <h2 id="t-tva" className="carte-titre-icone"><Icone nom="billet" /> À déclarer{nomIci ? `, ${nomIci} seulement` : ""}</h2>
-                <p>{enNombre(t.ventes)} vente{t.ventes > 1 ? "s" : ""}{t.retours ? `, ${enNombre(t.retours)} remboursement${t.retours > 1 ? "s" : ""}` : ""}. Montants en dinars, au millime.</p>
+                <p>{ditLivrees(t.ventes - (t.echanges ?? 0), t.echanges, "vente")}{t.retours ? `, ${enNombre(t.retours)} remboursement${t.retours > 1 ? "s" : ""}` : ""}. Montants en dinars, au millime.</p>
               </div>
             </div>
             <table className="tb-table tva-table">
@@ -121,7 +122,7 @@ export default async function TvaDuMois({ params, searchParams }: {
                 <li>Un remboursement compte le jour où l&apos;argent est rendu, au taux des articles rapportés.</li>
                 <li>Une remise se partage entre les articles de la commande.{t.livraison.taux !== null ? ` La livraison${t.livraison.ttc ? ` (${formateMontant(t.livraison.ttc)} TND ce mois-ci)` : ""} est comptée à ${libelleTva(t.livraison.taux)}.` : ""}</li>
                 {t.par_avoir ? <li>{formateMontant(t.par_avoir)} TND ont été réglés avec un avoir : ces ventes comptent en entier, l&apos;avoir a été déduit le jour du retour.</li> : null}
-                <li>Le timbre fiscal de vos factures, à votre charge, n&apos;est pas compté ici.</li>
+                <li>Le timbre fiscal de vos factures n&apos;est pas compté ici.</li>
               </ul>
             </details>
           </section>

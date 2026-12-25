@@ -4,7 +4,7 @@ import { Dits } from "@/components/console/Dits";
 import { Confirmation } from "@/components/console/Confirmation";
 import { ChampsSiege, type AdresseSociete } from "@/components/console/ChampsSiege";
 import { Icone } from "@/components/console/Icone";
-import { jourFacture, type FactureLue } from "@/lib/factures";
+import { jourFacture, netAPayer, type FactureLue } from "@/lib/factures";
 import { aideDuSiege, ceQuiManque, sansTvaDit, type FactureDeCommande } from "@/lib/gestion/factures";
 import { jourDit } from "@/lib/suites";
 import { quand } from "@/lib/gestion/libelles";
@@ -71,7 +71,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
           {s.documents.map((d) => (
             <li key={d.numero}>
               <Link href={page(d.numero)} className="lien">{d.genre === "avoir" ? "Avoir" : "Facture"} {d.numero}</Link>
-              <Prix millimes={d.genre === "avoir" ? -d.total_millimes : d.total_millimes} />
+              <Prix millimes={d.genre === "avoir" ? -d.total_millimes : netAPayer(d)} />
               <span className="bo-facture-dit"><Dits dits={ditsDocument(d, maintenant)} /></span>
             </li>
           ))}
