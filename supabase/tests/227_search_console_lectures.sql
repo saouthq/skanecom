@@ -96,7 +96,7 @@ select ok((select not (x ->> 'eligible')::boolean from c where (x ->> 'id')::uui
 select tests.connecte('proprio_a');
 create temp table r as select public.gestion_referencement(tests.id('A')) as d;
 reset role;
-select is((select x -> 'fiches' from a), (select jsonb_build_object('total', d -> 'total', 'pretes', d -> 'pretes') from r),
+select is((select (x -> 'fiches') - 'manques' from a), (select jsonb_build_object('total', d -> 'total', 'pretes', d -> 'pretes') from r),
   'les fiches complètes : les mêmes que celles de l''écran de la boutique');
 select is(private.referencement_bilan(tests.id('A')) ->> 'total',
   (select count(*)::text from public.produits where boutique_id = tests.id('A') and publie), 'chaque fiche publiée, et elles seules');

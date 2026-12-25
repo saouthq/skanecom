@@ -441,3 +441,9 @@ describe("ses prix (alpha, console N111 : onze prix à −92 %, « Tout va bien 
     expect(c.vu.replace(/\s/g, " ")).toBe("1 commande à un prix corrigé depuis (A-12) : il manque 110,400 TND.");
   });
 });
+
+test("suspendue puis rouverte : le silence se compte de la réouverture (alpha, console N118)", () => {
+  const lu = (ouverte_le: string) => point(constats(donnees({ commandes: { derniere: "2026-09-20T10:00:00Z", sept_jours: 0, ouverte_le } }), essai(), MAINTENANT), "commandes")!.niveau;
+  expect(lu(new Date(MAINTENANT - 3 * 86_400_000).toISOString())).toBe("ok");
+  expect(lu("2026-09-01T10:00:00Z")).toBe("attention");
+});

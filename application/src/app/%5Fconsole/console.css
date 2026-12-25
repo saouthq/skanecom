@@ -2604,6 +2604,7 @@ li[data-fait] > .ce-puce { background: var(--ui-vert); border-color: var(--ui-ve
 .rf-ref { display: grid; gap: .2rem; justify-items: start; min-inline-size: 7.5rem; }
 .rf-hote { display: block; font-size: .8125rem; white-space: nowrap; }
 .rf-vrai { color: var(--ui-vert); }
+.rf-manque { display: block; white-space: nowrap; }
 .rf-oui { display: inline-flex; color: var(--ui-vert); }
 .message + .rf-compte { margin-block-start: .75rem; }
 .rf-sc { display: grid; gap: .2rem; justify-items: start; min-inline-size: 11rem; }

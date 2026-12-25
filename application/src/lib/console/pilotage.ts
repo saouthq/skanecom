@@ -6,6 +6,7 @@ import { arretDeLEquipe, colisQuiDorment, relancesDites, resteAFinir, type Atten
 import { auSoir, echeance, jourEntier, type DepartLu } from "./depart";
 import { relanceDite, type RelanceLue } from "./relance";
 import { formateMontant } from "@/lib/prix";
+import { seReference } from "@/lib/seo";
 import { SEUIL_RETARD_JOURS, jourLisible, joursDepuis, type SituationSkanFact } from "./skanfact";
 import { dateFr } from "@/lib/dates";
 
@@ -127,6 +128,8 @@ export type Sante = {
   derniere_commande: string | null;
   /** La dernière mise « active » (journal de la console) ; absente pour une boutique ouverte dès sa création. */
   ouverte_le?: string | null;
+  /** Son code Google est-il posé, et depuis quand elle est ouverte (la première fois). */
+  google?: { valide: boolean; depuis: string };
   sav: { n: number; depuis: string | null };
   devis: { n: number; depuis: string | null };
   avis: { n: number; depuis: string | null };
@@ -177,6 +180,9 @@ export const SEUILS = {
   heuresDevis: 24,
   joursAvis: 3,
   partEpuises: 0.5,
+  /* « Première sur son propre nom en quelques semaines » : dit parmi les informations à trois semaines, à surveiller à six. */
+  joursGoogle: 21,
+  joursGoogleAttention: 42,
   partQuota: 0.8,
 } as const;
 
@@ -423,6 +429,12 @@ function signesDeSante(b: LignePilotage, sa: Sante, maintenant: number): Omit<Vi
     const ouverteDepuis = Math.floor((maintenant - new Date(sa.ouverte_le ?? b.creee_le).getTime()) / 86_400_000);
     if (jours !== null && jours >= SEUILS.joursSansCommande) pousse("silence", "attention", rouverte ? `aucune commande depuis sa réouverture, il y a ${jours} jours` : `aucune commande depuis ${jours} jours`);
     else if (jours === null && ouverteDepuis >= SEUILS.joursSansCommande) pousse("silence", "attention", `ouverte depuis ${ouverteDepuis} jours, aucune commande encore`);
+    // Personne ne l'a déclarée à Google : la promesse du site public ne se tiendra pas seule (alpha, console N115).
+    const enLigne = sa.google && !sa.google.valide && seReference(b) ? Math.floor((maintenant - new Date(sa.google.depuis).getTime()) / 86_400_000) : 0;
+    if (enLigne >= SEUILS.joursGoogle) {
+      out.push({ cle: `${b.id}:google`, niveau: enLigne >= SEUILS.joursGoogleAttention ? "attention" : "info", boutique: b, href: "/referencement",
+        texte: `ouverte depuis ${Math.floor(enLigne / 7)} semaines, pas encore validée chez Google`, court: `${Math.floor(enLigne / 7)} semaines` });
+    }
     if (sa.formule === null) pousse("formule", "info", "ouverte sans formule : tout lui est ouvert", `/boutiques/${b.slug}#t-formule`);
   }
   if (sa.prets?.length) {

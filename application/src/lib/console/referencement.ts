@@ -1,4 +1,5 @@
 import { adresseReferencable } from "@/lib/seo";
+import { enNombre } from "@/lib/gestion/mots";
 import { hotePlateforme } from "./domaines-cloudflare";
 import { verdictAppareil, type MesureVitesse, type VerdictVitesse } from "@/lib/vitesse";
 import type { Periode } from "@/lib/search-console-chiffres";
@@ -12,6 +13,16 @@ import type { Periode } from "@/lib/search-console-chiffres";
    son dernier relevé, ses fiches complètes, sa vitesse sur téléphone.
    ========================================================================== */
 
+/** Ce qui empêche une fiche d'être complète (private.referencement_complete), du plus grave au moins grave. */
+export type ManqueFiche = "photo" | "prix" | "description" | "marque" | "doublon";
+const MANQUES: [ManqueFiche, string][] = [
+  ["photo", "sans photo"], ["prix", "sans prix"], ["description", "sans description, ou trop courte"], ["marque", "sans marque"], ["doublon", "au nom d'une autre"],
+];
+/** « 14 sans marque », « 8 sans description, ou trop courte » : quoi demander au commerçant (alpha, console N115). */
+export function manquesDits(f: BoutiqueReferencement["fiches"]): string[] {
+  return MANQUES.flatMap(([cle, dit]) => (f.manques?.[cle] ? [`${enNombre(f.manques[cle])} ${dit}`] : []));
+}
+
 export type BoutiqueReferencement = {
   id: string; slug: string; nom: string; statut: "en_preparation" | "active" | "suspendue" | "fermee"; demonstration: boolean;
   hote: string | null; type_domaine: "sous_domaine" | "personnalise" | null;
@@ -22,7 +33,7 @@ export type BoutiqueReferencement = {
     etat: "reliee" | "introuvable" | "erreur"; propriete: string | null; detail: string | null;
     essai_le: string | null; releve_le: string | null; au: string | null; periode: Periode | null;
   } | null;
-  fiches: { total: number; pretes: number };
+  fiches: { total: number; pretes: number; manques?: Partial<Record<ManqueFiche, number>> };
   vitesse: { lcp: MesureVitesse; inp: MesureVitesse; cls: MesureVitesse };
 };
 

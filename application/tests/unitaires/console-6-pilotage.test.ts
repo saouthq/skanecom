@@ -669,3 +669,20 @@ describe("des commandes à un prix cassé (alpha, console N110)", () => {
     expect(vigilances([ligne({ prix_casses, demonstration: true })], MAINTENANT).some((x) => x.type === "prix-casse")).toBe(false);
   });
 });
+
+describe("pas validée chez Google (alpha, console N115 : « 0 sur 6 » après sept semaines, et rien ne le disait)", () => {
+  const depuis = (jours: number) => new Date(MAINTENANT - jours * 86_400_000).toISOString();
+  const lu = (jours: number, valide = false, b: Partial<LignePilotage> = {}) =>
+    vigilances([ligne(b)], MAINTENANT, { sante: [sante({ google: { valide, depuis: depuis(jours) } })] }).find((v) => v.type === "google");
+  test("trois semaines : une information ; six : à surveiller", () => {
+    expect(lu(20)).toBeUndefined();
+    expect(lu(21)).toMatchObject({ niveau: "info", court: "3 semaines", href: "/referencement" });
+    expect(lu(49)).toMatchObject({ niveau: "attention", texte: "ouverte depuis 7 semaines, pas encore validée chez Google" });
+  });
+  test("validée, démonstration, suspendue, ou à l'adresse de l'aperçu : rien", () => {
+    expect(lu(49, true)).toBeUndefined();
+    expect(lu(49, false, { demonstration: true })).toBeUndefined();
+    expect(lu(49, false, { statut: "suspendue" })).toBeUndefined();
+    expect(lu(49, false, { hote: "x.workers.dev" })).toBeUndefined();
+  });
+});

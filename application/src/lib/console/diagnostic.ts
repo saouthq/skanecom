@@ -37,7 +37,7 @@ export type DonneesDiagnostic = {
   prix?: { chute: ChuteDePrix | null; casses: PrixCasses | null };
   livraison: { zones: number; site_vitrine: boolean; mode?: string; tarif?: number; hors_zone?: number };
   paiement: { module: boolean; actif: boolean; compte: boolean; mode?: string | null; livraison?: boolean };
-  commandes: Partial<Attente> & { derniere: string | null; sept_jours: number };
+  commandes: Partial<Attente> & { derniere: string | null; sept_jours: number; ouverte_le?: string | null };
   le: string;
 };
 export type Constat = {
@@ -236,7 +236,9 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   } else if (!d.commandes.derniere) {
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: "neutre", vu: "Aucune commande encore." });
   } else {
-    const j = jours(d.commandes.derniere, maintenant);
+    // Suspendue puis rouverte, elle ne pouvait pas vendre entre-temps : deux semaines depuis sa réouverture, pas avant (alpha, console N118).
+    const ouverte = d.commandes.ouverte_le;
+    const j = jours(ouverte && new Date(ouverte) > new Date(d.commandes.derniere) ? ouverte : d.commandes.derniere, maintenant);
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: j > 14 && !d.boutique.demonstration ? "attention" : "ok",
       vu: `${fois(d.commandes.sept_jours, "commande", "commandes")} ces 7 jours ; la dernière le ${date(d.commandes.derniere)}.`,
       ...(j > 14 && !d.boutique.demonstration ? { faire: "Plus de deux semaines sans commande : appeler le commerçant (ses notes de suivi)." } : {}) });

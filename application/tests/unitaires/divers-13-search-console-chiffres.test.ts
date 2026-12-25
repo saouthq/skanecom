@@ -4,6 +4,7 @@ import { assezMesuree, CLES_VITESSE, MESURES_MINIMUM, SEUILS_VITESSE, verdictApp
 import { adresseReferencable, proprieteSearchConsole } from "@/lib/seo";
 import {
   bilanReferencement, domaineDe, liaisonSearchConsole, rangees, referencable, vitesseTelephone, type BoutiqueReferencement,
+  manquesDits,
 } from "@/lib/console/referencement";
 import { SECTIONS, lignesJournal, valeursDe, type EtatReglages } from "@/lib/gestion/reglages";
 
@@ -225,4 +226,10 @@ describe("seo.search_console_propriete, saisie dans Réglages → Référencemen
     expect(ligne("seo.rapport_mensuel", false, true)[0]).toStartWith("Rapport mensuel de Google");
     expect(ligne("seo.search_console_propriete", "", "sc-domain:maymar.tn")[0]).toStartWith("Propriété Search Console");
   });
+});
+
+test("ce qui manque aux fiches, du plus grave au moins grave (alpha, console N115)", () => {
+  expect(manquesDits({ total: 19, pretes: 0, manques: { marque: 19, description: 10, photo: 1 } })).toEqual(["1 sans photo", "10 sans description, ou trop courte", "19 sans marque"]);
+  expect(manquesDits({ total: 10, pretes: 10, manques: {} })).toEqual([]);
+  expect(manquesDits({ total: 10, pretes: 9 })).toEqual([]);
 });

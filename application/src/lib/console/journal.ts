@@ -489,7 +489,7 @@ export function jourValide(v: string | null | undefined): string | null {
 const SIGNAUX: Record<string, string> = {
   attente: "Commandes à confirmer", arret: "Commandes qui ne sont plus traitées", refus: "Refus à la livraison", silence: "Aucune commande récente",
   formule: "Ouverte sans formule", sav: "SAV sans réponse", devis: "Devis à chiffrer", avis: "Avis à relire",
-  epuises: "Produits épuisés", "prix-casse": "Commandes à un prix cassé", facturation: "Facture en retard", "sans-client": "Sans client SkanFact",
+  epuises: "Produits épuisés", google: "Pas validée chez Google", "prix-casse": "Commandes à un prix cassé", facturation: "Facture en retard", "sans-client": "Sans client SkanFact",
   preparation: "Mise en place à finir", support: "Accès support ouvert", suspendue: "Boutique suspendue",
   rappel: "Rappel d'une note", "quota-email": "Quota d'e-mails", "quota-sms": "Quota de SMS",
   "forfait-email": "Forfait d'e-mails du fournisseur", "forfait-sms": "Forfait de SMS du fournisseur",

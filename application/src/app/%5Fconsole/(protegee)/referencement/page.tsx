@@ -8,7 +8,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { etatCompte } from "@/lib/search-console";
 import {
-  bilanReferencement, domaineDe, liaisonSearchConsole, rangees, referencable, vitesseTelephone, type BoutiqueReferencement,
+  bilanReferencement, domaineDe, liaisonSearchConsole, manquesDits, rangees, referencable, vitesseTelephone, type BoutiqueReferencement,
 } from "@/lib/console/referencement";
 import { dateFr } from "@/lib/dates";
 
@@ -93,6 +93,14 @@ export default async function Referencement({ searchParams }: { searchParams: Pr
         </li>
       </ul>
 
+      {/* Valider est le geste du commerçant, chez Google : dire lequel, et où coller le code (alpha, console N115). */}
+      {bilan.google < bilan.referencables ? (
+        <p className="message" role="note">
+          Pour valider une boutique, avec son propriétaire : sur <span className="whitespace-nowrap">search.google.com/search-console</span>, il ajoute l&apos;adresse de sa boutique (« Préfixe de l&apos;URL »),
+          choisit « Balise HTML », copie le code, et le colle chez lui dans Réglages, Référencement, « Code de validation Google ». C&apos;est gratuit.
+        </p>
+      ) : null}
+
       <section className="carte carte-plate" aria-labelledby="t-boutiques-seo">
         <div className="carte-tete">
           <div>
@@ -154,7 +162,7 @@ export default async function Referencement({ searchParams }: { searchParams: Pr
                         ) : <span className="discret">—</span>}
                       </td>
                       <td className="text-end tabular-nums">
-                        {pourcent === null ? <span className="discret">aucune en vente</span> : <>{b.fiches.pretes} / {b.fiches.total} <small className="discret">({pourcent} %)</small></>}
+                        {pourcent === null ? <span className="discret">aucune en vente</span> : <>{b.fiches.pretes} / {b.fiches.total} <small className="discret">({pourcent} %)</small>{manquesDits(b.fiches).map((m) => <small key={m} className="discret rf-manque">{m}</small>)}</>}
                       </td>
                       <td>{v ? <span className={`ui-etat ui-etat-point ${VERDICTS_VITESSE[v].ton}`}>{VERDICTS_VITESSE[v].nom}</span> : <small className="discret">pas assez de visites</small>}</td>
                     </tr>
