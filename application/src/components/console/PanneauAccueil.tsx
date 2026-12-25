@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DernierJour, type FinDePromotion } from "@/components/console/DernierJour";
+import { textesDe } from "@/lib/gestion/date-ecrite";
 import { Icone } from "@/components/console/Icone";
 import {
   entreeDe, LONGUEUR_TEXTE, MAX_DIAPOS, MAX_POINTS, MAX_SECTIONS, TYPES,
@@ -486,7 +487,7 @@ function Reglages({
         <PointsLookbook s={s} catalogue={accueil.catalogue} ecrit={ecrit} changer={changer} id={id} />
       ) : null}
 
-      <DernierJour id={id("jusquau")} valeur={s.jusquau} fins={fins}
+      <DernierJour id={id("jusquau")} valeur={s.jusquau} fins={fins} texte={textesDe(s.textes)}
         aide={s.type === "hero" ? "Pour une promotion, une arrivée : ce jour-là compris. Le lendemain, l'ouverture dit sa suite, toute seule." : "Pour une promotion, une fête : ce jour-là compris. Le lendemain, la section s'en va toute seule, et la suivante prend sa place."}
         changer={(jusquau) => changer(cle, s.type === "hero"
           // La première date posée : la suite reprend ce que l'ouverture en ligne disait avant.
@@ -988,7 +989,7 @@ function Diapos({ s, destinations, action, ecrit, fins, changer, id }: {
               </div>
               {/* Une entrée est une porte vers un rayon : elle reste. Une bannière annonce, et finit. */}
               {entrees ? null : (
-                <DernierJour id={id(`b${i}-jusquau`)} valeur={d.jusquau} fins={fins} aide="Ce jour-là compris. Le lendemain, cette bannière quitte la bande toute seule."
+                <DernierJour id={id(`b${i}-jusquau`)} valeur={d.jusquau} fins={fins} texte={textesDe(d.textes)} aide="Ce jour-là compris. Le lendemain, cette bannière quitte la bande toute seule."
                   changer={(jusquau) => regler(i, { jusquau }, "jusquau")} />
               )}
             </li>

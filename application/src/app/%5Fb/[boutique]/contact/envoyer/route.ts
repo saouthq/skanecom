@@ -1,4 +1,5 @@
 import { chargeCadre } from "@/lib/boutique";
+import { refusFermee } from "@/lib/boutique-non-servie";
 import { enFond } from "@/lib/en-fond";
 import { tourNotifications } from "@/lib/notifications";
 import { memeOrigine, origineLocale } from "@/lib/origine";
@@ -83,6 +84,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     p_empreinte: await empreinte(req),
   });
   if (error) {
+    // Suspendue ou fermée entre-temps : la page dit pourquoi, au lieu de « Réessayez » (alpha, console N126).
+    if (json && error.hint === "boutique") return reponse(await refusFermee(boutique, false), 409);
     if (error.hint && LISIBLES.has(error.hint)) {
       return json
         ? reponse({ ok: false, raison: error.hint, champ: CHAMPS.has(error.hint) ? error.hint : null, message: error.message }, 422)

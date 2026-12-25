@@ -1033,6 +1033,7 @@ await etape("une date de fermeture notée : le commerçant la lit en tête de so
   await depart();
   await page.locator("#dp-le").fill(le);
   await page.locator("#dp-mot-date").fill("Comme convenu au téléphone.");
+  verifie(await page.locator("#a-date input[name=annoncer]").isChecked(), "le dire à ses clients, les sept derniers jours : proposé pour une date neuve");
   await envoie(page, page.locator("#a-date").getByRole("button", { name: "Noter la date" }));
   verifie(/dans 10 jours/.test(espaces(await page.locator("section[aria-labelledby=t-prevue]").innerText())), "la console compte : dans 10 jours");
   verifie(statut() === avant, `d'ici là, rien ne change pour la boutique (« ${avant} »)`);

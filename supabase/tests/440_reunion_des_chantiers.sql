@@ -44,13 +44,13 @@ create function pg_temp.sans_encaisser() returns text[] language sql as $$
 insert into public.commande_demandes (boutique_id, commande_id, genre) values (tests.id('A'), tests.id('voulue'), 'plus_voulue');
 select tests.connecte('proprio_a');
 select lives_ok($$ select pg_temp.annule('revenue', 'autre', 'revient', 'Adresse introuvable') $$, 'annulée en route, le colis revient');
-select is(tests.dite('revenue'), '{"par": "boutique", "partie": true, "cause": null, "motif": "Adresse introuvable", "revenu": false}'::jsonb, 'il peut encore arriver chez lui : la page dira de le refuser');
+select is(tests.dite('revenue'), '{"par": "boutique", "partie": true, "cause": null, "motif": "Adresse introuvable", "revenu": false, "au_suivi": false}'::jsonb, 'il peut encore arriver chez lui : la page dira de le refuser');
 select lives_ok($$ select public.gestion_colis_revenu(tests.id('A'), tests.num('revenue')) $$, 'puis « Colis revenu »');
 select is(tests.dite('revenue') ->> 'revenu', 'true', '… et elle ne le dit plus');
 select lives_ok($$ select pg_temp.annule('perdue', 'perdue', 'revient') $$, 'abîmée en route, et en chemin vers la boutique');
 select is(tests.dite('perdue') ->> 'cause', 'perdue', '« perdu ou abîmé en route » : la raison choisie, même si le colis revient');
 select lives_ok($$ select pg_temp.annule('voulue', 'client', 'revenu') $$, 'il n''en voulait plus');
-select is(tests.dite('voulue') - 'motif', '{"par": "demande", "partie": true, "cause": "plus_voulue", "revenu": true}'::jsonb, 'à sa demande, et pas « la boutique l''a annulée »');
+select is(tests.dite('voulue') - 'motif', '{"par": "demande", "partie": true, "cause": "plus_voulue", "revenu": true, "au_suivi": false}'::jsonb, 'à sa demande, et pas « la boutique l''a annulée »');
 reset role;
 select is((select issue from public.commande_demandes where commande_id = tests.id('voulue') and genre = 'plus_voulue'), 'acceptee', '« je n''en veux plus » est accepté, pas « classé »');
 

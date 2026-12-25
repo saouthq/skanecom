@@ -1965,7 +1965,8 @@ if (joue("suites")) {
       await clic(q, r.getByRole("button", { name: "Je n'ai pas reçu ce colis" }));
       await r.locator("textarea").fill("Personne n'est passé.");
       await clic(q, r.getByRole("button", { name: "Prévenir la boutique" }));
-      await r.getByText("vous avez dit ne pas avoir reçu ce colis").waitFor({ timeout: 10000 });
+      // Au suivi, on ne sait pas qui écrit : jamais « vous avez dit » (alpha, clients N079).
+      await r.getByText("ce colis a été dit non reçu, au suivi, sans se connecter").waitFor({ timeout: 10000 });
       await capture(q, `suites-${vue}-suivi-non-recue`);
       await sansDebord(q, "le suivi");
       await q.context().close();
@@ -1976,8 +1977,8 @@ if (joue("suites")) {
       verifie(/Notée « Livrée » trop tôt \?/.test(await plat(gerante.locator("main"))), "la fiche propose de revenir à « Expédiée » (bêta, Slim S021)");
       await mesCommandes(S);
       const dite = await plat(carte(n1));
-      verifie(/vous lui avez dit ne pas l'avoir reçue/.test(dite) && !/Merci de votre confiance|changé d'avis|Donner mon avis/.test(dite), "son compte ne la remercie pas d'un colis qu'elle n'a pas (bêta, Hajer H023)");
-      const d = gerante.locator(".bo-demande", { hasText: "n'a pas reçu ce colis" });
+      verifie(/au suivi, ce colis a été dit non reçu/.test(dite) && !/vous lui avez dit|vous avez dit ne pas/.test(dite) && !/Merci de votre confiance|changé d'avis|Donner mon avis/.test(dite), "son compte ne la remercie pas d'un colis qu'elle n'a pas (bêta, Hajer H023)");
+      const d = gerante.locator(".bo-demande", { hasText: "Ce colis est dit non reçu" });
       await d.getByLabel("Votre réponse").fill("Le livreur l'a laissé chez votre voisine, au 2.");
       await envoie(gerante, d.getByRole("button", { name: "Répondre" }));
     });
@@ -2184,10 +2185,21 @@ if (joue("suites")) {
       await sansDebord(q, "le suivi");
       const [avant] = await lis(`commandes?numero=eq.${n}&boutique_id=eq.${SELMA}&select=contact_nom`);
       verifie(avant.contact_nom === "Walid Hamdi", "la commande n'a pas bougé");
+      // Il change d'avis, puis non : l'écran ne garde pas « C'est demandé » au-dessus d'une demande retirée (clients N082).
+      await clic(q, r.getByRole("button", { name: "Finalement, ne rien corriger" }));
+      await clic(q, r.getByRole("button", { name: "Garder la commande comme elle est" }));
+      await r.getByText("Cette demande a été retirée.").waitFor({ timeout: 10000 });
+      verifie(!/C'est demandé/.test(await plat(r)), "retirée : plus de « C'est demandé : la boutique vous appelle »");
+      await capture(q, `suites-${vue}-suivi-retiree`);
+      await clic(q, r.getByRole("button", { name: "Faire corriger le nom ou l'adresse" }));
+      await r.getByLabel("Nom et prénom").fill("Walid Ben Hamdi");
+      await clic(q, r.getByRole("button", { name: "Demander la correction" }));
+      await r.getByText("La boutique vous appelle au numéro de la commande avant de changer").waitFor({ timeout: 10000 });
       await q.context().close();
       await fiche("maison-selma", n);
       const d = gerante.locator(".bo-demande", { hasText: "Une correction est demandée au suivi" });
       verifie(/Walid Ben Hamdi/.test(await plat(d)) && new RegExp(`appelez le (\\+216 )?${dit}`).test(await plat(d)), `la fiche : ce qui changerait, et qui rappeler (« ${(await plat(d)).slice(0, 200)}… »)`);
+      verifie(await gerante.getByText("Ne corrigez rien").count() === 0, "redemandée : la fiche ne dit plus « Ne corrigez rien » sous la correction à appliquer");
       await capture(gerante, `suites-${vue}-a-verifier`);
       await sansDebord(gerante, "la fiche");
       await envoie(gerante, d.getByRole("button", { name: "Vérifié : appliquer la correction" }));
@@ -2214,14 +2226,14 @@ if (joue("suites")) {
       await clic(w, s.getByRole("button", { name: "La boutique tarde : la relancer" }));
       verifie(!/annuler vous-même/.test(await plat(s)), "sans compte : on ne lui promet pas de l'annuler lui-même");
       await clic(w, s.locator(".compte-dire-formulaire").getByRole("button", { name: "Relancer la boutique" }));
-      await s.getByText("vous avez relancé la boutique").waitFor({ timeout: 10000 });
+      await s.getByText("la boutique a été relancée au suivi, sans se connecter").waitFor({ timeout: 10000 });
       const [c] = await lis(`commandes?numero=eq.${m}&boutique_id=eq.${SELMA}&select=id`);
       await change(`commande_demandes?commande_id=eq.${c.id}&genre=eq.relance`, { cree_le: new Date(Date.now() - 25 * 3_600_000).toISOString() });
       s = await cherche();
       verifie(/ne vous a pas répondu : vous pouvez demander l'annulation\./.test(await plat(s)), "un jour plus tard : il peut la demander");
       await capture(w, `suites-${vue}-suivi-annulation`);
       await fiche("maison-selma", m);
-      verifie(/Il peut maintenant demander l'annulation\./.test(await plat(gerante.locator(".bo-demande", { hasText: "Le client vous relance" }))), "la fiche dit la même chose à l'équipe");
+      verifie(/Il peut maintenant demander l'annulation\./.test(await plat(gerante.locator(".bo-demande", { hasText: "On vous relance depuis le suivi" }))), "la fiche dit la même chose à l'équipe");
       await clic(w, s.getByRole("button", { name: "Demander l'annulation" }));
       await clic(w, s.getByRole("button", { name: /Oui/ }));
       await s.getByText("l'annulation a été demandée").waitFor({ timeout: 10000 });
@@ -2682,9 +2694,15 @@ if (joue("jour")) {
       await v.goto(`${S}/produit/robe-bretelles-terracotta`, { waitUntil: "networkidle" });
       verifie(!/ouvr\w+ le colis/i.test(await plat(v.locator("main"))), "tant qu'elle n'a rien dit, la fiche n'en parle pas");
       await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
+      // La question a sa carte, annoncée en haut de l'écran tant qu'elle attend une réponse (clients N077).
+      const appel = g.locator(".rg-formule").getByRole("link", { name: "Y répondre" });
+      const attend = await appel.count() > 0;
+      verifie(attend === (await g.locator("[name='livraison.ouvrir_colis']:checked").count() === 0), attend ? "la question attend : l'écran l'annonce, rien n'est coché à sa place" : "déjà répondu (« Ne pas en parler ») : l'écran ne le redemande pas");
+      if (attend) await clic(g, appel);
       await clic(g, g.getByText("Oui, devant le livreur", { exact: true }));
       await capture(g, `jour-${vue}-ouvrir-reglage`);
       await enregistre("[name='livraison.ouvrir_colis']");
+      verifie(await g.locator(".rg-formule").getByRole("link", { name: "Y répondre" }).count() === 0, "une fois répondu, on ne le lui demande plus");
       await v.reload({ waitUntil: "networkidle" });
       verifie(/Ouvrez le colis avant de payer Devant le livreur\./.test(await plat(v.locator("main"))), "la fiche le dit aussitôt");
       await tient(v, "la fiche");
@@ -2707,6 +2725,26 @@ if (joue("jour")) {
       verifie(/Ramadan : 10 h à 15 h, jusqu'au/.test(contact) && !/9 h à 19 h/.test(contact), "pendant la période, ses horaires, et pas les autres à côté");
       await capture(v, `jour-${vue}-contact`);
       await tient(v, "la page Contact");
+    });
+
+    await etape("l'annonce dit « jusqu'au … » : l'écran propose de la retirer ce jour-là (alpha, clients N076)", async () => {
+      await g.goto(`${C}/gestion/maison-selma/reglages/vitrine`, { waitUntil: "networkidle" });
+      const annonce = g.locator("[name='vitrine.annonce']"); const jusquau = g.locator("[name='vitrine.annonce_jusquau']");
+      const f = g.locator("form", { has: annonce });
+      const avant = await annonce.inputValue();
+      const fin = new Date(Date.now() + 10 * 864e5).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" }).replace(/^1 /, "1er ");
+      await annonce.fill(`Livraison offerte jusqu'au ${fin}`);
+      await clic(g, f.getByRole("button", { name: new RegExp(`Le retirer après le ${fin}`) }));
+      verifie(await jusquau.inputValue() === jourDans(10), `« jusqu'au ${fin} » : le dernier jour s'écrit d'un geste`);
+      verifie(await f.getByText("Pas encore enregistré").isVisible(), "et l'écran rappelle que ce n'est pas encore enregistré");
+      await capture(g, `jour-${vue}-annonce-jusquau`);
+      await tient(g, "les réglages de la vitrine");
+      await enregistre("[name='vitrine.annonce']");
+      await v.goto(`${S}/`, { waitUntil: "networkidle" });
+      verifie((await plat(v.locator("body"))).includes(`Livraison offerte jusqu'au ${fin}`), "la vitrine l'affiche");
+      await annonce.fill(avant); await jusquau.fill("");
+      await enregistre("[name='vitrine.annonce']");
+      verifie(await annonce.inputValue() === avant && await jusquau.inputValue() === "", "l'annonce d'avant est revenue");
     });
 
     await etape("l'ouverture a un dernier jour, passé : l'accueil dit la suite, sans trou", async () => {
@@ -2749,7 +2787,7 @@ if (joue("jour")) {
     for (const n of ["contact.horaires", "contact.periode_du", "contact.periode_au", "contact.periode_horaires"]) await g.locator(`[name='${n}']`).fill(n === "contact.horaires" ? dAvant : "");
     await enregistre("[name='contact.periode_du']");
     await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
-    await clic(g, g.getByText("Non précisé", { exact: true }));
+    await clic(g, g.getByText("Ne pas en parler", { exact: true }));
     await enregistre("[name='livraison.ouvrir_colis']");
     await g.context().close();
     await v.context().close();

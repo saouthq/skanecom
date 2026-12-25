@@ -114,7 +114,7 @@ select is(pg_temp.vue('moncef') -> 'annulable_des', 'null'::jsonb, 'et le suivi 
 select tests.connecte('confirm_a');
 select is(public.gestion_appliquer_demande(tests.id('A'), (pg_temp.demande('moncef', 'a_annuler')).id, (pg_temp.demande('moncef', 'a_annuler')).cree_le) ->> 'ok', 'true', 'rappelé, elle l''annule');
 reset role;
-select is((select statut || '|' || (private.annulation_dite(c) ->> 'par') from public.commandes c where id = tests.id('moncef')), 'annulee|client', 'annulée à la demande du client');
+select is((select statut || '|' || (private.annulation_dite(c) ->> 'par') from public.commandes c where id = tests.id('moncef')), 'annulee|demande', 'annulée sur une demande du suivi : on ne dit pas « par le client », rien ne dit que c''était lui (N079)');
 
 -- ---------------------------------------------------------------------
 -- 4. Le suivi ne lit plus ce qui est privé

@@ -9,8 +9,9 @@ import { contactDe } from "@/lib/contact";
 import { supabase } from "@/lib/supabase";
 import { phraseColis } from "@/lib/colis";
 import { t } from "@/lib/i18n";
-import { NUMERO_DEVIS } from "@/lib/commande";
+import { telephoneLisible, NUMERO_DEVIS } from "@/lib/commande";
 import { gouvernoratsOuSecours } from "@/lib/gouvernorats";
+import { fermetureAvantDeCommander } from "@/lib/boutique-fermee";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -84,6 +85,7 @@ export default async function Commande({
         compteObligatoire={cadre.reglages["compte.obligatoire"] !== false}
         verification={await verificationVitrine(cadre)}
         rappel={cadre.livraison.rappel}
+        fermeture={fermetureAvantDeCommander(cadre.boutique.nom, cadre.fermeLe, cadre.telephone && telephoneLisible(cadre.telephone))}
         cod={cadre.livraison.cod}
         colis={phraseColis(cadre)}
         konnect={cadre.konnectActif}

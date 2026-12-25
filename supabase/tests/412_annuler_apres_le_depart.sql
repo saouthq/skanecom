@@ -134,9 +134,9 @@ select is((select nb_refus from public.clients where id = tests.id('fiche_client
 -- ---------------------------------------------------------------------
 select tests.connecte('client_a');
 select is(pg_temp.lue('perdue') ->> 'statut', 'annulee', 'il lit « Annulée »');
-select is(pg_temp.lue('perdue') -> 'annulation', '{"par": "boutique", "partie": true, "cause": "jamais_arrivee", "motif": "Le colis n''est jamais arrivé", "revenu": false}'::jsonb, 'et pourquoi');
+select is(pg_temp.lue('perdue') -> 'annulation', '{"par": "boutique", "partie": true, "cause": "jamais_arrivee", "motif": "Le colis n''est jamais arrivé", "revenu": false, "au_suivi": false}'::jsonb, 'et pourquoi');
 select is(pg_temp.lue('perdue') ->> 'refus_origine', null, 'jamais « le colis est revenu à la boutique »');
-select is(pg_temp.lue('client') -> 'annulation', '{"par": "demande", "partie": true, "cause": "plus_voulue", "motif": "Annulée à la demande du client, avant la livraison", "revenu": true}'::jsonb, 'à sa demande : ce n''est pas la boutique qui annule');
+select is(pg_temp.lue('client') -> 'annulation', '{"par": "demande", "partie": true, "cause": "plus_voulue", "motif": "Annulée à la demande du client, avant la livraison", "revenu": true, "au_suivi": false}'::jsonb, 'à sa demande : ce n''est pas la boutique qui annule');
 
 -- ---------------------------------------------------------------------
 -- La tournée et le versement du livreur

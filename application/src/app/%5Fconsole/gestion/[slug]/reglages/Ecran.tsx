@@ -4,6 +4,7 @@ import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modul
 import { headers } from "next/headers";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Confirmation } from "@/components/console/Confirmation";
+import { ChampsAnnonce } from "@/components/console/ChampsAnnonce";
 import { ExportEntier } from "@/components/console/ExportEntier";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -85,8 +86,10 @@ function Section({ id, titre, description, etat, retour, children }: {
 }
 
 /** Deux (ou plus) possibilités côte à côte, en cartes. */
-function Alternative({ nom, valeur, options, legende }: {
+function Alternative({ nom, valeur, options, legende, obligatoire }: {
   nom: string; valeur: string; legende: string;
+  /** Rien de coché au départ : il faut choisir pour enregistrer. */
+  obligatoire?: boolean;
   options: { valeur: string; titre: string; aide: string; conseil?: string }[];
 }) {
   // Deux options côte à côte ; au-delà, l'une sous l'autre (lisibles sur téléphone comme dans une demi-colonne).
@@ -95,7 +98,7 @@ function Alternative({ nom, valeur, options, legende }: {
       <legend>{legende}</legend>
       {options.map((o) => (
         <label key={o.valeur} className="choix-carte">
-          <input type="radio" name={nom} value={o.valeur} defaultChecked={valeur === o.valeur} />
+          <input type="radio" name={nom} value={o.valeur} defaultChecked={valeur === o.valeur} required={obligatoire} />
           <span>
             <b>{o.titre}{o.conseil ? <span className="rg-conseil">{o.conseil}</span> : null}</b>
             <span className="aide">{typographie(o.aide)}</span>
@@ -315,6 +318,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const tvaDite = etatTva(reponseTva, tva?.avec_taux ?? 0, tva?.articles);
   // Pas de taux d'office, et des articles sans le leur à côté d'autres qui l'ont : à regarder (une facture sans TVA).
   const tvaEnPartie = !reponseTva && Boolean(tva?.avec_taux) && tva!.avec_taux < tva!.articles;
+
+  // « Puis-je ouvrir le colis ? » : une ligne, même « ne pas en parler », est une réponse ; sans paiement au livreur, la question ne se pose pas.
+  const auLivreur = v("paiement.cod_actif") !== false && !v("vitrine.site_vitrine");
+  const reponseColis = r.get("livraison.ouvrir_colis")?.personnalise ? texteDe("livraison.ouvrir_colis") : null;
 
   // Les thèmes de cette boutique : le service client n'existe qu'avec l'un de ses modules.
   const groupes = GROUPES.filter((g) => (g.cle !== "service" || savActif || avisActif) && (g.cle !== "donnees" || modifie));
@@ -599,8 +606,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       aide="Le colis revient sans avoir été livré, ou le livreur l'a perdu : le client l'apprend, sauf s'il l'a refusé lui-même. Et, par e-mail, un remboursement annoncé que vous annulez ensuite." />
                     <Interrupteur cle="commande.messages_reponse" ferme={ferme("commande.messages_reponse")} valeur={Boolean(v("commande.messages_reponse"))} titre="Vos réponses sur son téléphone"
                       aide="Vous répondez à un client qui n'a pas donné d'adresse e-mail : votre réponse part aussi par SMS ou WhatsApp. Au-delà de 200 caractères, elle est coupée et l'invite à vous appeler." />
+                    <Interrupteur cle="commande.prevenir_demande" ferme={ferme("commande.prevenir_demande")} valeur={Boolean(v("commande.prevenir_demande"))} titre="Prévenir d'une demande faite sans se connecter"
+                      aide="Avec le numéro de la commande et le téléphone, quelqu'un d'autre peut écrire ou demander une annulation depuis « Suivre ma commande ». Le client reçoit aussitôt : « Une demande vient d'être faite sur votre commande. Ce n'est pas vous ? » Les mots écrits n'y sont pas. Un SMS par jour au plus." />
                   </ul>
-                  <p className="aide">Ces trois-là suivent les voies choisies au-dessus : sans e-mail, ni SMS, ni WhatsApp, rien ne part. La fiche de la commande vous prépare alors le message à envoyer vous-même.</p>
+                  <p className="aide">Ces quatre-là suivent les voies choisies au-dessus&nbsp;: sans e-mail, ni SMS, ni WhatsApp, rien ne part. La fiche de la commande vous prépare alors le message à envoyer vous-même.</p>
                   {/* Ce qu'on règle une fois, ou jamais : replié, chacun disant où il en est. L'écran faisait sept hauteurs de téléphone (alpha, 23/12). */}
                   <Pli titre={"Le site et l'achat"} etat={[v("vitrine.site_vitrine") ? "Site vitrine" : "Boutique en ligne", v("commande.achat_express") ? "achat express" : null, v("commande.relance_paniers") ? "paniers relancés" : null, v("commande.facture_societe") ? "facture société" : null].filter(Boolean).join(", ")}>
                       <Alternative
@@ -802,12 +811,19 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             <>
               <nav className="rg-ancres" aria-label="Sur cette page">
                 <a href="#t-livraison">Tarif</a>
+                {auLivreur ? <a href="#t-colis">Ouvrir le colis</a> : null}
                 <a href="#t-zones">Zones</a>
                 <a href="#t-gouvernorats">Gouvernorats</a>
                 <a href="#t-poids">Poids</a>
                 {retraitActif ? <a href="#t-retrait">Retrait en magasin</a> : null}
                 {tr !== undefined ? <a href="#t-transporteur">Transporteur</a> : null}
               </nav>
+              {auLivreur && reponseColis === null && modifie ? (
+                <p className="rg-formule">
+                  <Icone nom="colis" taille={15} />
+                  <span>« Puis-je ouvrir le colis avant de payer ? » Vos clients se le demandent avant leur première commande, et votre vitrine n&apos;y répond pas. <a className="btn-lien" href="#t-colis">Y répondre</a></span>
+                </p>
+              ) : null}
               <Section id="livraison" titre="Le tarif de livraison" description="Ce que paie l'acheteur pour être livré, et par qui.">
                 <form action={action} method="post">
                   <input type="hidden" name="section" value="livraison" />
@@ -906,20 +922,33 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         titre="La livraison offerte se juge après le code promo"
                         aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." /> : null}
                     </ul>
-                    {/* La première question de qui n'a jamais acheté en ligne (alpha, clients N077) : la boutique seule sait y répondre. */}
-                    <Alternative
-                      nom="livraison.ouvrir_colis" legende="« Puis-je ouvrir le colis avant de payer ? »" valeur={String(v("livraison.ouvrir_colis") ?? "non_precise")}
-                      options={[
-                        { valeur: "non_precise", titre: "Non précisé", aide: "La vitrine n'en parle pas. Beaucoup de clients se posent la question avant leur première commande." },
-                        { valeur: "oui", titre: "Oui, devant le livreur", aide: "Le client ouvre, vérifie, puis paie. Mettez-vous d'accord avec votre livreur d'abord." },
-                        { valeur: "non", titre: "Non, une fois payé", aide: "Le client peut toujours refuser le colis sans l'ouvrir, et changer d'avis après l'avoir reçu." },
-                      ]}
-                    />
-                    <p className="aide">Votre réponse se lit sur la fiche de chaque article, au moment de commander, dans vos questions fréquentes, votre page Livraison et retours et vos conditions de vente.</p>
                   </fieldset>
                   <Pied modifie={modifie} retour={retourDe("livraison")} />
                 </form>
               </Section>
+
+              {/* La première question de qui n'a jamais acheté en ligne (alpha, clients N077) : la boutique seule sait y répondre.
+                  Au bas du formulaire des tarifs, personne ne l'avait vue : sa carte à elle, annoncée en haut de la page tant qu'elle attend. */}
+              {auLivreur ? (
+                <Section id="colis" titre="« Puis-je ouvrir le colis avant de payer ? »" retour={retourDe("colis")}
+                  etat={reponseColis === null ? <span className="ui-etat ui-etat-point ui-etat-ambre">À répondre</span> : undefined}
+                  description="Votre réponse se lit sur la fiche de chaque article, au moment de commander, dans vos questions fréquentes, votre page Livraison et retours et vos conditions de vente.">
+                  <form action={action} method="post">
+                    <input type="hidden" name="section" value="colis" />
+                    <fieldset className="pile rg-corps" disabled={!modifie}>
+                      <Alternative
+                        nom="livraison.ouvrir_colis" legende="Votre réponse" valeur={reponseColis ?? ""} obligatoire
+                        options={[
+                          { valeur: "oui", titre: "Oui, devant le livreur", aide: "Le client ouvre, vérifie, puis paie. Mettez-vous d'accord avec votre livreur d'abord." },
+                          { valeur: "non", titre: "Non, une fois payé", aide: "Le client peut toujours refuser le colis sans l'ouvrir, et changer d'avis après l'avoir reçu." },
+                          { valeur: "non_precise", titre: "Ne pas en parler", aide: "La vitrine n'en dit rien, et cet écran ne vous le demande plus." },
+                        ]}
+                      />
+                    </fieldset>
+                    <Pied modifie={modifie} retour={retourDe("colis")} />
+                  </form>
+                </Section>
+              ) : null}
 
               {/* ---------------- Zones ---------------- */}
               <Section id="zones" retour={retourDe("zones")} titre="Zones de livraison"
@@ -1330,16 +1359,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       aide="Vos clients ajoutent la boutique à l'écran d'accueil de leur téléphone, avec votre icône, comme une application. Il faut l'icône d'onglet (Éditeur de la vitrine → Marque)." />
                   </ul>
                   <h3 className="rg-sous-titre">En tête du site</h3>
-                  <div className="champ">
-                    <label htmlFor="annonce">Annonce <span className="discret">(facultatif)</span></label>
-                    <input id="annonce" name="vitrine.annonce" defaultValue={texteDe("vitrine.annonce")} maxLength={140} placeholder="Ex. La collection d'été est arrivée" />
-                    <span className="aide">Une phrase courte, avant les faits de service (paiement à la livraison, délais…). Vide : les faits seuls.</span>
-                  </div>
-                  <div className="champ">
-                    <label htmlFor="annonce-jusquau">Annonce jusqu&apos;au <span className="discret">(facultatif)</span></label>
-                    <input id="annonce-jusquau" name="vitrine.annonce_jusquau" type="date" defaultValue={texteDe("vitrine.annonce_jusquau")} />
-                    <span className="aide">Pour une promotion, une fête : ce jour-là compris. Le lendemain, l&apos;annonce s&apos;en va toute seule. Vide : elle reste.</span>
-                  </div>
+                  <ChampsAnnonce annonce={texteDe("vitrine.annonce")} jusquau={texteDe("vitrine.annonce_jusquau")} />
                   <div className="champ">
                     <label htmlFor="revendeur">Revendeur officiel <span className="discret">(facultatif)</span></label>
                     <input id="revendeur" name="catalogue.revendeur_officiel" defaultValue={texteDe("catalogue.revendeur_officiel")} maxLength={80} placeholder="Ex. Revendeur officiel Atelier Pro" />

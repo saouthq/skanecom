@@ -3,6 +3,7 @@ import { Icone } from "./Icone";
 import { motifPourLui } from "@/lib/console/libelles";
 import { auSoir, jourEntier } from "@/lib/console/depart";
 import { dateFr } from "@/lib/dates";
+import { jourTunis } from "@/lib/jours";
 
 /* En tête du backoffice d'une boutique que SkanEcom a suspendue, ou fermée à
    la fin du contrat : pourquoi, le message laissé à son équipe, et, fermée,
@@ -17,6 +18,8 @@ export type EtatArret = {
   fermee?: boolean; effacer_avant?: string | null; export_le?: string | null; peut_exporter?: boolean;
   /** Encore ouverte, elle fermera ; `ferme_le` : son dernier jour servi. */
   prevue?: boolean; ferme_le?: string | null;
+  /** Ses clients le lisent sur la vitrine à partir de ce jour (…_la_vitrine_dit_qu_elle_ferme). */
+  annoncee_des?: string | null;
 };
 
 export function BandeauSuspension({ s, slug }: { s: EtatArret; slug: string }) {
@@ -56,7 +59,7 @@ function Prevue({ s, slug, le }: { s: EtatArret; slug: string; le: string }) {
         <p className="ann-texte">
           <b>Votre boutique ferme {auSoir(le)}.</b>{" "}
           {s.message ? <>«&nbsp;{s.message}&nbsp;» </> : null}
-          D&apos;ici là, vos clients peuvent commander comme d&apos;habitude.{" "}
+          D&apos;ici là, vos clients peuvent commander comme d&apos;habitude{!s.annoncee_des ? "" : s.annoncee_des <= jourTunis() ? ", et la vitrine leur dit la date" : `, et la vitrine leur dira la date à partir du ${jourEntier(s.annoncee_des)}`}.{" "}
           {s.peut_exporter ? <><Link href={`/gestion/${slug}/reglages/donnees`}>Téléchargez vos données</Link>, ou <Link href={`/gestion/${slug}/assistance/nouveau?${raviser}`}>dites-nous si vous changez d&apos;avis</Link>.</> : null}
         </p>
       </div>

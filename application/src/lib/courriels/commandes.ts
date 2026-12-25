@@ -28,14 +28,14 @@ import { dateFr } from "@/lib/dates";
    boutique ; un envoi manqué est retenté.
    ========================================================================== */
 
-export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "rendu" | "sav" | "appel_manque" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande" | "retard" | "refusee" | "retour_annule" | "echeance_bientot" | "echeance_passee";
+export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "rendu" | "sav" | "appel_manque" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande" | "retard" | "refusee" | "retour_annule" | "echeance_bientot" | "echeance_passee" | "demande_suivi";
 
 /** Ce qu'un e-mail raconte en plus de la commande : un changement, une réponse, une demande (courriels_commandes.detail). */
 export type DetailCourriel = {
   quoi?: string; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number;
   genre?: string; message?: string | null; reponse?: string; piece?: string | null; voulue?: string | null;
   code?: string; montant_millimes?: number; fin?: string | null;
-  /** « client » : corrigé par lui ; `voie` : de son compte, après l'achat (passee), ou du suivi par numéro. */
+  /** « client » : corrigé par lui ; `voie` : de son compte, après l'achat (passee), ou du suivi par numéro, sans se connecter. */
   par?: string; voie?: string;
   /** De l'argent rendu (…_rendu_et_sav_dits) : ce qui est sorti est dans montant_millimes. */
   mode?: string; deduit_millimes?: number; le?: string;
@@ -213,10 +213,14 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     const qui = c.livraison.ville ? `${c.contact_nom} (${c.livraison.ville})` : c.contact_nom;
     const x = tc().equipeDemande;
     const quoi = x.quoi[detail.at(-1)?.genre ?? ""] ?? x.titre;
-    const aVerifier = ["a_corriger", "a_annuler"].includes(detail.at(-1)?.genre ?? "");
+    const aAppliquer = ["a_corriger", "a_annuler"].includes(detail.at(-1)?.genre ?? "");
+    // Une seule des demandes que porte cet e-mail écrite au suivi : tout se vérifie avant de répondre.
+    const sansSeConnecter = !aAppliquer && detail.some((d) => d.voie === "suivi");
+    const aVerifier = aAppliquer || sansSeConnecter;
     return rendre(m, {
-      sujet: x.sujet(n, quoi), apercu: aVerifier ? x.apercuAVerifier : x.apercu(qui), titre: aVerifier ? x.titreAVerifier : x.titre, paragraphes: [(aVerifier ? x.aVerifier : x.texte)(qui, quoi)],
-      encarts: detail.map((d) => ({ titre: tc().demandes[d.genre ?? ""] ?? x.encart, lignes: [d.piece ? x.contre(d.piece, d.voulue) : null, d.message ?? null].filter((l): l is string => Boolean(l)) }))
+      sujet: x.sujet(n, quoi), apercu: aAppliquer ? x.apercuAVerifier : sansSeConnecter ? x.apercuSansSeConnecter : x.apercu(qui), titre: aVerifier ? x.titreAVerifier : x.titre,
+      paragraphes: [(aAppliquer ? x.aVerifier : sansSeConnecter ? x.sansSeConnecter : x.texte)(qui, quoi)],
+      encarts: detail.map((d) => ({ titre: d.voie === "suivi" && d.genre === "message" ? x.encartSansSeConnecter : tc().demandes[d.genre ?? ""] ?? x.encart, lignes: [d.piece ? x.contre(d.piece, d.voulue) : null, d.message ?? null].filter((l): l is string => Boolean(l)) }))
         .filter((d) => d.lignes.length),
       bouton: liens.console ? { libelle: aVerifier ? x.boutonAVerifier : x.bouton, url: `${liens.console}/gestion/${e.boutique.slug}/commandes/${encodeURIComponent(n)}` } : undefined,
       notes: [], raison: x.raison,
@@ -286,9 +290,16 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     // Que des messages écrits la première : elle ne « répond » à rien.
     const dit = detail.length && detail.every((d) => d.genre === "boutique") ? x.ecrit : x;
     return rendre(m, {
-      sujet: dit.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: dit.titre, paragraphes: [x.texte(n)], ...commun, recapitulatif: undefined,
-      encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: (d.genre === "boutique" ? x.ecrit : x).nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
+      sujet: dit.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: dit.titre, paragraphes: [x.texte(n), ...(detail.some((d) => d.voie === "suivi") ? [x.pasVous] : [])], ...commun, recapitulatif: undefined,
+      encarts: detail.flatMap((d) => [...(d.message ? [{ titre: d.voie === "suivi" ? x.onNousDisait : x.vousDisiez, lignes: [d.message] }] : []), { titre: (d.genre === "boutique" ? x.ecrit : x).nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
     });
+  }
+  if (e.evenement === "demande_suivi") {
+    // Ce qu'on a demandé en son nom, jamais les mots.
+    const x = tc().demandeSuivi;
+    const ou = e.boutique.telephone ? numeroLisible(e.boutique.telephone) : null;
+    return rendre(m, { sujet: x.sujet(n, marque), apercu: x.apercu, titre: x.titre,
+      paragraphes: [...new Set(detail.map((d) => x.texte(n, x.quoi[d.genre ?? ""] ?? x.autre)))].concat(x.vous, x.pasVous(ou, avecCompte)), ...commun, recapitulatif: undefined, encarts: undefined });
   }
   if (e.evenement === "retard") {
     const x = tc().retard;
@@ -410,7 +421,8 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     case "annulee": {
       const x = tc().annulee;
       const par = c.annulation?.par;
-      const debut = aVerse(c) ? x.payee(n, par === "appel" || par === "demande" ? par : null)
+      const auSuivi = par === "demande" && c.annulation?.au_suivi;
+      const debut = auSuivi ? (aVerse(c) ? x.payeeSuivi : x.suivi)(n) : aVerse(c) ? x.payee(n, par === "appel" || par === "demande" ? par : null)
         : par === "client" ? x.parVous(n) : par === "demande" ? x.demande(n) : par === "appel" ? x.auTelephone(n) : par === "delai" ? x.delai(n) : x.texte(n);
       return rendre(m, { sujet: x.sujet(n, marque), apercu: x.apercu, titre: x.titre, paragraphes: [debut, ...suiteAnnulee(c)], ...commun, ...fini });
     }

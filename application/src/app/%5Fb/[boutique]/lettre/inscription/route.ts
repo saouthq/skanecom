@@ -1,4 +1,5 @@
 import { chargeCadre } from "@/lib/boutique";
+import { refusFermee } from "@/lib/boutique-non-servie";
 import { memeOrigine, origineLocale } from "@/lib/origine";
 import { clientService } from "@/lib/console/service";
 import { envoyer } from "@/lib/courriels/envoi";
@@ -56,6 +57,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     p_empreinte: await empreinteVisiteur(req, "lettre"),
   });
   if (error) {
+    // Suspendue ou fermée entre-temps : la page dit pourquoi, au lieu de « Réessayez » (alpha, console N126).
+    if (error.hint === "boutique") return reponse(await refusFermee(boutique, false), 409);
     if (error.hint && LISIBLES.has(error.hint)) return reponse({ ok: false, raison: error.hint, message: error.message }, 422);
     console.error(`lettre_inscrire (${boutique}) : ${error.code} ${error.message}`);
     return reponse({ ok: false, raison: "serveur" }, 500);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { adresseDuClient, etatVitrineFermee } from "@/lib/boutique-fermee";
+import { adresseDuClient, etatVitrineFermee, fermeBientot, fermetureAvantDeCommander } from "@/lib/boutique-fermee";
 
 /* La vitrine fermée, ce que ses clients gardent (alpha, clients N070, console N106). */
 
@@ -37,5 +37,22 @@ describe("etatVitrineFermee", () => {
   test("déjà payée et pas partie : elle se rembourse, c'est dit", () => {
     expect(etatVitrineFermee(c("confirmee", { payee_en_ligne: true }), "fermee")).toContain("doit vous rembourser");
     expect(etatVitrineFermee(c("expediee", { payee_en_ligne: true }), "fermee")).not.toContain("rembourser");
+  });
+});
+
+describe("elle ferme dans la semaine, et le dit (alpha, console N128)", () => {
+  const le1er = new Date("2027-02-25T10:00:00Z");
+  const clair = (s: string | null) => s?.replace(/[\u00a0\u202f]/g, " ") ?? null;
+  test("la date, puis « ce soir » ; passée ou absente, rien", () => {
+    expect(clair(fermeBientot("Chez Nadia", "2027-02-28", le1er))).toBe("Chez Nadia ferme le 28 février au soir.");
+    expect(clair(fermeBientot("Chez Nadia", "2027-03-01", le1er))).toBe("Chez Nadia ferme le 1er mars au soir.");
+    expect(clair(fermeBientot("Chez Nadia", "2027-02-25", le1er))).toBe("Chez Nadia ferme ce soir.");
+    for (const le of ["2027-02-24", null, undefined]) expect(fermeBientot("Chez Nadia", le, le1er)).toBeNull();
+  });
+  test("avant de confirmer sa commande : ce qui reste après, et par où la joindre avant", () => {
+    expect(clair(fermetureAvantDeCommander("Chez Nadia", "2027-02-28", "22 418 305", le1er)))
+      .toBe("Chez Nadia ferme le 28 février au soir. Votre commande restera suivie ici après. Pour un échange ou une question, joignez-la avant : 22 418 305.");
+    expect(clair(fermetureAvantDeCommander("Chez Nadia", "2027-02-28", null, le1er))).toEndWith("joignez-la avant.");
+    expect(fermetureAvantDeCommander("Chez Nadia", null, "22 418 305", le1er)).toBeNull();
   });
 });

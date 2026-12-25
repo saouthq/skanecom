@@ -201,6 +201,8 @@ export type Cadre = {
   demonstration: boolean;
   /** Suspendue, fermée ou en pause : rien ne s'achète, ses clients gardent leurs commandes (lib/boutique-fermee.ts). */
   fermee: Fermee | null;
+  /** Encore ouverte, et elle dit à ses clients qu'elle ferme : son dernier jour servi, dans la semaine (…_la_vitrine_dit_qu_elle_ferme). */
+  fermeLe: string | null;
 };
 
 /** Ce que rendent public.boutique_publique (la vitrine, boutique ouverte) et
@@ -218,6 +220,7 @@ export type CadreBrut = {
   /** Ses conseils en ligne (migration …_conseils). */
   conseils?: number;
   demonstration?: boolean;
+  ferme_le?: string | null;
   /** Suspendue, fermée ou en pause (public.boutique_fermee_cadre) ; absent quand elle est ouverte. */
   fermee?: Fermee | null;
   /** Les lieux de stock ouverts au retrait ; absent sans eux (…_magasins_retrait). */
@@ -418,6 +421,7 @@ export function cadreDe(brut: CadreBrut, apercu = false, jour = jourTunis()): Ca
     conseilsMenu: reglage<boolean>(reglages, "vitrine.conseils_menu", false) === true && Number(brut.conseils ?? 0) > 0,
     demonstration: brut.demonstration === true,
     fermee: brut.fermee ?? null,
+    fermeLe: brut.ferme_le ?? null,
     reseaux: reseauxDe(reglages),
     horaires: horairesDuJour(reglages, texteDe("contact.horaires") || null, jour),
     whatsappFlottant: reglage<boolean>(reglages, "vitrine.whatsapp_flottant", false) === true && whatsapp.length >= 8,

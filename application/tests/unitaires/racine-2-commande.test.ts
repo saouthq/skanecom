@@ -23,6 +23,7 @@ import {
   gardeCode,
   gardeSaisie,
   gouvernoratDeVille,
+  cleVille,
   villeAilleurs,
   lieu,
   noteCommandePassee,
@@ -610,6 +611,13 @@ describe("l'envoi sans réponse : la clé seule, un jour, sur l'appareil (alpha,
     poseSession(stockageRefuse, stockageRefuse);
     expect(() => { noteEnvoi("maison", cle, false); oublieEnvoi("maison"); }).not.toThrow();
     expect(envoiSansReponse("maison")).toBeNull();
+  });
+});
+
+describe("cleVille : la même question ne se pose qu'une fois (clients N082)", () => {
+  test("« Monastir » ou « monastir  », c'est la même ; un autre gouvernorat, une autre question", () => {
+    expect(cleVille("Monastir", "tunis")).toBe(cleVille(" monastir ", "tunis"));
+    expect(cleVille("Monastir", "tunis")).not.toBe(cleVille("Monastir", "sousse"));
   });
 });
 

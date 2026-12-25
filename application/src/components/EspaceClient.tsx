@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { telephoneLisible } from "@/lib/commande";
 import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours } from "@/lib/gouvernorats";
 import { adresseDe, memeAdresse, type AdresseCommande } from "@/lib/correction";
 import { PropositionCorrection } from "./CorrigerCommande";
 import { t } from "@/lib/i18n";
-import VilleAilleurs from "@/components/VilleAilleurs";
+import VilleAilleurs, { useVilleAilleurs } from "@/components/VilleAilleurs";
 
 /* ============================================================================
    L'ESPACE CLIENT — « Mes informations » et « Mes adresses », sous les
@@ -187,8 +187,12 @@ export function MesAdresses({ boutiqueId, profil, surProfil, enAttente = [], sur
     });
   }
 
+  const villeDemandee = useVilleAilleurs(champs.ville, champs.gouvernorat_code, gouvernorats.map((g) => ({ code: g.code, nom: g.nom_fr })));
+  const formulaire = useRef<HTMLFormElement>(null);
+
   async function enregistrer(ev: React.FormEvent) {
     ev.preventDefault();
+    if (villeDemandee.arrete()) return;
     setEnvoi(true); setErreur(null);
     const { data, error } = await supabaseNavigateur().rpc("enregistrer_mon_adresse", {
       p_boutique_id: boutiqueId, p_id: ouverte === "nouvelle" ? null : ouverte, p_adresse: { ...champs, par_defaut: defaut },
@@ -222,7 +226,7 @@ export function MesAdresses({ boutiqueId, profil, surProfil, enAttente = [], sur
   );
 
   const fiche = (
-    <form className="espace-formulaire espace-adresse-fiche" onSubmit={enregistrer} noValidate aria-labelledby={`${id}-fiche`}>
+    <form ref={formulaire} className="espace-formulaire espace-adresse-fiche" onSubmit={enregistrer} noValidate aria-labelledby={`${id}-fiche`}>
       <h3 id={`${id}-fiche`}>{ouverte === "nouvelle" ? e.nouvelleTitre : e.modifierTitre}</h3>
       {champ("nom_destinataire", e.destinataire, { required: true, autoComplete: "name" })}
       {champ("telephone", e.telephoneLivreur, { required: true, type: "tel", inputMode: "tel", autoComplete: "tel-national" })}
@@ -238,7 +242,7 @@ export function MesAdresses({ boutiqueId, profil, surProfil, enAttente = [], sur
             {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom_fr}</option>)}
           </select>
           <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat_code} gouvernorats={gouvernorats.map((g) => ({ code: g.code, nom: g.nom_fr }))}
-            onChoisir={(code) => setChamps((c) => ({ ...c, gouvernorat_code: code }))} />
+            onChoisir={(code) => setChamps((c) => ({ ...c, gouvernorat_code: code }))} question={villeDemandee} onGarder={() => formulaire.current?.querySelector<HTMLButtonElement>("button[type=submit]")?.focus()} />
         </div>
       </div>
       {champ("code_postal", e.codePostal, { inputMode: "numeric", autoComplete: "postal-code", maxLength: 4 })}

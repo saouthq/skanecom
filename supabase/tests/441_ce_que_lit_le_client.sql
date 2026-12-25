@@ -155,7 +155,7 @@ reset role;
 select is((select c ->> 'compte' from courriels where c ->> 'numero' = tests.num('invite')), 'false', 'sans compte, l''e-mail le sait : il mène au suivi');
 select is((select c ->> 'compte' from courriels where c ->> 'numero' = tests.num('membre')), 'true', 'avec un compte, il y mène');
 select is((select c ->> 'autre_appele' || ' ' || (c ->> 'remboursee') from courriels where c ->> 'numero' = tests.num('membre')), 'true false', 'l''e-mail reçoit les mêmes faits que le compte');
-select is((select c -> 'annulation' from sms where c ->> 'numero' = tests.num('invite')), '{"par": "boutique", "partie": true, "cause": "jamais_arrivee", "revenu": false}'::jsonb, 'le SMS sait que le colis peut encore arriver, sans le motif');
+select is((select c -> 'annulation' from sms where c ->> 'numero' = tests.num('invite')), '{"par": "boutique", "partie": true, "cause": "jamais_arrivee", "revenu": false, "au_suivi": false}'::jsonb, 'le SMS sait que le colis peut encore arriver, sans le motif');
 select is((select c ->> 'payee_en_ligne' || ' ' || (c ->> 'compte') from sms where c ->> 'numero' = tests.num('invite')), 'true false', '… qu''elle est payée, et qu''il n''a pas de compte');
 
 -- ---------------------------------------------------------------------

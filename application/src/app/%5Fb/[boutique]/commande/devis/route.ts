@@ -1,4 +1,5 @@
 import { chargeCadre } from "@/lib/boutique";
+import { refusFermee } from "@/lib/boutique-non-servie";
 import { clientAcheteur } from "@/lib/supabase-acheteur";
 import { NUMERO_DEVIS, SAISIE_CODE, raisonDe, type Devis, type ReponseDevis } from "@/lib/commande";
 import { clientService } from "@/lib/console/service";
@@ -32,7 +33,7 @@ async function ditCeQuiReste(req: Request, boutiqueId: string, lignes: unknown, 
 export async function POST(req: Request, { params }: { params: Promise<{ boutique: string }> }) {
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
-  if (!cadre) return reponse({ ok: false, raison: "boutique", message: "Boutique introuvable" }, 404);
+  if (!cadre) return reponse(await refusFermee(boutique, true), 409);
 
   const corps = (await req.json().catch(() => null)) as { lignes?: unknown; gouvernorat?: unknown; mode?: unknown; devis?: unknown; code?: unknown } | null;
   const sb = await clientAcheteur();
@@ -48,6 +49,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     : await sb.rpc("devis_commande", { p_boutique_id: cadre.boutique.id, p_lignes: corps?.lignes ?? [], p_gouvernorat: gouvernorat, p_mode: mode, p_code: code });
   if (error) {
     const raison = raisonDe(error.hint);
+    // Suspendue ou fermée pendant qu'elle commandait : la page le dit, et qui joindre (alpha, console N126).
+    if (raison === "boutique") return reponse(await refusFermee(boutique, true), 409);
     if (raison === "inconnue") {
       console.error(`devis_commande (${boutique}) : ${error.code} ${error.message}`);
       return reponse({ ok: false, raison, message: "Erreur du serveur" }, 500);

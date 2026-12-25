@@ -2800,6 +2800,10 @@ a.pg-titre:hover { color: var(--ui-accent); }
 .ac-suite b { font-size: .875rem; font-weight: 600; }
 .ac-suite-gestes, .dj-fins { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
 .dj-fins { margin-block-start: .5rem; }
+/* La date lue dans le texte, sous le dernier jour. */
+.dj-ecrite:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .5rem; }
+.dj-ecrite p { margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
+.dj-ecrite .btn { block-size: auto; min-block-size: 32px; white-space: normal; text-align: start; }
 .ac-suite-gestes .btn, .dj-fins .btn { block-size: auto; min-block-size: 32px; white-space: normal; text-align: start; }
 .bd-tete .ac-fin { margin-inline-start: .5rem; font-weight: 500; }
 @media (min-width: 640px) { .ac-deux { grid-template-columns: 1fr 1fr; } }

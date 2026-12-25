@@ -37,6 +37,7 @@ import { dateFr } from "@/lib/dates";
 import { contenuDe } from "@/lib/apparence";
 import { dernierJourDe } from "@/lib/jours";
 import { phraseDepasse, textesDepasses, type TexteDepasse } from "@/lib/gestion/promo-finie";
+import { typographie } from "@/lib/typographie";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -131,8 +132,8 @@ const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, stri
   ["non_recue", { icone: "camion", roles: PEUT_REPONDRE, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
   ["retard", { icone: "camion", roles: PEUT_REPONDRE, titres: ["Client qui attend son colis", "Clients qui attendent leur colis"], detail: "Il trouve que son colis tarde : relancez le livreur, puis répondez-lui." }],
   ["plus_voulue", { icone: "croix", roles: PEUT_REPONDRE, alerte: true, titres: ["Client qui ne veut plus de son colis", "Clients qui ne veulent plus de leur colis"], detail: "Il a trop attendu : arrêtez le colis chez le livreur, ou appelez le client pour le garder." }],
-  ["echange", { icone: "echange", roles: PEUT_REPONDRE, titres: ["Échange demandé", "Échanges demandés"], detail: "Depuis son compte : enregistrez l'échange, ou répondez-lui." }],
-  ["message", { icone: "message", roles: PEUT_REPONDRE, alerte: true, titres: ["Message d'un client", "Messages de clients"], detail: "Écrit depuis sa commande : lisez-le avant de l'appeler ou d'envoyer le colis." }],
+  ["echange", { icone: "echange", roles: PEUT_REPONDRE, titres: ["Échange demandé", "Échanges demandés"], detail: "Enregistrez l'échange, ou répondez-lui." }],
+  ["message", { icone: "message", roles: PEUT_REPONDRE, alerte: true, titres: ["Message d'un client", "Messages de clients"], detail: "Lisez-le avant d'appeler le client ou d'envoyer le colis." }],
   ["correction", { icone: "crayon", roles: PEUT_REPONDRE, titres: ["Commande corrigée par le client", "Commandes corrigées par le client"], detail: "Adresse, téléphone ou articles : relisez-la avant de l'appeler." }],
   ["a_annuler", { icone: "croix", roles: CONFIRMER, alerte: true, titres: ["Annulation demandée au suivi", "Annulations demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant d'annuler." }],
   ["a_corriger", { icone: "crayon", roles: CONFIRMER, alerte: true, titres: ["Correction demandée au suivi", "Corrections demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant de l'appliquer." }],
@@ -143,6 +144,11 @@ const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, stri
   ["avance_a_rendre", { icone: "billet", roles: FACTURER, alerte: true, ancre: "#deja-paye", titres: ["Client à rembourser", "Clients à rembourser"], detail: "Il avait payé d'avance, et la commande est annulée, refusée ou moins chère : rendez-lui la somme, puis « C'est rendu »." }],
   ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
 ];
+
+/** Écrit au suivi, sans se connecter : on le sait avant d'ouvrir la commande (Nadia N114). Les demandes à appliquer le disent déjà. */
+const sansSeConnecter = (cle: CleSuite, nombre: number, auSuivi: number): string =>
+  auSuivi === 0 || cle === "a_annuler" || cle === "a_corriger" ? ""
+    : `${nombre === 1 ? "Écrit au suivi, sans se connecter" : auSuivi === nombre ? "Tous écrits au suivi, sans se connecter" : `Dont ${auSuivi} au suivi, sans se connecter`} : vérifiez avec le client avant de vous y fier. `;
 
 const JOUR = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
@@ -291,12 +297,12 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   // Une promotion finie que l'accueil ou l'annonce dit encore : les clients demandent un prix qui n'existe plus (alpha, Nadia N104).
   const perimes = PEUT_PROMOUVOIR.includes(boutique.role) && boutique.statut === "active" ? await depasses(sb, boutique.boutique_id, maintenant) : [];
   // Ce qui suit la commande : la carte mène à la plus ancienne, sur sa fiche.
-  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string; depuis?: string | null }>>;
+  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string; depuis?: string | null; /** Combien, écrites au suivi (…_la_voie_se_dit_partout). */ au_suivi?: number }>>;
   const tachesSuites: Tache[] = SUITES.flatMap(([cle, x]) => {
     const s = suites[cle];
     return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: s.nombre > 1 ? x.titres[1] : x.titres[0],
-      // Ce qu'un client a écrit porte son âge ; une pièce à récupérer ou une facture à remettre, non.
-      detail: s.depuis && ATTEND_UNE_REPONSE.has(cle) ? `${x.detail} ${phraseAttente(s.nombre, s.depuis, "une réponse", maintenant)}` : x.detail,
+      // Ce qu'un client a écrit dit sa voie et porte son âge ; une pièce à récupérer ou une facture à remettre, non.
+      detail: typographie([`${sansSeConnecter(cle, s.nombre, s.au_suivi ?? 0)}${x.detail}`, s.depuis && ATTEND_UNE_REPONSE.has(cle) ? phraseAttente(s.nombre, s.depuis, "une réponse", maintenant) : ""].filter(Boolean).join(" ")),
       attend: ATTEND_UNE_REPONSE.has(cle) ? s.depuis : null,
       href: `${base}/commandes/${encodeURIComponent(s.numero)}${x.ancre ?? ""}` }] : [];
   });

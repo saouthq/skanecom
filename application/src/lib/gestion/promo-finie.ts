@@ -1,4 +1,5 @@
 import { entreeDe, type SectionBrute } from "@/lib/gestion/accueil";
+import { datePassee, plat, textesDe } from "@/lib/gestion/date-ecrite";
 import { jourLisible, jourTunis } from "@/lib/jours";
 import { estFini, type Structure } from "@/lib/theme";
 import { typographie } from "@/lib/typographie";
@@ -10,7 +11,7 @@ import { typographie } from "@/lib/typographie";
    leurs −20 % (alpha, Nadia N104). Ici, on relit ce que la vitrine montre
    aujourd'hui (l'accueil, l'annonce) et on dit ce qui a fait son temps :
 
-   · une date passée (« jusqu'au 31 janvier », « au 31/01 ») ;
+   · une date passée (« jusqu'au 31 janvier », « au 31/01 » : lib/gestion/date-ecrite.ts) ;
    · le nom ou le code d'une promotion finie, si le texte parle bien d'une
      remise : un code LIVRAISON ou un solde « Robes » sont aussi des mots de
      tous les jours ;
@@ -36,40 +37,11 @@ export type TexteDepasse = {
   promotion: string | null;
 };
 
-const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
-/** Sans accents ni majuscules, la même longueur : ce qu'on y trouve se relit au même endroit dans le texte. */
-const plat = (t: string) => Array.from(t, (c) => { const p = c.normalize("NFD")[0].toLowerCase(); return p.length === c.length ? p : c; }).join("").replace(/[’ʼ]/g, "'").replace(/[\u00a0\u202f]/g, " ");
 const echappe = (t: string) => t.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 
-const DATE_ECRITE = new RegExp(`(?:jusqu'au|jusqu'a|au|avant le)\\s+(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\\s+)?(\\d{1,2})(?:er)?(?:\\s+(${MOIS.join("|")})(?:\\s+(20\\d{2}))?|/(\\d{1,2})(?:/(20\\d{2}|\\d{2}))?)(?![\\d/])`, "g");
 /** Une remise, dans un texte à plat. « Payez à la remise du colis » et « offrez un foulard » n'en parlent pas. */
 const PARLE_DE_REMISE = /solde|promo|(?<!\ba la )\bremises?\b(?! (?:en main|du colis))|reduction|rabais|\boffres?\b|demarque|braderie|liquidation|destockage|black friday|ventes? (?:privees?|flash)|\bcodes?\b/;
 const MOINS_TANT = /[-−–]\s*\d{1,2}\s*%/;
-
-const deux = (n: number) => String(n).padStart(2, "0");
-
-/** La dernière date passée qu'annonce un texte, et ses mots. Sans année : la plus proche du jour (le 31 décembre, lu en
- *  janvier, est celui d'avant ; le 5 mars, lu en février, celui qui vient). */
-function datePassee(texte: string, jour: string): { mots: string; jour: string } | null {
-  let sortie: { mots: string; jour: string } | null = null;
-  const p = plat(texte);
-  for (const m of p.matchAll(DATE_ECRITE)) {
-    const mois = m[2] ? MOIS.indexOf(m[2]) + 1 : Number(m[4]);
-    const j = Number(m[1]);
-    // « Raccords du 1/2 au 3/4 » : des pouces. Un mois d'un seul chiffre ne se croit qu'après « jusqu'au », ou avec l'année.
-    if (m[4]?.length === 1 && !m[5] && !m[0].startsWith("jusqu")) continue;
-    if (mois < 1 || mois > 12 || j < 1 || j > 31) continue;
-    const ecrite = m[3] ?? m[5];
-    const cetteAnnee = Number(jour.slice(0, 4));
-    const annees = ecrite ? [ecrite.length === 2 ? 2000 + Number(ecrite) : Number(ecrite)] : [cetteAnnee - 1, cetteAnnee, cetteAnnee + 1];
-    const ecart = (d: string) => Math.abs(Date.parse(`${d}T12:00:00Z`) - Date.parse(`${jour}T12:00:00Z`));
-    const dite = annees.map((a) => `${a}-${deux(mois)}-${deux(Math.min(j, new Date(Date.UTC(a, mois, 0)).getUTCDate()))}`).sort((a, b) => ecart(a) - ecart(b))[0];
-    // Une date qui n'est pas passée : le texte est encore juste, on ne le relève pas pour une plus vieille.
-    if (dite >= jour) return null;
-    if (!sortie || dite > sortie.jour) sortie = { mots: texte.slice(m.index, m.index + m[0].length), jour: dite };
-  }
-  return sortie;
-}
 
 /** Les mots d'un texte qui parlent d'une promotion finie : son nom, son code, ou son pourcentage. */
 function promotionDite(texte: string, finies: PromotionFinie[], enCours: Promotion[]): { mots: string; promotion: PromotionFinie } | null {
@@ -89,8 +61,6 @@ function promotionDite(texte: string, finies: PromotionFinie[], enCours: Promoti
   }
   return null;
 }
-
-const textesDe = (t: Record<string, string> | undefined) => Object.entries(t ?? {}).filter(([c, v]) => !c.startsWith("image_alt") && v.trim()).map(([, v]) => v.trim()).join(" · ");
 
 /** Ce que la vitrine annonce encore et qui est fini : un relevé par bloc, l'annonce d'abord. */
 export function textesDepasses({ sections, annonce, annonceJusquau, structure, finies, enCours, maintenant }: {

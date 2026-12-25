@@ -126,12 +126,12 @@ begin
   c.statut := 'annulee'; c.motif_annulation := p_motif; c.colis_perdu_le := case when p_perdu then now() end;
   return private.annulation_dite(c) - 'par' - 'partie' - 'revenu';
 end $$;
-select is(pg_temp.dite('Le colis n''est jamais arrivé'), '{"cause": "jamais_arrivee", "motif": "Le colis n''est jamais arrivé"}'::jsonb, 'jamais arrivé');
+select is(pg_temp.dite('Le colis n''est jamais arrivé'), '{"cause": "jamais_arrivee", "motif": "Le colis n''est jamais arrivé", "au_suivi": false}'::jsonb, 'jamais arrivé');
 select is(pg_temp.dite('Annulée à la demande du client, avant la livraison') ->> 'cause', 'plus_voulue', 'à sa demande : ce n''est pas la boutique qui annule');
 select is(pg_temp.dite('Annulée à la demande du client, avant la livraison', true) ->> 'cause', 'plus_voulue', 'à sa demande, et perdu depuis : à sa demande');
 select is(pg_temp.dite('Le colis n''est jamais arrivé', true) ->> 'cause', 'jamais_arrivee', 'jamais arrivé, et noté perdu : la raison que la boutique a choisie');
 select is(pg_temp.dite('Aramex ne le retrouve pas', true) ->> 'cause', 'perdue', 'perdu, dit avec ses mots : le livreur l''a perdu');
-select is(pg_temp.dite('Adresse fausse'), '{"cause": null, "motif": "Adresse fausse"}'::jsonb, 'un motif écrit à la main reste un motif');
+select is(pg_temp.dite('Adresse fausse'), '{"cause": null, "motif": "Adresse fausse", "au_suivi": false}'::jsonb, 'un motif écrit à la main reste un motif');
 
 -- ---------------------------------------------------------------------
 -- 6. Il a écrit le premier : on ne lui apprend pas son retard

@@ -4,11 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Coche } from "./Icones";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours, type GouvernoratListe } from "@/lib/gouvernorats";
-import { autreLieu, champRefuse, CHAMPS_VIDES, memesChamps, type AdresseCommande, type ChampsCorrection, type CorrectionEnvoyee, type RaisonCorrection, type ReponseCorrection } from "@/lib/correction";
+import { autreLieu, champRefuse, CHAMPS_VIDES, memesChamps, phraseNouveauTotal, type AdresseCommande, type ChampsCorrection, type CorrectionEnvoyee, type RaisonCorrection, type ReponseCorrection } from "@/lib/correction";
 import { formatePrix } from "@/lib/prix";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { t } from "@/lib/i18n";
-import VilleAilleurs from "@/components/VilleAilleurs";
+import VilleAilleurs, { useVilleAilleurs } from "@/components/VilleAilleurs";
 
 /* ============================================================================
    CORRIGER SA COMMANDE, tant que la boutique ne l'a pas confirmée — le nom,
@@ -79,8 +79,9 @@ function useCorrection(numero: string, preuve: Preuve, surCorrection: () => void
 
 type Correction = ReturnType<typeof useCorrection>;
 
-/** Le nouveau total, à accepter ; ou un refus qui ne vient pas d'un champ. `livrer` : d'un retrait à une livraison. */
-function Suite({ c, onRevenir, livrer = false, demande = false }: { c: Correction; onRevenir: () => void; livrer?: boolean; demande?: boolean }) {
+/** Le nouveau total, à accepter ; ou un refus qui ne vient pas d'un champ. `livrer` : d'un retrait à une livraison.
+ *  `total` : le nouveau total, et qui le règle. */
+function Suite({ c, onRevenir, livrer = false, demande = false, total }: { c: Correction; onRevenir: () => void; livrer?: boolean; demande?: boolean; total: (millimes: number) => string }) {
   const accord = useRef<HTMLParagraphElement>(null);
   const { etat } = c;
   useEffect(() => {
@@ -91,7 +92,7 @@ function Suite({ c, onRevenir, livrer = false, demande = false }: { c: Correctio
       <div className="corriger-accord">
         <p ref={accord} tabIndex={-1} role="status">
           {livrer ? (etat.frais ? t.corriger.fraisLivrer(formatePrix(etat.frais)) : t.corriger.fraisLivrerOfferts) : t.corriger.nouveauxFrais(etat.frais ? formatePrix(etat.frais) : t.commande.livraisonOfferte.toLowerCase(), etat.fraisAvant ? formatePrix(etat.fraisAvant) : t.commande.livraisonOfferte.toLowerCase())}{" "}
-          <b>{t.corriger.nouveauTotal(formatePrix(etat.total))}</b>
+          <b>{total(etat.total)}</b>
         </p>
         <div className="compte-supprimer-actions">
           <button type="button" className="btn btn-primaire" onClick={() => void c.accepter()}>{demande ? t.corriger.accepterDemande : livrer ? t.corriger.accepterLivrer : t.corriger.accepter}</button>
@@ -104,7 +105,7 @@ function Suite({ c, onRevenir, livrer = false, demande = false }: { c: Correctio
   return null;
 }
 
-export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: auMagasin, livrable = false, chezLui, carnet = false, surCorrection }: {
+export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: auMagasin, livrable = false, convenu = false, chezLui, carnet = false, surCorrection }: {
   numero: string;
   /** Le suivi sans compte : le téléphone qui a retrouvé la commande. */
   telephone?: string;
@@ -116,6 +117,8 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
   retrait: boolean;
   /** … et elle peut finalement être livrée (pas un échange, dont les comptes sont faits). */
   livrable?: boolean;
+  /** Un virement, une échéance : personne ne paie au livreur. */
+  convenu?: boolean;
   /** Son adresse habituelle, déjà écrite quand il la fait livrer. */
   chezLui?: AdresseCommande | null;
   /** Il a un compte : une adresse corrigée peut l'être aussi dans son carnet, s'il le demande (H033). */
@@ -140,6 +143,7 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
   const [doute, setDoute] = useState<"nom" | "ligne1" | null>(null);
   const gardes = useRef<{ nom?: string; ligne1?: string }>({});
   const message = useRef<HTMLParagraphElement>(null);
+  const villeDemandee = useVilleAilleurs(champs.ville, champs.gouvernorat, gouvernorats);
 
   useEffect(() => {
     if (!ouvert) return;
@@ -196,6 +200,8 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
     if (champs.nom !== avant.nom && gardes.current.nom !== champs.nom && nomDouteux(champs.nom)) return setDoute("nom");
     if (!retrait && champs.ligne1 !== avant.ligne1 && gardes.current.ligne1 !== champs.ligne1
         && adresseDouteuse({ ligne1: champs.ligne1, ligne2: champs.ligne2, ville: champs.ville, gouvernorat: gouvernorats.find((g) => g.code === champs.gouvernorat)?.nom }, gouvernorats.map((g) => g.nom))) return setDoute("ligne1");
+    // « Monastir, Tunis » : comme à la commande, on demande avant de compter d'autres frais (clients N082).
+    if (!retrait && (champs.ville !== avant.ville || champs.gouvernorat !== avant.gouvernorat) && villeDemandee.arrete()) return;
     const { telephone: tel, recoit_nom, recoit_telephone, ...lieu } = voulu;
     // Au suivi, ni le téléphone ni celui qui reçoit ne s'écrivent : absents, ils ne changent pas.
     void c.corriger(!adresse ? { ...lieu, ...(livrer ? { mode: "domicile" as const } : {}) } : livrer ? { ...lieu, telephone: tel, recoit_nom, recoit_telephone, mode: "domicile" } : { ...lieu, telephone: tel, ...(retrait ? {} : { recoit_nom, recoit_telephone }), ...(carnet && auCarnet && !livrer && autreLieu(champs, avant) ? { carnet: "oui" as const } : {}) });
@@ -223,7 +229,7 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
                     {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
                   </select>
                   <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat} gouvernorats={gouvernorats}
-                    onChoisir={(code) => setChamps((x) => ({ ...x, gouvernorat: code }))} />
+                    onChoisir={(code) => setChamps((x) => ({ ...x, gouvernorat: code }))} question={villeDemandee} onGarder={envoyer} />
                 </div>
               </div>
               {champ("code_postal", t.commande.codePostal, { inputMode: "numeric", autoComplete: "postal-code", maxLength: 4 }, true)}
@@ -249,7 +255,7 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
           )}
         </>
       )}
-      <Suite c={c} livrer={livrer} demande={Boolean(telephone)} onRevenir={livrer ? () => { c.reprendre(); setOuvert(false); } : c.reprendre} />
+      <Suite c={c} livrer={livrer} demande={Boolean(telephone)} total={(n) => phraseNouveauTotal(n, { connu: Boolean(adresse), autre, convenu })} onRevenir={livrer ? () => { c.reprendre(); setOuvert(false); } : c.reprendre} />
       {etat.nom === "accord" ? null : (
         <div className="compte-supprimer-actions">
           <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}>{livrer ? t.corriger.voirFrais : envoi ? t.corriger.envoi : telephone ? t.corriger.demander : t.corriger.enregistrer}</button>
@@ -278,7 +284,7 @@ export function PropositionCorrection({ numero, champs, surCorrection }: { numer
   return (
     <section ref={bloc} tabIndex={-1} className="corriger corriger-proposition" aria-label={t.corriger.proposition(numero)}>
       <p role="status">{(nomSeul ? t.corriger.propositionNom : t.corriger.proposition)(numero)}</p>
-      <Suite c={c} onRevenir={() => setEcartee(true)} />
+      <Suite c={c} onRevenir={() => setEcartee(true)} total={(n) => phraseNouveauTotal(n, { connu: false, autre: false, convenu: false })} />
       {etat.nom === "accord" ? null : (
         <div className="compte-supprimer-actions">
           <button type="button" className="btn btn-primaire" disabled={etat.nom === "envoi"} aria-busy={etat.nom === "envoi" || undefined} onClick={() => void c.corriger(champs)}>

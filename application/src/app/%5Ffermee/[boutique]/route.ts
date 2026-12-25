@@ -1,7 +1,5 @@
-import { numeroLisible } from "@/lib/legal";
+import { boutiqueNonServie, joindreNonServie, refusFermee, type NonServie } from "@/lib/boutique-non-servie";
 import { echappe, htmlSobre } from "@/lib/page-sobre";
-import { contactSkanEcom } from "@/lib/console/joindre";
-import { moyensDeJoindre } from "@/lib/joindre-skanecom";
 import { t } from "@/lib/i18n";
 import { typographie } from "@/lib/typographie";
 
@@ -16,31 +14,11 @@ import { typographie } from "@/lib/typographie";
    pour fraude, c'est SkanEcom qu'on joint.
    Suspendue : 503, elle rouvre (les moteurs attendent) ; fermée : 404.
    Jamais en cache, jamais indexée.
+   Un geste (POST) d'une page restée ouverte y arrive aussi : il lit pourquoi
+   il n'est pas passé, et qui joindre (alpha, console N126).
    ========================================================================== */
 
 export const dynamic = "force-dynamic";
-
-type Boutique = {
-  id: string; slug: string; nom: string; statut: "suspendue" | "fermee";
-  telephone: string | null; whatsapp: string | null; email: string | null; en_cours: boolean; fraude: boolean; comptes: boolean;
-};
-
-async function boutique(slug: string): Promise<Boutique | null> {
-  const cle = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-  const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/boutique_non_servie`, {
-    method: "POST",
-    headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" },
-    body: JSON.stringify({ p_slug: slug }),
-    signal: AbortSignal.timeout(4000),
-  }).catch(() => null);
-  return r?.ok ? ((await r.json().catch(() => null)) as Boutique | null) : null;
-}
-
-/** Le téléphone pour un lien tel: — les chiffres, l'indicatif tunisien quand il manque. */
-const lienTel = (n: string) => {
-  const chiffres = n.replace(/[^\d+]/g, "");
-  return chiffres.startsWith("+") ? chiffres : chiffres.length === 8 ? `+216${chiffres}` : `+${chiffres}`;
-};
 
 const x = t.fermee;
 
@@ -50,16 +28,9 @@ function bloc(titre: string, liens: { href: string; texte: string }[], sinon: st
     + `</section>`;
 }
 
-async function contacts(b: Boutique): Promise<string> {
-  if (b.fraude) {
-    const liens = moyensDeJoindre(await contactSkanEcom()).map((m) => ({ href: m.href, texte: m.cle === "telephone" ? x.appeler(m.texte) : m.cle === "whatsapp" ? x.whatsapp : m.texte }));
-    return bloc(x.joindreSkanecom, liens, x.sansContactFraude);
-  }
-  return bloc(x.joindre(b.nom), [
-    b.telephone ? { href: `tel:${lienTel(b.telephone)}`, texte: x.appeler(numeroLisible(b.telephone)) } : null,
-    b.whatsapp ? { href: `https://wa.me/${b.whatsapp.replace(/\D/g, "")}`, texte: x.whatsapp } : null,
-    b.email ? { href: `mailto:${b.email}`, texte: b.email } : null,
-  ].filter((l) => l !== null), x.sansContact);
+async function contacts(b: NonServie): Promise<string> {
+  const liens = await joindreNonServie(b);
+  return b.fraude ? bloc(x.joindreSkanecom, liens, x.sansContactFraude) : bloc(x.joindre(b.nom), liens, x.sansContact);
 }
 
 const introuvable = () => new Response(htmlSobre("Boutique fermée", "<h1>Boutique fermée</h1><p>Cette boutique n'est pas ouverte en ce moment.</p>"), {
@@ -67,7 +38,7 @@ const introuvable = () => new Response(htmlSobre("Boutique fermée", "<h1>Boutiq
 });
 
 export async function GET(_req: Request, { params }: { params: Promise<{ boutique: string }> }) {
-  const b = await boutique((await params).boutique);
+  const b = await boutiqueNonServie((await params).boutique);
   if (!b) return introuvable();
   const titre = typographie(x.titre[b.statut](b.nom));
   const html = htmlSobre(titre, `<h1>${echappe(titre)}</h1><p>${echappe(x.achat[b.statut])} ${echappe(x.reste)}</p>`
@@ -82,4 +53,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ boutiqu
       ...(b.statut === "suspendue" ? { "retry-after": "3600" } : {}),
     },
   });
+}
+
+/** `?commande` : elle passait commande (dit par la façade). 503 : rien n'est perdu, la page garde ce qu'elle envoyait. */
+export async function POST(req: Request, { params }: { params: Promise<{ boutique: string }> }) {
+  const refus = await refusFermee((await params).boutique, new URL(req.url).searchParams.has("commande"));
+  return Response.json(refus, { status: 503, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
 }

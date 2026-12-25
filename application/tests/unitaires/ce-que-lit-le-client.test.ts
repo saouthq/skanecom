@@ -157,6 +157,8 @@ describe("où en est la commande, la même phrase partout", () => {
   test("chaque état a la sienne", () => {
     expect(phraseEtat(commande("livree"))).toBe(fr.compte.etat.livree!);
     expect(phraseEtat(commande("livree", { livree_le: LE, demandes: [{ genre: "non_recue", cree_le: "2026-12-26T09:00:00Z" }] as unknown as CommandeEnEtat["demandes"] }))).toBe(fr.compte.etatNonRecue);
+    // Dit au suivi, sans se connecter : ce n'est pas forcément lui (clients N079).
+    expect(phraseEtat(commande("livree", { livree_le: LE, demandes: [{ genre: "non_recue", voie: "suivi", cree_le: "2026-12-26T09:00:00Z" }] as unknown as CommandeEnEtat["demandes"] }))).toBe("La boutique l'a notée livrée ; au suivi, ce colis a été dit non reçu.");
     expect(phraseEtat(commande("recue", { peut_dire: ["relance"] as unknown as CommandeEnEtat["peut_dire"] }))).toBe(fr.compte.etatTarde.recue!);
     expect(phraseEtat(commande("refusee", { refus_origine: "injoignable" }))).toStartWith("Le livreur n'a pas pu vous joindre.");
     expect(phraseEtat(commande("annulee", { annulation: annulee() }))).toStartWith("Annulée par la boutique le 25 décembre");
@@ -219,6 +221,19 @@ describe("la page de fin, rouverte trente jours (constats 6, 7, 14)", () => {
   test("où la relire : son compte s'il en a un, sinon le suivi", () => {
     const relire = (compte: boolean | undefined, auCompte: boolean) => pageDeFin(suivie({ statut: "livree", etat: commande("livree", { compte } as Partial<CommandeEnEtat>) }), null, { ...x, auCompte }).relire;
     expect([relire(true, false), relire(false, true), relire(undefined, true), relire(undefined, false)]).toEqual(["/compte#commandes", "/suivi", "/compte#commandes", "/suivi"]);
+  });
+  test("en retard : elle le dit comme le compte et le suivi, plus seulement « En route » (clients N082)", () => {
+    const prevue = { min: 2, max: 4, depuis: "2026-12-01T09:00:00Z", feries: false, fermes: null };
+    const texte = (f: ReturnType<typeof pageDeFin>, titre: string) => clair(f.suite.find((e) => e.titre === titre)!.texte);
+    const partie = pageDeFin(suivie({ statut: "expediee", prevue, etat: commande("expediee") }), null, x);
+    expect(texte(partie, fr.commande.statut.expediee!)).toBe(clair(`Ce colis devait arriver le 7 décembre : il est en retard. ${fr.compte.etat.expediee}`));
+    expect(texte(pageDeFin(suivie({ statut: "confirmee", prevue }), null, x), "Expédition")).toBe("Cette commande devait arriver le 7 décembre : elle est en retard, et pas encore partie.");
+    // Dans les temps, ou une base d'avant : rien de plus.
+    for (const p of [{ ...prevue, depuis: "2099-01-01T09:00:00Z" }, null, undefined]) {
+      expect(texte(pageDeFin(suivie({ statut: "expediee", prevue: p, etat: commande("expediee") }), null, x), fr.commande.statut.expediee!)).toBe(clair(fr.compte.etat.expediee!));
+    }
+    // Livrée en retard : c'est fini, on n'y revient pas.
+    expect(mots(pageDeFin(suivie({ statut: "livree", prevue, etat: commande("livree") }), null, x))).not.toContain("retard");
   });
   test("une base d'avant n'envoie pas l'état : ni erreur, ni phrase inventée", () => {
     const f = pageDeFin(suivie({ statut: "annulee" }), null, x);

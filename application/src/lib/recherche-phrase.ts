@@ -212,7 +212,44 @@ function lisLePrix(texte: string): { min: number | null; max: number | null; tex
   return min !== null && max !== null && min > max ? { min: max, max: min, texte: suite, doute } : { min, max, texte: suite, doute };
 }
 
-const aLire = (phrase: string) => ` ${normalise(signesEnMots(phrase))} `;
+/** « moins de cinquante », « entre trente et soixante », « cent vingt dinars » : un montant écrit en lettres (alpha, clients
+ *  N082). Seulement là où un prix se dit, jamais dans un nom : « Mille fleurs », « quatre roues ». */
+const UNITES: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9 };
+const PETITS: Record<string, number> = { dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+const MOT_NOMBRE = `(?:${[...Object.keys(UNITES), ...Object.keys(PETITS), "cents?", "mille"].join("|")})`;
+const EN_LETTRES = String.raw`\b(${MOT_NOMBRE}(?:[ -]${MOT_NOMBRE}|[ -]et[ -](?:une?|onze)\b)*)\b`;
+const enChiffres = (lettres: string): string => {
+  let total = 0;
+  let centaine = 0;
+  for (const m of lettres.split(/[ -]/)) { // « et » ne compte pas
+    if (m === "mille") { total += (centaine || 1) * 1000; centaine = 0; }
+    else if (/^cents?$/.test(m)) centaine = (centaine || 1) * 100;
+    // « quatre-vingts » : quatre fois vingt, seul cas où l'on multiplie.
+    else if (/^vingts?$/.test(m) && centaine % 100 === 4) centaine += 76;
+    else centaine += UNITES[m] ?? PETITS[m] ?? 0;
+  }
+  return String(total + centaine);
+};
+const APRES_MONTANT = String.raw`(?: ${DEVISE})? (?:maxi?(?:mum)?|mini(?:mum)?|(?:ou|et) (?:moins|plus)|au plus)\b`;
+/** Sans devise, à partir de dix : « un tee-shirt à porter sous une veste » ne cherche pas un article à un dinar. */
+const montantsEnChiffres = (texte: string): string => ([
+  [String.raw`()${EN_LETTRES}(?= ${DEVISE})`, 0],
+  [`(${DEVANT_PLAFOND}|${DEVANT_PLANCHER}|\\bentre )${EN_LETTRES}`, 10],
+  [String.raw`(\bentre [\d.,]+(?: ${DEVISE})? et )${EN_LETTRES}`, 10],
+  [String.raw`()${EN_LETTRES}(?=${APRES_MONTANT})`, 10],
+  // « de trente à cinquante dinars » : le second est déjà en chiffres.
+  [String.raw`(\bde |^ *)${EN_LETTRES}(?= (?:a|-) [\d.,]+ ${DEVISE})`, 0],
+] as const).reduce((t, [motif, des]) => t.replace(new RegExp(motif, "g"), (tout, avant: string, n: string) => (Number(enChiffres(n)) < des ? tout : avant + enChiffres(n))), texte);
+
+const aLire = (phrase: string) => montantsEnChiffres(` ${normalise(signesEnMots(phrase))} `);
+
+/** « 50 », « cinquante » tout court : ce qu'on veut y mettre, quand la boutique n'a rien de ce nom (alpha, clients N082).
+ *  La phrase de prix qu'il faut lire à la place, ou `null` : ce n'est pas qu'un nombre, ou il est trop petit pour un prix. */
+export function budgetSeul(phrase: string): string | null {
+  const lu = normalise(phrase);
+  const n = /^\d{1,5}$/.test(lu) ? lu : new RegExp(`^${EN_LETTRES}$`).test(lu) ? enChiffres(lu) : null;
+  return n !== null && Number(n) >= 10 ? `moins de ${Number(n)}` : null;
+}
 
 /** La phrase dit-elle un prix ? Elle se comprend alors toujours, réglage éteint compris. */
 export const parleDePrix = (phrase: string): boolean => lisLePrix(aLire(phrase)) !== null;

@@ -75,6 +75,8 @@ export function SuiviCommande({ exemple, joindre = null }: {
 
   if (commande) {
     const attendAnnulation = (commande.demandes ?? []).some((d) => d.genre === "a_annuler" && !d.traitee_le);
+    // Retirée : « C'est demandé : la boutique vous appelle » ne reste pas au-dessus de « Cette demande a été retirée ».
+    const retirees = (commande.demandes ?? []).filter((d) => d.genre === "a_corriger" && d.issue === "retiree").length;
     return (
       <div className="suivi-resultat" ref={resultat} tabIndex={-1}>
         <div className="compte-carte" data-statut={commande.statut}>
@@ -86,11 +88,11 @@ export function SuiviCommande({ exemple, joindre = null }: {
             </div>
           ) : null}
           {commande.corrigeable && !commande.compte ? (
-            <CorrigerCommande numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} livrable={!commande.echange_de} surCorrection={() => void chercher()} />
+            <CorrigerCommande key={retirees} numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} livrable={!commande.echange_de} surCorrection={() => void chercher()} />
           ) : null}
           {commande.annulable && !commande.compte && !attendAnnulation ? <AnnulerMaCommande numero={commande.numero} telephone={telephone} surAnnulation={() => void chercher()} /> : null}
           <JoindreBoutique c={commande} joindre={joindre} />
-          <LireSuites s={commande} finie={["livree", "refusee", "annulee"].includes(commande.statut)} boutique={joindre?.boutique ?? t.compte.laBoutique} />
+          <LireSuites s={commande} finie={["livree", "refusee", "annulee"].includes(commande.statut)} boutique={joindre?.boutique ?? t.compte.laBoutique} numero={commande.numero} telephone={telephone} surDemande={() => void chercher()} />
           <DireALaBoutique numero={commande.numero} telephone={telephone} lignes={commande.lignes} s={commande} surDemande={() => void chercher()} />
         </div>
         <button type="button" className="btn-lien legende" onClick={() => { retourAuFormulaire.current = true; setCommande(null); setNumero(""); }}>

@@ -911,19 +911,21 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   const toutesPrises = c.lignes.length > 0 && c.lignes.every((l) => ouvertesIci.some((d) => d.ligne_id === l.id));
   const cloturee = ["livree", "refusee", "annulee"].includes(c.statut);
   // « Demander une facture » : son message à la boutique s'ouvre, déjà commencé (bêta, Hajer H013).
-  const [facture, setFacture] = useState(0);
+  // « Ce n'est pas moi », sous ce qu'on a écrit au suivi : le même formulaire, commencé autrement (clients N079).
+  const [amorce, setAmorce] = useState<{ texte: string; n: number } | null>(null);
+  const commencer = (texte: string) => setAmorce((a) => ({ texte, n: (a?.n ?? 0) + 1 }));
   const peutDemander = c.statut === "livree" && !c.tout_rendu && (!c.facture || Boolean(c.facture.documents?.length && !c.facture.numero)) && !c.echange_de && (c.peut_dire ?? []).includes("message");
 
   return (
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>
-      <ResumeCommande c={c} recu={aUnRecu(c) ? `/compte/recu?n=${encodeURIComponent(c.numero)}` : null} facture={peutDemander ? () => setFacture((n) => n + 1) : null} fermee={joindre?.fermee} />
+      <ResumeCommande c={c} recu={aUnRecu(c) ? `/compte/recu?n=${encodeURIComponent(c.numero)}` : null} facture={peutDemander ? () => commencer(t.compte.detail.factureAmorce) : null} fermee={joindre?.fermee} />
       {c.corrigeable ? (
-        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} chezLui={chezLui} surCorrection={surCorrection} />
+        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} convenu={Boolean(c.reglement)} chezLui={chezLui} surCorrection={surCorrection} />
       ) : null}
       {c.annulable ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} /> : null}
       <JoindreBoutique c={c} joindre={joindre} />
-      <LireSuites s={c} finie={cloturee} boutique={joindre?.boutique ?? t.compte.laBoutique} />
-      <DireALaBoutique key={facture} numero={c.numero} lignes={c.lignes} s={c} surDemande={() => { setFacture(0); surAnnulation(); }} amorce={facture ? t.compte.detail.factureAmorce : null} />
+      <LireSuites s={c} finie={cloturee} boutique={joindre?.boutique ?? t.compte.laBoutique} numero={c.numero} surDemande={surAnnulation} pasMoi={() => commencer(t.suites.demande.pasMoi.amorce)} />
+      <DireALaBoutique key={amorce?.n ?? 0} numero={c.numero} lignes={c.lignes} s={c} surDemande={() => { setAmorce(null); surAnnulation(); }} amorce={amorce?.texte ?? null} />
       <Retractation c={c} joindre={joindre} retourOffert={retourOffert} boutiqueId={boutiqueId} surDemande={surAnnulation} />
       {c.statut === "livree" && !joindre?.fermee ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (
