@@ -132,7 +132,7 @@ describe("prévenir le client", () => {
   });
   test("parti tout seul, ou en route", () => {
     expect(dejaPrevenu(s({ courriel: { etat: "fait", le } }), nom, maintenant)).toBe("Commande prête : e-mail envoyé aujourd'hui à 10:12.");
-    expect(dejaPrevenu(s({ sujet: "reponse", courriel: { etat: "a_envoyer", le } }), nom, maintenant)).toBe("Votre réponse : e-mail en cours d'envoi.");
+    expect(dejaPrevenu(s({ sujet: "reponse", courriel: { etat: "a_envoyer", le } }), nom, maintenant)).toBe("Votre message : e-mail en cours d'envoi.");
     expect(dejaPrevenu(s({ message: { etat: "fait", canal: "sms", le } }), nom, maintenant)).toContain("SMS envoyé");
     expect(dejaPrevenu(s({ message: { etat: "fait", canal: "whatsapp", le } }), nom, maintenant)).toContain("WhatsApp envoyé");
   });

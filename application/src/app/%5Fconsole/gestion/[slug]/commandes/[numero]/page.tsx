@@ -3,7 +3,7 @@ import { ModifierCommande, type AjustementsLus, type CodeLu, type LigneModifiabl
 import { ModifierAdresse } from "./ModifierAdresse";
 import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
-import { CaseReponse, DemandesClient, PrevenirClient, type DemandeLue } from "./Suites";
+import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
 import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
 import { EchangeClient, type SouhaitEchange } from "./EchangeClient";
@@ -236,6 +236,9 @@ const FAIT: Record<string, string> = {
   "repondu-courriel": "Réponse envoyée : le client la reçoit par e-mail, et la lit sur sa commande.",
   "repondu-par-courriel": "Réponse envoyée : le client la reçoit par e-mail.",
   "repondu-a-appeler": "Réponse enregistrée. Il n'a ni compte ni adresse e-mail pour la lire : dites-la-lui au téléphone.",
+  ecrit: "Message enregistré : le client le lit sur sa commande.",
+  "ecrit-courriel": "Message envoyé : le client le reçoit par e-mail, et le lit sur sa commande.",
+  "ecrit-par-courriel": "Message envoyé : le client le reçoit par e-mail.",
   "demande-corrigee": "Correction appliquée : la commande et son total ont suivi.",
   "demande-annulee": "Commande annulée, à la demande du client : ses articles sont de nouveau en vente.",
   "facture-remise": "Facture remise : le client le lit sur sa commande.",
@@ -1632,6 +1635,9 @@ export default async function FicheCommande({
                     )}
                   </p>
                 </>
+              ) : null}
+              {peut(role, PEUT_REPONDRE) && prevenir && (prevenir.adresse || f.client?.compte) ? (
+                <EcrireAuClient action={action} prenom={prenom} courriel={prevenir.adresse} compte={Boolean(f.client?.compte)} />
               ) : null}
               {f.autres.length > 0 ? (
                 <>

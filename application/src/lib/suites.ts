@@ -17,8 +17,9 @@ export type DocumentDit = { numero: string; genre: "facture" | "avoir"; le: stri
 export type FactureDite = { societe: string | null; numero: string | null; remise_le: string | null; documents?: DocumentDit[] };
 export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
 /** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu.
- *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte). */
-export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler";
+ *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte).
+ *  `boutique` : elle a écrit la première, dans `reponse` (…_ecrire_la_premiere). */
+export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "boutique";
 export type DemandeDite = {
   genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
   /** Au suivi sans compte : on lui a répondu, sans que les mots s'y lisent. */
@@ -149,6 +150,7 @@ export function phraseDemande(d: DemandeDite, annulableDes: string | null = null
     return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
   }
   if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci(seul) : x.annulableDes(momentDit(annulableDes))}`;
+  if (d.genre === "boutique") return x.boutique(le);
   if (d.genre === "a_corriger" || d.genre === "a_annuler") return `${x[d.genre](le)}${d.issue === "acceptee" ? ` ${x.faite}` : d.traitee_le ? "" : ` ${x.verifie}`}`;
   // Un message lu n'attend pas toujours une réponse : on ne lui dit pas que la boutique tarde.
   return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${d.genre === "message" ? x.pasLu : x.attend}`}`;

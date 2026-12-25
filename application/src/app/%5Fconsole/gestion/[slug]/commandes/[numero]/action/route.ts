@@ -19,7 +19,7 @@ import { enFond } from "@/lib/en-fond";
 import { envoyerFacture } from "@/lib/courriels/factures";
 import { NUMERO_FACTURE } from "@/lib/factures";
 import { FACTURER } from "@/lib/gestion/roles";
-import { pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
+import { messageParti, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
 
 /* ============================================================================
    LES GESTES SUR UNE COMMANDE — formulaires HTML ordinaires (ils marchent
@@ -313,6 +313,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       }
       break;
     }
+    case "ecrire": {
+      // La boutique écrit la première (…_ecrire_la_premiere) : lu sur la commande, et par e-mail s'il a une adresse.
+      const { data, error } = await sb.rpc("gestion_ecrire_au_client", { p_boutique_id: boutique.boutique_id, p_numero: numero, p_message: texte("reponse") });
+      erreur = error;
+      fait = messageParti((data ?? {}) as { courriel?: boolean; compte?: boolean });
+      break;
+    }
     case "appliquer-demande": {
       // Corriger ou annuler, demandé au suivi sans compte : appliqué une fois le client rappelé, à ce qu'on lui a lu.
       const demande = texte("demande");
@@ -345,13 +352,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
   // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.
-  if (["lieu", "retractation", "repondre", "appliquer-demande"].includes(geste)) {
+  if (["lieu", "retractation", "repondre", "ecrire", "appliquer-demande"].includes(geste)) {
     enFond(envoyerCourrielsCommandes(boutique.boutique_id));
     enFond(envoyerMessagesCommandes(boutique.boutique_id));
   }
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "ecrire", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

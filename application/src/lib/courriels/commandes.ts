@@ -263,9 +263,11 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
   }
   if (e.evenement === "reponse") {
     const x = tc().reponse;
+    // Que des messages écrits la première : elle ne « répond » à rien.
+    const dit = detail.length && detail.every((d) => d.genre === "boutique") ? x.ecrit : x;
     return rendre(m, {
-      sujet: x.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: x.titre, paragraphes: [x.texte(n)], ...commun, recapitulatif: undefined,
-      encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: x.nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
+      sujet: dit.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: dit.titre, paragraphes: [x.texte(n)], ...commun, recapitulatif: undefined,
+      encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: (d.genre === "boutique" ? x.ecrit : x).nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
     });
   }
   // Une demande de SAV résolue du même geste : l'e-mail de l'argent rendu la dit aussi.

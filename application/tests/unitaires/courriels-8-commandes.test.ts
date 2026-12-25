@@ -689,6 +689,18 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(texte).not.toContain("Sous-total");
     expect(courrielCommande(maymar, du("reponse"), liens).texte).toContain("CMD-2026-00042");
   });
+  test("la boutique écrit la première : elle ne « répond » à rien (alpha, idée de Nadia)", () => {
+    const { sujet, texte } = courrielCommande(maymar, du("reponse", {}, { detail: [{ genre: "boutique", message: null, reponse: "L'avez-vous bien reçu ?" }] }), liens);
+    expect(sujet).toBe("Maymar vous écrit — commande CMD-2026-00042");
+    expect(texte).toContain("Le message de Maymar");
+    expect(texte).toContain("L'avez-vous bien reçu ?");
+    expect(texte).not.toMatch(/répond|réponse|Vous nous disiez/);
+    // Une réponse et un message dans le même e-mail : chacun son titre.
+    const deux = courrielCommande(maymar, du("reponse", {}, { detail: [{ genre: "message", message: "Après 17 h ?", reponse: "Oui." }, { genre: "boutique", message: null, reponse: "Il passe jeudi." }] }), liens);
+    expect(deux.sujet).toContain("vous répond");
+    expect(deux.texte).toContain("La réponse de Maymar");
+    expect(deux.texte).toContain("Le message de Maymar");
+  });
   test("un client attend une réponse : l'équipe lit quoi, et ouvre la commande", () => {
     const m = courrielCommande(maymar, du("equipe_demande", {}, { detail: [{ genre: "echange", piece: "Valise · Noir", voulue: "Bleu", message: "Trop sombre" }] }), liens);
     expect(m.sujet).toBe("Commande CMD-2026-00042 : un échange demandé");

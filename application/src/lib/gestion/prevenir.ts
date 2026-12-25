@@ -28,11 +28,11 @@ export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun"
 export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
   prete: (p) => `Prévenir ${p} : sa commande est prête`,
   modifiee: (p) => `Prévenir ${p} : sa commande a changé`,
-  reponse: (p) => `Prévenir ${p} : vous lui avez répondu`,
+  reponse: (p) => `Prévenir ${p} : vous lui avez écrit`,
 };
 
 /** Prévenu : de quoi. */
-const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre réponse" };
+const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre message" };
 
 /** Un numéro fixe tunisien (7x, 3x…) ne reçoit ni SMS ni WhatsApp : on l'appelle. */
 export function recoitDesMessages(telephone: string): boolean {

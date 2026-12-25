@@ -1862,7 +1862,7 @@ if (joue("suites")) {
       await envoie(gerante, d.getByRole("button", { name: "Répondre" }));
       verifie(/Appelez avant de venir.*Je suis malvoyante/.test(await plat(gerante.locator(".bo-consigne"))), "ce qu'elle a dit rejoint la consigne, même en route");
       verifie(/Votre réponse Pardon pour l'attente/.test(await plat(gerante.locator(".bo-demande").first())), "répondue, une fois");
-      verifie(/vous lui avez répondu/.test(await plat(gerante.locator(".bo-prevenir").filter({ hasText: "répondu" }))), "sans adresse e-mail : la fiche propose de le lui dire");
+      verifie(/vous lui avez écrit/.test(await plat(gerante.locator(".bo-prevenir").filter({ hasText: "écrit" }))), "sans adresse e-mail : la fiche propose de le lui dire");
       await mesCommandes(S);
       verifie(/il passe demain matin/.test(await plat(carte(n1).locator(".compte-reponse"))), `la cliente lit : « ${await plat(carte(n1).locator(".compte-reponse"))} »`);
       await capture(cliente, `suites-${vue}-repondue`);

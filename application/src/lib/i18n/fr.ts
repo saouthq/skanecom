@@ -2487,6 +2487,12 @@ export const fr = {
         texte: (numero: string) => `À propos de votre commande ${numero} :`,
         vousDisiez: "Vous nous disiez",
         nous: (marque: string) => `La réponse ${deNom(marque)}`,
+        /** Elle écrit la première (…_ecrire_la_premiere). */
+        ecrit: {
+          sujet: (numero: string, marque: string) => `${marque} vous écrit — commande ${numero}`,
+          titre: "La boutique vous écrit",
+          nous: (marque: string) => `Le message ${deNom(marque)}`,
+        },
       },
       /** Un avoir rendu sur un retour (…_avoir_au_bout) : son code, ce qu'il vaut, où le dépenser. */
       avoir: {
@@ -2752,6 +2758,15 @@ export const fr = {
       // Demandé au suivi : par lui, ou par qui a son numéro et son téléphone. Sans dire « vous ».
       a_corriger: (le: string) => `Le ${le}, une correction a été demandée.`,
       a_annuler: (le: string) => `Le ${le}, l'annulation a été demandée.`,
+      // Elle a écrit la première, sans attendre qu'il le fasse.
+      boutique: (le: string) => `Le ${le}, la boutique vous a écrit.`,
+      messageDe: (boutique: string) => `Message ${deNom(boutique)}`,
+      /** Écrit, au suivi : où lire ses mots, qui ne s'y lisent pas. */
+      ecrit: {
+        compte: "Connectez-vous pour lire son message.",
+        courriel: "Son message est dans vos e-mails.",
+        boutique: "Appelez-la pour l'entendre.",
+      },
       verifie: "La boutique vous appelle au numéro de la commande avant de changer quoi que ce soit.",
       faite: "C'est fait.",
       /** Répondue, au suivi : la réponse ne s'y lit pas, où la lire. */

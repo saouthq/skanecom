@@ -37,8 +37,8 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
         <div key={`d${i}`} className="compte-suite">
           <p className="legende">{phraseDemande(d, annulationDemandee ? null : s.annulable ? "ici" : s.annulable_des, s.compte !== false)}</p>
           {d.genre === "message" && d.message ? <p className="compte-mot">« {d.message} »</p> : null}
-          {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} />
-            : d.repondue ? <p>{t.suites.demande.repondue[s.reponse_ou ?? "boutique"]}</p> : null}
+          {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} titre={d.genre === "boutique" ? t.suites.demande.messageDe : undefined} />
+            : d.repondue ? <p>{(d.genre === "boutique" ? t.suites.demande.ecrit : t.suites.demande.repondue)[s.reponse_ou ?? "boutique"]}</p> : null}
         </div>
       ))}
       {s.appel_manque ? <p className="compte-suite" data-genre="changement">{t.suites.appelManque(momentDit(s.appel_manque))}</p> : null}
