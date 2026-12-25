@@ -7,15 +7,17 @@ import { COOKIE_COMMANDE } from "@/lib/commande";
 import { ADRESSE_VIDE, CHAMPS_VIDES, type ReponseCorrection } from "@/lib/correction";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { enFond } from "@/lib/gestion/skanfact";
+import { tourNotifications } from "@/lib/notifications";
 
 /* ============================================================================
    CORRIGER SA COMMANDE — le nom, le téléphone, l'adresse et qui reçoit, tant
    que la boutique n'a pas confirmé (public.corriger_ma_commande). « simuler » rend le nouveau total
    sans rien écrire ; sinon, enregistrée au total que le client a accepté.
 
-   Avec un téléphone (le suivi sans compte), c'est le numéro et le téléphone
-   qui font foi, et la base compte les essais manqués
-   (public.corriger_commande_suivie, réservée au serveur) ; « passee » (la
+   Avec un téléphone (le suivi sans compte), la base vérifie le numéro et le
+   téléphone, compte les essais manqués et n'enregistre qu'une demande : la
+   boutique l'applique après avoir rappelé (public.corriger_commande_suivie,
+   réservée au serveur ; la commande d'un compte y est refusée) ; « passee » (la
    page qui suit la commande), le jeton que garde le navigateur qui l'a
    passée (public.corriger_commande_passee) ; sinon, la session.
    ========================================================================== */
@@ -55,7 +57,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     return reponse({ ok: false, raison: "erreur" }, 500);
   }
   const res = data as ReponseCorrection;
-  // L'équipe l'apprend par e-mail, si elle reçoit ceux des commandes : en fond.
-  if (res.ok && res.enregistree && !res.inchangee) enFond(envoyerCourrielsCommandes(cadre.boutique.id));
+  // L'équipe l'apprend par e-mail et sur son téléphone, si elle les reçoit : en fond.
+  if (res.ok && res.enregistree && !res.inchangee) {
+    enFond(envoyerCourrielsCommandes(cadre.boutique.id));
+    if (res.demande) enFond(tourNotifications(cadre.boutique.id));
+  }
   return reponse(res);
 }

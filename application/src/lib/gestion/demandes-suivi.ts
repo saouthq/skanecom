@@ -1,0 +1,44 @@
+import { formatePrix } from "@/lib/prix";
+
+/* ============================================================================
+   CE QU'ON DEMANDE AU SUIVI, SANS SE CONNECTER (clients N062) — un numéro de
+   commande et un téléphone, d'autres les connaissent : l'étiquette du colis,
+   un proche. La correction ou l'annulation d'une commande sans compte est
+   donc une demande, que l'équipe applique après avoir rappelé le client
+   (public.gestion_appliquer_demande). Ici, ce que l'écran en dit.
+   ========================================================================== */
+
+/** Ce que la correction donnerait si on l'appliquait maintenant (la base la rejoue à blanc). */
+export type EffetCorrection = {
+  ok: boolean; raison?: string; inchangee?: boolean;
+  total_avant_millimes?: number; total_millimes?: number;
+};
+
+/** Pourquoi elle ne s'applique pas telle quelle, et quoi faire. */
+const POURQUOI: Record<string, string> = {
+  partie: "La commande est déjà partie : voyez la nouvelle adresse avec le livreur.",
+  facturee: "Sa facture est déjà faite : elle ne se corrige plus ainsi.",
+  payee: "Elle est déjà payée, et la livraison à cette adresse n'a pas le même prix : voyez avec le client, puis corrigez-la vous-même.",
+  devis: "Elle vient d'un devis, au prix convenu, et cette adresse change les frais : voyez avec le client, puis corrigez-la vous-même.",
+  echange: "C'est un échange, à retirer au magasin : il ne se fait pas livrer d'ici.",
+  hors_zone: "Vous ne livrez pas ce gouvernorat.",
+};
+export const pourquoiPas = (raison: string | undefined): string => POURQUOI[raison ?? ""] ?? "Elle ne s'applique pas telle quelle : voyez avec le client, puis corrigez la commande vous-même.";
+
+/** « Le total passe de 195,000 à 197,000 TND. » */
+export function effetDit(e: EffetCorrection): string {
+  if (!e.ok) return pourquoiPas(e.raison);
+  if (e.inchangee) return "La commande porte déjà ce nom et cette adresse.";
+  if (e.total_avant_millimes === e.total_millimes) return "Le total ne change pas.";
+  return `Le total passe de ${formatePrix(e.total_avant_millimes ?? 0)} à ${formatePrix(e.total_millimes ?? 0)}.`;
+}
+
+/** Où le client lira la réponse : jamais un écran ou un e-mail promis à qui ne l'aura pas. */
+export function ouLaReponse({ compte, courriel }: { compte: boolean; courriel: boolean }): string {
+  if (compte) return courriel ? "Il la lit sur sa commande, et la reçoit par e-mail." : "Il la lit sur sa commande. Il n'a pas donné d'adresse e-mail : prévenez-le ensuite d'un message ou d'un appel.";
+  return courriel ? "Il la reçoit par e-mail." : "Il n'a ni compte ni adresse e-mail : le suivi lui dit que vous avez répondu, pas vos mots. Appelez-le plutôt.";
+}
+
+/** Le message après l'envoi (?fait=…). */
+export const reponseFaite = ({ compte, courriel }: { compte?: boolean; courriel?: boolean }): string =>
+  compte === false ? (courriel ? "repondu-par-courriel" : "repondu-a-appeler") : courriel ? "repondu-courriel" : "repondu";

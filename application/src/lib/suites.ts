@@ -16,13 +16,19 @@ import { dateFr } from "@/lib/dates";
 export type DocumentDit = { numero: string; genre: "facture" | "avoir"; le: string; total_millimes: number; annulee: boolean; jeton?: string };
 export type FactureDite = { societe: string | null; numero: string | null; remise_le: string | null; documents?: DocumentDit[] };
 export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
-/** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu. */
-export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction";
+/** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu.
+ *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte). */
+export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler";
 export type DemandeDite = {
   genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
+  /** Au suivi sans compte : on lui a répondu, sans que les mots s'y lisent. */
+  repondue?: boolean;
   piece: string | null; voulue: string | null; echange: string | null;
 };
 export type SuitesClient = {
+  /** Au suivi seulement : la commande d'un compte ; où la réponse de la boutique se lit. */
+  compte?: boolean;
+  reponse_ou?: "compte" | "courriel" | "boutique";
   facture?: FactureDite | null;
   changements?: Changement[];
   demandes?: DemandeDite[];
@@ -129,6 +135,7 @@ export function phraseDemande(d: DemandeDite, annulableDes: string | null = null
     return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
   }
   if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci : x.annulableDes(momentDit(annulableDes))}`;
+  if (d.genre === "a_corriger" || d.genre === "a_annuler") return `${x[d.genre](le)}${d.issue === "acceptee" ? ` ${x.faite}` : d.traitee_le ? "" : ` ${x.verifie}`}`;
   // Un message lu n'attend pas toujours une réponse : on ne lui dit pas que la boutique tarde.
   return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${d.genre === "message" ? x.pasLu : x.attend}`}`;
 }

@@ -1329,7 +1329,15 @@ export const fr = {
       confirmer: "Oui, l'annuler",
       garder: "La garder",
       enCours: "Annulation…",
+      // Au suivi, sans compte : une demande que la boutique vérifie en rappelant (clients N062).
+      demander: {
+        ouvrir: "Demander l'annulation",
+        texte: "La boutique vous appelle au numéro de la commande, puis l'annule.",
+        confirmer: "Oui, le demander",
+        enCours: "Envoi…",
+      },
       refus: {
+        connexion: "Cette commande est celle d'un compte : connectez-vous pour l'annuler.",
         confirmee: "La boutique vient de la confirmer : pour l'annuler maintenant, écrivez-lui ou appelez-la.",
         reglage: "Pour l'annuler, écrivez à la boutique ou appelez-la.",
         payee: "Payée en ligne : écrivez à la boutique pour l'annuler et être remboursé.",
@@ -2047,8 +2055,9 @@ export const fr = {
     ouvrir: "Corriger le nom, le téléphone ou l'adresse",
     ouvrirNom: "Corriger le nom ou le téléphone",
     // Au suivi par numéro, on est entré avec le téléphone : il ne s'y change pas.
-    ouvrirSuivi: "Corriger le nom ou l'adresse",
-    ouvrirNomSuivi: "Corriger le nom",
+    // Sans compte, c'est une demande : la boutique rappelle le numéro de la commande, puis l'applique (clients N062).
+    ouvrirSuivi: "Faire corriger le nom ou l'adresse",
+    ouvrirNomSuivi: "Faire corriger le nom",
     /** À retirer au magasin, choisi par erreur : une adresse, et elle part (bêta, Hajer H036, Slim S033). */
     livrer: "La faire livrer plutôt",
     texteLivrer: "Écrivez l'adresse : les frais de livraison se lisent avant que rien ne change.",
@@ -2061,7 +2070,11 @@ export const fr = {
     carnet: "Corriger aussi cette adresse dans mon carnet",
     uneFaute: "Une faute ?",
     texte: "La boutique ne l'a pas encore confirmée : ce que vous corrigez ici part avec la commande.",
-    texteSuivi: "Écrivez le nom, l'adresse, ou les deux. Celle que la commande porte ne s'affiche pas ici : ce numéro et ce téléphone ne suffisent pas à la lire. Le téléphone, lui, se corrige dans « Mes commandes », ou auprès de la boutique.",
+    texteSuivi: "Écrivez le nom, l'adresse, ou les deux. La boutique vous appelle au numéro de la commande, puis la corrige. L'adresse que la commande porte ne s'affiche pas ici : ce numéro et ce téléphone ne suffisent pas à la lire.",
+    texteLivrerSuivi: "Écrivez l'adresse : vous lirez les frais de livraison avant d'envoyer, puis la boutique vous appelle au numéro de la commande.",
+    demander: "Demander la correction",
+    accepterDemande: "D'accord, le demander",
+    demandee: "C'est demandé : la boutique vous appelle au numéro de la commande avant de la changer.",
     enregistrer: "Enregistrer",
     envoi: "Enregistrement…",
     fermer: "Fermer",
@@ -2090,6 +2103,8 @@ export const fr = {
       telephone: "Le téléphone compte huit chiffres : 20 123 456.",
       telephone_suivi: "Le téléphone se corrige dans « Mes commandes », ou auprès de la boutique.",
       telephone_refuse: "La boutique ne peut pas prendre ce numéro : voyez avec elle.",
+      connexion: "Cette commande est celle d'un compte : connectez-vous pour la corriger.",
+      recoit_suivi: "Qui reçoit le colis se change dans « Mes commandes », ou auprès de la boutique.",
       recoit_nom: "Il manque le nom de la personne qui reçoit le colis.",
       recoit_telephone: "Le téléphone de la personne qui reçoit compte huit chiffres : 20 123 456.",
       ligne1: "Il manque l'adresse : la rue et le numéro, l'immeuble ou un repère.",
@@ -2125,6 +2140,10 @@ export const fr = {
     erreur: "Le suivi ne répond pas pour l'instant. Réessayez dans un moment.",
     compte: "Vous avez un compte ? Toutes vos commandes sont dans « Mes commandes ».",
     autre: "Suivre une autre commande",
+    /** La commande d'un compte ne se change pas avec un numéro et un téléphone, que d'autres connaissent (clients N062). */
+    connexion: (corriger: boolean, annuler: boolean) =>
+      `Pour ${corriger && annuler ? "la corriger ou l'annuler" : corriger ? "la corriger" : "l'annuler"}, connectez-vous : un code vous est envoyé. Ce numéro et ce téléphone suffisent à la suivre, pas à la changer.`,
+    meConnecter: "Me connecter avec un code",
   },
 
   pages: {
@@ -2413,13 +2432,19 @@ export const fr = {
       /** Ce que le client a dit, tel que l'équipe et lui le lisent. */
       demandes: {
         relance: "« La boutique tarde : la relancer »", non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", echange: "Un échange", retractation: "Une rétractation", message: "Son message",
+        a_corriger: "La correction demandée", a_annuler: "L'annulation demandée",
       } as Record<string, string>,
       equipeDemande: {
         sujet: (numero: string, quoi: string) => `Commande ${numero} : ${quoi}`,
-        quoi: { relance: "le client attend votre appel", non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte", message: "le client vous écrit" } as Record<string, string>,
+        quoi: { relance: "le client attend votre appel", non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte", message: "le client vous écrit", a_corriger: "une correction demandée au suivi", a_annuler: "l'annulation demandée au suivi" } as Record<string, string>,
         apercu: (qui: string) => `${qui} attend votre réponse.`,
         titre: "Un client attend votre réponse",
         texte: (qui: string, quoi: string) => `${qui}, à propos de sa commande : ${quoi}. Répondez-lui depuis la commande : il lit votre réponse, et la reçoit s'il a une adresse e-mail.`,
+        /** Demandé sans se connecter, avec le numéro de commande et le téléphone (clients N062). */
+        aVerifier: (qui: string, quoi: string) => `Commande ${deNom(qui)} : ${quoi}, sans se connecter. Appelez le numéro de la commande avant de l'appliquer : d'autres peuvent connaître ce numéro et ce téléphone.`,
+        titreAVerifier: "Une demande à vérifier au téléphone",
+        apercuAVerifier: "À appliquer depuis la commande, une fois le client rappelé.",
+        boutonAVerifier: "Voir la demande",
         encart: "Ce qu'il dit",
         contre: (piece: string, voulue: string | null | undefined) => `${piece}${voulue ? `, contre : ${voulue}` : ""}`,
         bouton: "Lui répondre",
@@ -2620,6 +2645,17 @@ export const fr = {
       echange: (piece: string, voulue: string | null, le: string) => `Le ${le}, vous avez demandé un échange : ${piece}${voulue ? `, contre ${voulue}` : ""}.`,
       message: (le: string) => `Le ${le}, vous avez écrit à la boutique.`,
       correction: (le: string) => `Le ${le}, vous avez corrigé votre commande.`,
+      // Demandé au suivi : par lui, ou par qui a son numéro et son téléphone. Sans dire « vous ».
+      a_corriger: (le: string) => `Le ${le}, une correction a été demandée.`,
+      a_annuler: (le: string) => `Le ${le}, l'annulation a été demandée.`,
+      verifie: "La boutique vous appelle au numéro de la commande avant de changer quoi que ce soit.",
+      faite: "C'est fait.",
+      /** Répondue, au suivi : la réponse ne s'y lit pas, où la lire. */
+      repondue: {
+        compte: "La boutique vous a répondu : connectez-vous pour lire sa réponse.",
+        courriel: "La boutique vous a répondu par e-mail.",
+        boutique: "La boutique a répondu : appelez-la pour l'entendre.",
+      },
       attend: "La boutique ne vous a pas encore répondu.",
       pasLu: "Elle ne l'a pas encore lu.",
       accepte: (numero: string) => `C'est accepté : suivez-le sous le numéro ${numero}.`,
@@ -2696,9 +2732,10 @@ export const fr = {
     contact: "Un message sur la vitrine",
     sav: "Une demande de service après-vente",
     /** Ce qu'un client dit de sa commande (…_demandes_client). */
-    demande: { relance: "Un client vous relance", non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé", message: "Un client vous écrit", correction: "Un client a corrigé sa commande" } as Record<string, string>,
+    demande: { relance: "Un client vous relance", non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé", message: "Un client vous écrit", correction: "Un client a corrigé sa commande", a_corriger: "Une correction demandée au suivi", a_annuler: "Une annulation demandée au suivi" } as Record<string, string>,
     demandeTexte: "Il attend votre réponse",
     demandeALire: "À lire sur sa commande",
+    demandeAVerifier: "Appelez le client avant de l'appliquer",
     devis: "Une demande de devis",
     comptePro: "Une demande de compte professionnel",
     essai: "C'est branché",

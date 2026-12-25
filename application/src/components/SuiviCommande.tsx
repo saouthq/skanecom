@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { CorrigerCommande } from "./CorrigerCommande";
 import { JoindreBoutique, ResumeCommande, type CommandeMienne, type Joindre } from "./Compte";
@@ -12,6 +13,12 @@ import { chiffresLatins } from "@/lib/chiffres";
    « Mes commandes » la montre (sa frise, son contenu, où elle va), ou une
    phrase qui ne dit pas lequel des deux est faux. Après cinq essais manqués
    sur un numéro, la base fait attendre (le message le dit).
+
+   Un numéro et un téléphone, d'autres les connaissent (l'étiquette du colis,
+   un proche) : ils suffisent à lire où elle en est, à relancer et à écrire,
+   jamais à changer la commande ni à lire ce qui est privé (clients N062).
+   Celle d'un compte se corrige connecté ; sans compte, c'est une demande que
+   la boutique applique après avoir rappelé.
    ========================================================================== */
 
 type Reponse = { ok: true; commande: CommandeMienne } | { ok: false; raison: string; message?: string };
@@ -67,14 +74,21 @@ export function SuiviCommande({ exemple, joindre = null }: {
   }
 
   if (commande) {
+    const attendAnnulation = (commande.demandes ?? []).some((d) => d.genre === "a_annuler" && !d.traitee_le);
     return (
       <div className="suivi-resultat" ref={resultat} tabIndex={-1}>
         <div className="compte-carte" data-statut={commande.statut}>
           <ResumeCommande c={commande} />
-          {commande.corrigeable ? (
+          {commande.compte && (commande.corrigeable || commande.annulable) ? (
+            <div className="suivi-connexion">
+              <p>{t.suivi.connexion(Boolean(commande.corrigeable), Boolean(commande.annulable))}</p>
+              <Link className="btn btn-second" href="/compte#commandes">{t.suivi.meConnecter}</Link>
+            </div>
+          ) : null}
+          {commande.corrigeable && !commande.compte ? (
             <CorrigerCommande numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} livrable={!commande.echange_de} surCorrection={() => void chercher()} />
           ) : null}
-          {commande.annulable ? <AnnulerMaCommande numero={commande.numero} telephone={telephone} surAnnulation={() => void chercher()} /> : null}
+          {commande.annulable && !commande.compte && !attendAnnulation ? <AnnulerMaCommande numero={commande.numero} telephone={telephone} surAnnulation={() => void chercher()} /> : null}
           <JoindreBoutique c={commande} joindre={joindre} />
           <LireSuites s={commande} finie={["livree", "refusee", "annulee"].includes(commande.statut)} boutique={joindre?.boutique ?? t.compte.laBoutique} />
           <DireALaBoutique numero={commande.numero} telephone={telephone} lignes={commande.lignes} s={commande} surDemande={() => void chercher()} />

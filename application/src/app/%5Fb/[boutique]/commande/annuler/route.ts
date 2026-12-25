@@ -6,10 +6,12 @@ import { tourNotifications } from "@/lib/notifications";
 import { memeOrigine } from "@/lib/origine";
 
 /* ============================================================================
-   ANNULER SA COMMANDE SANS COMPTE — depuis « Suivre ma commande » : le numéro
-   et le téléphone font foi, et la base compte les essais manqués
-   (public.annuler_suivie, réservée au serveur). Avec un compte, la page
-   appelle public.annuler_ma_commande avec la session du client. Mêmes règles :
+   DEMANDER L'ANNULATION SANS COMPTE — depuis « Suivre ma commande » : la base
+   vérifie le numéro et le téléphone, compte les essais manqués et enregistre
+   une demande, que la boutique applique après avoir rappelé
+   (public.annuler_suivie, réservée au serveur ; la commande d'un compte y est
+   refusée). Avec un compte, la page appelle public.annuler_ma_commande avec la
+   session du client. Mêmes règles :
    pas encore confirmée, rien de payé, et la boutique l'a permis ou laisse une
    relance un jour sans réponse.
    ========================================================================== */

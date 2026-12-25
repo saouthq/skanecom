@@ -530,7 +530,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <Alternative
                     nom="commande.correction_client" legende="Une faute dans le nom ou l'adresse" valeur={v("commande.correction_client") === false ? "0" : "1"}
                     options={[
-                      { valeur: "1", titre: "Le client la corrige lui-même", conseil: "Conseillé", aide: "Tant que vous n'avez pas confirmé, depuis « Mes commandes » ou « Suivre ma commande ». Une autre région : il accepte d'abord les nouveaux frais. L'historique de la commande garde l'avant et l'après." },
+                      { valeur: "1", titre: "Le client la corrige lui-même", conseil: "Conseillé", aide: "Tant que vous n'avez pas confirmé, depuis « Mes commandes ». Sans compte, il vous le demande sur « Suivre ma commande », et vous l'appliquez après l'avoir rappelé. Une autre région : il accepte d'abord les nouveaux frais. L'historique de la commande garde l'avant et l'après." },
                       { valeur: "0", titre: "Il vous la dit au téléphone", aide: "Vous la corrigez vous-même, depuis la commande." },
                     ]}
                   />
@@ -538,7 +538,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="commande.annulation_client" legende="Une commande pas encore confirmée" valeur={v("commande.annulation_client") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Le client appelle pour l'annuler", aide: "« Mes commandes » l'invite à vous écrire ou à vous appeler : vous pouvez essayer de garder la vente." },
-                      { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Confirmée, il faut vous appeler." },
+                      { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Sans compte, il vous le demande sur « Suivre ma commande ». Confirmée, il faut vous appeler." },
                     ]}
                   />
                   <div className="champ">

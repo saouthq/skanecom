@@ -1,0 +1,50 @@
+import { describe, expect, test } from "bun:test";
+import { effetDit, ouLaReponse, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
+import { t } from "@/lib/i18n";
+import { contenuNotification } from "@/lib/notifications";
+import { phraseDemande, type DemandeDite } from "@/lib/suites";
+
+/* Un numéro de commande et un téléphone, d'autres les connaissent (clients N062) : au suivi, ce qui
+   change la commande est une demande, que la boutique applique après avoir rappelé. */
+
+const demande: DemandeDite = { genre: "a_corriger", message: null, cree_le: "2027-01-28T08:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null };
+
+describe("ce que le client lit au suivi", () => {
+  test("la demande attend l'appel de la boutique, puis elle est faite, ou classée sans un mot", () => {
+    expect(phraseDemande(demande)).toBe("Le 28 janvier, une correction a été demandée. La boutique vous appelle au numéro de la commande avant de changer quoi que ce soit.");
+    expect(phraseDemande({ ...demande, genre: "a_annuler" })).toStartWith("Le 28 janvier, l'annulation a été demandée. La boutique vous appelle");
+    expect(phraseDemande({ ...demande, traitee_le: "2027-01-28T10:00:00Z", issue: "acceptee" })).toBe("Le 28 janvier, une correction a été demandée. C'est fait.");
+    expect(phraseDemande({ ...demande, traitee_le: "2027-01-28T10:00:00Z" })).toBe("Le 28 janvier, une correction a été demandée.");
+  });
+  test("la commande d'un compte : se connecter, selon ce qui se peut encore", () => {
+    expect(t.suivi.connexion(true, true)).toStartWith("Pour la corriger ou l'annuler, connectez-vous");
+    expect(t.suivi.connexion(true, false)).toStartWith("Pour la corriger, connectez-vous");
+    expect(t.suivi.connexion(false, true)).toStartWith("Pour l'annuler, connectez-vous");
+  });
+});
+
+describe("ce que l'équipe en lit", () => {
+  test("ce que la correction changerait, en une phrase", () => {
+    expect(effetDit({ ok: true, total_avant_millimes: 195000, total_millimes: 197000 })).toBe("Le total passe de 195,000 TND à 197,000 TND.");
+    expect(effetDit({ ok: true, total_avant_millimes: 195000, total_millimes: 195000 })).toBe("Le total ne change pas.");
+    expect(effetDit({ ok: true })).toBe("Le total ne change pas.");
+    expect(effetDit({ ok: true, inchangee: true, total_millimes: 195000 })).toBe("La commande porte déjà ce nom et cette adresse.");
+    expect(effetDit({ ok: false, raison: "hors_zone" })).toBe("Vous ne livrez pas ce gouvernorat.");
+    expect(effetDit({ ok: true, total_millimes: 7000 })).toBe("Le total passe de 0,000 TND à 7,000 TND.");
+    expect(effetDit({ ok: true, total_avant_millimes: 7000 })).toBe("Le total passe de 7,000 TND à 0,000 TND.");
+    expect(pourquoiPas(undefined)).toStartWith("Elle ne s'applique pas telle quelle");
+  });
+  test("où le client lira la réponse : jamais un écran ou un e-mail qu'il n'a pas", () => {
+    expect(ouLaReponse({ compte: true, courriel: true })).toBe("Il la lit sur sa commande, et la reçoit par e-mail.");
+    expect(ouLaReponse({ compte: true, courriel: false })).toStartWith("Il la lit sur sa commande. Il n'a pas donné");
+    expect(ouLaReponse({ compte: false, courriel: true })).toBe("Il la reçoit par e-mail.");
+    expect(ouLaReponse({ compte: false, courriel: false })).toContain("Appelez-le plutôt");
+    expect([reponseFaite({ compte: true, courriel: true }), reponseFaite({ compte: true }), reponseFaite({ compte: false, courriel: true }), reponseFaite({ compte: false }), reponseFaite({})])
+      .toEqual(["repondu-courriel", "repondu", "repondu-par-courriel", "repondu-a-appeler", "repondu"]);
+  });
+  test("la notification dit d'appeler avant", () => {
+    const n = contenuNotification({ genre: "demande", boutique: { nom: "Chez Amira", slug: "amira" }, faits: { numero: "AMI-7", sujet: "a_corriger" } } as Parameters<typeof contenuNotification>[0]);
+    expect(n.titre).toBe("Une correction demandée au suivi");
+    expect(n.texte).toBe("Chez Amira · Appelez le client avant de l'appliquer · AMI-7");
+  });
+});

@@ -251,6 +251,10 @@ select pg_temp.retouche('private.relance_servie()',
 select pg_temp.retouche('public.gestion_demande_vue(uuid, uuid, boolean)',
   $a$v_d.genre not in ('message', 'correction')$a$, $b$v_d.genre not in ('message', 'correction', 'a_corriger', 'a_annuler')$b$);
 
+-- Sans compte, « il la lit sur sa commande » serait faux : l'écran dit où elle se lit.
+select pg_temp.retouche('public.gestion_repondre_demande(uuid, uuid, text, text)',
+  $a$'courriel', v_a is not null)$a$, $b$'courriel', v_a is not null, 'compte', private.commande_a_compte(v_c))$b$);
+
 -- Ce que l'équipe en lit : d'où elle vient, ce qu'elle changerait, et où il lira la réponse.
 select pg_temp.retouche('public.gestion_demandes_commande(uuid, text)',
   $a$             'courriel', private.courriel_du_client(c) is not null)$a$,
@@ -301,7 +305,7 @@ begin
     update public.commande_demandes set traitee_le = now(), traitee_par = auth.uid(), issue = 'acceptee' where boutique_id = p_boutique_id and id = v_d.id;
   end if;
   perform private.console_trace(auth.uid(), p_boutique_id, 'commande.demande_appliquee', v_c.numero, null, jsonb_build_object('genre', v_d.genre));
-  return jsonb_build_object('ok', true, 'numero', v_c.numero);
+  return jsonb_build_object('ok', true, 'numero', v_c.numero, 'genre', v_d.genre);
 end;
 $$;
 comment on function public.gestion_appliquer_demande(uuid, uuid, timestamptz, bigint) is

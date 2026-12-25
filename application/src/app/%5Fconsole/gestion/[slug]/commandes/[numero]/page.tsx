@@ -231,6 +231,10 @@ const FAIT: Record<string, string> = {
   prevenu: "C'est noté : le client est prévenu.",
   repondu: "Réponse enregistrée : le client la lit sur sa commande.",
   "repondu-courriel": "Réponse envoyée : le client la reçoit par e-mail, et la lit sur sa commande.",
+  "repondu-par-courriel": "Réponse envoyée : le client la reçoit par e-mail.",
+  "repondu-a-appeler": "Réponse enregistrée. Il n'a ni compte ni adresse e-mail pour la lire : dites-la-lui au téléphone.",
+  "demande-corrigee": "Correction appliquée : la commande et son total ont suivi.",
+  "demande-annulee": "Commande annulée, à la demande du client : ses articles sont de nouveau en vente.",
   "facture-remise": "Facture remise : le client le lit sur sa commande.",
   "facture-a-remettre": "Facture de nouveau à remettre.",
   lieu: "Lieu changé : les pièces réservées ont suivi.",
@@ -338,6 +342,8 @@ function etapeDe(statut: string): string {
 
 /** Le début du commentaire que la base écrit quand le client corrige sa commande (…_corriger_commande). */
 const CORRIGEE_PAR_LE_CLIENT = "Corrigée par le client : ";
+/** Demandée au suivi sans compte, appliquée par l'équipe après l'avoir rappelé (clients N062). */
+const CORRIGEE_A_SA_DEMANDE = "Corrigée à la demande du client : ";
 /** … et celui d'un changement de lieu (…_lieu_des_commandes). */
 const LIEU_CHANGE = "Lieu changé : ";
 /** … et ceux d'un changement par la boutique : l'adresse, ou qui commande et qui reçoit (…_a_qui_on_livre). */
@@ -362,6 +368,7 @@ const debutEchange = (c: string | null) => DEBUTS_ECHANGE.find(([d]) => c?.start
 
 function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: Pick<Fiche, "origine" | "canal" | "sur_place" | "reglement"> & { echange?: boolean; rien?: boolean }): string {
   if (e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) return "Nom ou adresse corrigés par le client";
+  if (e.commentaire?.startsWith(CORRIGEE_A_SA_DEMANDE)) return "Nom ou adresse corrigés à la demande du client";
   if (e.commentaire?.startsWith(LIEU_CHANGE)) return "Lieu changé";
   const change = CHANGE.exec(e.commentaire ?? "");
   if (change) return change[1];
@@ -628,6 +635,7 @@ export default async function FicheCommande({
       le: e.le,
       texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null, rien: f.total_millimes === 0 || payeeEnLigne }),
       detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
+        : e.commentaire?.startsWith(CORRIGEE_A_SA_DEMANDE) ? e.commentaire.slice(CORRIGEE_A_SA_DEMANDE.length)
         : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(/^(Retour du client|Déduit de ce qu'il devait|De nouveau à régler) : /, "") ?? null,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
@@ -846,7 +854,7 @@ export default async function FicheCommande({
           </section>
         ) : null}
         <DemandesClient demandes={demandes} action={action} peutRepondre={peut(role, CONFIRMER)} nomDe={nomDe} maintenant={maintenant}
-          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} auLivreur={auLivreur}
+          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} auLivreur={auLivreur} telephone={f.contact.telephone} prenom={prenom}
           aAppeler={aConfirmer} annuleSeul={aConfirmer && !(f.mode_paiement !== "cod" && f.statut_paiement === "paye") && !plusTard?.regle_millimes} />
         {fait ? (
           <p className="message message-succes bo-message" role="status">

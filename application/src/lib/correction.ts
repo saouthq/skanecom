@@ -21,14 +21,17 @@ export const CHAMPS_VIDES: ChampsCorrection = { ...ADRESSE_VIDE, telephone: "", 
 export type CorrectionEnvoyee = Partial<ChampsCorrection> & { carnet?: "oui"; /** À retirer au magasin : la faire livrer. */ mode?: "domicile" };
 
 export type RaisonCorrection =
+  /** Au suivi : la commande d'un compte se corrige connecté ; qui reçoit ne s'y change pas (clients N062). */
+  | "connexion" | "recoit_suivi"
   | "reglage" | "confirmee" | "facturee" | "payee" | "devis" | "echange" | "hors_zone" | "introuvable" | "anonyme" | "essais"
   | "telephone" | "telephone_suivi" | "telephone_refuse" | "recoit_nom" | "recoit_telephone"
   | "nom" | "ligne1" | "ville" | "gouvernorat" | "code_postal" | "erreur";
 
 export type ReponseCorrection =
-  | { ok: true; enregistree: true; inchangee?: boolean; total_millimes: number }
+  /** `demande` : rien n'a changé encore, la boutique l'applique après avoir rappelé (suivi sans compte). */
+  | { ok: true; enregistree: true; demande?: boolean; inchangee?: boolean; total_millimes: number }
   /** Rien d'écrit : ce que la livraison et le total deviendraient. */
-  | { ok: true; enregistree: false; frais_avant_millimes: number; frais_livraison_millimes: number; total_avant_millimes: number; total_millimes: number }
+  | { ok: true; enregistree: false; demande?: boolean; frais_avant_millimes: number; frais_livraison_millimes: number; total_avant_millimes: number; total_millimes: number }
   | { ok: false; raison: RaisonCorrection };
 
 /** Les colonnes de la base (null compris) → des champs de formulaire. */

@@ -602,6 +602,15 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(nu.texte).not.toContain("https://app");
     expect(courrielCommande(maymar, du("equipe_demande"), liens).sujet).toContain("Un client attend");
   });
+  test("demandé au suivi sans se connecter : l'équipe appelle avant d'appliquer (clients N062)", () => {
+    const m = courrielCommande(maymar, du("equipe_demande", {}, { detail: [{ genre: "a_corriger", message: "27 rue Ibn El Jazzar, 3100 Kairouan" }] }), liens);
+    expect(m.sujet).toBe("Commande CMD-2026-00042 : une correction demandée au suivi");
+    expect(m.texte).toContain("Commande d'Amel Bouazizi (Tunis) : une correction demandée au suivi, sans se connecter. Appelez le numéro de la commande avant de l'appliquer");
+    expect(m.texte).toContain("La correction demandée");
+    expect(m.texte).toContain("27 rue Ibn El Jazzar, 3100 Kairouan");
+    expect(m.texte).toContain("Voir la demande");
+    expect(courrielCommande(maymar, du("equipe_demande", {}, { detail: [{ genre: "a_annuler" }] }), liens).sujet).toBe("Commande CMD-2026-00042 : l'annulation demandée au suivi");
+  });
   test("la note du client est dans « Nouvelle commande », avant l'adresse (alpha, nadia N073)", () => {
     const { texte } = courrielCommande(maymar, du("equipe", { note_client: "Avant jeudi svp !" }), liens);
     expect(texte.indexOf("Avant jeudi svp !")).toBeGreaterThan(0);

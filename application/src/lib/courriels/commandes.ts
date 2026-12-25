@@ -191,11 +191,12 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     const qui = c.livraison.ville ? `${c.contact_nom} (${c.livraison.ville})` : c.contact_nom;
     const x = tc().equipeDemande;
     const quoi = x.quoi[detail.at(-1)?.genre ?? ""] ?? x.titre;
+    const aVerifier = ["a_corriger", "a_annuler"].includes(detail.at(-1)?.genre ?? "");
     return rendre(m, {
-      sujet: x.sujet(n, quoi), apercu: x.apercu(qui), titre: x.titre, paragraphes: [x.texte(qui, quoi)],
+      sujet: x.sujet(n, quoi), apercu: aVerifier ? x.apercuAVerifier : x.apercu(qui), titre: aVerifier ? x.titreAVerifier : x.titre, paragraphes: [(aVerifier ? x.aVerifier : x.texte)(qui, quoi)],
       encarts: detail.map((d) => ({ titre: tc().demandes[d.genre ?? ""] ?? x.encart, lignes: [d.piece ? x.contre(d.piece, d.voulue) : null, d.message ?? null].filter((l): l is string => Boolean(l)) }))
         .filter((d) => d.lignes.length),
-      bouton: liens.console ? { libelle: x.bouton, url: `${liens.console}/gestion/${e.boutique.slug}/commandes/${encodeURIComponent(n)}` } : undefined,
+      bouton: liens.console ? { libelle: aVerifier ? x.boutonAVerifier : x.bouton, url: `${liens.console}/gestion/${e.boutique.slug}/commandes/${encodeURIComponent(n)}` } : undefined,
       notes: [], raison: x.raison,
     });
   }

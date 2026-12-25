@@ -42,7 +42,7 @@ export function contenuNotification(n: Pick<NotificationDue, "genre" | "boutique
     case "sav":
       return { titre: tn.sav, chemin: `${base}/sav/${numero}`, etiquette: `sav-${f.numero}`, texte: suite(boutique.nom, f.article, f.numero) };
     case "demande":
-      return { titre: tn.demande[f.sujet ?? ""] ?? tn.demandeTexte, chemin: `${base}/commandes/${numero}`, etiquette: `demande-${f.numero}`, texte: suite(boutique.nom, ["message", "correction"].includes(f.sujet ?? "") ? tn.demandeALire : tn.demandeTexte, f.numero) };
+      return { titre: tn.demande[f.sujet ?? ""] ?? tn.demandeTexte, chemin: `${base}/commandes/${numero}`, etiquette: `demande-${f.numero}`, texte: suite(boutique.nom, ["message", "correction"].includes(f.sujet ?? "") ? tn.demandeALire : ["a_corriger", "a_annuler"].includes(f.sujet ?? "") ? tn.demandeAVerifier : tn.demandeTexte, f.numero) };
     case "devis":
       return { titre: tn.devis, chemin: `${base}/devis/${numero}`, etiquette: `devis-${f.numero}`, texte: suite(boutique.nom, tn.pieces(f.pieces ?? 0), f.numero) };
     case "compte_pro":

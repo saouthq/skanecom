@@ -97,6 +97,8 @@
 .compte-carte[data-cloturee] { background: color-mix(in srgb, var(--theme-surface) 70%, var(--theme-fond)); }
 /* Une commande pas encore partie : la changer ou l'annuler, c'est la boutique qu'on prévient. */
 .compte-joindre { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--theme-filet); color: var(--theme-encre-doux); }
+.suivi-connexion { display: grid; gap: .75rem; justify-items: start; padding-block-start: .75rem; border-block-start: 1px solid var(--theme-filet); }
+.suivi-connexion p { margin: 0; }
 /* La rétractation suivie : la phrase, puis la demande dépliée sous elle. */
 div.compte-retractation { display: grid; gap: .625rem; }
 div.compte-retractation > p { margin: 0; }

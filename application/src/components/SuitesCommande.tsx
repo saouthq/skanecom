@@ -35,7 +35,8 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
         <div key={`d${i}`} className="compte-suite">
           <p className="legende">{phraseDemande(d, s.annulable ? "ici" : s.annulable_des)}</p>
           {d.genre === "message" && d.message ? <p className="compte-mot">« {d.message} »</p> : null}
-          {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} /> : null}
+          {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} />
+            : d.repondue ? <p>{t.suites.demande.repondue[s.reponse_ou ?? "boutique"]}</p> : null}
         </div>
       ))}
       {s.appel_manque ? <p className="compte-suite" data-genre="changement">{t.suites.appelManque(momentDit(s.appel_manque))}</p> : null}
@@ -69,12 +70,15 @@ export function ReponseBoutique({ texte, le, boutique }: { texte: string; le?: s
   );
 }
 
+/** Ce qui s'écrit d'ici ; le reste a son propre bouton. */
+type GenreDit = Exclude<GenreDemande, "correction" | "a_corriger" | "a_annuler">;
+
 export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amorce = null }: {
   numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient & { reglement?: ReglementConvenu | null; total_millimes?: number }; surDemande: () => void;
   /** Le message ouvert d'avance, déjà commencé (« il me faut une facture… ») ; à remonter par sa clé. */
   amorce?: string | null;
 }) {
-  const [ouvert, setOuvert] = useState<Exclude<GenreDemande, "correction"> | null>(amorce ? "message" : null);
+  const [ouvert, setOuvert] = useState<GenreDit | null>(amorce ? "message" : null);
   const [mot, setMot] = useState(amorce ?? "");
   const versions = s.echange_possible?.versions ?? {};
   const echangeables = lignes.filter((l) => l.id in versions);
@@ -86,7 +90,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   const id = useId();
   const bouton = useRef<HTMLButtonElement>(null);
   const x = t.suites.dire;
-  const peut = (s.peut_dire ?? []).filter((g) => g !== "correction");
+  const peut = (s.peut_dire ?? []).filter((g): g is GenreDit => g in x);
   if (peut.length === 0) return null;
 
   async function dire(genre: GenreDemande) {
@@ -178,13 +182,14 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
 
 /** « Annuler ma commande » : tant qu'elle n'est pas confirmée, si la boutique l'a permis (réglage
  *  commande.annulation_client) ou si elle laisse sa relance un jour sans réponse. Une confirmation d'abord,
- *  puis la commande se relit : le stock revient, le journal le trace. `telephone` : au suivi, sans compte
- *  (/commande/annuler) ; sinon, la session (public.annuler_ma_commande). */
+ *  puis la commande se relit : le stock revient, le journal le trace. `telephone` : au suivi, sans compte,
+ *  c'est une demande que la boutique applique après avoir rappelé (/commande/annuler) ; sinon, la session
+ *  (public.annuler_ma_commande). */
 export function AnnulerMaCommande({ boutiqueId, numero, telephone, surAnnulation }: { boutiqueId?: string; numero: string; telephone?: string; surAnnulation: () => void }) {
   const [ouvert, setOuvert] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
-  const x = t.compte.annuler;
+  const x = telephone ? { ...t.compte.annuler, ...t.compte.annuler.demander } : t.compte.annuler;
   async function annuler() {
     setEnvoi(true);
     setRefus(null);
