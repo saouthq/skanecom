@@ -1104,6 +1104,34 @@ if (joue("quincaillerie")) {
     await capture(page, "quincaillerie-rayon-prix-pro");
   });
 
+  await etape("panier du pro : une promotion passe sous son prix, puis finit", async () => {
+    // La hausse se taisait, et l'« avant » était un prix qu'il n'avait jamais payé.
+    const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+    const coute = async (prix) => {
+      const r = await fetch(`${RELAIS}/rest/v1/variantes?sku=eq.PV14-SEULE`, { method: "PATCH", headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=minimal" },
+        body: JSON.stringify({ prix_millimes: prix }) });
+      if (!r.ok) throw new Error(`prix : ${r.status}`);
+    };
+    const tiroir = page.locator(".tiroir-panier[role=dialog]");
+    const lit = async () => {
+      await page.goto(Q + "/", { waitUntil: "networkidle" });
+      await clic(page, page.locator("header button[aria-label*='anier'], header .bouton-panier").first());
+      await tiroir.locator(".panier-ligne").first().waitFor({ timeout: 8000 });
+      await pause(900);
+      return { dit: (await tiroir.locator(".panier-change").allInnerTexts()).join(" ").replace(/\s+/g, " "), total: (await tiroir.locator(".panier-total").first().innerText()).replace(/\s+/g, " ") };
+    };
+    try {
+      await coute(120000);
+      const promo = await lit();
+      verifie(promo.dit.includes("était à 131,000 TND, il est à 120,000 TND") && promo.total.includes("120,000"), `la promotion lui profite aussi : « ${promo.dit} », ${promo.total}`);
+      await coute(149000);
+      const fini = await lit();
+      verifie(fini.dit.includes("était à 120,000 TND, il est à 131,000 TND") && fini.total.includes("131,000"), `elle finit : son prix pro revient, et c'est dit (« ${fini.dit} », ${fini.total})`);
+      const apres = await lit();
+      verifie(apres.total.includes("131,000") && !apres.dit.includes("149,000"), `il ne lit jamais le prix public comme le sien (${apres.dit || "rien à dire"})`);
+    } finally { await coute(149000); }
+  });
+
   await etape("devis : le panier demandé, chiffré, accepté au tunnel", async () => {
     // Le panier : dix forets seulement (la perceuse de l'étape d'avant en sort), envoyés en demande de devis.
     await page.goto(Q + "/produit/forets-metal-cobalt", { waitUntil: "networkidle" });
