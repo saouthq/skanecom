@@ -16,7 +16,7 @@ import { dateFr } from "@/lib/dates";
  *  Faite ici, ses documents : la facture, ses avoirs, et le jeton de leur lien (jamais au suivi sans compte). */
 export type DocumentDit = { numero: string; genre: "facture" | "avoir"; le: string; total_millimes: number; annulee: boolean; jeton?: string };
 export type FactureDite = { societe: string | null; numero: string | null; remise_le: string | null; documents?: DocumentDit[] };
-export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
+export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; /** Sur une demande faite au suivi, sans se connecter (…_la_voie_relue). */ au_suivi?: boolean; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
 /** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu.
  *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte).
  *  `boutique` : elle a écrit la première, dans `reponse` (…_ecrire_la_premiere). */
@@ -273,7 +273,7 @@ export function phraseChangement(change: Changement): string {
   const x = t.suites.changement;
   const c = change.quoi === "contact" && change.avant && change.apres ? { ...change, ...contactQuiChange(change.avant, change.apres) } : change;
   return [
-    ((c.par === "client" ? x.parLui[c.quoi] : undefined) ?? x.quoi[c.quoi])(jourDit(c.le)),
+    ((c.par !== "client" ? undefined : (c.au_suivi ? x.auSuivi : x.parLui)[c.quoi]) ?? x.quoi[c.quoi])(jourDit(c.le)),
     c.avant ? x.avant(c.avant) : null,
     c.apres ? x.maintenant(c.apres) : null,
     c.total_avant !== undefined && c.total_apres !== undefined && c.total_avant !== c.total_apres ? x.total(formatePrix(c.total_avant), formatePrix(c.total_apres)) : null,
@@ -285,16 +285,23 @@ export function phraseChangement(change: Changement): string {
 export function phraseDemande(d: DemandeDite, annulableDes: string | null = null, seul = true): string {
   const le = jourDit(d.cree_le);
   if (d.issue === "retiree") return `${ceQuiEstDit(d, le)} ${t.suites.demande.retiree}`;
-  return `${ouElleEnEst(d, le, annulableDes, seul)}${vientDuSuivi(d) ? ` ${t.suites.demande.auSuivi.pasVous}` : ""}`;
+  return `${ouElleEnEst(d, le, annulableDes, seul)}${vientDuSuivi(d) && !finitParLui(d) ? ` ${t.suites.demande.auSuivi.pasVous}` : ""}`;
 }
 
 /** Écrite au suivi, sans se connecter : par lui, ou par qui a son numéro de commande et son téléphone (clients N079). */
 export const vientDuSuivi = (d: Pick<DemandeDite, "voie">): boolean => d.voie === "suivi";
 /** Une suite écrite d'une autre voie le dit dans le message même (private.mots_a_la_suite). */
 const MELE = /\n\((Au suivi, sans se connecter|Depuis le compte)\) /;
+/** Le dernier mot est de lui, depuis son compte : il a déjà dit que ce n'était pas lui. Qu'on réécrive au suivi, et il peut le redire. */
+const finitParLui = (d: Pick<DemandeDite, "message">): boolean => (d.message ?? "").split(MELE).at(-2) === "Depuis le compte";
+/** Écrite des deux voies : ce qui vient de son compte suit la marque « (Depuis le compte) », ou précède « (Au suivi…) ». Nul : d'une seule voie. */
+export function partieDuCompte(d: Pick<DemandeDite, "message">): "avant" | "apres" | null {
+  const m = MELE.exec(d.message ?? "");
+  return m ? (m[1] === "Depuis le compte" ? "apres" : "avant") : null;
+}
 /** Dans son compte, sous ce qui a été demandé au suivi : « Ce n'est pas moi ». Il y a déjà répondu, ou elle est close : non. */
 export const peutDirePasMoi = (d: DemandeDite, s: Pick<SuitesClient, "peut_dire">): boolean =>
-  vientDuSuivi(d) && !d.retirable && d.issue !== "retiree" && !MELE.test(d.message ?? "") && (s.peut_dire ?? []).includes("message");
+  vientDuSuivi(d) && !d.retirable && d.issue !== "retiree" && !finitParLui(d) && (s.peut_dire ?? []).includes("message");
 
 /** « Le 1er mars, vous avez écrit à la boutique. » ; au suivi, « un message a été laissé au suivi, sans se connecter ». */
 function ceQuiEstDit(d: DemandeDite, le: string): string {

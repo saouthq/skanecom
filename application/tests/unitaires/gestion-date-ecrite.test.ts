@@ -17,6 +17,13 @@ describe("au moment d'écrire : jusqu'à quand ce texte vaut", () => {
       ["Livraison offerte jusqu'à fin mars", "2027-03-31"], ["Déstockage jusqu'à la fin du mois de février", "2027-02-28"], ["Offre du 5 au 9 mars, puis jusqu'au 15 mars", "2027-03-15"],
     ]) expect([texte, fin(texte)?.[1] ?? null]).toEqual([texte, jour]);
   });
+  test("sans année, une fin écrite loin devant n'est pas celle de l'an passé", () => {
+    for (const [texte, le, jour] of [
+      ["Jusqu'au 31 août", LE_20, "2027-08-31"], ["Jusqu'au 30 septembre", LE_20, "2027-09-30"], ["Jusqu'au 31 décembre", "2027-06-01", "2027-12-31"], ["Jusqu'au 15 janvier", "2026-12-20", "2027-01-15"],
+      // Oubliée en vitrine : elle reste passée.
+      ["Jusqu'au 31 décembre", "2027-01-04", "2026-12-31"], ["Jusqu'au 28 février", "2027-05-15", "2027-02-28"],
+    ]) expect([texte, le, fin(texte, le)?.[1]]).toEqual([texte, le, jour]);
+  });
   test("un jour sans fin, des pouces, une plage de tailles : rien à proposer", () => {
     for (const texte of ["Nouvelle collection le 5 mars", "Raccords du 1/2 au 3/4", "Du 36 au 40-42", "Ouvert du lundi au samedi", "Depuis le 3 mars 2019", ""]) expect([texte, fin(texte)]).toEqual([texte, null]);
   });

@@ -8,8 +8,10 @@
      « Aujourd'hui » (lib/gestion/promo-finie.ts ; alpha, Nadia N104, clients
      N076, console N114).
 
-   Sans année, une date est la plus proche du jour : le 31 décembre, lu en
-   janvier, est celui d'avant ; le 5 mars, lu en février, celui qui vient.
+   Sans année, une date est la plus proche du jour, et le passé compte double
+   (une annonce regarde devant elle) : le 31 décembre, lu en janvier, est celui
+   d'avant ; lu en juin, celui qui vient. « Jusqu'au 31 août », écrit en
+   février, se lisait « ce jour est passé ».
    ========================================================================== */
 
 export type DateEcrite = {
@@ -44,7 +46,7 @@ function jourLu(j: number, mois: number, annee: string | undefined, aujourdhui: 
   if (mois < 1 || mois > 12 || j < 1 || j > 31) return null;
   const cetteAnnee = Number(aujourdhui.slice(0, 4));
   const annees = annee ? [annee.length === 2 ? 2000 + Number(annee) : Number(annee)] : [cetteAnnee - 1, cetteAnnee, cetteAnnee + 1];
-  const ecart = (d: string) => Math.abs(midi(d) - midi(aujourdhui));
+  const ecart = (d: string) => { const n = midi(d) - midi(aujourdhui); return n < 0 ? -2 * n : n; };
   return annees.map((a) => `${a}-${deux(mois)}-${deux(Math.min(j, new Date(Date.UTC(a, mois, 0)).getUTCDate()))}`).sort((a, b) => ecart(a) - ecart(b))[0];
 }
 

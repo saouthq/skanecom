@@ -1404,6 +1404,7 @@ export const fr = {
         anonyme: "Votre session a expiré : reconnectez-vous pour l'annuler.",
         introuvable: "Cette commande n'est pas trouvée.",
         essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
+        change_avis: "L'annulation a déjà été demandée puis retirée plusieurs fois aujourd'hui : appelez la boutique.",
         erreur: "L'annulation n'a pas abouti. Réessayez dans un instant.",
       } as Record<string, string>,
     },
@@ -2262,6 +2263,7 @@ export const fr = {
       introuvable: "Cette commande n'est pas retrouvée. Rechargez la page.",
       anonyme: "Votre session a expiré : reconnectez-vous pour la corriger.",
       essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
+      change_avis: "Une correction a déjà été demandée puis retirée plusieurs fois aujourd'hui : appelez la boutique.",
       nom: "Il manque le nom : deux lettres au moins.",
       telephone: "Le téléphone compte huit chiffres : 20 123 456.",
       telephone_suivi: "Le téléphone se corrige dans « Mes commandes », ou auprès de la boutique.",
@@ -2354,6 +2356,8 @@ export const fr = {
     },
     panierGarde: "Rien n'a été commandé. Votre panier est gardé : vous le retrouverez ici quand elle rouvrira.",
     rienCommande: "Rien n'a été commandé, et rien ne vous sera demandé.",
+    /** Suspendue pour fraude : les liens qui suivent mènent à SkanEcom, pas à la boutique. */
+    skanecomRepond: "Une question ? SkanEcom, qui héberge cette boutique, vous répond :",
     gesteImpossible: "Votre demande n'est pas partie.",
     reste: "Vos commandes déjà passées restent ici : vous les suivez, vous lui écrivez, et vous annulez ce qui peut encore l'être.",
     /** Les sept derniers jours d'une boutique qui ferme à une date (alpha, console N128). */
@@ -3019,6 +3023,12 @@ export const fr = {
         contact: (le: string) => `Le nom ou le téléphone a été corrigé le ${le}, à votre demande.`,
         livraison: (le: string) => `Depuis le ${le}, elle vous sera livrée, à votre demande.`,
       } as Record<string, (le: string) => string>,
+      /** Demandé au suivi, sans se connecter, puis appliqué par la boutique (clients N079). */
+      auSuivi: {
+        adresse: (le: string) => `L'adresse a été corrigée le ${le}, sur une demande faite au suivi, sans se connecter.`,
+        contact: (le: string) => `Le nom a été corrigé le ${le}, sur une demande faite au suivi, sans se connecter.`,
+        livraison: (le: string) => `Depuis le ${le}, elle vous sera livrée, sur une demande faite au suivi, sans se connecter.`,
+      } as Record<string, (le: string) => string>,
       avant: (avant: string) => `Avant : ${avant}.`,
       maintenant: (apres: string) => `Maintenant : ${apres}.`,
       total: (avant: string, apres: string) => `Total : ${avant}, maintenant ${apres}.`,
@@ -3156,6 +3166,8 @@ export const fr = {
         long: "La boutique n'a pas encore lu vos messages précédents : appelez-la.",
         piece: "Choisissez la pièce à échanger.",
         essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
+        /** Demandé, retiré, redemandé… (…_la_voie_relue) : la boutique ne sait plus quoi faire du colis. */
+        change_avis: "Vous l'avez déjà demandé puis retiré plusieurs fois aujourd'hui : appelez la boutique.",
         anonyme: "Votre connexion a expiré : reconnectez-vous, puis recommencez.",
         erreur: "Votre demande n'est pas partie. Réessayez dans un instant.",
       } as Record<string, string>,

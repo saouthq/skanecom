@@ -1,6 +1,7 @@
 import { Icone } from "@/components/console/Icone";
 import { lienAppel, lienSms, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { effetDit, ouLaReponse, phraseAnnulation, type EffetCorrection } from "@/lib/gestion/demandes-suivi";
+import { partieDuCompte } from "@/lib/suites";
 import { TITRE_SUJET, dejaPrevenu, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 
 /* ============================================================================
@@ -176,7 +177,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
       <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={d.issue === "retiree" ? "coche" : ICONE[d.genre]} /></span>
       <div className="bo-retractation-texte">
-        <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d) : (d.voie === "suivi" ? TITRE_SUIVI[d.genre] : undefined) ?? TITRE[d.genre]}</h2>
+        <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d) : d.voie === "suivi" && partieDuCompte(d) ? "Un message est laissé, en partie au suivi, sans se connecter" : (d.voie === "suivi" ? TITRE_SUIVI[d.genre] : undefined) ?? TITRE[d.genre]}</h2>
         <p className="discret">
           {d.genre === "message" || d.genre === "boutique" ? "Écrit" : d.genre === "correction" ? "Corrigée" : aAppliquer(d.genre) ? "Demandé" : "Dit"} {quand(d.cree_le, maintenant)}{d.genre === "boutique" ? d.auteur ? ` par ${nomDe(d.auteur)}` : "" : d.traitee_le ? ` · ${d.issue === "retiree" ? "retiré" : d.reponse || !(aLire(d.genre) || d.genre === "relance") ? "répondu" : aAppliquer(d.genre) ? (d.issue === "acceptee" ? "appliqué" : "classé") : aLire(d.genre) ? "vu" : "réglé"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
         </p>
@@ -195,7 +196,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
           </p>
         ) : d.voie === "suivi" && d.issue !== "retiree" ? (
           // Avant et après la réponse : répondu, le mot n'est pas plus sûr qu'avant (Nadia N114).
-          <p className="aide">Écrit depuis « Suivre ma commande », sans se connecter : le numéro de la commande et un téléphone suffisent, et rien ne prouve que c&apos;était {prenom}. {d.traitee_le ? null
+          <p className="aide">{{ apres: "Ce qui suit « (Depuis le compte) » est écrit depuis son compte, le reste", avant: "Ce qui précède « (Au suivi, sans se connecter) » est écrit depuis son compte, le reste", tout: "Écrit" }[partieDuCompte(d) ?? "tout"]} depuis « Suivre ma commande », sans se connecter : le numéro de la commande et un téléphone suffisent, et rien ne prouve que c&apos;était {prenom}. {d.traitee_le ? null
             : <>Si cela change la commande, <a href={lienAppel(telephone)}>appelez le {telephoneLisible(telephone)}</a> avant de vous y fier.</>}</p>
         ) : null}
         {!d.traitee_le && aAppliquer(d.genre) && peutAppliquer ? (

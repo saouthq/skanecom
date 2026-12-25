@@ -50,5 +50,6 @@ export async function joindreNonServie(b: NonServie): Promise<LienJoindre[]> {
 
 export async function refusFermee(slug: string, commande: boolean): Promise<RefusFermee> {
   const b = await boutiqueNonServie(slug);
-  return { ok: false, raison: "fermee", message: phraseFermee(b?.statut ?? "suspendue", b?.nom ?? null, commande), joindre: b ? await joindreNonServie(b) : [] };
+  const joindre = b ? await joindreNonServie(b) : [];
+  return { ok: false, raison: "fermee", message: phraseFermee(b?.statut ?? "suspendue", b?.nom ?? null, commande, b?.fraude ? (joindre.length ? "joignable" : "muet") : null), joindre };
 }

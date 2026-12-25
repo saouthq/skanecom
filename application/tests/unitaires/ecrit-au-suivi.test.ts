@@ -3,7 +3,7 @@ import type { CourrielDu } from "@/lib/courriels/commandes";
 import type { Marque } from "@/lib/courriels/modele";
 import { phraseAvant, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 import { fr } from "@/lib/i18n/fr";
-import { peutDirePasMoi, phraseAnnulee, phraseDemande, type DemandeDite, type GenreDemande } from "@/lib/suites";
+import { partieDuCompte, peutDirePasMoi, phraseAnnulee, phraseChangement, phraseDemande, type DemandeDite, type GenreDemande } from "@/lib/suites";
 
 /* Avec le numéro de commande de Ridha et son téléphone, quelqu'un a écrit « Finalement annulez tout » au suivi, sans se
    connecter. Son compte disait « vous avez écrit à la boutique », et ni l'e-mail ni la notification de la commerçante ne
@@ -46,7 +46,23 @@ describe("dans son compte : jamais « vous » pour ce qui s'est écrit au suivi"
   });
   test("il y a répondu depuis son compte : le message dit qu'une partie vient du suivi", () => {
     const message = "Finalement annulez tout, merci.\n(Depuis le compte) Ce n'est pas moi.";
-    expect(dit("message", { message })).toStartWith("Le 1er mars, vous avez écrit à la boutique. Une partie de ce message a été écrite au suivi, sans se connecter.");
+    // Il vient de le dire : on ne lui redemande pas « si ce n'est pas vous ».
+    expect(dit("message", { message })).toBe("Le 1er mars, vous avez écrit à la boutique. Une partie de ce message a été écrite au suivi, sans se connecter. La boutique ne l'a pas encore lu.");
+    expect(dit("message", { message: "Livrez-moi le soir.\n(Au suivi, sans se connecter) Annulez tout." })).toEndWith("Si ce n'est pas vous, dites-le à la boutique.");
+  });
+  test("la boutique lit quelle partie vient de son compte", () => {
+    expect(partieDuCompte({ message: "Annulez.\n(Depuis le compte) Ce n'est pas moi." })).toBe("apres");
+    expect(partieDuCompte({ message: "Livrez-moi le soir.\n(Au suivi, sans se connecter) Annulez tout." })).toBe("avant");
+    for (const message of [null, "Annulez.", "Annulez (Depuis le compte) tout."]) expect(partieDuCompte({ message })).toBeNull();
+  });
+  test("une adresse corrigée sur une demande du suivi : pas « à votre demande »", () => {
+    const c = { le: "2027-03-01T09:00:00Z", quoi: "adresse" as const, par: "client", avant: "12 rue de Marseille", apres: "1 rue du Port" };
+    expect(clair(phraseChangement({ ...c, au_suivi: true }))).toBe("L'adresse a été corrigée le 1er mars, sur une demande faite au suivi, sans se connecter. Avant : 12 rue de Marseille. Maintenant : 1 rue du Port.");
+    expect(clair(phraseChangement(c))).toContain("à votre demande");
+    expect(clair(phraseChangement({ ...c, quoi: "contact", avant: undefined, apres: undefined, au_suivi: true }))).toContain("sur une demande faite au suivi");
+    expect(clair(phraseChangement({ ...c, quoi: "livraison", au_suivi: true }))).toContain("sur une demande faite au suivi");
+    // Une base d'avant ne le dit pas : comme hier.
+    expect(clair(phraseChangement({ ...c, quoi: "prix", au_suivi: true }))).toStartWith("La boutique a changé");
   });
   test("la boutique a écrit la première, ou il a corrigé lui-même : rien ne change", () => {
     expect(dit("boutique", { voie: null, traitee_le: "2027-03-01T09:00:00Z" })).toBe("Le 1er mars, la boutique vous a écrit.");
@@ -57,6 +73,9 @@ describe("dans son compte : jamais « vous » pour ce qui s'est écrit au suivi"
     expect(peutDirePasMoi(demande("message"), s)).toBe(true);
     expect(peutDirePasMoi(demande("message", { voie: "compte" }), s)).toBe(false);
     expect(peutDirePasMoi(demande("message", { message: "Annulez.\n(Depuis le compte) Ce n'est pas moi." }), s)).toBe(false);
+    // On réécrit au suivi après lui, ou par-dessus ce qu'il avait écrit : il peut le redire.
+    expect(peutDirePasMoi(demande("message", { message: "Annulez.\n(Depuis le compte) Ce n'est pas moi.\n(Au suivi, sans se connecter) Si, c'est moi." }), s)).toBe(true);
+    expect(peutDirePasMoi(demande("message", { message: "Livrez-moi le soir.\n(Au suivi, sans se connecter) Annulez tout." }), s)).toBe(true);
     expect(peutDirePasMoi(demande("message"), { peut_dire: [] })).toBe(false);
     expect(peutDirePasMoi(demande("message"), {})).toBe(false);
     // Elle se retire : ce bouton-là suffit.
@@ -73,6 +92,10 @@ describe("retirer ce qu'on a demandé (clients N082)", () => {
   test("chaque demande qui se retire a ses mots", () => {
     for (const genre of ["plus_voulue", "a_annuler", "a_corriger", "echange"]) expect(Object.keys(fr.suites.demande.retirer[genre] ?? {}).sort()).toEqual(["bouton", "confirme", "pasMoi"]);
   });
+});
+
+test("demandé puis retiré plusieurs fois le même jour : chaque geste sait le dire", () => {
+  for (const refus of [fr.compte.annuler.refus, fr.corriger.refus, fr.suites.dire.refus]) expect((refus as Record<string, string>).change_avis).toContain("plusieurs fois aujourd'hui : appelez la boutique.");
 });
 
 describe("annulée sur une demande du suivi : ni « par vous », ni « à votre demande »", () => {

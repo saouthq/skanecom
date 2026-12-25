@@ -318,9 +318,11 @@ describe("comprendre — les prix", () => {
       ["moins de cinquante", [null, 50]], ["Moins de cinquante dinars", [null, 50]], ["cent vingt dinars", [null, 120]], ["jusqu'à mille deux cents", [null, 1200]],
       ["pas plus de quatre-vingts", [null, 80]], ["moins de quatre-vingt-dix-neuf", [null, 99]], ["moins de vingt et un", [null, 21]], ["à partir de deux cents", [200, null]],
       ["entre trente et soixante", [30, 60]], ["entre 30 et cent vingt dt", [30, 120]], ["moins de deux mille", [null, 2000]],
+      ["cinquante max", [null, 50]], ["cinquante dinars maximum", [null, 50]], ["cent ou moins", [null, 100]], ["deux cents et plus", [200, null]],
+      ["de trente à cinquante dinars", [30, 50]], ["trente à cinquante dinars", [30, 50]], ["moins de cinq dinars", [null, 5]],
     ] as const) expect([p, prix(p)]).toEqual([p, [...attendu]]);
     // Dans un nom, ou devant une unité, les mêmes mots ne sont pas un prix.
-    for (const p of ["quatre roues", "Mille et une nuits", "jouet moins de deux ans", "valise neuf"]) expect([p, parleDePrix(p)]).toEqual([p, false]);
+    for (const p of ["quatre roues", "Mille et une nuits", "jouet moins de deux ans", "valise neuf", "un tee-shirt à porter sous une veste", "gilet sous un manteau", "moins de deux"]) expect([p, parleDePrix(p)]).toEqual([p, false]);
   });
 
   test("« 50 », « cinquante » tout court : un budget, sauf trop petit ou accompagné", () => {

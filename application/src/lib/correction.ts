@@ -24,6 +24,8 @@ export type RaisonCorrection =
   /** Au suivi : la commande d'un compte se corrige connecté ; qui reçoit ne s'y change pas (clients N062). */
   | "connexion" | "recoit_suivi"
   | "reglage" | "confirmee" | "facturee" | "payee" | "devis" | "echange" | "hors_zone" | "introuvable" | "anonyme" | "essais"
+  /** Demandée puis retirée plusieurs fois dans la journée (…_la_voie_relue). */
+  | "change_avis"
   | "telephone" | "telephone_suivi" | "telephone_refuse" | "recoit_nom" | "recoit_telephone"
   | "nom" | "ligne1" | "ville" | "gouvernorat" | "code_postal" | "erreur";
 

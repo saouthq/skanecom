@@ -230,11 +230,16 @@ const enChiffres = (lettres: string): string => {
   }
   return String(total + centaine);
 };
-const montantsEnChiffres = (texte: string): string => [
-  `(${DEVANT_PLAFOND}|${DEVANT_PLANCHER}|\\bentre )${EN_LETTRES}`,
-  String.raw`(\bentre [\d.,]+(?: ${DEVISE})? et )${EN_LETTRES}`,
-  String.raw`()${EN_LETTRES}(?= ${DEVISE})`,
-].reduce((t, motif) => t.replace(new RegExp(motif, "g"), (_, avant: string, n: string) => avant + enChiffres(n)), texte);
+const APRES_MONTANT = String.raw`(?: ${DEVISE})? (?:maxi?(?:mum)?|mini(?:mum)?|(?:ou|et) (?:moins|plus)|au plus)\b`;
+/** Sans devise, à partir de dix : « un tee-shirt à porter sous une veste » ne cherche pas un article à un dinar. */
+const montantsEnChiffres = (texte: string): string => ([
+  [String.raw`()${EN_LETTRES}(?= ${DEVISE})`, 0],
+  [`(${DEVANT_PLAFOND}|${DEVANT_PLANCHER}|\\bentre )${EN_LETTRES}`, 10],
+  [String.raw`(\bentre [\d.,]+(?: ${DEVISE})? et )${EN_LETTRES}`, 10],
+  [String.raw`()${EN_LETTRES}(?=${APRES_MONTANT})`, 10],
+  // « de trente à cinquante dinars » : le second est déjà en chiffres.
+  [String.raw`(\bde |^ *)${EN_LETTRES}(?= (?:a|-) [\d.,]+ ${DEVISE})`, 0],
+] as const).reduce((t, [motif, des]) => t.replace(new RegExp(motif, "g"), (tout, avant: string, n: string) => (Number(enChiffres(n)) < des ? tout : avant + enChiffres(n))), texte);
 
 const aLire = (phrase: string) => montantsEnChiffres(` ${normalise(signesEnMots(phrase))} `);
 

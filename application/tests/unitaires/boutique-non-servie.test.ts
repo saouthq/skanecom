@@ -28,6 +28,12 @@ describe("ce que lit la page restée ouverte", () => {
     expect(clair(phraseFermee("suspendue", "Maymar", false))).toBe("Maymar est fermée en ce moment. Votre demande n'est pas partie.");
     expect(clair(phraseFermee("suspendue", "  ", true))).toStartWith("La boutique ne prend plus de commandes");
   });
+  test("suspendue pour fraude : ni « quand elle rouvrira », ni le numéro de SkanEcom sans dire que c'est lui", () => {
+    const p = clair(phraseFermee("suspendue", "Maymar", true, "joignable"));
+    expect(p).toBe("Maymar ne prend plus de commandes pour l'instant. Rien n'a été commandé, et rien ne vous sera demandé. Une question ? SkanEcom, qui héberge cette boutique, vous répond :");
+    // Aucun contact de SkanEcom en ligne : on n'annonce pas de liens.
+    expect(clair(phraseFermee("suspendue", "Maymar", true, "muet"))).toEndWith("rien ne vous sera demandé.");
+  });
 });
 
 describe("par où la joindre", () => {
@@ -52,6 +58,11 @@ describe("refusFermee : la réponse du serveur", () => {
     expect(r.raison).toBe("fermee");
     expect(r.message).toContain("Maymar");
     expect(r.joindre).toHaveLength(3);
+    expect(r.message).toContain("Votre panier est gardé");
+    base(() => Response.json({ ...b, fraude: true }));
+    const f = await refusFermee("maymar", true);
+    expect(clair(f.message)).toContain("SkanEcom, qui héberge cette boutique, vous répond :");
+    expect(JSON.stringify(f.joindre)).not.toContain("20555666");
   });
   test("base muette, illisible, ou boutique qu'elle ne connaît pas : la phrase, sans numéro", async () => {
     for (const r of [() => Promise.reject(new Error("coupée")), () => new Response("non", { status: 500 }), () => new Response("<html>"), () => Response.json(null)]) {

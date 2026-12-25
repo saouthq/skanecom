@@ -34,11 +34,12 @@ export function adresseDuClient(chemin: string, methode: string): boolean {
 export const gesteDePage = (methode: string, type: string | null): boolean => methode === "POST" && (type ?? "").toLowerCase().startsWith("application/json");
 
 /** Ce que lit la page restée ouverte. `commande` : elle passait commande, on lui dit que rien n'est parti et que son panier est
- *  gardé. Une boutique que la base ne connaît pas (ou plus de réponse) : la même phrase, sans nom ni numéro. */
-export function phraseFermee(etat: EtatFermee, nom: string | null, commande: boolean): string {
+ *  gardé. Une boutique que la base ne connaît pas (ou plus de réponse) : la même phrase, sans nom ni numéro.
+ *  `skanecom` : suspendue pour fraude, c'est SkanEcom qu'elle joint ; on ne lui promet pas que la boutique rouvrira. */
+export function phraseFermee(etat: EtatFermee, nom: string | null, commande: boolean, skanecom: "joignable" | "muet" | null = null): string {
   const x = t.fermee;
   const qui = nom?.trim() || x.laBoutique;
-  return typographie(commande ? `${x.plusDeCommande[etat](qui)} ${etat === "fermee" ? x.rienCommande : x.panierGarde}` : `${x.titre[etat](qui)}. ${x.gesteImpossible}`);
+  return typographie(commande ? `${x.plusDeCommande[etat](qui)} ${etat === "fermee" || skanecom ? x.rienCommande : x.panierGarde}${skanecom === "joignable" ? ` ${x.skanecomRepond}` : ""}` : `${x.titre[etat](qui)}. ${x.gesteImpossible}`);
 }
 
 /** « Chez Nadia ferme le 15 mars au soir. » : les sept derniers jours, sur la vitrine et avant de commander (alpha, console N128).
