@@ -50,6 +50,7 @@ export function CorrigePrixArrivage({ action, arrivageId, lignes, achats }: {
               <b>{l.produit}</b>
               <span className="discret tabular-nums">{[l.libelle, l.sku].filter(Boolean).join(" · ")}</span>
             </label>
+            <input type="hidden" name={`a:${l.variante_id}`} value={l.variante_id in achats.prix ? formateMontant(achats.prix[l.variante_id]) : ""} />
             <span className="rc-stock tabular-nums">{enNombre(l.recue)} reçue{l.recue > 1 ? "s" : ""}</span>
             <input id={`pc-${arrivageId}-${l.variante_id}`} name={`p:${l.variante_id}`} className="entree ar-prix tabular-nums" inputMode="decimal" autoComplete="off"
                    value={prix[l.variante_id] ?? ""} placeholder="Prix" aria-invalid={Number.isNaN(lu(l.variante_id) ?? 0) || undefined}

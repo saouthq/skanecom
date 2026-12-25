@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { achatsPourArrivage, boutiqueSansTva, ditCorrection, ditPrixCorriges, ditPrixSurprenant, etatAchats, libelleTaux, margeArticle, messageAchats, montantAchat, origineCout, prixSurprenants, prixTapes, sansCompter, sansTva, sommeRecue, tauxMarge, ventesHt, type ChangementCout, type PrixCorriges } from "@/lib/gestion/achats";
+import { achatsPourArrivage, boutiqueSansTva, ditCorrection, ditPrixCorriges, prixCorriges, ditPrixSurprenant, etatAchats, libelleTaux, margeArticle, messageAchats, montantAchat, origineCout, prixSurprenants, prixTapes, sansCompter, sansTva, sommeRecue, tauxMarge, ventesHt, type ChangementCout, type PrixCorriges } from "@/lib/gestion/achats";
 
 /* Les achats (prix d'achat, marges, fournisseurs) : le taux de marge et son
    libellé, les messages des refus, et ce que l'écran d'un arrivage reçoit.
@@ -216,6 +216,14 @@ describe("un arrivage : ce qu'il coûte, et ce qu'on ne sait pas (alpha, Nadia N
     expect(prixTapes(f)).toBeNull();
     // Reçu sans annonce : le prix commencé en face d'un article pas reçu n'arrête pas la réception (l'écran ne le signale pas).
     expect(prixTapes(f, ["a"])).toEqual([{ variante_id: "a", prix_achat: 12_500 }]);
+  });
+  test("les prix à corriger d'un bon : seulement ceux qu'on a touchés, avec le prix que l'écran montrait", () => {
+    const f = new FormData();
+    f.set("p:a", "17,5"); f.set("a:a", "175,000"); f.set("p:b", "12,000"); f.set("a:b", "12,000");
+    f.set("p:c", "3"); f.set("a:c", ""); f.set("p:d", ""); f.set("a:d", "8,000"); f.set("p:e", "9");
+    expect(prixCorriges(f)).toEqual([{ variante_id: "a", prix_achat: 17_500, avant: 175_000 }, { variante_id: "c", prix_achat: 3_000, avant: null }, { variante_id: "e", prix_achat: 9_000 }]);
+    f.set("p:b", "douze");
+    expect(prixCorriges(f)).toBeNull();
   });
 });
 

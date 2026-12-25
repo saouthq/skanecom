@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(34);
+select plan(37);
 
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'achats.suivi', 'true');
 delete from public.couts_variantes where boutique_id = tests.id('A');
@@ -75,6 +75,13 @@ select is(array[pg_temp.vendu(:'l1'), pg_temp.vendu(:'l2')], array[17036, 17036]
 select is(pg_temp.vendu(:'l3'), 24911::bigint, 'le mois passé ne se réécrit pas');
 select is((public.gestion_corriger_prix_arrivage(tests.id('A'), :'a', jsonb_build_array(pg_temp.p(:'v1', 17500))) ->> 'corriges')::integer, 0, 'envoyé deux fois : corrigé une fois');
 select is(pg_temp.cout(:'v1'), 17036::bigint, 'et la moyenne ne bouge plus');
+
+-- Deux personnes : l'écran ouvert avant la correction envoie encore 175,000, qu'il montrait.
+create function pg_temp.pa(p_v uuid, p_m bigint, p_avant bigint) returns jsonb language sql as $$ select pg_temp.p(p_v, p_m) || jsonb_build_object('avant', p_avant) $$;
+select is((public.gestion_corriger_prix_arrivage(tests.id('A'), :'a', jsonb_build_array(pg_temp.pa(:'v1', 175000, 175000))) ->> 'corriges')::integer, 0, 'un prix qu''il n''a pas touché ne défait pas la correction d''un collègue');
+select throws_ok(format($$ select public.gestion_corriger_prix_arrivage(tests.id('A'), %L, %L) $$, :'a', jsonb_build_array(pg_temp.pa(:'v1', 18000, 175000))), '23514',
+  'Ce prix a changé pendant que vous écriviez : relisez-le avant de le corriger', 'changé des deux côtés : on le dit, rien ne s''écrase');
+select is(pg_temp.cout(:'v1'), 17036::bigint, 'la moyenne n''a pas bougé');
 
 -- La trace : l'ancien prix du bon et le nouveau.
 select is(public.gestion_arrivages_achats(tests.id('A')) -> 'arrivages' -> :'a' -> 'prix', jsonb_build_object(:'v1', 17500), 'le bon porte le bon prix');

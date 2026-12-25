@@ -8,6 +8,7 @@ import { articleDuCode } from "./CodesBarres";
 import { phraseCodeLu } from "@/lib/gestion/inventaire";
 import { MOT_ENTIER, QUANTITE, quantiteIllisible, saisieQuantite } from "@/lib/gestion/quantite";
 import { Icone } from "./Icone";
+import { OuvreQuestion } from "./OuvreQuestion";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { dateFr } from "@/lib/dates";
@@ -331,7 +332,7 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
         {/* Un écart énorme ressemble à une faute de frappe : on le relit avant qu'il ne parte. */}
         {enormes.length && !faux.length ? (
           <>
-            <button type="button" popoverTarget={`${id}-sur`} className="btn btn-primaire">{geste}</button>
+            <OuvreQuestion id={`${id}-sur`}>{geste}</OuvreQuestion>
             <div id={`${id}-sur`} popover="auto" className="confirmation" role="dialog" aria-labelledby={`${id}-sur-titre`}>
               <p id={`${id}-sur-titre`} className="confirmation-titre">{enormes.length > 1 ? "Ces écarts sont très grands" : "Cet écart est très grand"}</p>
               <ul className="inv-enormes">

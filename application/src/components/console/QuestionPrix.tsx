@@ -1,3 +1,4 @@
+import { OuvreQuestion } from "./OuvreQuestion";
 import { ditPrixSurprenant, type PrixTape } from "@/lib/gestion/achats";
 import { enNombre } from "@/lib/gestion/mots";
 
@@ -27,7 +28,7 @@ export function QuestionPrix({ id, surprenants, ht, disabled, envoi = false, chi
   if (n === 0 || disabled) return <button type="submit" className="btn btn-primaire" disabled={disabled} aria-busy={envoi || undefined}>{children}</button>;
   return (
     <>
-      <button type="button" popoverTarget={`${id}-sur`} className="btn btn-primaire">{children}</button>
+      <OuvreQuestion id={`${id}-sur`}>{children}</OuvreQuestion>
       <div id={`${id}-sur`} popover="auto" className="confirmation" role="dialog" aria-labelledby={`${id}-sur-titre`}>
         <p id={`${id}-sur-titre`} className="confirmation-titre">{n > 1 ? "Ces prix d'achat sont très différents" : "Ce prix d'achat est très différent"}</p>
         <ul className="inv-enormes">

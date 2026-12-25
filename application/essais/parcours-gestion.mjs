@@ -3646,7 +3646,7 @@ if (section("4ter")) {
     await envoie(page.getByRole("button", { name: "Corriger le jour" }));
     const apresLe = await due();
     verifie(Date.parse(avantLe) - Date.parse(apresLe) === 86_400_000, `son échéance recule d'un jour (${avantLe} → ${apresLe})`);
-    verifie(/la date où il doit régler a changé/.test(await lire(page.locator("main"))), "la fiche propose de le prévenir de sa nouvelle date");
+    verifie(/la date de son règlement a changé/.test(await lire(page.locator("main"))), "la fiche propose de le prévenir de sa nouvelle date");
     await auTelephone("gestion-echeance-deplacee-mobile", "l'échéance déplacée");
 
     // Et cette date tombe un jour où la boutique ferme : la liste, la fiche et les horaires le disent (alpha, Mourad N106).

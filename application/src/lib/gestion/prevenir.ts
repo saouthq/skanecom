@@ -36,7 +36,7 @@ export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
   appel: (p) => `Écrire à ${p} : vous l'avez appelé sans le joindre`,
   retard: (p) => `Prévenir ${p} : son colis est en retard`,
   refusee: (p) => `Prévenir ${p} : son colis n'a pas été livré`,
-  echeance: (p) => `Prévenir ${p} : la date où il doit régler a changé`,
+  echeance: (p) => `Prévenir ${p} : la date de son règlement a changé`,
 };
 
 /** Prévenu : de quoi. */

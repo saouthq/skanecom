@@ -1,5 +1,5 @@
 -- =====================================================================
--- Relecture du lot : trois gardes qui manquaient.
+-- Relecture du lot : quatre gardes qui manquaient.
 --
 -- 1. Un rappel d'échéance ne part jamais deux fois pour la même date.
 --    La file n'a qu'une ligne par commande et par rappel, et elle ne
@@ -20,6 +20,12 @@
 --
 -- 3. Un refus daté d'un jour passé, puis défait, rend au départ et à la
 --    confirmation l'heure de leur clic, comme le fait déjà « Livrée ».
+--
+-- 4. « Corriger un prix » à deux : l'écran envoie tous les prix du bon,
+--    même ceux qu'on n'a pas touchés. Ouvert avant la correction d'un
+--    collègue, il remettait l'ancien prix sans un mot. Il dit maintenant
+--    le prix qu'il montrait : pas touché, il ne change rien ; changé des
+--    deux côtés, on le dit. Un envoi sans ce prix marche comme avant.
 -- =====================================================================
 
 create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
@@ -129,3 +135,18 @@ select pg_temp.retouche('public.gestion_defaire_geste(uuid, text, text)',
   $b$confirmee_at = case when v_de = 'confirmee' then null when v_de in ('livree', 'refusee') then private.clic_de_l_etape(v_c, 'confirmee', v_c.confirmee_at) else k.confirmee_at end$b$,
   $a$expediee_at  = case v_de when 'expediee' then null when 'livree' then private.clic_de_l_etape(v_c, 'expediee', v_c.expediee_at) else k.expediee_at end$a$,
   $b$expediee_at  = case when v_de = 'expediee' then null when v_de in ('livree', 'refusee') then private.clic_de_l_etape(v_c, 'expediee', v_c.expediee_at) else k.expediee_at end$b$);
+
+-- ---------------------------------------------------------------------
+-- 4. Le prix d'un bon, corrigé à deux
+-- ---------------------------------------------------------------------
+select pg_temp.retouche('public.gestion_corriger_prix_arrivage(uuid, uuid, jsonb)',
+  $a$(x ->> 'prix_achat')::bigint as nouveau$a$,
+  $b$(x ->> 'prix_achat')::bigint as nouveau,
+           x ? 'avant' as montre, case when x ->> 'avant' ~ '^[0-9]{1,10}$' then (x ->> 'avant')::bigint end as avant$b$,
+  $a$    continue when v_l.nouveau is not distinct from v_l.ancien;$a$,
+  $b$    continue when v_l.nouveau is not distinct from v_l.ancien or (v_l.montre and v_l.nouveau is not distinct from v_l.avant);
+    if v_l.montre and v_l.avant is distinct from v_l.ancien then
+      raise exception 'Ce prix a changé pendant que vous écriviez : relisez-le avant de le corriger' using errcode = 'check_violation', hint = 'change';
+    end if;$b$);
+select pg_temp.retouche('private.corrige_prix_recu(uuid, uuid, uuid, bigint, bigint)',
+  'Cette déclinaison n''''a pas été reçue avec cet arrivage', 'Cette version n''''a pas été reçue avec cet arrivage');

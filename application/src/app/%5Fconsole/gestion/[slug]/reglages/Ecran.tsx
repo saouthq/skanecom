@@ -252,6 +252,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const echanges = groupe !== "legal" ? "" : echangesEcrits ? texteDe("legal.echanges") : (await cadreDeGestion(sb, boutique.boutique_id))?.echanges ?? "";
   const konnect = r.get("paiement.konnect_actif");
   const echeance = r.get("paiement.echeance");
+  const rappelEcheance = r.get("paiement.rappel_echeance_jours");
   // Le compte Konnect de la boutique (migration …_konnect) : lu par qui peut le brancher.
   const k = groupe === "paiement" && konnect?.module_actif
     ? ((await sb.rpc("gestion_konnect", { p_boutique_id: boutique.boutique_id })).data as EtatKonnect | null)
@@ -1242,7 +1243,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     ) : null}
                   </ul>
                   {/* Le client lisait sa date dans l'e-mail de livraison, puis plus rien (alpha, clients N080) : éteint d'office. */}
-                  {echeance?.module_actif ? (
+                  {rappelEcheance?.module_actif ? (
                     <div className="champ rg-court rg-cible" id="rappel-echeance">
                       <label htmlFor="rappel_echeance_jours">Rappeler l&apos;échéance par e-mail <span className="facultatif">jours avant</span></label>
                       <span className="rg-unite">

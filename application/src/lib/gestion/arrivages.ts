@@ -64,6 +64,7 @@ const MESSAGES: Record<string, string> = {
   etat: "Cet arrivage est déjà reçu ou annulé.",
   pas_recu: "Cet arrivage n'est pas encore reçu : ses prix se changent dans « Changer ».",
   pas_recue: "Une version n'est pas arrivée avec cet arrivage : son prix ne se corrige pas ici.",
+  change: "Ce prix a été corrigé pendant que vous écriviez : relisez-le ci-dessous. Rien n'est enregistré.",
   commentaire: "La note est trop longue (300 caractères).",
   prix_achat: "Un prix d'achat est illisible : écrivez par exemple 120,500.",
 };

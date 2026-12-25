@@ -2,7 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { messageArrivage, jourArrivage, type ReceptionArrivage } from "@/lib/gestion/arrivages";
-import { ditPrixCorriges, messageAchats, prixTapes, type PrixCorriges } from "@/lib/gestion/achats";
+import { ditPrixCorriges, messageAchats, prixCorriges, prixTapes, type PrixCorriges } from "@/lib/gestion/achats";
 import { enNombre } from "@/lib/gestion/mots";
 import { millimes } from "@/lib/console/import";
 
@@ -122,7 +122,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
 
   if (geste === "prix") {
-    const prix = prixTapes(f)?.filter((p) => p.prix_achat !== null);
+    const prix = prixCorriges(f);
     if (!prix) return retour("Un prix d'achat est illisible : écrivez par exemple 120,500. Rien n'est enregistré.", false, base, `arrivage-${id}`);
     if (prix.length === 0) return retour("Aucun prix à corriger : rien n'a changé.", false, base, `arrivage-${id}`);
     const { data, error } = await sb.rpc("gestion_corriger_prix_arrivage", { p_boutique_id: boutique.boutique_id, p_arrivage_id: id, p_prix: prix });

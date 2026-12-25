@@ -625,6 +625,16 @@ await etape("le bon disait un autre prix : il se corrige après la réception, a
   verifie(!(await carte(page, ARRIVAGE).locator("form.ar-corriger").isVisible()), "le volet se referme, le prix corrigé");
   verifie(trace.includes(`${montant(S.achat + 2_000)} au lieu de ${montant(S.achat)}`) && trace.includes("corrigé aujourd'hui à"), `la carte garde la trace (« ${trace} »)`);
   verifie(await corrige(S.achat) === S.achat + 2_000 && await carte(page, ARRIVAGE).locator(".ar-corrections li").count() === 2, "et se corrige encore : deux traces, le premier prix revient");
+  // Entrée dans la case presse le bouton d'envoi du formulaire : la question se pose quand même, rien ne part.
+  const c = carte(page, ARRIVAGE);
+  await clic(page, c.locator("summary", { hasText: "Corriger un prix" }));
+  const champ = c.locator(`form.ar-corriger input[name="p:${art[S.sku].vid}"]`);
+  await champ.fill(tape3(S.achat * 100));
+  await champ.press("Enter");
+  await c.locator("form.ar-corriger .confirmation").waitFor({ state: "visible" });
+  await c.locator("form.ar-corriger .confirmation").getByRole("button", { name: "Revoir" }).click();
+  await page.goto(`${B}/produits/arrivages`, { waitUntil: "networkidle" });
+  verifie(await carte(page, ARRIVAGE).locator(".ar-corrections li").count() === 2, "la touche Entrée sur un prix cent fois trop grand : la question, et rien n'est enregistré");
 });
 
 await etape("le stock a bougé : le journal, dans la réserve", async () => {

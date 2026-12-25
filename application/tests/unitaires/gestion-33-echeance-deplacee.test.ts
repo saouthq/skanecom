@@ -51,7 +51,7 @@ describe("prévenir le client", () => {
   });
 
   test("la carte dit de quoi, et ce qui a été fait", () => {
-    expect(TITRE_SUJET.echeance("Abid")).toBe("Prévenir Abid : la date où il doit régler a changé");
+    expect(TITRE_SUJET.echeance("Abid")).toBe("Prévenir Abid : la date de son règlement a changé");
     expect(dejaPrevenu({ sujet: "echeance", depuis: E.le, courriel: null, message: null, note: { canal: "whatsapp", le: E.le, auteur: null }, reste: false }, () => null, new Date("2027-03-01T10:00:00Z")))
       .toStartWith("Échéance changée : client prévenu sur WhatsApp");
   });

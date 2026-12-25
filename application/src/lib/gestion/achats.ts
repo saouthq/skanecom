@@ -170,6 +170,15 @@ export function prixTapes(f: FormData, seulement?: string[]): { variante_id: str
   const lus = [...f.entries()].filter(([cle]) => cle.startsWith("p:") && (!seulement || seulement.includes(cle.slice(2)))).map(([cle, brut]) => ({ variante_id: cle.slice(2), prix_achat: millimes(String(brut)) }));
   return lus.some((l) => Number.isNaN(l.prix_achat ?? 0)) ? null : lus;
 }
+/** Les prix à corriger d'un bon reçu, chacun avec celui que l'écran montrait (« a:… ») : pas touché, il ne part pas ; corrigé
+ *  entre-temps par quelqu'un d'autre, la base le refuse au lieu de remettre l'ancien. Null : un prix ne se lit pas. */
+export function prixCorriges(f: FormData): { variante_id: string; prix_achat: number; avant?: number | null }[] | null {
+  return prixTapes(f)?.flatMap(({ variante_id, prix_achat }) => {
+    const montre = f.get(`a:${variante_id}`);
+    const avant = montre === null ? undefined : millimes(String(montre));
+    return prix_achat === null || prix_achat === avant ? [] : [{ variante_id, prix_achat, ...(avant === undefined ? {} : { avant }) }];
+  }) ?? null;
+}
 
 const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.",
