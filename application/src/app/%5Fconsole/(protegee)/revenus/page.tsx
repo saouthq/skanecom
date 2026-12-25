@@ -5,10 +5,10 @@ import { Icone } from "@/components/console/Icone";
 import { dateJournal, jourTunis, LIBELLES_STATUT, POUR_EQUIPE } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
-import { montant } from "@/lib/console/skanfact";
+import { SEUIL_RETARD_JOURS, montant } from "@/lib/console/skanfact";
 import { formateMontant } from "@/lib/prix";
 import { facturesDuMois, moisVoisin, type Echeance } from "@/lib/console/factures-du-mois";
-import { bilanRevenus, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, retardDit, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
 import { CANAUX, coutDepassement, niveauQuota, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 
 export const metadata: Metadata = { title: "Revenus" };
@@ -28,8 +28,9 @@ const dt = (texte: string | null) => montant(texte ?? "0", "TND", "TND");
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 const nul = (texte: string | null) => !texte || /^0+(\.0+)?$/.test(texte);
 
-export default async function Revenus() {
-  const { user } = await exigeAdmin();
+export default async function Revenus({ searchParams }: { searchParams: Promise<{ carte?: string; ok?: string; erreur?: string }> }) {
+  const { user, role } = await exigeAdmin();
+  const messages = await searchParams;
   const [{ data, error }, { data: dc }, { data: dm }, { data: de }] = await Promise.all([
     clientService().rpc("console_revenus", { p_acteur: user.id }),
     clientService().rpc("console_consommation", { p_acteur: user.id }),
@@ -38,6 +39,7 @@ export default async function Revenus() {
   ]);
   if (error) throw new Error(`Revenus illisibles : ${error.message}`);
   const r = data as DonneesRevenus;
+  const seuil = r.seuil_retard ?? SEUIL_RETARD_JOURS;
   // Les dépassements de quota du mois (la page Consommation) : chiffrés seulement si la formule en fixe le prix.
   const conso = (dc ?? null) as DonneesConsommation | null;
   const prixQuota = new Map((conso?.formules ?? []).map((f) => [f.code, f]));
@@ -95,7 +97,7 @@ export default async function Revenus() {
           <span className="aide">
             {!r.skanfact.reliees ? "Aucune boutique reliée à SkanFact."
               : !r.skanfact.lues ? "Situations pas encore lues dans SkanFact."
-              : <>dont {dt(r.skanfact.echu)} échu{r.skanfact.en_retard ? `, ${pluriel(r.skanfact.en_retard, "client en retard", "clients en retard")}` : ""}</>}
+              : <>dont {dt(r.skanfact.echu)} échu{r.skanfact.en_retard ? `, ${pluriel(r.skanfact.en_retard, "client en retard", "clients en retard")}` : ""}. <a href="#t-retard">Signalé {retardDit(seuil)}</a>.</>}
           </span>
         </li>
       </ul>
@@ -187,6 +189,22 @@ export default async function Revenus() {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="carte rv-retard" aria-labelledby="t-retard">
+        <h2 id="t-retard">Quand un client est en retard</h2>
+        {messages.carte === "retard" && messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
+        {messages.carte === "retard" && messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
+        <p className="aide">Son retard se compte ici dès le lendemain de l&apos;échéance. Il est signalé {retardDit(seuil)}, sur l&apos;accueil et sur sa fiche : de quoi le relancer sans le presser pour deux jours.</p>
+        {role === "super_admin" ? (
+          <form action="/revenus/retard" method="post" className="formulaire rv-retard-form">
+            <div className="champ">
+              <label htmlFor="rt-jours">Le signaler après, en jours</label>
+              <input id="rt-jours" name="jours" type="number" inputMode="numeric" min={0} max={90} required defaultValue={seuil} />
+            </div>
+            <button type="submit" className="btn btn-second">Enregistrer</button>
+          </form>
+        ) : null}
       </section>
     </>
   );

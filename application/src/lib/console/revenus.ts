@@ -8,6 +8,11 @@ import { attendOuverture } from "@/lib/maintenance";
    (alpha, 23/12 : 447 TND annoncés au lieu de 248).
    ========================================================================== */
 
+/** Quand un client en retard passe dans « À surveiller » : dit à côté du compte des retards (alpha, console N095 :
+ *  « 1 client en retard » ici, et rien là-bas, sans un mot pour dire pourquoi). */
+export const retardDit = (jours: number): string =>
+  `dans « À surveiller » ${jours ? `après ${jours} jour${jours > 1 ? "s" : ""} de retard` : "dès le premier jour de retard"}`;
+
 export type FormuleRevenus = { code: string; nom: string; prix: number | null; actives: number; en_preparation: number; suspendues: number };
 export type BoutiqueRevenus = {
   slug: string; nom: string; statut: string; formule: string | null; formule_nom: string | null;
@@ -22,6 +27,8 @@ export type DonneesRevenus = {
   formules: FormuleRevenus[];
   boutiques: BoutiqueRevenus[];
   skanfact: { reliees: number; lues: number; reste: string; echu: string; en_retard: number; lue_le: string | null };
+  /** Après combien de jours un retard se signale (…_seuil_de_retard). */
+  seuil_retard?: number;
 };
 
 /** Les boutiques (slug) qui n'attendent que leur ouverture au public. */

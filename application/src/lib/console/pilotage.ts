@@ -53,6 +53,8 @@ export type LignePilotage = {
     lue_le: string | null;
     echeance: string | null;
     numero: string | null;
+    /** Après combien de jours de retard on le signale : réglé sur Revenus (alpha, console N095). */
+    seuil_retard?: number;
   } | null;
 };
 
@@ -246,7 +248,7 @@ export function vigilances(
     const fa = b.facturation;
     if (fa?.echeance && !b.demonstration) {
       const jours = joursDepuis(fa.echeance, maintenant);
-      if (jours > SEUIL_RETARD_JOURS) {
+      if (jours > (fa.seuil_retard ?? SEUIL_RETARD_JOURS)) {
         out.push({
           cle: `${b.id}:facturation`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation`,
           texte: `facture${fa.numero ? ` ${fa.numero}` : ""} échue depuis ${jours} jours, non réglée dans SkanFact`,

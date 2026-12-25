@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Urgent } from "@/components/console/Appeler";
+import { contactSkanEcom } from "@/lib/console/joindre";
 import { ChampCapture } from "@/components/console/ChampCapture";
 import { exigeMembre } from "@/lib/console/session";
 import { CATEGORIES } from "@/lib/assistance";
@@ -41,6 +43,7 @@ export default async function NouveauTicket({
         description="Dites-nous ce qui se passe : SkanEcom vous répond ici et par e-mail, et le ticket garde tout l'échange."
       />
       <div className="pile">
+        <Urgent contact={await contactSkanEcom()} quand="Votre vitrine ne s'ouvre plus, vos commandes sont bloquées" />
         {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
         <form action={`${base}/action`} method="post" encType="multipart/form-data" className="carte formulaire tk-formulaire">
           <input type="hidden" name="geste" value="ouvrir" />

@@ -380,6 +380,13 @@ describe("vigilances — facturation SkanFact", () => {
     expect(vigilances([ligne({ facturation: facturation("2026-11-20") })], MAINTENANT)).toEqual([]);
     expect(types(vigilances([ligne({ facturation: facturation("2026-11-19") })], MAINTENANT))).toEqual(["facturation"]);
   });
+  test("le nombre de jours se règle sur Revenus : cinq, ou dès le premier (alpha, console N095)", () => {
+    const apres = (seuil_retard: number, echeance: string) => types(vigilances([ligne({ facturation: { ...facturation(echeance), seuil_retard } })], MAINTENANT));
+    expect(apres(5, "2026-11-29")).toEqual(["facturation"]);
+    expect(apres(5, "2026-11-30")).toEqual([]);
+    expect(apres(0, "2026-12-04")).toEqual(["facturation"]);
+    expect(apres(0, "2026-12-05")).toEqual([]);
+  });
   test("jamais pour une démonstration", () => {
     expect(vigilances([ligne({ demonstration: true, facturation: facturation("2026-01-01") })], MAINTENANT, { skanfact: true })).toEqual([]);
   });

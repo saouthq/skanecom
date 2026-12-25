@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { BoutonsAppeler } from "@/components/console/Appeler";
+import { contactSkanEcom } from "@/lib/console/joindre";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { GROUPES_DROITS, SANS_FORMULE, prixDit, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
@@ -64,9 +66,10 @@ export default async function PageAbonnement({ params, searchParams }: {
   const sb = await clientSession();
   // Sa pièce d'identité, s'il n'a pas de matricule : le propriétaire seul la donne et la voit.
   const proprietaire = boutique.role === "proprietaire" && !boutique.support_jusqu_a;
-  const [{ data, error }, { data: di }] = await Promise.all([
+  const [{ data, error }, { data: di }, contact] = await Promise.all([
     sb.rpc("gestion_abonnement", { p_boutique_id: boutique.boutique_id }),
     proprietaire ? sb.rpc("gestion_identite", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
+    contactSkanEcom(),
   ]);
   const identite = di as { matricule: string | null; piece: Piece | null } | null;
   if (error) throw new Error(`Abonnement illisible : ${error.message}`);
@@ -182,6 +185,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                 {ecrire("Facture") ? (
                   <a href={ecrire("Facture")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
                 ) : null}
+                <BoutonsAppeler contact={contact} />
               </div>
             ) : null}
           </section>
@@ -319,6 +323,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               {ecrire("Formule") ? (
                 <a href={ecrire("Formule")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
               ) : null}
+              <BoutonsAppeler contact={contact} />
             </div>
           </section>
 

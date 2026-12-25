@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bilanRevenus, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, retardDit, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 /* Les revenus : ce que comptent les boutiques ouvertes au public, ce qui
@@ -37,4 +37,10 @@ describe("slugsPourEquipe", () => {
     expect([...slugsPourEquipe([{ slug: "a", message: MOT_OUVERTURE }, { slug: "b", message: "Inventaire" }, { slug: "c", message: null }])]).toEqual(["a"]);
     expect(slugsPourEquipe(null).size).toBe(0);
   });
+});
+
+test("quand un retard se signale, en mots (alpha, console N095)", () => {
+  expect(retardDit(15)).toBe("dans « À surveiller » après 15 jours de retard");
+  expect(retardDit(1)).toBe("dans « À surveiller » après 1 jour de retard");
+  expect(retardDit(0)).toBe("dans « À surveiller » dès le premier jour de retard");
 });
