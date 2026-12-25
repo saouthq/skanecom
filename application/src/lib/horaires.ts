@@ -55,6 +55,13 @@ export function prochainRamadan(jour = jourTunis(), hegire: typeof jourHegire = 
   return { du: iso(debut), au: iso(fin) };
 }
 
+/** Où les clients lisent ces horaires. Le pied des pages ne les donne que sur un site sans commande en ligne
+ *  (Pied.tsx, « Nous joindre ») : le promettre à une boutique qui vend, c'est la faire chercher pour rien. */
+export const ouSontLesHoraires = (siteVitrine: boolean) => ({
+  tousLesJours: siteVitrine ? "Sur la page Contact et au pied des pages." : "Sur la page Contact, sous le téléphone.",
+  periode: siteVitrine ? "page Contact, pied des pages" : "page Contact, retrait en magasin",
+});
+
 /** Où les horaires de la boutique sont écrits, à part ceux du service client : dits là où on les change (N095). */
 export type AutreHoraire = { nom: string; horaires: string | null; lien: string };
 export function autresHoraires(base: string, reglages: Record<string, unknown>, retraitActif: boolean, lieux: { id: string; nom: string; retrait: boolean; horaires: string | null }[]): AutreHoraire[] {

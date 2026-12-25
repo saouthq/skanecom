@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CadreBrut } from "@/lib/boutique";
-import { autresHoraires, etatDe, horairesDuJour, periodeDe, prochainRamadan, refusPeriode } from "@/lib/horaires";
+import { autresHoraires, etatDe, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, refusPeriode } from "@/lib/horaires";
 import { refusDe } from "@/lib/gestion/reglages";
 import { fr } from "@/lib/i18n/fr";
 
@@ -75,6 +75,9 @@ describe("au backoffice", () => {
     expect(autresHoraires("/gestion/k", TOUJOURS, true, [lieu("Sfax", true, "De 8 h à 18 h"), lieu("Dépôt", false, null)])).toEqual([{ nom: "Sfax", horaires: "De 8 h à 18 h", lien: "/gestion/k/stock/lieux" }]);
     expect(autresHoraires("/gestion/k", TOUJOURS, false, [])).toEqual([]);
     expect(autresHoraires("/gestion/k", {}, true, [])).toEqual([]);
+    // Le pied des pages ne donne les horaires que sur un site sans commande en ligne : on ne l'annonce qu'à lui.
+    expect(Object.values(ouSontLesHoraires(false)).join()).not.toContain("pied des pages");
+    expect(Object.values(ouSontLesHoraires(true)).every((o) => o.includes("pied des pages"))).toBeTrue();
   });
 });
 

@@ -20,7 +20,7 @@ import { journalDuGroupe, phrasesDuJournal, signatureDuJournal, vueJournal, VUES
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { lisDelai } from "@/lib/delais";
 import { jourLisible, jourTunis, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
-import { autresHoraires, etatDe, horairesDuJour, periodeDe, prochainRamadan, type AutreHoraire, type PeriodeHoraires } from "@/lib/horaires";
+import { autresHoraires, etatDe, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, type AutreHoraire, type PeriodeHoraires } from "@/lib/horaires";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -1353,9 +1353,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <div className="champ">
                     <label htmlFor="horaires">Horaires du service client <span className="discret">(facultatif)</span></label>
                     <input id="horaires" name="contact.horaires" defaultValue={texteDe("contact.horaires")} maxLength={160} placeholder="Ex. Du lundi au samedi, de 9 h à 19 h" />
-                    <span className="aide">Vos horaires de tous les jours. Sur la page Contact, sous le téléphone, et au pied des pages.</span>
+                    <span className="aide">Vos horaires de tous les jours. {ouSontLesHoraires(v("vitrine.site_vitrine") === true).tousLesJours}</span>
                   </div>
-                  <HorairesPeriode periode={periodeDe(horairesEcrits)} ecrits={horairesEcrits} autres={autresHoraires(`/gestion/${slug}`, horairesEcrits, retraitActif, magasins)} />
+                  <HorairesPeriode siteVitrine={v("vitrine.site_vitrine") === true} periode={periodeDe(horairesEcrits)} ecrits={horairesEcrits} autres={autresHoraires(`/gestion/${slug}`, horairesEcrits, retraitActif, magasins)} />
                   <h3 className="rg-sous-titre">Réseaux sociaux</h3>
                   <div className="grille-champs">
                     <div className="champ">
@@ -1863,7 +1863,7 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
 
 /** Les horaires du ramadan, de l'été : une fois pour toute la vitrine, et qui s'en vont seuls (…_horaires_d_une_periode).
  *  L'écran dit où les autres horaires sont écrits : on les changeait ici, et le magasin disait le contraire (Mourad N095). */
-function HorairesPeriode({ periode, ecrits, autres }: { periode: PeriodeHoraires | null; ecrits: Record<string, unknown>; autres: AutreHoraire[] }) {
+function HorairesPeriode({ siteVitrine, periode, ecrits, autres }: { siteVitrine: boolean; periode: PeriodeHoraires | null; ecrits: Record<string, unknown>; autres: AutreHoraire[] }) {
   const jour = jourTunis();
   const etat = periode ? etatDe(periode, jour) : null;
   const ecrit = (cle: string) => (typeof ecrits[cle] === "string" ? (ecrits[cle] as string) : "");
@@ -1871,7 +1871,7 @@ function HorairesPeriode({ periode, ecrits, autres }: { periode: PeriodeHoraires
   return (
     <fieldset className="champ rg-jours rg-periode">
       <legend className="rg-etiquette">Horaires d&apos;une période <span className="facultatif">(facultatif)</span></legend>
-      <span className="aide">Le ramadan, l&apos;été, un inventaire : entre ces deux jours, ces horaires remplacent les autres partout (Contact, pied des pages, retrait en magasin). Le lendemain, vos horaires de tous les jours reviennent seuls.</span>
+      <span className="aide">Le ramadan, l&apos;été, un inventaire : entre ces deux jours, ces horaires remplacent les autres partout ({ouSontLesHoraires(siteVitrine).periode}). Le lendemain, vos horaires de tous les jours reviennent seuls.</span>
       <span className="rg-jour rg-jour-deux">
         <input type="date" name="contact.periode_du" aria-label="Premier jour de ces horaires" defaultValue={ecrit("contact.periode_du")} />
         <span aria-hidden="true">au</span>
