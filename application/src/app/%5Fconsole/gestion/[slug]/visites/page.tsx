@@ -13,7 +13,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { DIRECTION, delta, pourcent } from "@/lib/gestion/tableau";
-import { ETAPES, nomPage, nomSource, plusGrandePerte, type Parcours, type Visites } from "@/lib/gestion/visites";
+import { ETAPES, nomPage, nomSource, plusGrandePerte, tauxQuiParle, tropPeuPourUnTaux, type Parcours, type Visites } from "@/lib/gestion/visites";
 import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Visites" };
@@ -92,7 +92,10 @@ export default async function PageVisites({
   const perte = plusGrandePerte(parcours.entonnoir);
   const c = v.courante;
   // La période d'avant, mesurée en partie seulement : « +9 000 % » ne dirait rien.
-  const p = v.comparable ? v.precedente : { visiteurs: null, vues: null, commandes: null, conversion: null };
+  const p = v.comparable ? v.precedente : { visiteurs: null, vues: null, commandes: null };
+  // Un taux sur trois commandes suivies ne se montre pas en grand, ni ne se compare.
+  const taux = tauxQuiParle(c);
+  const tauxAvant = v.comparable ? tauxQuiParle(v.precedente) : null;
   const depuis = v.depuis && v.depuis > v.du ? v.depuis : null;
   if (!v.actif && c.visiteurs === 0 && v.precedente.visiteurs === 0) notFound();
   const fermes = v.actif ? {} : await fermesDe(sb, boutique.boutique_id);
@@ -157,9 +160,10 @@ export default async function PageVisites({
             </article>
             <article className="carte tb-chiffre">
               <p className="tb-libelle">Conversion</p>
-              <p className="tb-valeur">{c.conversion != null ? CONVERSION.format(c.conversion) : pourcent(null)}</p>
-              <p className="tb-detail">{parcours.entonnoir.commandee ? `${NOMBRE.format(parcours.entonnoir.commandee)} visiteur${parcours.entonnoir.commandee > 1 ? "s vus" : " vu"} jusqu'à la commande` : "des visiteurs commandent"}</p>
-              <Evolution maintenant={c.conversion} avant={p.conversion} points />
+              <p className="tb-valeur">{taux !== null ? CONVERSION.format(taux) : pourcent(null)}</p>
+              <p className="tb-detail">{taux === null ? tropPeuPourUnTaux(c)
+                : parcours.entonnoir.commandee ? `${NOMBRE.format(parcours.entonnoir.commandee)} visiteur${parcours.entonnoir.commandee > 1 ? "s vus" : " vu"} jusqu'à la commande` : "des visiteurs commandent"}</p>
+              <Evolution maintenant={taux} avant={tauxAvant} points />
             </article>
           </section>
 

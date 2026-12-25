@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ETAPES, SUPPORTS, motCampagne, nomPage, nomSource, plusGrandePerte, type Parcours } from "@/lib/gestion/visites";
+import { ETAPES, SUPPORTS, motCampagne, nomPage, nomSource, plusGrandePerte, tauxQuiParle, tropPeuPourUnTaux, type Parcours, type ResumeVisites } from "@/lib/gestion/visites";
 
 /* Les visites de la vitrine : le nom d'une source (un site, ou le mot d'un
    lien de campagne), le nom d'une page, le mot d'une campagne (le même que
@@ -224,5 +224,25 @@ describe("l'entonnoir", () => {
   test("personne ne s'arrête : la perte est nulle, pas négative", () => {
     const p = plusGrandePerte({ visiteurs: 10, fiche: 10, panier: 10, commande: 10, commandee: 10 });
     expect(p).toEqual({ de: "Visiteurs", a: "Ont vu une fiche", part: 0 });
+  });
+});
+
+describe("la conversion : un taux seulement quand il veut dire quelque chose", () => {
+  const r = (x: Partial<ResumeVisites>): ResumeVisites => ({ visiteurs: 800, vues: 2400, commandes: 39, pages_par_visite: 3, conversion: 0.0038, ...x });
+
+  test("trois commandes suivies sur 39 : pas de « 0,4 % » en grand, et l'écran dit pourquoi", () => {
+    expect(tauxQuiParle(r({}))).toBeNull();
+    expect(tropPeuPourUnTaux(r({}))).toBe("3 visiteurs suivis jusqu'à la commande : trop peu pour un taux");
+    expect(tropPeuPourUnTaux(r({ conversion: 0.0013 }))).toBe("1 visiteur suivi jusqu'à la commande : trop peu pour un taux");
+    expect(tropPeuPourUnTaux(r({ conversion: 0 }))).toBe("aucune commande suivie par la mesure : pas de taux");
+  });
+  test("moins de cent visiteurs : trop tôt, même s'ils commandent", () => {
+    expect(tauxQuiParle(r({ visiteurs: 40, conversion: 0.3 }))).toBeNull();
+    expect(tropPeuPourUnTaux(r({ visiteurs: 40, conversion: 0.3 }))).toBe("trop peu de visiteurs pour un taux : il en faut 100");
+    expect(tauxQuiParle(r({ visiteurs: 0, commandes: 0, conversion: null }))).toBeNull();
+  });
+  test("dix commandes suivies : le taux ; du monde et aucune commande : zéro, et c'est vrai", () => {
+    expect(tauxQuiParle(r({ conversion: 0.0125 }))).toBe(0.0125);
+    expect(tauxQuiParle(r({ commandes: 0, conversion: 0 }))).toBe(0);
   });
 });

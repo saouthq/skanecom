@@ -29,6 +29,26 @@ export type Visites = {
   entrees: { chemin: string; visiteurs: number }[];
 };
 
+/** Cent visiteurs, et dix qu'on a suivis jusqu'à la commande : en dessous, un taux change du simple au double pour une
+ *  personne de plus (« Conversion 0,4 % », en grand, pour trois commandes suivies : mourad, alpha du 8 février). */
+const ASSEZ = { visiteurs: 100, acheteurs: 10 };
+
+/** Ceux que la mesure a suivis jusqu'à la commande : la base n'en rend que la part. */
+const suivis = (r: ResumeVisites) => Math.round((r.conversion ?? 0) * r.visiteurs);
+
+/** Le taux à montrer en grand, ou null s'il ne veut rien dire. Beaucoup de monde et aucune commande : ce zéro-là est vrai. */
+export function tauxQuiParle(r: ResumeVisites): number | null {
+  if (r.conversion === null || r.visiteurs < ASSEZ.visiteurs) return null;
+  return suivis(r) >= ASSEZ.acheteurs || r.commandes === 0 ? r.conversion : null;
+}
+
+/** À la place du taux : ce qui manque pour en donner un. */
+export function tropPeuPourUnTaux(r: ResumeVisites): string {
+  if (r.visiteurs < ASSEZ.visiteurs) return `trop peu de visiteurs pour un taux : il en faut ${ASSEZ.visiteurs}`;
+  const n = suivis(r);
+  return n === 0 ? "aucune commande suivie par la mesure : pas de taux" : `${n} visiteur${n > 1 ? "s suivis" : " suivi"} jusqu'à la commande : trop peu pour un taux`;
+}
+
 // Un site d'où l'on vient (« instagram.com »), ou le mot d'un lien de
 // campagne (utm_source=instagram, migration 56).
 const SOURCES: [RegExp, string][] = [
