@@ -816,6 +816,8 @@ export default async function FicheCommande({
     <PrevenirClient key={s.sujet} p={prevenir} s={s} action={action} prenom={prenom} telephone={f.contact.telephone} texte={texteSujet(s.sujet)}
       nomDe={nomDe} maintenant={maintenant} peutAgir={peut(role, LIVRER)} peutAjouter={contactModifiable} />
   )) ?? null;
+  // Répondre au client, ou appliquer ce qu'il a demandé au suivi : pas les mêmes personnes (Suites.tsx).
+  const repond = (genre: string) => peut(role, genre === "a_annuler" || genre === "a_corriger" ? CONFIRMER : PEUT_REPONDRE);
   // Baissés depuis qu'il a commandé : il vaut mieux le savoir avant de l'appeler.
   const moinsCheres = f.lignes.filter((l) => typeof l.au_prix_du_jour_millimes === "number");
   const ajustable = Boolean(modifiable?.length && (dm as { ajustements?: AjustementsLus | null } | null)?.ajustements);
@@ -1231,7 +1233,7 @@ export default async function FicheCommande({
                   retirer au magasin{f.retrait ? ` (${f.retrait.nom ?? f.retrait.ville})` : ""}. Pas de transporteur, pas de bordereau.
                 </p>
                 {piecesAttendues}
-                <AvantDePartir dits={avantDePartir} maintenant={maintenant} versDemande={demandes.length > 0} />
+                <AvantDePartir dits={avantDePartir} maintenant={maintenant} versDemande={demandes.length > 0} repond={repond} />
                 {peut(role, EXPEDIER) ? (
                   <form action={action} method="post" className="bo-boutons">
                     <input type="hidden" name="action" value="expedier" />
@@ -1335,7 +1337,7 @@ export default async function FicheCommande({
                   Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. Préparez les articles ci-dessous, puis remettez le colis au livreur.
                 </p>
                 {piecesAttendues}
-                <AvantDePartir dits={avantDePartir} maintenant={maintenant} versDemande={demandes.length > 0} />
+                <AvantDePartir dits={avantDePartir} maintenant={maintenant} versDemande={demandes.length > 0} repond={repond} />
                 {peut(role, EXPEDIER) && transporteurBranche && TRANSPORTEURS[transporteurBranche as CodeTransporteur]?.relie && !f.numero_suivi ? (
                   /* Un transporteur connecté (Réglages → Livraison) : le colis se crée chez lui, le suivi revient tout seul. */
                   <form action={`/gestion/${slug}/commandes/${encodeURIComponent(f.numero)}/colis`} method="post" className="bo-colis">

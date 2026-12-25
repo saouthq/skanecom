@@ -1,8 +1,14 @@
 import { Icone } from "@/components/console/Icone";
-import { attendEncore, phraseAvant, type AvantDePartir as Avant } from "@/lib/gestion/avant-de-partir";
+import { attendEncore, phraseAvant, quiRepond, type AvantDePartir as Avant } from "@/lib/gestion/avant-de-partir";
 
 /** Au-dessus du bouton qui expédie : ce que le client a écrit et que personne n'a lu, l'appel qu'il a demandé (clients N072). */
-export function AvantDePartir({ dits, maintenant, versDemande }: { dits: Avant[]; maintenant: Date; /** La carte de sa demande, plus haut : y répondre. */ versDemande: boolean }) {
+export function AvantDePartir({ dits, maintenant, versDemande, repond }: {
+  dits: Avant[]; maintenant: Date;
+  /** La carte de sa demande, plus haut : y répondre. */
+  versDemande: boolean;
+  /** Cette personne peut-elle y répondre ? Sinon, à qui le montrer (alpha, Mourad N105). */
+  repond: (genre: string) => boolean;
+}) {
   if (!dits.length) return null;
   return (
     <div className="bo-avant" data-calme={dits.some(attendEncore) ? undefined : ""} role="note" aria-label="Avant de partir">
@@ -10,7 +16,8 @@ export function AvantDePartir({ dits, maintenant, versDemande }: { dits: Avant[]
         <div key={x.cle}>
           <p><Icone nom={x.genre === "appel" ? "telephone" : "message"} taille={14} /> <b>{phraseAvant(x, maintenant)}</b></p>
           {x.message ? <blockquote>« {x.message.trim()} »</blockquote> : null}
-          {versDemande && x.genre !== "appel" ? <a href={`#demande-${x.cle}`} className="lien">Lui répondre, ou « C&apos;est vu »</a> : null}
+          {!versDemande || x.genre === "appel" ? null
+            : repond(x.genre) ? <a href={`#demande-${x.cle}`} className="lien">Lui répondre, ou « C&apos;est vu »</a> : <p>{quiRepond(x.genre)}</p>}
         </div>
       ))}
     </div>

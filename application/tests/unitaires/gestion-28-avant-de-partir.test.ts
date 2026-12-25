@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { arriveDepuis, attendEncore, dansLeLot, debut, phraseAvant, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
+import { typographie } from "@/lib/typographie";
+import { arriveDepuis, attendEncore, dansLeLot, debut, phraseAvant, quiRepond, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 
 /* Avant d'expédier (alpha, clients N072) : Mongi avait posé une question, Karim demandé un appel, et leurs colis
    étaient partis sans un mot. L'écran le dit au-dessus du bouton, sans rien bloquer. */
@@ -62,4 +63,10 @@ describe("dansLeLot — vingt colis cochés, et une seule question", () => {
     expect(dansLeLot([livreur, appele, x({ message: " Bonjour " })], LE_8).map((d) => [d.cle, d.message, d.attend])).toEqual([["d1", "Bonjour", true], ["a2", "Appelez-moi.", false]]);
     expect(dansLeLot([x({ message: null })], LE_8)[0].message).toBeNull();
   });
+});
+
+test("celui qui ne peut pas répondre sait à qui le montrer (alpha, Mourad N105)", () => {
+  expect(quiRepond("message")).toBe(typographie("Lui répondre revient à qui confirme les commandes : montrez-lui ce message."));
+  expect(quiRepond("a_annuler")).toBe(typographie("L'annuler revient à qui confirme les commandes : montrez-lui cette demande."));
+  expect(quiRepond("a_corriger")).toBe(typographie("La corriger revient à qui confirme les commandes : montrez-lui cette demande."));
 });
