@@ -30,7 +30,7 @@ export default async function PageCompte({ params }: { params: Promise<{ boutiqu
         <h1>{t.compte.titre}</h1>
         <p className="legende">{t.compte.chapo(verification)}</p>
       </header>
-      <Compte boutiqueId={cadre.boutique.id} verification={verification} sav={Boolean(cadre.sav)} pro={cadre.comptesPro} devis={cadre.devis} avis={cadre.avis} avisPhotos={cadre.avisPhotos} retractationJours={legal.retractationJours} retourOffert={legal.retourOffert}
+      <Compte boutiqueId={cadre.boutique.id} verification={verification} sav={Boolean(cadre.sav)} pro={cadre.comptesPro} devis={cadre.devis} avis={cadre.avis} avisPhotos={cadre.avisPhotos} retourOffert={legal.retourOffert}
         motDePasse={cadre.motDePasse} favoris={cadre.favoris}
         joindre={joindreDe(cadre)} />
     </Gabarit>

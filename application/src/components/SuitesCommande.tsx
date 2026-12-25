@@ -71,7 +71,8 @@ export function ReponseBoutique({ texte, le, boutique }: { texte: string; le?: s
 }
 
 /** Ce qui s'écrit d'ici ; le reste a son propre bouton. */
-type GenreDit = Exclude<GenreDemande, "correction" | "a_corriger" | "a_annuler">;
+const DITS = ["relance", "non_recue", "retard", "message", "echange"] as const;
+type GenreDit = (typeof DITS)[number];
 
 export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amorce = null }: {
   numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient & { reglement?: ReglementConvenu | null; total_millimes?: number }; surDemande: () => void;
@@ -90,7 +91,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   const id = useId();
   const bouton = useRef<HTMLButtonElement>(null);
   const x = t.suites.dire;
-  const peut = (s.peut_dire ?? []).filter((g): g is GenreDit => g in x);
+  const peut = (s.peut_dire ?? []).filter((g): g is GenreDit => (DITS as readonly string[]).includes(g));
   if (peut.length === 0) return null;
 
   async function dire(genre: GenreDemande) {
@@ -133,7 +134,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   return (
     <form className="compte-dire-formulaire" aria-labelledby={`${id}-titre`} onSubmit={(e) => { e.preventDefault(); void dire(ouvert); }}>
       <p id={`${id}-titre`} className="compte-dire-titre">{f.titre}</p>
-      <p>{f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite}` : ""}</p>
+      <p>{(s.reponse_ou ? x.auSuivi[ouvert]?.[s.reponse_ou] : undefined) ?? f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite}` : ""}</p>
       {ouvert === "echange" ? (
         <>
           {echangeables.length > 1 ? (

@@ -1396,8 +1396,9 @@ export const fr = {
     ecrireBoutique: "Écrire à la boutique",
     appelerBoutique: "Appeler la boutique",
     messageCommande: (numero: string) => `Bonjour, à propos de ma commande ${numero} : `,
-    retractation: (jours: number, recue: string) =>
-      `Vous avez changé d'avis ? Reçue le ${recue} : vous avez ${jours} jours ouvrables après la réception pour vous rétracter, sans avoir à vous justifier.`,
+    /** La date de la base, la même que celle qu'elle accepte (clients N067). */
+    retractation: (recue: string, jusquau: string) =>
+      `Vous avez changé d'avis ? Reçue le ${recue} : vous pouvez vous rétracter jusqu'au ${jusquau}, sans avoir à vous justifier.`,
     messageRetractation: (numero: string) => `Bonjour, je souhaite me rétracter pour ma commande ${numero} : `,
     ecrireRetractation: "Écrire à la boutique",
     appelerRetractation: "Appeler la boutique",
@@ -1437,6 +1438,7 @@ export const fr = {
     questionRetrait: "Une question avant de venir ?",
     laBoutique: "la boutique",
     messageRenvoi: (numero: string) => `Bonjour, ma commande ${numero} n'a pas pu m'être livrée : pouvez-vous me la renvoyer ?`,
+    messagePerdu: (numero: string) => `Bonjour, le colis de ma commande ${numero} s'est perdu : que me proposez-vous ?`,
     messageRetrait: (numero: string) => `Bonjour, je n'ai pas pu retirer ma commande ${numero} : puis-je encore venir la chercher ?`,
     articles: (n: number) => `${n} article${n > 1 ? "s" : ""}`,
     livraisonA: (lieu: string) => `Livraison à ${lieu}`,
@@ -1485,6 +1487,10 @@ export const fr = {
       injoignable: "Le livreur n'a pas pu vous joindre : le colis est revenu à la boutique.",
       livreur: "Le colis n'a pas pu vous être livré : il est revenu à la boutique.",
       autre: "Le colis n'a pas été livré : il est revenu à la boutique.",
+      /** Il ne reviendra pas (clients N066, nadia N095). */
+      perdu: "Le livreur a perdu votre colis : vous n'avez rien à payer. La boutique vous propose la suite.",
+      clientPerdu: "Vous l'avez refusée à la remise.",
+      perduPaye: "Le livreur a perdu votre colis. Il est déjà payé : la boutique vous le remplace ou vous rembourse.",
     } as Record<string, string>,
     etatRetrait: {
       confirmee: "Confirmée : la boutique la prépare.",
@@ -2667,6 +2673,19 @@ export const fr = {
       relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
       non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "Dites-le à la boutique : elle verra avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
       retard: { bouton: "Mon colis tarde, ou je l'ai manqué", titre: "Votre colis tarde, ou vous étiez absent ?", texte: "Dites-le à la boutique : elle relancera le livreur, ou lui demandera de repasser.", mot: "Ce qu'il faut savoir", exemple: "Il est passé pendant mon absence ; je suis chez moi mardi après 14 h 30…", envoyer: "Prévenir la boutique" },
+      /** Au suivi, la réponse ne se lit pas sous la commande (clients N062) : où elle arrivera. */
+      auSuivi: {
+        relance: {
+          compte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond dans votre compte.",
+          courriel: "Elle voit votre relance tout de suite, et vous appelle ou vous répond par e-mail.",
+          boutique: "Elle voit votre relance tout de suite, et vous appelle au numéro de la commande.",
+        },
+        message: {
+          compte: "Elle le lit avec votre commande, et vous répond dans votre compte s'il le faut.",
+          courriel: "Elle le lit avec votre commande, et vous répond par e-mail s'il le faut.",
+          boutique: "Elle le lit avec votre commande, et vous appelle s'il le faut.",
+        },
+      } as Record<string, Record<"compte" | "courriel" | "boutique", string>>,
       message: { bouton: "Laisser un message à la boutique", titre: "Votre message à la boutique", texte: "Elle le lit avec votre commande, et vous répond ici s'il le faut.", mot: "Votre message", exemple: "Appelez-moi avant de venir, je descends…", envoyer: "Envoyer" },
       facultatif: "(facultatif)",
       echange: {

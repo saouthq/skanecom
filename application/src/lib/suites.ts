@@ -79,6 +79,10 @@ export const ditNonRecue = (s: SuitesClient & { statut?: string; livree_le?: str
   // Relivrée depuis : ce qu'il avait dit ne vaut plus.
   s.statut === "livree" && (s.demandes ?? []).some((d) => d.genre === "non_recue" && Date.parse(d.cree_le) >= Date.parse(s.livree_le ?? ""));
 
+/** Pas livrée, et pourquoi (t.compte.etatRefus) : un colis perdu n'est pas « revenu à la boutique » (clients N066, nadia N095). */
+export const cleRefus = (c: { colis_perdu?: boolean; payee_en_ligne?: boolean; refus_origine?: string | null }): string =>
+  !c.colis_perdu ? c.refus_origine ?? "autre" : c.refus_origine === "client" ? "clientPerdu" : c.payee_en_ligne ? "perduPaye" : "perdu";
+
 /** Et la boutique ne lui a pas encore répondu : ni avis à donner, ni délai pour rendre ce qu'il attend toujours. */
 export const attendSonColis = (s: Parameters<typeof ditNonRecue>[0]): boolean =>
   ditNonRecue(s) && (s.demandes ?? []).some((d) => d.genre === "non_recue" && !d.traitee_le);
