@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ETAPES_SAV, ISSUES_REFUS, ISSUES_RESOLUE, LIBELLES_STATUT_SAV, PEUT_TRAITER_SAV, direFait, erreurSav, etapeSavDe, libelleIssue, messageSav,
+  ETAPES_SAV, ISSUES_REFUS, ISSUES_RESOLUE, LIBELLES_STATUT_SAV, PEUT_TRAITER_SAV, SOUHAITS_SAV, direFait, erreurSav, etapeSavDe, libelleIssue, messageSav,
   modeDepart, modesAuSav, valeurAuSav,
 } from "@/lib/gestion/sav";
 
@@ -11,6 +11,17 @@ describe("PEUT_TRAITER_SAV : qui traite une demande", () => {
   test("la direction, les appels et la préparation ; jamais la lecture seule", () => {
     expect(PEUT_TRAITER_SAV).toEqual(["proprietaire", "admin", "confirmateur", "preparateur"]);
     expect(PEUT_TRAITER_SAV).not.toContain("lecture");
+  });
+});
+
+describe("ce que le client souhaite (alpha, clients N078)", () => {
+  test("les mêmes trois réponses au client et à la boutique ; la quatrième ne s'enregistre pas", async () => {
+    const { fr: t } = await import("@/lib/i18n/fr");
+    const proposes = Object.entries(t.sav.souhaits).filter(([cle]) => cle);
+    expect(Object.fromEntries(proposes)).toEqual(SOUHAITS_SAV);
+    expect(t.sav.souhaits[""]).toBe("Je ne sais pas encore");
+    expect(Object.keys(SOUHAITS_SAV).every((cle) => cle in ISSUES_RESOLUE)).toBe(true);
+    expect(t.sav.souhaitDit(t.sav.souhaits.echange)).toBe("vous souhaitez un échange");
   });
 });
 

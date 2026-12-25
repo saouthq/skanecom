@@ -31,7 +31,7 @@ export type DemandeAEcrire = {
     /** Un devis. */
     numero?: string; lignes?: { nom: string; detail: string | null; quantite: number }[];
     /** Une demande de SAV : la commande, et les photos jointes. */
-    commande?: string; photos?: number;
+    commande?: string; photos?: number; souhait?: string | null;
   };
 };
 
@@ -73,6 +73,7 @@ export function courrielPourEquipe(m: Marque, e: DemandeAEcrire, console: string
       paragraphes: [x.texte(d.nom, d.commande ?? "")],
       encarts: [
         ...encarts.filter((y) => y.titre === tc.message),
+        ...(d.souhait && t.sav.souhaits[d.souhait] ? [{ titre: x.souhait, lignes: [t.sav.souhaits[d.souhait]] }] : []),
         ...(article.length ? [{ titre: x.article, lignes: article }] : []),
         ...encarts.filter((y) => y.titre !== tc.message),
       ],

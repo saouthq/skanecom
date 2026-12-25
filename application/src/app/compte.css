@@ -226,6 +226,7 @@ div.compte-retractation > p { margin: 0; }
 .compte-detail-totaux dt { min-inline-size: 0; overflow-wrap: anywhere; }
 .compte-detail-total { font-weight: 700; padding-block-start: .375rem; }
 .compte-detail .compte-dire { margin-block-start: .5rem; }
+.compte-note { margin: 0; line-height: 1.5; color: var(--theme-encre-doux); white-space: pre-line; overflow-wrap: anywhere; }
 .compte-destination { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--theme-filet); color: var(--theme-encre-doux); }
 
 html[data-gabarit="technique"] .compte-tete h1 { text-transform: uppercase; }

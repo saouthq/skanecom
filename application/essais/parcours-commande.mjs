@@ -842,6 +842,8 @@ if (joue("quincaillerie")) {
     verifie((await page.locator(".tunnel-totaux").innerText()).includes("Retrait en magasin") && totalRetrait.replace(/\D/g, "") === sousTotal && totalRetrait !== totalDomicile,
       `le récapitulatif relu en base : retrait gratuit, total ${totalRetrait.replace(/\s+/g, " ")} (au lieu de ${totalDomicile.replace(/\s+/g, " ")})`);
     verifie((await page.locator(".tunnel-mode").last().innerText()).includes("au comptoir"), "le paiement se fait au comptoir");
+    await clic(page, page.getByLabel(/^Une précision pour la boutique/));
+    await tape(page, "Mon frère Sami passera vers 17 h");
     await capture(page, "quincaillerie-commande-retrait", true);
     await clic(page, page.locator(".tunnel-conditions input[type=checkbox]"));
     await clic(page, page.locator(".tunnel-bouton"));
@@ -852,6 +854,7 @@ if (joue("quincaillerie")) {
     verifie(merci.includes(`QDS-${annee}-00001`), "numéro de commande de la quincaillerie (son préfixe, son compteur)");
     verifie(merci.includes("À retirer au magasin") && merci.includes("Route de Tunis, km 3") && merci.includes("Retrait et paiement"),
       "la page de fin : où la retirer, et le paiement au comptoir");
+    verifie(merci.includes("Votre précision") && merci.includes("Mon frère Sami passera vers 17 h"), "la précision écrite se relit : elle est bien passée (alpha, clients N078)");
     await capture(page, "quincaillerie-merci");
   });
 
@@ -863,6 +866,7 @@ if (joue("quincaillerie")) {
     verifie(carte.includes(`QDS-${annee}-00001`) && carte.includes("À retirer : Route de Tunis, km 3, Sfax")
       && carte.includes("La boutique vous appelle pour la confirmer"),
       "sa commande, où la retirer, et où elle en est");
+    verifie(carte.includes("Votre précision : « Mon frère Sami passera vers 17 h »"), "son compte garde aussi la précision qu'il a écrite");
     const liens = await page.locator(".compte-carte").first().locator(".compte-joindre a").evaluateAll((l) => l.map((a) => decodeURIComponent(a.href)));
     verifie(liens.length === 2 && liens[0].includes(`ma commande QDS-${annee}-00001`) && liens[1].startsWith("tel:"),
       `pas encore partie : « Écrire à la boutique » pour la changer ou l'annuler, le numéro de commande déjà écrit, ou l'appeler (${liens.join(" · ")})`);
@@ -895,6 +899,7 @@ if (joue("quincaillerie")) {
     const liens = await resultat.locator(".compte-joindre a").evaluateAll((l) => l.map((a) => decodeURIComponent(a.href)));
     verifie(liens.length === 2 && liens[0].includes(`ma commande QDS-${annee}-00001`) && liens[1].startsWith("tel:"),
       `suivie par numéro : « Écrire à la boutique » aussi, le numéro de commande déjà écrit, ou l'appeler (${liens.join(" · ")})`);
+    verifie(!(await resultat.innerText()).includes("Sami"), "le suivi sans compte ne montre pas la précision écrite : elle peut dire un étage, un code, un absent");
     await capture(page, "quincaillerie-suivi-joindre");
     // Il ne pourra pas venir (bêta, Hajer H036) : les frais se lisent d'abord, rien n'a changé tant qu'il n'accepte pas.
     await clic(page, resultat.getByRole("button", { name: "La faire livrer plutôt" }));
@@ -2012,6 +2017,8 @@ if (joue("suites")) {
       const f = c.locator(".sav-formulaire");
       await f.getByLabel("Combien sont touchés ?").selectOption("2");
       await f.getByLabel("Ce qui ne va pas").fill("Deux forets sont tordus, sortis de l'emballage.");
+      verifie(await f.getByLabel("Je ne sais pas encore").isChecked(), "rien n'est choisi à sa place : « Je ne sais pas encore »");
+      await clic(cliente, f.getByText("Un échange", { exact: true }));
       const photo = await cliente.evaluate(async () => {
         const k = document.createElement("canvas"); k.width = 900; k.height = 700;
         const g = k.getContext("2d");
@@ -2029,6 +2036,7 @@ if (joue("suites")) {
       const sav = (await plat(c.locator(".sav-envoyee"))).match(/SAV-\d+/)[0];
       await gerante.goto(`${C}/gestion/quincaillerie-demo/sav/${sav}`, { waitUntil: "networkidle" });
       verifie(/2 sur 5/.test(await plat(gerante.locator(".sav-faits"))), "la boutique lit « 2 sur 5 »");
+      verifie(/Souhait du client Un échange/.test(await plat(gerante.locator(".sav-faits"))), "et ce que le client souhaite : un échange (alpha, clients N078)");
       verifie(await gerante.locator(".sav-photos img").evaluate((i) => i.complete && i.naturalWidth > 0), "et voit la photo");
       await capture(gerante, `suites-${vue}-sav-fiche`);
       await sansDebord(gerante, "la demande");

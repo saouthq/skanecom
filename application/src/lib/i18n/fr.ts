@@ -874,6 +874,9 @@ export const fr = {
     noteAide: "Horaires, point de repère, code de l'immeuble.",
     noteRetrait: "Une précision pour la boutique",
     noteRetraitAide: "Qui vient la retirer, et quand.",
+    // Page merci et compte : ce qu'il a écrit lui revient (alpha, clients N078). Jamais au suivi par numéro.
+    votrePrecision: "Votre précision",
+    votrePrecisionLue: "La boutique la lit avec votre commande.",
     donnees: "Vos coordonnées servent uniquement à préparer et livrer vos commandes.",
     // La phrase de la case reste sans lien (au doigt, toucher la phrase coche la case) ; les
     // deux textes se lisent juste dessous.
@@ -1563,7 +1566,7 @@ export const fr = {
     commentTitre: "Faire une demande",
     etapes: [
       "Ouvrez « Mes commandes », connecté comme lors de votre commande (numéro ou adresse e-mail) : un code vous est envoyé.",
-      "Sur la commande livrée, choisissez l'article, dites combien sont touchés et ce qui ne va pas — avec une photo, et son numéro de série si vous l'avez.",
+      "Sur la commande livrée, choisissez l'article, dites ce qui ne va pas et ce que vous souhaitez, avec une photo et le numéro de série si vous les avez.",
       "La boutique vous rappelle pour convenir de la suite : dépôt, réparation, échange ou remboursement.",
     ],
     preparerTitre: "À garder sous la main",
@@ -1589,6 +1592,11 @@ export const fr = {
     probleme: "Ce qui ne va pas",
     problemeAide: "Depuis quand, dans quelles circonstances. 10 caractères au moins.",
     problemeInvalide: "Décrivez le problème en quelques mots (10 caractères au moins).",
+    /** Ce que le client attend, s'il le sait (alpha, clients N078) : un souhait, rien n'est décidé. */
+    souhaitTitre: "Ce que vous souhaitez",
+    souhaits: { "": "Je ne sais pas encore", reparation: "Une réparation", echange: "Un échange", remboursement: "Un remboursement" } as Record<string, string>,
+    souhaitAide: "La boutique en tient compte et convient de la suite avec vous.",
+    souhaitDit: (souhait: string) => `vous souhaitez ${souhait.charAt(0).toLowerCase()}${souhait.slice(1)}`,
     envoyer: "Envoyer la demande",
     envoi: "Envoi…",
     annuler: "Annuler",
@@ -2772,6 +2780,7 @@ export const fr = {
       titre: "Un client signale un problème",
       texte: (nom: string, commande: string) => `${nom} vous écrit au sujet d'un article de sa commande ${commande}. Un appel le jour même rassure plus que tout.`,
       article: "L'article",
+      souhait: "Ce que le client souhaite",
       photos: (n: number) => (n > 1 ? `Avec ${n} photos, à voir dans la demande.` : "Avec une photo, à voir dans la demande."),
       bouton: "Voir la demande",
     },

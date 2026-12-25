@@ -365,6 +365,7 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
 .merci-adresse { font-style: normal; font-size: .9375rem; line-height: 1.6; margin-block-end: .75rem; }
 /* Passé un jour, la phrase qui remplace les coordonnées : détachée du total, comme l'était l'adresse. */
 .merci-discret { margin-block: 1.25rem .75rem; padding-block-start: 1rem; border-block-start: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.merci-note { margin: 0 0 .25rem; font-size: .9375rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
 .merci-aucune { max-inline-size: 36rem; margin-inline: auto; }
 
 /* --- Gabarit éditorial ------------------------------------------------------ */

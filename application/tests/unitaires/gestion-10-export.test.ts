@@ -257,6 +257,7 @@ describe("versCsv — les codes s'écrivent avec les mots de l'écran", () => {
     expect(cellule("stock", { motif: "retour_refus" }, "motif")).toBe("Retour (refus à la livraison)");
     expect(cellule("stock", { motif: "correction" }, "motif")).toBe("Inventaire");
     expect(cellule("sav", { statut: "en_cours" }, "statut")).toBe("En cours");
+    expect(cellule("sav", { souhait: "remboursement" }, "souhait")).toBe("Un remboursement");
   });
 
   test("un code que les mots ne connaissent pas passe tel quel, plutôt que de disparaître", () => {

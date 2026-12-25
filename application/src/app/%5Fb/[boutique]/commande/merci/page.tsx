@@ -355,6 +355,14 @@ export default async function Merci({ params, searchParams }: {
                 {corriger}
               </>
             )}
+            {/* Ce qu'il a écrit pour le livreur ou le magasin : il ne savait pas si c'était passé (alpha, clients N078). */}
+            {commande.note_client && !discret ? (
+              <>
+                <h3>{t.commande.votrePrecision}</h3>
+                <p className="merci-note">« {commande.note_client} »</p>
+                <p className="legende">{t.commande.votrePrecisionLue}</p>
+              </>
+            ) : null}
             {facture ? (
               <>
                 <h3>{t.facture.auNomDe}</h3>

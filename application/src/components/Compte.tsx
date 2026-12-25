@@ -66,6 +66,8 @@ type DemandeMienne = {
   numero: string;
   statut: string;
   issue: string | null;
+  /** Ce qu'il souhaite, s'il l'a dit. */
+  souhait?: string | null;
   commande: string;
   ligne_id: string;
   produit_nom: string;
@@ -119,6 +121,8 @@ export type CommandeMienne = {
   corrigeable?: boolean;
   /** Ce qu'elle porte — dans son compte seulement, jamais au suivi par numéro. */
   adresse?: Partial<Record<keyof ChampsCorrection, string | null>>;
+  /** La précision qu'il a écrite à la commande : dans son compte seulement, elle peut dire un code de porte. */
+  note_client?: string | null;
   /** Payée en ligne, montant reçu (Konnect ; migration …_mes_commandes_acheteur). */
   payee_en_ligne?: boolean;
   /** Convenu avec la boutique : par chèque ou virement, à échéance (…_paiement_a_echeance). */
@@ -521,7 +525,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                     <li key={d.numero} className="sav-mes-ligne" data-statut={d.statut}>
                       <span className="sav-mes-texte">
                         <b>{d.quantite && d.quantite > 1 ? `${d.quantite} × ` : ""}{d.produit_nom}</b>
-                        <span className="legende">{d.numero} · {t.sav.surCommande(d.commande)}</span>
+                        <span className="legende">{d.numero} · {t.sav.surCommande(d.commande)}{d.souhait && !d.issue ? ` · ${t.sav.souhaitDit(t.sav.souhaits[d.souhait])}` : ""}</span>
                       </span>
                       <span className="sav-mes-statut">{t.sav.statut[d.statut] ?? d.statut}{issue ? ` : ${issue}` : ""}</span>
                     </li>
@@ -833,6 +837,7 @@ export function ResumeCommande({ c, recu = null, facture = null }: { c: Commande
           {suivi}
         </p>
       ) : null}
+      {c.note_client ? <p className="compte-note legende">{t.commande.votrePrecision} : « {c.note_client} »</p> : null}
       {c.a_rendre?.length && ["confirmee", "expediee"].includes(c.statut) ? (
         <p className="compte-suite" data-genre="changement">{t.suites.aRendre(c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", "), retrait)}</p>
       ) : null}
@@ -1053,6 +1058,7 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
   const recues = commande.lignes.find((l) => l.id === article)?.quantite ?? 1;
   const { choisies, setChoisies } = usePhotosJointes();
   const [serie, setSerie] = useState("");
+  const [souhait, setSouhait] = useState("");
   const [probleme, setProbleme] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -1084,7 +1090,7 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
     setErreur(null);
     const { data, error } = await supabaseNavigateur().rpc("sav_demander", {
       p_boutique_id: boutiqueId, p_numero_commande: commande.numero, p_ligne_id: article,
-      p_numero_serie: serie.trim() || null, p_description: probleme.trim(), p_quantite: Math.min(quantite, recues),
+      p_numero_serie: serie.trim() || null, p_description: probleme.trim(), p_quantite: Math.min(quantite, recues), p_souhait: souhait || null,
     });
     if (error) {
       setEnvoi(false);
@@ -1163,6 +1169,16 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
         />
         <span id={`${id}-probleme-aide`} className="legende">{t.sav.problemeAide}</span>
       </div>
+      <fieldset className="sav-articles sav-souhait" aria-describedby={`${id}-souhait-aide`}>
+        <legend>{t.sav.souhaitTitre} <span className="legende">({t.commande.facultatif})</span></legend>
+        {Object.entries(t.sav.souhaits).map(([cle, libelle]) => (
+          <label key={cle}>
+            <input type="radio" name={`${id}-souhait`} value={cle} checked={souhait === cle} onChange={() => setSouhait(cle)} />
+            <span>{libelle}</span>
+          </label>
+        ))}
+        <span id={`${id}-souhait-aide`} className="legende">{t.sav.souhaitAide}</span>
+      </fieldset>
       <div className="champ">
         <label htmlFor={`${id}-serie`}>{t.sav.serie} <span className="legende">({t.commande.facultatif})</span></label>
         <input id={`${id}-serie`} maxLength={60} value={serie} onChange={(e) => setSerie(e.target.value)} autoComplete="off" aria-describedby={`${id}-serie-aide`} />
