@@ -1997,6 +1997,7 @@ await etape("suspendre en disant pourquoi : l'équipe de la boutique le lit", as
    son matricule, relié, sa situation lue ; une facture émise dans SkanFact
    arrive par son avis signé ; un avis mal signé ne passe pas. */
 const SKANFACT = `${RELAIS}/skanfact-dev`;
+const espaces = (s) => String(s).replace(/\s+/g, " ").trim();
 const gesteSkanFact = async (nom, corps = {}) =>
   (await fetch(`${SKANFACT}/${nom}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) })).json();
 async function avisSkanFact(corps, signature) {
@@ -2072,6 +2073,30 @@ await etape("facturation : où payer — un RIB mal recopié refusé, le bon gar
   verifie((await page.locator("#fp-rib").inputValue()) === "10 006 0351835984788 31", "le bon est gardé, lisible");
   await capture(page, "console-ou-payer");
   await page.goto(`${CONSOLE}/boutiques/${SLUG}/facturation`, { waitUntil: "networkidle" });
+});
+
+await etape("facturation : une facture échue se relance d'un e-mail relu ; faite deux fois, on dit de ne pas la payer", async () => {
+  const f = await gesteSkanFact("emettre", { identifiant: "7654321B/A/000", montant: "60.000", echeance: -4, objet: "Abonnement mensuel" });
+  await page.reload({ waitUntil: "networkidle" });
+  const relancer = page.locator("#relancer");
+  verifie(espaces(await relancer.innerText()).includes(`60,000 TND échus : ${f.numero}, depuis 4 jours`), "« Relancer » dit combien, laquelle, depuis quand");
+  await clic(page, relancer.locator("summary", { hasText: "Préparer l'e-mail" }));
+  verifie(espaces(await page.locator("#rl-texte").inputValue()).includes(f.numero), "le message est prêt, avec sa facture");
+  await clic(page, relancer.getByRole("button", { name: "Envoyer et noter la relance" }));
+  await page.locator(".fa-relances li").first().waitFor();
+  const lettre = await dernierCourriel(GERANT);
+  verifie(lettre?.texte.includes(f.numero) && espaces(lettre.texte).includes("60,000"), `l'e-mail est parti (« ${lettre?.sujet} »), la relance gardée avec sa date`);
+  await capture(page, "console-facturation-relance");
+  const ligne = page.locator(".fa-suite", { hasText: "Ne pas payer, repousser" }).filter({ has: page.locator(`input[name=numero][value="${f.numero}"]`) });
+  await clic(page, ligne.locator("summary"));
+  await ligne.locator("select[name=genre]").selectOption("ne_pas_payer");
+  await ligne.getByLabel(/^Un mot/).fill("Elle est en double, nous l'annulons.");
+  await clic(page, ligne.getByRole("button", { name: "Enregistrer" }));
+  await page.getByText("Dit : ne pas la payer").waitFor();
+  verifie(/Plus rien d'échu/.test(await relancer.innerText()), "elle n'est plus en retard : il n'y a plus personne à relancer");
+  const mot = await dernierCourriel(GERANT);
+  verifie(mot?.texte.includes(f.numero) && mot.texte.includes("Elle est en double"), `le commerçant l'apprend par e-mail (« ${mot?.sujet} »)`);
+  await capture(page, "console-facturation-ne-pas-payer");
 });
 
 await etape("facturation : l'abonnement — le contrat déjà fait à l'écran, puis un contrat « Émise seule »", async () => {
@@ -2642,6 +2667,8 @@ await etape("les revenus : sans prix fixé, rien n'est compté ; les démonstrat
   await page.waitForURL(/\/revenus$/);
   const premier = await page.locator(".rv-chiffres > li").first().innerText();
   verifie(premier.includes("Prix à fixer") && premier.includes("Aucune formule n'a encore de prix"), "le revenu mensuel : « Prix à fixer », et pourquoi");
+  const chiffres = await page.locator(".rv-chiffres > li .tbp-libelle").allInnerTexts();
+  verifie(["Vendu, par mois", "Facturé", "Encaissé"].every((n) => chiffres.some((c) => c.toLowerCase().startsWith(n.toLowerCase()))), `vendu, facturé, encaissé : trois nombres, chacun son nom (${chiffres.join(" · ")})`);
   const formules = await page.locator('section[aria-labelledby="t-formules"] tbody tr').allInnerTexts();
   verifie(formules.length === 3 && formules.every((l) => l.includes("Prix à fixer")), "par formule : les trois, sans prix inventé");
   const boutiques = await page.locator('section[aria-labelledby="t-boutiques"] tbody').innerText();

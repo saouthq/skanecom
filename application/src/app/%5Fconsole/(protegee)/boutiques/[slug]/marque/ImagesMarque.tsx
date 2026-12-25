@@ -380,7 +380,7 @@ export function ImagesMarque({
           </span>
         ), Boolean(logo), logo ? (
           <>
-            {avis ? <p className="im-message im-message-attention" role="status"><Icone nom="alerte" taille={14} /> <span>{avis}</span></p> : null}
+            {avis ? <p className="im-avis" role="status"><Icone nom="alerte" taille={14} /> <span>{avis}</span></p> : null}
             <ModeLogo key={logo.mode} mode={logo.mode} occupe={etat("logo").phase !== "repos"}
               surChoix={(m) => { if (pret) void envoyer("logo", "mode", { logo_mode: m }); }} />
           </>

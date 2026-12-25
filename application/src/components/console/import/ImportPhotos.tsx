@@ -62,6 +62,8 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
   const [survol, setSurvol] = useState(false);
   const entree = useRef<HTMLInputElement>(null);
   const entreeDossier = useRef<HTMLInputElement>(null);
+  // Le même envoi, tant qu'on le reprend : « Retirer ces photos » les retire toutes, celles d'avant la coupure aussi.
+  const envoi = useRef<string | null>(null);
   // Les aperçus (adresses locales des fichiers), libérés à la remise à zéro
   // et quand on quitte la page.
   const apercus = useRef<string[]>([]);
@@ -129,6 +131,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
 
   function recommencer() {
     apercus.current.splice(0).forEach((u) => URL.revokeObjectURL(u));
+    envoi.current = null;
     setFichiers([]);
     setChoix({});
     setPlaces({});
@@ -151,7 +154,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
   async function envoyer() {
     const liste = rapport.groupes.flatMap((g) => g.envoyer.map((e) => ({ g, e })));
     if (liste.length === 0) return;
-    const lot = crypto.randomUUID();
+    const lot = (envoi.current ??= crypto.randomUUID());
     const parties = new Set<number>();
     const servis = new Set<string>();
     const erreurs: string[] = [];

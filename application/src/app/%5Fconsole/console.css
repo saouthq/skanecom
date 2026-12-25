@@ -769,7 +769,8 @@ a[aria-current="page"] .compte-onglet { background: var(--ui-texte); color: #fff
 .im-message .icone { flex: none; margin-block-start: .125rem; }
 .im-message-ok { color: var(--ui-vert); }
 .im-message-erreur { color: var(--ui-rouge); }
-.im-message-attention { color: var(--ui-ambre); }
+.im-avis { display: flex; align-items: flex-start; gap: .375rem; margin-block-start: .5rem; font-size: .8125rem; line-height: 1.4; color: #78350F; }
+.im-avis .icone { flex: none; margin-block-start: .125rem; color: var(--ui-ambre); }
 
 /* Vignettes */
 .im-vignette-photo {
@@ -1383,6 +1384,7 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .mt-gabarit { d
 }
 .console .fa-factures tr[data-suite] > td { border-block-end: 0; padding-block-end: .25rem; }
 .console .fa-factures .fa-suite > td { padding-block-start: 0; white-space: normal; }
+.console .fa-factures .fa-suite:hover > td { background: none; }
 .fa-consigne { display: grid; gap: .375rem; font-size: .8125rem; }
 .fa-consigne p { margin: 0; overflow-wrap: anywhere; }
 .fa-consigne > .fa-pli { margin-block-start: 0; }
