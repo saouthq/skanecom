@@ -125,7 +125,9 @@ as $$
 declare
   v_c public.commandes;
 begin
-  if not private.est_membre(p_boutique_id, '{proprietaire,admin}') then return null; end if;
+  if not private.est_membre(p_boutique_id, '{proprietaire,admin}') then
+    raise exception 'Seule la direction accorde une remise' using errcode = 'insufficient_privilege', hint = 'role';
+  end if;
   select * into v_c from public.commandes c where c.boutique_id = p_boutique_id and c.numero = p_numero and private.a_ma_portee(c.boutique_id, c.lieu_id);
   if not found then return null; end if;
   return jsonb_build_object(
@@ -139,7 +141,7 @@ begin
        and not exists (select 1 from public.codes_promo p where p.boutique_id = p_boutique_id and p.id = v_c.code_promo_id and p.type = 'livraison') then v_c.frais_livraison_millimes = 0 end);
 end;
 $$;
-comment on function public.gestion_prix_en_route(uuid, text) is 'Colis parti : la remise et la livraison offerte telles qu''elles sont, et ce qui empêche d''y toucher. Direction seule (null sinon).';
+comment on function public.gestion_prix_en_route(uuid, text) is 'Colis parti : la remise et la livraison offerte telles qu''elles sont, et ce qui empêche d''y toucher. Direction seule.';
 revoke all on function public.gestion_prix_en_route(uuid, text) from public, anon;
 grant execute on function public.gestion_prix_en_route(uuid, text) to authenticated;
 
