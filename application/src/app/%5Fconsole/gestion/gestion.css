@@ -4438,6 +4438,9 @@ label.em-ligne { cursor: pointer; }
 .bo-badges > .ui-etat > .icone { flex: none; }
 .console .bo-message.bo-envois { margin-block-end: .75rem; }
 .bdx-envois > * + * { margin-block-start: .875rem; }
+.bdx-attendent { margin-block-end: 1rem; }
+.bdx-attendent > * + * { margin-block-start: .625rem; }
+.bdx-attendent ul { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
 
 /* Le stock d'un magasin : ce qui lui manque et se trouve à côté. */
 .st-ailleurs { color: var(--ui-vert); font-weight: 500; }

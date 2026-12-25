@@ -41,6 +41,22 @@ export type ColisTournee = {
   commande_par?: { nom: string; telephone: string } | null;
 };
 
+/** Ce qui retient un colis à la boutique, comme le dit la liste des commandes (…_tournee_des_colis_prets). */
+export type Attente = {
+  /** « 1 pièce à « Magasin Sfax » », ou en route depuis lui. */
+  attend?: string | null;
+  /** Une précommande : l'arrivage n'est pas là. */
+  attend_arrivage?: boolean;
+};
+
+/** Le livreur ne part qu'avec ce qui est prêt : les colis à qui il manque une pièce ne sont ni dans son message, ni dans
+ *  son total. Ils sont nommés à part, sinon on croirait à un oubli. */
+export function pretsAPartir<T extends Attente>(colis: T[]): { prets: T[]; attendent: T[] } {
+  const manque = (c: Attente) => Boolean(c.attend || c.attend_arrivage);
+  return { prets: colis.filter((c) => !manque(c)), attendent: colis.filter(manque) };
+}
+export const ceQuiManque = (c: Attente) => (c.attend ? `attend ${c.attend}` : "attend son arrivage");
+
 /** Au-delà, un lien WhatsApp trop long s'ouvre vide ou coupé sur certains téléphones : la
  *  tournée part en plusieurs messages, jamais au milieu d'un colis. */
 export const LONGUEUR_MESSAGE = 1800;

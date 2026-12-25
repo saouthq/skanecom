@@ -181,7 +181,8 @@ export default async function Commandes({
   const aExpedier = liste.total <= liste.commandes.length
     ? liste.commandes.filter((c) => c.mode_livraison !== "retrait").length
     : liste.compteurs.a_preparer;
-  const aLivrer = liste.commandes.filter((c) => c.mode_livraison !== "retrait").length;
+  // La tournée : ce que le livreur peut prendre maintenant. Un colis à qui il manque une pièce n'en est pas.
+  const aLivrer = liste.commandes.filter((c) => c.mode_livraison !== "retrait" && !c.attend).length;
   // Le geste groupé de cette étape, si le rôle le permet.
   const geste = etape.cle === "a_preparer" && EXPEDIER.includes(boutique.role) ? "expedier"
     : etape.cle === "expediees" && LIVRER.includes(boutique.role) ? "livrer" : null;
