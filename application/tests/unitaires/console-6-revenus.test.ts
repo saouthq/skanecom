@@ -79,8 +79,10 @@ describe("mois par mois (alpha, console N093)", () => {
   const livre = (inconnues: number): LivreDesMois => ({ depuis: "2026-10-01", mois: [mois({ inconnues })], detail: null });
   test("la page dit d'où viennent ses nombres, et ce qu'elle n'a pas vu", () => {
     expect(limitesDuLivre(livre(0))).toBe("En TND, TVA et timbre compris. D'après ce que SkanFact a montré à la console depuis octobre 2026 ; avant, c'est dans SkanFact.");
-    expect(limitesDuLivre(livre(1))).toEndWith("Une facture est sortie de SkanFact sans que la console ait vu son règlement : elle ne compte pas dans le reste dû.");
-    expect(limitesDuLivre(livre(2))).toEndWith("2 factures sont sorties de SkanFact sans que la console ait vu leur règlement : elles ne comptent pas dans le reste dû.");
+    expect(limitesDuLivre(livre(1))).toEndWith("Une facture a été réglée sans que la console voie tout son règlement : elle ne compte pas dans le reste dû des mois passés.");
+    expect(limitesDuLivre(livre(2))).toEndWith("2 factures ont été réglées sans que la console voie tout leur règlement : elles ne comptent pas dans le reste dû des mois passés.");
+    // Ce soir, tout est su : le doute est celui d'un mois passé.
+    expect(limitesDuLivre({ ...livre(0), mois: [mois(), mois({ inconnues: 1 })] })).toContain("Une facture a été réglée sans que la console voie");
     expect(limitesDuLivre({ ...livre(0), mois: [] })).toContain("depuis octobre 2026");
   });
   test("ce qu'une facture est devenue", () => {

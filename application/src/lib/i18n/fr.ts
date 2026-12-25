@@ -3107,7 +3107,7 @@ export const fr = {
     comptePro: "Une demande de compte professionnel",
     /** Le rappel des commandes que personne n'a appelées (…_rappel_au_commercant). */
     attente: (n: number) => (n > 1 ? `${enNombre(n)} commandes attendent votre appel` : "Une commande attend votre appel"),
-    attenteTexte: (jours: number) => `depuis plus de ${jours} jour${jours > 1 ? "s ouvrés" : " ouvré"}`,
+    attenteTexte: (jours: number) => (jours > 1 ? `depuis plus de ${jours} jours ouvrés` : "depuis plus d'un jour ouvré"),
     essai: "C'est branché",
     essaiTexte: "Vos prochaines commandes sonneront ici.",
   },
@@ -3167,9 +3167,9 @@ export const fr = {
       apercu: (somme: string, depuis: string) => `${somme}, depuis le ${depuis}.`,
       titre: (n: number) => (n > 1 ? `${enNombre(n)} commandes attendent votre appel` : "Une commande attend votre appel"),
       texte: (n: number, jours: number) => {
-        const duree = `depuis plus de ${jours} jour${jours > 1 ? "s ouvrés" : " ouvré"}`;
-        return n > 1 ? `Personne ne les a encore touchées ${duree}. Un client qui attend trop longtemps achète ailleurs, ou refuse le colis.`
-          : `Personne ne l'a encore touchée ${duree}. Un client qui attend trop longtemps achète ailleurs, ou refuse le colis.`;
+        const duree = jours > 1 ? `depuis plus de ${jours} jours ouvrés` : "depuis plus d'un jour ouvré";
+        return n > 1 ? `Personne ne les a touchées ${duree}. Un client qui attend trop longtemps achète ailleurs, ou refuse le colis.`
+          : `Personne ne l'a touchée ${duree}. Un client qui attend trop longtemps achète ailleurs, ou refuse le colis.`;
       },
       encart: "Ce qui attend",
       somme: (x: string) => `En tout : ${x}`,
@@ -3177,7 +3177,7 @@ export const fr = {
       autres: (n: number) => (n > 1 ? `${enNombre(n)} autres, plus récentes, sont aussi à confirmer` : "Une autre, plus récente, est aussi à confirmer"),
       bouton: (n: number) => (n > 1 ? "Voir les commandes à confirmer" : "Voir la commande à confirmer"),
       arret: "Appelez, puis notez la réponse sur la commande, même « Injoignable » : le rappel s'arrête de lui-même. Une fois par jour au plus, jamais le week-end ni un jour où votre boutique est fermée.",
-      raison: "Vous recevez ce rappel parce que votre boutique l'a choisi (Réglages, Commandes, « Rappeler les commandes qui attendent »).",
+      raison: "Ce rappel se règle, ou s'éteint, dans votre backoffice : Réglages, Commandes, « Rappeler les commandes qui attendent ».",
     },
   },
 

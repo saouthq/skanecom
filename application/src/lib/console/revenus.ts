@@ -45,6 +45,8 @@ export type DonneesRevenus = {
   seuil_retard?: number;
   /** Le mois en cours, d'après le livre des factures (…_vendu_facture_encaisse_relance), en millimes, tout compris. */
   mois?: MoisRevenus;
+  /** Ce que doivent encore les boutiques fermées (…_pilotage_relu), en millimes : « Reste à encaisser » ne les compte pas, le mois oui. */
+  fermees?: number;
   /** Les factures que SkanFact réclame encore et qu'on ne réclame plus (…_revenus_mois_par_mois) : l'avoir à faire, le relevé à lire. */
   a_part?: { mis_de_cote: (FactureAPart & { mot?: string; le?: string })[]; dites_payees: (FactureAPart & DitePayee)[] };
 };
@@ -52,7 +54,7 @@ export type FactureAPart = { slug: string; nom: string; numero: string; reste: s
 export type MoisRevenus = { mois: string; facture: number; factures: number; encaisse: number; reglements: number; annulees: number };
 
 /** Un mois du livre (public.console_revenus_mois), en millimes, tout compris ; `du` : ce qui restait à encaisser le dernier soir (ce soir
- *  pour le mois en cours) ; `inconnues` : des factures sorties de SkanFact sans que leur règlement ait été vu, qui ne sont pas dans `du`. */
+ *  pour le mois en cours) ; `inconnues` : des factures dont un règlement n'a pas été vu, qui ne sont pas dans le `du` d'un mois passé. */
 export type MoisDuLivre = MoisRevenus & { du: number; dues: number; inconnues: number };
 export type LivreDesMois = {
   depuis: string; mois: MoisDuLivre[];
@@ -66,9 +68,10 @@ export type LivreDesMois = {
 
 /** D'où viennent ces nombres, et ce qu'ils ne savent pas : SkanFact ne montre que les factures à payer et le dernier règlement. */
 export function limitesDuLivre(l: LivreDesMois): string {
-  const inconnues = l.mois[0]?.inconnues ?? 0;
+  // Ce soir, le reste dû est celui de SkanFact, toujours su : le doute ne porte que sur un mois passé.
+  const inconnues = Math.max(0, ...l.mois.map((m) => m.inconnues));
   return `En TND, TVA et timbre compris. D'après ce que SkanFact a montré à la console depuis ${nomMois(l.depuis)} ; avant, c'est dans SkanFact.${inconnues
-    ? ` ${inconnues > 1 ? `${inconnues} factures sont sorties` : "Une facture est sortie"} de SkanFact sans que la console ait vu ${inconnues > 1 ? "leur" : "son"} règlement : ${inconnues > 1 ? "elles ne comptent" : "elle ne compte"} pas dans le reste dû.` : ""}`;
+    ? ` ${inconnues > 1 ? `${inconnues} factures ont été réglées` : "Une facture a été réglée"} sans que la console voie tout ${inconnues > 1 ? "leur" : "son"} règlement : ${inconnues > 1 ? "elles ne comptent" : "elle ne compte"} pas dans le reste dû des mois passés.` : ""}`;
 }
 
 /** Ce qu'une facture du mois est devenue, en un mot et sa couleur. */

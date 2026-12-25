@@ -23,5 +23,6 @@ export const nomsEquipe = parRequete("gestion.noms-equipe", async (boutiqueId: s
 export async function avecLesNoms(boutiqueId: string, texte: string): Promise<string> {
   if (!texte.includes("@")) return texte;
   const nomDe = await nomsEquipe(boutiqueId);
-  return texte.replace(/[^\s@«»(),;:]+@[^\s@«»(),;:]+/g, (adresse) => nomDe(adresse));
+  // (le point qui finit la phrase n'est pas de l'adresse)
+  return texte.replace(/[^\s@«»(),;:]+@[^\s@«»(),;:]*[^\s@«»(),;:.]/g, (adresse) => nomDe(adresse));
 }

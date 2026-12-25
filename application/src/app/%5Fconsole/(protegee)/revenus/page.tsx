@@ -120,6 +120,7 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
             {!r.skanfact.reliees ? "Aucune boutique reliée à SkanFact."
               : !r.skanfact.lues ? "Situations pas encore lues dans SkanFact."
               : <>dont {dt(r.skanfact.echu)} échu{r.skanfact.en_retard ? `, ${pluriel(r.skanfact.en_retard, "client en retard", "clients en retard")}` : ""}. <a href="#t-retard">Signalé {retardDit(seuil)}</a>.</>}
+            {r.fermees ? ` En plus, ${tnd(r.fermees)} dus par des boutiques fermées, comptés dans «\u00a0Mois par mois\u00a0».` : ""}
           </span>
         </li>
       </ul>
@@ -265,7 +266,7 @@ function MoisParMois({ livre, deCote }: { livre: LivreDesMois; deCote: boolean }
       <td className="font-medium"><Link href={`/revenus/factures?mois=${x.mois.slice(0, 7)}`}>{nomMois(x.mois)}</Link>{enCours && i === 0 ? <span className="aide rv-propre">en cours</span> : null}</td>
       <td className="rv-n">{x.facture ? formateMontant(x.facture) : <span className="discret">—</span>}{x.annulees ? <span className="aide rv-propre">sans {pluriel(x.annulees, "facture à ne pas payer", "factures à ne pas payer")}</span> : null}</td>
       <td className="rv-n">{x.encaisse ? formateMontant(x.encaisse) : <span className="discret">—</span>}</td>
-      <td className="rv-n">{x.du ? formateMontant(x.du) : <span className="discret">—</span>}</td>
+      <td className="rv-n">{x.du ? formateMontant(x.du) : <span className="discret">—</span>}{x.inconnues ? <span className="aide rv-propre">sans {pluriel(x.inconnues, "facture", "factures")}, règlement pas vu</span> : null}</td>
     </tr>
   ));
   const tete = <thead><tr><th>Mois</th><th className="rv-n">Facturé</th><th className="rv-n">Encaissé</th><th className="rv-n">Reste dû le dernier soir</th></tr></thead>;

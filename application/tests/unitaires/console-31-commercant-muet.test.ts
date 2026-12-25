@@ -37,14 +37,14 @@ describe("le rappel, par e-mail et sur le téléphone", () => {
   test("une seule, depuis la veille ; le 1er se dit ; sans adresse réglée, pas de bouton", () => {
     const c = courrielPourEquipe(MARQUE, rappel({ nombre: 1, montant_millimes: 43000, depuis: "2027-02-01T10:00:00Z", autres: 1, jours: 1 }), null);
     expect(c.sujet).toBe("Une commande attend votre appel");
-    for (const x of ["Passée le lundi 1er février", "depuis plus de 1 jour ouvré", "Une autre, plus récente, est aussi à confirmer"]) expect(c.texte).toContain(x);
+    for (const x of ["Passée le lundi 1er février", "depuis plus d'un jour ouvré", "Une autre, plus récente, est aussi à confirmer"]) expect(c.texte).toContain(x);
     expect(c.html).not.toContain("/gestion/dar-rim");
   });
   test("la notification mène à la liste, sans nom ni téléphone", () => {
     expect(contenuNotification({ genre: "attente", boutique: B, faits: { nombre: 1200, montant_millimes: 815900, jours: 2 } })).toEqual({
       titre: `${enNombre(1200)} commandes attendent votre appel`, texte: expect.stringContaining("depuis plus de 2 jours ouvrés"), chemin: "/gestion/dar-rim?etape=a_confirmer", etiquette: "attente" });
     expect(contenuNotification({ genre: "attente", boutique: B, faits: {} }).titre).toBe("Une commande attend votre appel");
-    expect(contenuNotification({ genre: "attente", boutique: B, faits: { nombre: 1 } }).texte).toContain("depuis plus de 1 jour ouvré");
+    expect(contenuNotification({ genre: "attente", boutique: B, faits: { nombre: 1 } }).texte).toContain("depuis plus d'un jour ouvré");
   });
   test("le réglage : lu au formulaire, dit au journal", () => {
     const f = new FormData();

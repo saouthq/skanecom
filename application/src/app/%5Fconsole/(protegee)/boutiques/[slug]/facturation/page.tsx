@@ -86,7 +86,7 @@ async function saFiche(boutiqueId: string, acteur: string, nom: string, matricul
    lecture, avec son heure. */
 export default async function PageFacturation({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; ok?: string; identifiant?: string; sujet?: string; texte?: string; relire?: string; genre?: string; echeance?: string; mot?: string } & ValeursAbonnement>;
+  searchParams: Promise<{ erreur?: string; ok?: string; identifiant?: string; sujet?: string; texte?: string; relire?: string; genre?: string; echeance?: string; mot?: string; enregistree?: string } & ValeursAbonnement>;
 }) {
   const { role, user } = await exigeAdmin();
   // Relier, délier, l'abonnement engagent le client : le super-administrateur seul (la base le redit).
@@ -297,7 +297,7 @@ export default async function PageFacturation({ params, searchParams }: {
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
   // Une consigne choisie, son e-mail pas encore parti : il se relit sous sa facture (alpha, console N124).
   const aRelire: ARelire | null = superAdmin && messages.relire && ["", "ne_pas_payer", "repoussee"].includes(messages.genre ?? "") ? {
-    numero: messages.relire, genre: (messages.genre ?? "") as ARelire["genre"], echeance: jourValide(messages.echeance), mot: (messages.mot ?? "").slice(0, 300), sujet: messages.sujet, texte: messages.texte,
+    numero: messages.relire, genre: (messages.genre ?? "") as ARelire["genre"], echeance: jourValide(messages.echeance), mot: (messages.mot ?? "").slice(0, 300), sujet: messages.sujet, texte: messages.texte, enregistree: messages.enregistree === "1",
   } : null;
   const instant = new Date();
   const lueLe = lecture.ok ? instant.toISOString() : f.lue_le;

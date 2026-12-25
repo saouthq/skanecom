@@ -42,6 +42,10 @@ function MoisPasse({ mois, ceMois, livre }: { mois: string; ceMois: string; livr
     <Link href={`/revenus/factures?mois=${m}`} className="btn btn-second btn-petit">{icone === "gauche" ? <Icone nom="gauche" taille={14} /> : null} {nomMois(`${m}-01`)} {icone === "droite" ? <Icone nom="droite" taille={14} /> : null}</Link>
   );
   const boutique = (x: { slug: string; nom: string }) => <Link href={`/boutiques/${x.slug}/facturation`}>{x.nom}</Link>;
+  // Au téléphone, la boutique et le jour se lisent sous le numéro : le montant et l'état tiennent alors dans l'écran.
+  const debut = (x: { slug: string; nom: string; le: string }, numero: string | null) => (
+    <><td className="font-medium">{numero ?? "Sans numéro"}<span className="rv-tel">{boutique(x)}<span className="aide">{jourLisible(x.le)}</span></span></td><td>{boutique(x)}</td><td className="tabular-nums">{jourLisible(x.le)}</td></>
+  );
   return (
     <>
       <EnTetePage avant={<Link href="/revenus"><Icone nom="retour" taille={14} /> Revenus</Link>} titre={`Factures ${leMois(nom)}`}
@@ -63,20 +67,20 @@ function MoisPasse({ mois, ceMois, livre }: { mois: string; ceMois: string; livr
             <li className="carte"><span className="tbp-libelle">Encaissé</span><b className="tbp-valeur">{total.reglements ? <>{tnd(total.encaisse)} <small>TND</small></> : "—"}</b>
               <span className="aide">{total.reglements ? `${pluriel(total.reglements, "règlement daté", "règlements datés")} de ce mois-là, quel que soit le mois de la facture.` : "Aucun règlement daté de ce mois-là."}</span></li>
             <li className="carte"><span className="tbp-libelle">Reste dû le dernier soir</span><b className="tbp-valeur">{total.du ? <>{tnd(total.du)} <small>TND</small></> : "—"}</b>
-              <span className="aide">{total.dues ? `Sur ${pluriel(total.dues, "facture", "factures")} de ce mois-là et d'avant.` : "Rien ne restait à encaisser."}</span></li>
+              <span className="aide">{total.dues ? `Sur ${pluriel(total.dues, "facture", "factures")} de ce mois-là et d'avant.` : total.inconnues ? "" : "Rien ne restait à encaisser."}{total.inconnues ? ` ${total.inconnues > 1 ? `${total.inconnues} autres n'y sont pas : on n'a pas vu tous leurs règlements` : "Une autre n'y est pas : on n'a pas vu tout son règlement"}.` : ""}</span></li>
           </ul>
           <Livre titre="Ses factures" vide="Aucune facture datée de ce mois-là." tetes={["Facture", "Boutique", "Datée du", "Montant", "Aujourd'hui"]} n={d.pieces.length}>
             {d.pieces.map((p, i) => { const e = devenue(p); return (
-              <tr key={i}><td className="font-medium">{p.numero ?? "Sans numéro"}</td><td>{boutique(p)}</td><td className="tabular-nums">{jourLisible(p.le)}</td><td className="rv-n">{tnd(p.net)}</td>
+              <tr key={i}>{debut(p, p.numero)}<td className="rv-n">{tnd(p.net)}</td>
                 <td><span className={`ui-etat ui-etat-point ui-etat-${e.couleur}`}>{e.dit}</span>{!p.annulee && p.reste ? <span className="aide rv-propre">reste {tnd(p.reste)}</span> : null}</td></tr>
             ); })}
           </Livre>
           <Livre titre="Ses règlements" vide="Aucun règlement daté de ce mois-là." tetes={["Facture", "Boutique", "Reçu le", "Montant", ""]} n={d.reglements.length}>
-            {d.reglements.map((r, i) => <tr key={i}><td className="font-medium">{r.facture ?? "Sans numéro"}</td><td>{boutique(r)}</td><td className="tabular-nums">{jourLisible(r.le)}</td><td className="rv-n">{tnd(r.montant)}</td><td /></tr>)}
+            {d.reglements.map((r, i) => <tr key={i}>{debut(r, r.facture)}<td className="rv-n">{tnd(r.montant)}</td><td /></tr>)}
           </Livre>
           <Livre titre="Ce qui restait dû le dernier soir" vide="Rien ne restait à encaisser." tetes={["Facture", "Boutique", "Datée du", "Reste dû", ""]} n={d.dues.length}>
-            {d.dues.map((x, i) => <tr key={i}><td className="font-medium">{x.numero ?? "Sans numéro"}</td><td>{boutique(x)}</td><td className="tabular-nums">{jourLisible(x.le)}</td><td className="rv-n">{x.du === null ? <span className="discret">inconnu</span> : tnd(x.du)}</td>
-              <td>{x.du === null ? <span className="aide rv-propre">sortie de SkanFact sans règlement vu ({tnd(x.net)})</span> : x.du < x.net ? <span className="aide rv-propre">sur {tnd(x.net)}</span> : null}</td></tr>)}
+            {d.dues.map((x, i) => <tr key={i}>{debut(x, x.numero)}<td className="rv-n">{x.du === null ? <span className="discret">inconnu</span> : tnd(x.du)}</td>
+              <td>{x.du === null ? <span className="aide rv-propre">un règlement n&apos;a pas été vu (facture de {tnd(x.net)})</span> : x.du < x.net ? <span className="aide rv-propre">sur {tnd(x.net)}</span> : null}</td></tr>)}
           </Livre>
           <p className="aide">{limitesDuLivre(livre)}</p>
         </>
@@ -90,7 +94,7 @@ function Livre({ titre, vide, tetes, n, children }: { titre: string; vide: strin
   return (
     <section className="carte carte-plate rv-bloc" aria-label={titre}>
       <header className="rv-tete"><h2>{titre}</h2>{n ? null : <p className="aide">{vide}</p>}</header>
-      {n ? <div className="defile"><table className="tableau rv-tableau rv-serre"><thead><tr>{tetes.map((x, i) => <th key={i} className={i === 3 ? "rv-n" : undefined}>{x}</th>)}</tr></thead><tbody>{children}</tbody></table></div> : null}
+      {n ? <div className="defile"><table className="tableau rv-tableau rv-serre rv-livre"><thead><tr>{tetes.map((x, i) => <th key={i} className={i === 3 ? "rv-n" : undefined}>{x}</th>)}</tr></thead><tbody>{children}</tbody></table></div> : null}
     </section>
   );
 }

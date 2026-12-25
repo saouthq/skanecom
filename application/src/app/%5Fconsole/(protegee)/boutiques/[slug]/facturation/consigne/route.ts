@@ -6,6 +6,7 @@ import { ecrireAuxProprietaires } from "@/lib/console/depart-serveur";
 import { courrielRelance } from "@/lib/courriels/plateforme";
 import { jourEntier } from "@/lib/console/depart";
 import { jourValide } from "@/lib/console/journal";
+import { jourTunis } from "@/lib/console/libelles";
 import { origineLocale } from "@/lib/origine";
 
 /* « Ne la payez pas », « on la repousse » (alpha, mourad N066) : dit au téléphone, écrit chez le commerçant. La facture
@@ -24,7 +25,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const echeance = genre === "repoussee" ? jourValide(champ("echeance", 10)) : null;
     const ancre = `#suivi-${numero.replace(/[^A-Za-z0-9-]/g, "")}`;
     const choix = { relire: numero, genre, mot, ...(echeance ? { echeance } : {}) };
-    if (genre === "repoussee" && !echeance) return versAvecErreur(page, "Choisissez la nouvelle échéance, à partir d'aujourd'hui.");
+    // Refusée avant la relecture : la base le ferait après, une fois le message écrit.
+    if (genre === "repoussee" && (!echeance || echeance < jourTunis())) return versAvecErreur(page, "Choisissez la nouvelle échéance, à partir d'aujourd'hui.");
     if (etape === "relire") return vers(`${page}?${new URLSearchParams(choix)}${ancre}`);
     const sujet = champ("sujet", 150), texte = champ("texte", 3000);
     if (etape === "envoyer" && (!sujet || texte.length < 20)) return versAvecErreur(`${page}${ancre}`, "Écrivez le sujet et le message avant d'envoyer.", { ...choix, sujet, texte });
@@ -32,14 +34,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const { data, error } = await clientService(ip).rpc("console_consigne_facture", {
       p_acteur: user.id, p_boutique_id: b.id, p_numero: numero, p_genre: genre, p_echeance: echeance, p_mot: mot,
     });
-    if (error) return versAvecErreur(page, error.hint ? `${error.message}.` : messageBase(error));
+    if (error) return versAvecErreur(etape === "envoyer" ? `${page}${ancre}` : page, error.hint ? `${error.message}.` : messageBase(error), etape === "envoyer" ? { ...choix, sujet, texte } : {});
     const fait = genre === "ne_pas_payer" ? `${numero} : le commerçant lit « Ne la payez pas ». Pensez à l'avoir, dans SkanFact.`
       : genre === "repoussee" ? `${numero} est repoussée au ${jourEntier(echeance!)}.` : `${numero} est à payer, comme prévu.`;
     if (etape !== "envoyer") return vers(`${page}?${new URLSearchParams({ ok: `${fait} Aucun e-mail n'est parti.` })}`);
     const lien = `${adresseGestion() ?? origineLocale(req) ?? ""}/gestion/${slug}/abonnement`;
     const ecrit = await ecrireAuxProprietaires((data as { courriels: string[] }).courriels, (k) => courrielRelance({ sujet, texte, lien }, k));
     // L'e-mail refusé : la consigne est écrite, et le message relu n'est pas perdu.
-    if (ecrit.partis.length === 0) return versAvecErreur(`${page}${ancre}`, `${fait} ${ecrit.phrase}`, { ...choix, sujet, texte });
+    if (ecrit.partis.length === 0) return versAvecErreur(`${page}${ancre}`, `${fait} ${ecrit.phrase}`, { ...choix, sujet, texte, enregistree: "1" });
     return vers(`${page}?${new URLSearchParams({ ok: `${fait} ${ecrit.phrase}` })}`);
   });
 }

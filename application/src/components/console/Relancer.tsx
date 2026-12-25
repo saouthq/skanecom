@@ -112,7 +112,9 @@ function Geste({ canal, base, a, bouton, children }: { canal: Canal; base: strin
 }
 
 /** Ce qui attend d'être relu avant de partir : la consigne choisie, et le mot qui l'accompagne (alpha, console N124). */
-export type ARelire = { numero: string; genre: "" | Consigne["genre"]; echeance: string | null; mot: string; sujet?: string; texte?: string };
+export type ARelire = { numero: string; genre: "" | Consigne["genre"]; echeance: string | null; mot: string; sujet?: string; texte?: string;
+  /** Déjà écrite chez le commerçant : seul l'e-mail n'est pas parti. */
+  enregistree?: boolean };
 
 /** Une facture qu'on a dit de ne pas payer, ou dont on repousse l'échéance, et son PDF (alpha, mourad N066) ; ce que le client dit en
  *  avoir payé (console N123). `aRelire` : le message prêt, qui ne part qu'une fois relu. */
@@ -211,7 +213,7 @@ export function SuiviFacture({ base, nom, contact, facture: f, aujourdhui, peutC
   );
 }
 
-/** L'e-mail tel qu'il partira, à corriger. Rien n'est encore enregistré ni envoyé : la page le dit. */
+/** L'e-mail tel qu'il partira, à corriger. La page dit ce qui est fait : rien encore, ou la consigne sans son e-mail (l'envoi a échoué). */
 function MotARelire({ base, nom, contact, facture: f, courriels, m, id }: { base: string; nom: string; contact: string | null; facture: FactureSuivie; courriels: string[]; m: ARelire; id: string }) {
   const consigne = m.genre ? { genre: m.genre, mot: m.mot || null } : null;
   const pret = messageConsigne({ nom, contact, numero: f.numero!, reste: f.reste, devise: f.devise, consigne, echeance: m.echeance, deja: Boolean(f.consigne) });
@@ -221,7 +223,7 @@ function MotARelire({ base, nom, contact, facture: f, courriels, m, id }: { base
       <input type="hidden" name="genre" value={m.genre} />
       <input type="hidden" name="echeance" value={m.echeance ?? ""} />
       <input type="hidden" name="mot" value={m.mot} />
-      <p><b>À relire : rien n&apos;est encore enregistré ni parti.</b> <span className="aide">L&apos;e-mail ira à {enumere(courriels)}, avec un bouton vers ses factures.</span></p>
+      <p><b>{m.enregistree ? "La consigne est enregistrée, l'e-mail n'est pas parti." : "À relire : rien n'est encore enregistré ni parti."}</b> <span className="aide">L&apos;e-mail ira à {enumere(courriels)}, avec un bouton vers ses factures.</span></p>
       <div className="champ">
         <label htmlFor={`cr-sujet-${id}`}>Sujet</label>
         <input id={`cr-sujet-${id}`} name="sujet" className="entree" required maxLength={150} defaultValue={m.sujet ?? pret.sujet} />
@@ -231,9 +233,9 @@ function MotARelire({ base, nom, contact, facture: f, courriels, m, id }: { base
         <textarea id={`cr-texte-${id}`} name="texte" className="entree" required minLength={20} maxLength={3000} rows={9} defaultValue={m.texte ?? pret.texte} />
       </div>
       <div className="fa-geste">
-        <button type="submit" name="etape" value="envoyer" className="btn btn-primaire">Enregistrer et envoyer</button>
-        <button type="submit" name="etape" value="sans" formNoValidate className="btn btn-second">Enregistrer sans écrire</button>
-        <Link href={base} className="btn btn-fantome">Ne rien faire</Link>
+        <button type="submit" name="etape" value="envoyer" className="btn btn-primaire">{m.enregistree ? "Réessayer l'envoi" : "Enregistrer et envoyer"}</button>
+        {m.enregistree ? null : <button type="submit" name="etape" value="sans" formNoValidate className="btn btn-second">Enregistrer sans écrire</button>}
+        <Link href={base} className="btn btn-fantome">{m.enregistree ? "Ne pas écrire" : "Ne rien faire"}</Link>
       </div>
     </form>
   );

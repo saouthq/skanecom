@@ -124,6 +124,8 @@ insert into plateforme.appareils (boutique_id, user_id, endpoint, p256dh, auth) 
   (tests.id('A'), tests.id('prepa_a'), 'https://fcm.googleapis.com/fcm/send/essai-3', repeat('e', 87), repeat('f', 22));
 select is(pg_temp.passe(pg_temp.mercredi('1 day')), 1, 'jeudi : un nouveau rappel');
 select is(pg_temp.files(), '2/1', 'l''e-mail, et le téléphone');
+-- (une notification de plus d'une heure ne part plus : celle de ce jeudi passé se joue maintenant)
+update plateforme.notifications set cree_le = now() where boutique_id = tests.id('A') and genre = 'attente';
 create temp table pousse as select public.push_file(tests.id('A'), 20) as j;
 select is((select jsonb_array_length(x -> 'appareils') || ' ' || (x #>> '{faits,nombre}') from pousse, jsonb_array_elements(j) x where x ->> 'genre' = 'attente'), '2 2', 'au propriétaire et à qui confirme, pas à la préparation');
 insert into public.confirmations (boutique_id, commande_id, canal, resultat, auteur_id) values

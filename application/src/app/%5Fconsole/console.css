@@ -2298,11 +2298,17 @@ summary.cs-resume:hover .cs-chevron { background: var(--ui-doux); color: var(--u
 /* « Et sur votre téléphone… » (réglages des commandes) : la cloche se lit sur la ligne, pas au-dessus. */
 .rg-prevenir > svg { display: inline-block; vertical-align: -.125em; margin-inline-end: .125rem; }
 .rv-propre { display: block; font-size: .75rem; }
+.rv-tel { display: none; }
 /* Au téléphone, les montants d'un mois se lisent sans faire glisser le tableau : le texte passe à la ligne, jamais un numéro ni une somme. */
 @media (max-width: 47.99rem) {
   .console .rv-serre :is(th, td) { padding-inline: .5rem; }
   .console .rv-serre :is(th, td):first-child { padding-inline-start: 1.25rem; }
   .console .rv-serre th, .console .rv-serre td:not(:first-child), .console .rv-serre td .rv-propre, .console .rv-serre td:first-child a { white-space: normal; }
+  /* Le livre d'un mois : la boutique et le jour passent sous le numéro. */
+  .console .rv-livre :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; }
+  .console .rv-livre .ui-etat { block-size: auto; min-block-size: 22px; padding-block: .1875rem; border-radius: 11px; line-height: 1.25; white-space: normal; }
+  .console .rv-livre .ui-etat::before { flex: none; }
+  .console .rv-livre .rv-tel { display: grid; gap: .125rem; margin-block-start: .125rem; font-weight: 400; white-space: normal; }
 }
 
 /* L'assistant « Nouvelle boutique » : les modules à activer dès la création. */
