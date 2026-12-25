@@ -1944,10 +1944,14 @@ if (joue("suites")) {
       await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: n, p_canal: "appel", p_resultat: "rappeler" });
       await mesCommandes(S);
       verifie(/la boutique a noté de vous rappeler/.test(await plat(carte(n))), "notée « à rappeler » : sa commande le dit");
+      await carte(n).getByText("la boutique a noté de vous rappeler").first().scrollIntoViewIfNeeded();
       await capture(cliente, `suites-${vue}-a-rappeler`);
       await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: n, p_canal: "appel", p_resultat: "confirmee" });
       await selma("gestion_expedier", { p_boutique_id: SELMA, p_numero: n, p_statut_attendu: "confirmee", p_transporteur: "Rapide-Poste", p_numero_suivi: "RP124" });
+      // Le colis encore dehors après le refus : c'est ce réglage, éteint d'office.
+      await regle(SELMA, "stock.retour_au_colis_revenu", true);
       await selma("gestion_refuser", { p_boutique_id: SELMA, p_numero: n, p_statut_attendu: "expediee", p_origine: "livreur", p_commentaire: "Colis introuvable à l'agence" });
+      await regle(SELMA, "stock.retour_au_colis_revenu", false);
       await fiche("maison-selma", n);
       await clic(gerante, gerante.getByRole("button", { name: "Il ne reviendra pas (perdu, détruit)" }));
       await envoie(gerante, gerante.getByRole("button", { name: "Colis perdu", exact: true }));

@@ -4628,9 +4628,10 @@ label.em-ligne { cursor: pointer; }
 .fc-recherche { display: flex; flex-wrap: wrap; gap: .5rem; }
 .fc-recherche .entree { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: 0; }
 .fc-pages { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-block-start: 1rem; }
+.bo-demande-appliquer { margin-block-start: .625rem; }
 .bdx-reprendre { margin-block-start: 1.5mm !important; padding: 1.5mm 2mm; border: 1px solid #111; font-size: 10pt; }
 @media (max-width: 640px) {
-  .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn, .bo-sans-reponse .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }
+  .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn, .bo-demande-appliquer > .btn, .bo-sans-reponse .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }
 }
 /* Les photos du défaut, jointes par le client (sav/[numero]). */
 .sav-photos { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
