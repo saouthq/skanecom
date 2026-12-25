@@ -59,7 +59,7 @@ select pg_temp.commande('prete', 'expediee', true), pg_temp.commande('pas_partie
 -- ---------------------------------------------------------------------
 -- Qui, quand, et ce qu'il faut dire
 -- ---------------------------------------------------------------------
-select ok(not has_function_privilege('anon', 'public.gestion_annuler_partie(uuid, text, text, text, text, text)', 'execute'), 'pas sans se connecter');
+select ok(not has_function_privilege('anon', 'public.gestion_annuler_partie(uuid, text, text, text, text, text, date)', 'execute'), 'pas sans se connecter');
 select tests.connecte('prepa_a');
 select is(tests.indice($$ select pg_temp.annule('perdue', 'perdue', 'perdu') $$), 'role', 'la préparation n''annule pas une vente');
 select tests.connecte('proprio_b');

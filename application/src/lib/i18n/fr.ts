@@ -2079,6 +2079,12 @@ export const fr = {
     chapoAvoir: "Il corrige une facture : gardez-les ensemble.",
     annulee: (numero: string) => `Cette facture est annulée par l'avoir ${numero}.`,
     aujourdhui: (dit: string) => `Où en est son règlement aujourd'hui : ${dit}. La feuille garde ce qui était vrai le jour de la facture.`,
+    depuis: {
+      payee: "payée",
+      aLaRemise: (retrait: boolean) => `à régler ${retrait ? "au retrait" : "à la livraison"}`,
+      close: (quoi: "annulee" | "pasLivree" | "pasRetiree", aRendre: string | null) =>
+        `la commande ${{ annulee: "est annulée", pasLivree: "n'a pas été livrée", pasRetiree: "n'a pas été retirée" }[quoi]}, ${aRendre ? `${aRendre} à rendre` : "rien n'est à régler"}`,
+    },
     voirAvoir: (numero: string) => `Lire l'avoir ${numero}`,
     voirFacture: (numero: string) => `Lire la facture ${numero}`,
     imprimer: "Imprimer",

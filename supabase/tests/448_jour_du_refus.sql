@@ -66,7 +66,7 @@ select is(tests.mot('jour'), 'Pas de réponse', 'et l''historique ne dit que le 
 -- Refusée avant le départ noté : lui aussi l'a été en retard.
 select public.gestion_refuser(tests.id('A'), tests.num('tot'), 'expediee', 'client', null, tests.jour(4));
 select is((tests.cmd('tot')).expediee_at, (tests.cmd('tot')).cloturee_at, 'son départ recule avec elle');
-select is(tests.mot('tot'), 'Refusée le ' || tests.dit(4) || ', notée le ' || tests.dit(0), 'sans commentaire, les deux jours seulement');
+select is(tests.mot('tot'), 'Refusée le ' || tests.dit(4) || ', notée le ' || tests.dit(0) || '. Son départ passe du ' || tests.dit(3) || ' au ' || tests.dit(4), 'sans commentaire : les deux jours, et son départ qui recule');
 
 -- Le geste se défait, et se refait au bon jour.
 select public.gestion_defaire_geste(tests.id('A'), tests.num('tot'), 'refusee');

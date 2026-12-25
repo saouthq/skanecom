@@ -2086,6 +2086,9 @@ if (joue("suites")) {
       await f.getByLabel("Le client n'en veut plus").check();
       await f.getByLabel(/Il est en chemin vers vous/).check();
       verifie(/Yosra lira/.test(await plat(f.locator(".bo-lira"))), `ce que la cliente lira, avant d'annuler : « ${await plat(f.locator(".bo-lira"))} »`);
+      // Son jour, comme celui d'un refus : noté le lendemain, il tomberait dans le mauvais mois.
+      const jour = f.locator("input[name=annulee_le]");
+      verifie(await jour.isVisible() && await jour.inputValue() === await jour.getAttribute("max"), `le jour de l'annulation se dit, aujourd'hui proposé (${await jour.inputValue()})`);
       await capture(gerante, `suites-${vue}-annuler-partie`);
       await sansDebord(gerante, "la fiche");
       await envoie(gerante, f.getByRole("button", { name: "Annuler la commande" }));

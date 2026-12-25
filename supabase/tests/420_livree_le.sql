@@ -53,7 +53,7 @@ grant execute on all functions in schema tests to anon, authenticated, service_r
 -- Une à une
 -- ---------------------------------------------------------------------
 select tests.connecte('prepa_a');
-select is(public.gestion_commande(tests.id('A'), tests.num('a')) -> 'jour_livraison', jsonb_build_object('min', tests.jour(11), 'max', tests.jour(0), 'partie', tests.jour(10)),
+select is(public.gestion_commande(tests.id('A'), tests.num('a')) -> 'jour_livraison', jsonb_build_object('min', tests.jour(11), 'max', tests.jour(0), 'partie', tests.jour(10), 'expediee', tests.jour(10), 'confirmee', tests.jour(11)),
   'la fiche connaît les bornes du champ : de la commande à aujourd''hui, et le jour de son départ');
 select is(tests.indice(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('a'), tests.jour(-1))), 'jour', 'demain : refusé, une livraison ne se note pas d''avance');
 select is(tests.indice(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('a'), tests.jour(12))), 'jour', 'avant la commande : refusé');
@@ -73,7 +73,7 @@ select is(tests.mot('c'), null, '… et rien de plus dans l''historique');
 reset role;
 update public.commandes set confirmee_at = now(), expediee_at = now() where id in (tests.id('tard'), tests.id('tard2'), tests.id('comptoir'));
 select tests.connecte('prepa_a');
-select is(public.gestion_commande(tests.id('A'), tests.num('tard')) -> 'jour_livraison', jsonb_build_object('min', tests.jour(7), 'max', tests.jour(0), 'partie', tests.jour(0)),
+select is(public.gestion_commande(tests.id('A'), tests.num('tard')) -> 'jour_livraison', jsonb_build_object('min', tests.jour(7), 'max', tests.jour(0), 'partie', tests.jour(0), 'expediee', tests.jour(0), 'confirmee', tests.jour(0)),
   'partie notée aujourd''hui, commandée il y a sept jours : la fiche connaît les deux');
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('tard'), tests.jour(3)), 'livrée il y a trois jours, son départ noté aujourd''hui');
 select is(tests.le('tard'), tests.jour(3), 'la vente compte au jour de la livraison');

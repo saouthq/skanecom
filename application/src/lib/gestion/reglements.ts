@@ -117,14 +117,15 @@ export function quandPorter(x: Pick<APorter, "moyen" | "a_encaisser_le">, jour: 
 }
 
 export type TrancheDue = { cle: string; titre: string; total: number; commandes: (CommandeDue & { client: ClientQuiDoit })[] };
-/** Les mêmes commandes, rangées par date : en retard, dans la semaine, dans le mois, plus tard, pas encore livrées. */
+/** Les mêmes commandes, rangées par date : en retard, sans date (payée d'avance, et le paiement défait depuis : elle n'a
+ *  jamais eu d'échéance), dans la semaine, dans le mois, plus tard, pas encore livrées. */
 export function parDate(clients: ClientQuiDoit[], jour: string): TrancheDue[] {
-  const tranches: TrancheDue[] = [["retard", "En retard"], ["semaine", "Dans les 7 jours"], ["mois", "Dans les 30 jours"], ["loin", "Plus tard"], ["attente", "Pas encore livrées"]]
+  const tranches: TrancheDue[] = [["retard", "En retard"], ["maintenant", "À régler maintenant"], ["semaine", "Dans les 7 jours"], ["mois", "Dans les 30 jours"], ["loin", "Plus tard"], ["attente", "Pas encore livrées"]]
     .map(([cle, titre]) => ({ cle, titre, total: 0, commandes: [] }));
   for (const client of clients) {
     for (const c of client.commandes) {
       const n = c.echeance_le ? JOURS(jour, c.echeance_le) : 0;
-      const cle = c.statut !== "livree" ? "attente" : n < 0 ? "retard" : n <= 7 ? "semaine" : n <= 30 ? "mois" : "loin";
+      const cle = c.statut !== "livree" ? "attente" : !c.echeance_le ? "maintenant" : n < 0 ? "retard" : n <= 7 ? "semaine" : n <= 30 ? "mois" : "loin";
       const t = tranches.find((x) => x.cle === cle)!;
       t.total += c.reste_millimes;
       t.commandes.push({ ...c, client });
@@ -135,15 +136,16 @@ export function parDate(clients: ClientQuiDoit[], jour: string): TrancheDue[] {
 }
 
 type Rappelee = Pick<CommandeDue, "numero" | "statut" | "reste_millimes" | "echeance_le" | "retard_jours">;
-/** Ce qu'il y a à lui écrire de son argent : ce qui est en retard, seulement ; sinon ses échéances à venir. Rien
- *  de livré : rien à dire. « Le lui rappeler » réclamait à Walid 4 362 dinars pas encore dus (alpha, Mourad N089). */
+/** Ce qu'il y a à lui écrire de son argent : ce qui est en retard, seulement ; sinon ses échéances à venir, ou ce qui
+ *  reste à régler quand aucune date n'a été convenue. Rien de livré : rien à dire. « Le lui rappeler » réclamait à Walid
+ *  4 362 dinars pas encore dus (alpha, Mourad N089). */
 export function aLuiEcrire<C extends Rappelee>(commandes: C[]): { retard: boolean; bouton: string; commandes: C[] } | null {
   const livrees = commandes.filter((c) => c.statut === "livree");
   const enRetard = livrees.filter((c) => c.retard_jours !== null);
   if (!livrees.length) return null;
   return enRetard.length
     ? { retard: true, bouton: "Lui rappeler ce qui est en retard", commandes: enRetard }
-    : { retard: false, bouton: livrees.length > 1 ? "Lui écrire ses échéances" : "Lui écrire son échéance", commandes: livrees };
+    : { retard: false, bouton: !livrees.some((c) => c.echeance_le) ? "Lui écrire ce qui reste à régler" : livrees.length > 1 ? "Lui écrire ses échéances" : "Lui écrire son échéance", commandes: livrees };
 }
 
 /** Le message WhatsApp : poli, chaque montant avec sa date. En retard, il demande ; sinon il tient au courant, et dit que rien n'est en retard. */
@@ -151,6 +153,8 @@ export function messageRappel(boutique: string, prenom: string, commandes: Rappe
   const bonjour = `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique}.`;
   const seule = commandes.length === 1 ? commandes[0] : null;
   const quand = (c: Rappelee) => (c.echeance_le ? jourLong(c.echeance_le) : null);
+  // Aucune date convenue : ni « prochaine échéance », ni « rien n'est en retard ».
+  if (!commandes.some(quand)) return `${bonjour} Il reste ${commandes.map((c) => `${montant(c.reste_millimes)} TND à régler pour la commande ${c.numero}`).join(" ; ")}. Si c'est déjà fait, dites-nous la date. Merci.`;
   if (!commandes.some((c) => c.retard_jours !== null)) {
     const dit = (c: Rappelee) => `${montant(c.reste_millimes)} TND ${quand(c) ? `le ${quand(c)}` : "à régler"} (commande ${c.numero})`;
     return `${bonjour} Pour information, ${seule ? "votre prochaine échéance" : "vos prochaines échéances"} : ${commandes.map(dit).join(" ; ")}. Rien n'est en retard. Merci.`;

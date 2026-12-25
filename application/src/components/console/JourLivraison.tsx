@@ -15,10 +15,9 @@ import { ditDepart, ditEcheance, ditEcheancePassee, ditMoisCorrige, ditMoisDeLiv
    Le champ : livree_le. Sans script, il s'envoie tel quel ; la base tient les
    mêmes bornes.
    ========================================================================== */
-export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formulaire, delai }: {
-  /** Le jour de la commande, et celui où son départ est noté ; rien pour un lot (la base laisse de côté un colis parti après). */
-  min?: string;
-  partie?: string;
+export function LivreeLe({ jours, max, retrait = false, nombre = 1, formulaire, delai }: {
+  /** Le jour de la commande, et ceux où son départ et sa confirmation sont notés ; rien pour un lot (la base laisse de côté un colis parti après). */
+  jours?: JourDeLivraison | null;
   /** Aujourd'hui, à Tunis. */
   max: string;
   retrait?: boolean;
@@ -29,8 +28,9 @@ export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formul
   delai?: number | null;
 }) {
   const id = useId();
+  const min = jours?.min;
   const [jour, setJour] = useState(max);
-  const phrase = [min ? ditDepart(jour, { min, max, partie }, retrait, max) : null, min ? ditEcheancePassee(delai, jour, { min, max }, max) : null, ditMoisDeLivraison(jour, max, nombre, min)].filter(Boolean).join(" ");
+  const phrase = [min ? ditDepart(jour, { ...jours!, max }, retrait, max) : null, min ? ditEcheancePassee(delai, jour, { min, max }, max) : null, ditMoisDeLivraison(jour, max, nombre, min)].filter(Boolean).join(" ");
   return (
     <div className="jl">
       <div className="champ jl-champ">
@@ -43,16 +43,19 @@ export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formul
   );
 }
 
-/** « Refusée le » : le jour où le client n'en a pas voulu, pas celui du clic (alpha, Mourad N103). Le colis peut revenir plus tard. */
-export function RefuseeLe({ min, partie, max }: { min?: string; partie?: string; max: string }) {
+const ARRETEE = { refusee: "Refusée le", abandonnee: "Abandonnée le", annulee: "Annulée le" };
+/** Refusée, jamais retirée, ou annulée en route : le jour où c'est arrivé, pas celui du clic (alpha, Mourad N103). Le colis
+ *  peut revenir plus tard. Le champ : refusee_le, ou annulee_le. */
+export function ArreteeLe({ quoi, retrait = false, jours, max }: { quoi: keyof typeof ARRETEE; retrait?: boolean; jours?: JourDeLivraison | null; max: string }) {
   const id = useId();
+  const min = jours?.min;
   const [jour, setJour] = useState(max);
-  const phrase = [min ? ditDepart(jour, { min, max, partie }, false, max) : null, ditMoisDuRefus(jour, max, min)].filter(Boolean).join(" ");
+  const phrase = [min ? ditDepart(jour, { ...jours!, max }, retrait, max) : null, retrait ? null : ditMoisDuRefus(jour, max, min, quoi === "annulee" ? "annulation" : "refus")].filter(Boolean).join(" ");
   return (
     <div className="jl">
       <div className="champ jl-champ">
-        <label htmlFor={`${id}-le`}>Refusée le</label>
-        <input id={`${id}-le`} type="date" name="refusee_le" required min={min} max={max} value={jour}
+        <label htmlFor={`${id}-le`}>{ARRETEE[quoi]}</label>
+        <input id={`${id}-le`} type="date" name={quoi === "annulee" ? "annulee_le" : "refusee_le"} required min={min} max={max} value={jour}
                onChange={(e) => setJour(e.currentTarget.value)} aria-describedby={phrase ? `${id}-mois` : undefined} />
       </div>
       {phrase ? <p id={`${id}-mois`} className="jl-mois" role="status"><Icone nom="calendrier" taille={14} /> {phrase}</p> : null}
@@ -82,7 +85,7 @@ export function CorrigerLivreeLe({ action, statut, jour, aujourdhui, retrait, ec
             <input id={`${id}-le`} type="date" name="livree_le" required min={jour.min} max={jour.max} value={choisi}
                    onChange={(e) => setChoisi(e.currentTarget.value)} aria-describedby={`${id}-aide`} />
           </div>
-          <p id={`${id}-aide`} className="aide">Le mois de la vente, sa TVA, l&apos;échéance et le délai de retour suivent ce jour-là. L&apos;historique garde l&apos;ancien.</p>
+          <p id={`${id}-aide`} className="aide">Le mois de la vente, sa TVA{echeance ? ", l'échéance" : ""} et le délai de retour suivent ce jour-là. L&apos;historique garde l&apos;ancien.</p>
           {phrase ? <p className="jl-mois" role="status"><Icone nom="calendrier" taille={14} /> {phrase}</p> : null}
           <div className="bo-boutons"><button type="submit" className="btn btn-primaire">Corriger le jour</button></div>
         </form>

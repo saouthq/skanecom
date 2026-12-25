@@ -119,8 +119,10 @@ describe("ce que doivent les clients", () => {
       client("Bâtiplus", [c({ numero: "A", echeance_le: "2026-12-20" }), c({ numero: "B", echeance_le: "2026-12-10" }), c({ numero: "C", echeance_le: "2027-06-01" })]),
       client("Moez", [c({ numero: "D", echeance_le: null, reste_millimes: 50 }), c({ numero: "E", statut: "confirmee", echeance_le: null }), c({ numero: "F", echeance_le: "2027-01-10" })]),
     ], jour);
-    expect(t.map((x) => [x.cle, x.total, x.commandes.map((y) => y.numero).join()])).toEqual([["retard", 200, "B,A"], ["semaine", 50, "D"], ["mois", 100, "F"], ["loin", 100, "C"], ["attente", 100, "E"]]);
+    expect(t.map((x) => [x.cle, x.total, x.commandes.map((y) => y.numero).join()])).toEqual([["retard", 200, "B,A"], ["maintenant", 50, "D"], ["mois", 100, "F"], ["loin", 100, "C"], ["attente", 100, "E"]]);
     expect(t[1].commandes[0].client.nom).toBe("Moez");
+    // Livrée, sans date convenue : juste après ce qui est en retard, pas « Dans les 7 jours ».
+    expect(t.map((x) => x.titre).slice(0, 2)).toEqual(["En retard", "À régler maintenant"]);
     expect(parDate([client("X", [c({ numero: "G", echeance_le: "2027-06-01" }), c({ numero: "H", echeance_le: "2027-05-01" }), c({ numero: "I", statut: "confirmee", echeance_le: null }), c({ numero: "J", statut: "confirmee", echeance_le: null })])], jour).map((x) => x.commandes.map((y) => y.numero).join())).toEqual(["H,G", "I,J"]);
   });
   const m = (x: number) => String(x);
@@ -137,7 +139,12 @@ describe("ce que doivent les clients", () => {
     expect(aLuiEcrire(deux)).toEqual({ retard: false, bouton: "Lui écrire ses échéances", commandes: deux });
     expect(messageRappel("Khelil", "Walid", deux, m)).toBe("Bonjour Walid, ici Khelil. Pour information, vos prochaines échéances : 3390 TND le 17 février 2027 (commande KHE-6) ; 972 TND le 10 mars 2027 (commande KHE-12). Rien n'est en retard. Merci.");
     expect(aLuiEcrire([c()])?.bouton).toBe("Lui écrire son échéance");
-    expect(messageRappel("Khelil", "Nizar", [c({ echeance_le: null })], m)).toBe("Bonjour Nizar, ici Khelil. Pour information, votre prochaine échéance : 100 TND à régler (commande K-1). Rien n'est en retard. Merci.");
+    // Payée d'avance, et le paiement n'est jamais arrivé : aucune date n'a été convenue, ce n'est pas une échéance.
+    const sans = [c({ echeance_le: null }), c({ numero: "K-9", echeance_le: null, reste_millimes: 40 })];
+    expect(aLuiEcrire(sans)?.bouton).toBe("Lui écrire ce qui reste à régler");
+    expect(messageRappel("Khelil", "Nizar", sans.slice(0, 1), m)).toBe("Bonjour Nizar, ici Khelil. Il reste 100 TND à régler pour la commande K-1. Si c'est déjà fait, dites-nous la date. Merci.");
+    expect(messageRappel("Khelil", "Nizar", sans, m)).toContain("Il reste 100 TND à régler pour la commande K-1 ; 40 TND à régler pour la commande K-9.");
+    expect(messageRappel("Khelil", "Nizar", [c({ echeance_le: "2027-02-17" }), sans[1]], m)).toContain("vos prochaines échéances : 100 TND le 17 février 2027 (commande K-1) ; 40 TND à régler (commande K-9).");
   });
   test("rien de livré : rien à lui écrire", () => {
     expect(aLuiEcrire([c({ statut: "confirmee" })])).toBeNull();

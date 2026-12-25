@@ -14,6 +14,9 @@ export type JourDeLivraison = {
   max: string;
   /** Le jour où son départ est noté (un retrait : sa confirmation). Livrée avant : lui aussi a été noté en retard, il recule. */
   partie?: string;
+  /** Les jours où elle est notée expédiée (prête, pour un retrait) et confirmée : ceux d'après le jour choisi reculent. Une
+   *  base d'avant …136283 ne les dit pas. */
+  expediee?: string | null; confirmee?: string | null;
   /** Livrée : le jour noté, s'il peut encore se corriger, sinon pourquoi ; et ce qui l'empêche d'être plus tard. */
   le?: string; possible?: boolean; raison?: string | null; borne?: string | null;
 };
@@ -37,11 +40,21 @@ export const moisFini = (jour: string, aujourdhui: string): string | null =>
 /** Un jour que le champ accepte : une date à moitié tapée, ou hors des bornes, ne fait rien dire. */
 const permis = (jour: string, max: string, min = ""): boolean => estUnJour(jour) && jour >= min && jour <= max;
 
-/** Livrée avant le départ noté : lui aussi a été noté en retard, et il recule avec elle. Dit avant de valider. */
-export function ditDepart(jour: string, { min, max, partie }: Pick<JourDeLivraison, "min" | "max" | "partie">, retrait: boolean, aujourdhui: string): string | null {
-  if (!partie || !permis(jour, max, min) || jour >= partie) return null;
-  const [note, dit] = [partie, jour].map((j) => jourLisible(j, new Date(`${aujourdhui}T12:00:00Z`)));
-  return retrait ? `Sa confirmation est notée le ${note} : elle passera aussi au ${dit}.` : `Son départ est noté le ${note} : il passera aussi au ${dit}.`;
+export type Etapes = Pick<JourDeLivraison, "min" | "max" | "partie" | "expediee" | "confirmee">;
+/** Livrée, refusée ou annulée avant le départ noté : lui aussi a été noté en retard, et il recule avec elle, sa confirmation
+ *  de même (console N128). Dit avant de valider ; l'historique le garde. */
+export function ditDepart(jour: string, { min, max, partie, expediee, confirmee }: Etapes, retrait: boolean, aujourdhui: string): string | null {
+  if (!permis(jour, max, min)) return null;
+  const dit = (j: string) => jourLisible(j, new Date(`${aujourdhui}T12:00:00Z`));
+  // Prête au magasin, elle n'est partie nulle part.
+  const depart = retrait ? { nom: "Sa préparation", note: "notée", le: expediee } : { nom: "Son départ", note: "noté", le: expediee ?? partie };
+  const confirmation = { nom: "Sa confirmation", note: "notée", le: confirmee ?? (retrait ? partie : null) };
+  const [a, b] = [depart, confirmation].filter((e) => e.le && jour < e.le);
+  if (!a) return null;
+  if (!b) return `${a.nom} est ${a.note} le ${dit(a.le!)} : ${a.note === "noté" ? "il" : "elle"} passera aussi au ${dit(jour)}.`;
+  const suite = `${retrait ? "elles" : "ils"} passeront aussi au ${dit(jour)}.`;
+  return a.le === b.le ? `${a.nom} et sa confirmation sont ${a.note}s le ${dit(a.le!)} : ${suite}`
+    : `${a.nom} est ${a.note} le ${dit(a.le!)} et sa confirmation le ${dit(b.le!)} : ${suite}`;
 }
 
 /** `jours` jours après (ou avant) ce jour-là. */
@@ -74,10 +87,11 @@ export function ditMoisDeLivraison(jour: string, aujourdhui: string, nombre = 1,
   return `${majuscule(mois)} est fini : ${nombre > 1 ? "ces ventes y compteront, avec leur TVA et leur marge" : "cette vente y comptera, avec sa TVA et sa marge"}. ${PREVENIR}`;
 }
 
-/** « Refusée le » : le refus, et la course du livreur, comptent ce mois-là (alpha, Mourad N103). */
-export function ditMoisDuRefus(jour: string, aujourdhui: string, min?: string): string | null {
+/** « Refusée le », « Annulée le » : le colis revenu, et la course du livreur, comptent ce mois-là (alpha, Mourad N103). Un retrait
+ *  abandonné n'a coûté aucune course, et le bilan n'en parle pas. */
+export function ditMoisDuRefus(jour: string, aujourdhui: string, min?: string, quoi: "refus" | "annulation" = "refus"): string | null {
   const mois = permis(jour, aujourdhui, min) ? moisFini(jour, aujourdhui) : null;
-  return mois ? `${majuscule(mois)} est fini : ce refus y comptera, avec la course du livreur. Le bilan de ce mois change.` : null;
+  return mois ? `${majuscule(mois)} est fini : ${quoi === "refus" ? "ce refus" : "cette annulation"} y comptera, avec la course du livreur. Le bilan de ce mois change.` : null;
 }
 
 /** Le jour corrigé : la vente quitte un mois pour un autre. Dans le même mois, seul le jour change. `aujourdhui` dit quels
