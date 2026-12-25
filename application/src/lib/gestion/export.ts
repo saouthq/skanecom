@@ -29,6 +29,9 @@ const statutDe = (l: Record<string, unknown>) => {
 /** Ce qu'il faut à la comptabilité, sur chaque commande et chaque article (…_tva_du_mois). */
 const SOCIETE: Colonne[] = [{ cle: "societe", titre: "Société", si_remplie: true }, { cle: "matricule", titre: "Matricule fiscal", si_remplie: true }];
 
+/** Le jour où une facture compte dans la TVA ; sinon, pourquoi elle n'y est pas. */
+const compteeLe = (le: unknown, pourquoi: unknown) => (le ? valeur(le, "jour") : pourquoi === "annulee" ? "jamais : commande annulée" : pourquoi ? "pas encore livrée" : "");
+
 const ORIGINES: Record<string, string> = { vitrine: "Vitrine", differee: "Vitrine", manuelle: "Saisie par l'équipe", import: "Import" };
 const CANAUX: Record<string, string> = {
   telephone: "Téléphone", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", magasin: "Magasin", autre: "Autre",
@@ -95,13 +98,16 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
   // Pas dans Réglages → Données : il se télécharge d'un mois à la fois, depuis « TVA du mois ».
   tva: {
     titre: "TVA du mois",
-    aide: "Une ligne par vente et par taux, une ligne en moins par remboursement : la somme des colonnes est la déclaration.",
+    aide: "Une ligne par vente et par taux, une ligne en moins par remboursement : la somme des colonnes est la déclaration. Les factures du mois qui n'y comptent pas suivent, à part.",
     periode: true,
     colonnes: [
-      { cle: "date", titre: "Date", format: "date" }, { cle: "nature", titre: "Nature", mots: { vente: "Vente", retour: "Remboursement" } }, { cle: "numero", titre: "Commande" },
+      { cle: "date", titre: "Date", format: "date" }, { cle: "nature", titre: "Nature", mots: { vente: "Vente", retour: "Remboursement", facture_hors: "Facture du mois, pas comptée ici", avoir_hors: "Avoir du mois, pas compté ici" } }, { cle: "numero", titre: "Commande" },
       { cle: "nom", titre: "Client" }, { cle: "societe", titre: "Société" }, { cle: "matricule", titre: "Matricule fiscal" },
       { cle: "taux", titre: "TVA (%)", format: "nombre" }, { cle: "ht", titre: "HT", format: "montant" }, { cle: "tva", titre: "Montant de TVA", format: "montant" },
       { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
+      // Datées du mois et hors de sa TVA : dans leurs colonnes à elles, pour que la somme des autres reste la déclaration.
+      { cle: "facture", titre: "Facture", si_remplie: true }, { cle: "hors_ttc", titre: "TTC facturé, pas compté ici", format: "montant", si_remplie: true },
+      { cle: "hors_tva", titre: "TVA facturée, pas comptée ici", format: "montant", si_remplie: true }, { cle: "pourquoi", titre: "Comptée le", de: (l) => (l.pourquoi ? compteeLe(l.compte_le, l.pourquoi) : ""), si_remplie: true },
     ],
   },
   factures: {
@@ -113,8 +119,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "facture", titre: "Sur la facture", si_remplie: true }, { cle: "commande", titre: "Commande" }, { cle: "nom", titre: "Client" }, { cle: "matricule_fiscal", titre: "Matricule fiscal" },
       { cle: "taux", titre: "TVA (%)", format: "nombre", si_remplie: true }, { cle: "ht", titre: "HT", format: "montant" }, { cle: "tva", titre: "Montant de TVA", format: "montant" },
       { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "timbre", titre: "Timbre fiscal (à votre charge)", format: "montant", si_remplie: true }, { cle: "motif", titre: "Motif", si_remplie: true },
-      // Le jour qui la fait entrer dans la TVA ; vide : pas encore livrée (…_factures_et_tva_du_mois).
-      { cle: "tva_le", titre: "Livrée ou rendue le (TVA)", format: "jour", si_remplie: true },
+      // Le jour qui la fait entrer dans la TVA, ou pourquoi elle n'y est pas encore (…_factures_hors_du_mois).
+      { cle: "tva_le", titre: "Livrée ou rendue le (TVA)", de: (l) => compteeLe(l.tva_le, l.pourquoi) },
     ],
   },
   // Un mois à la fois, depuis « La caisse du mois » (…_caisse_du_mois.sql).

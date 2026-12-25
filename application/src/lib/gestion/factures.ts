@@ -114,7 +114,7 @@ export function ditEcartTva(e: EcartTva, mois: string): { quoi: string; detail: 
     case "autre_mois": return e.mois! < mois
       ? { quoi: `Déjà dans la TVA ${celui}`, detail: "Livré ou rendu ce mois-là, facturé ce mois-ci : ne le déclarez pas deux fois." }
       : { quoi: `Dans la TVA ${celui}`, detail: "Facturé ce mois-ci, livré ou rendu après." };
-    case "pas_livrees": return { quoi: "Pas encore livré", detail: "Facturé d'avance : à déclarer le mois de la livraison." };
+    case "pas_livrees": return { quoi: "Pas encore livré", detail: "Facturé avant la livraison : compté ici le mois où c'est livré. Demandez à votre comptable quand le déclarer." };
     case "annulees": return { quoi: "Commandes annulées ou refusées", detail: "Jamais dans la TVA : leur facture se retire par un avoir." };
     case "faites_ailleurs": return { quoi: `Livré ou rendu ce mois-ci, facturé en ${nomDuMois(e.mois!)}`, detail: null };
     case "sans_facture": return { quoi: "Vendu sans facture", detail: `${commandes}, ce qui a été rendu est déduit.` };

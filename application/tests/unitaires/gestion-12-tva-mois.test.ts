@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aideDuSiege, ditEcartTva, type EcartTva } from "@/lib/gestion/factures";
-import { duMois, moisDeTva, nomDuMois } from "@/lib/gestion/tva-mois";
+import { duMois, moisDeTva, nomDuMois, phraseHorsDuMois, quandElleCompte, type DocumentHorsDuMois } from "@/lib/gestion/tva-mois";
 import { typographie } from "@/lib/typographie";
 
 /* La TVA du mois (alpha, Mourad N053) : le mois demandé, ses bornes, ses voisins. */
@@ -40,6 +40,22 @@ describe("des factures à la TVA du mois (alpha, Mourad N077)", () => {
     expect(dit({ genre: "echanges_en_cours" }).detail).toBe("1 commande : l'avoir se fera quand la nouvelle pièce sera remise.");
     const quoi = (["pas_livrees", "annulees", "avoirs_a_faire", "echanges_en_cours", "sans_taux", "autres"] as const).map((genre) => dit({ genre }).quoi);
     expect(quoi).toEqual(["Pas encore livré", "Commandes annulées ou refusées", "Rendu au client, sans avoir encore", "Rendu pour un échange en cours", "Articles sans taux de TVA", "Autre écart"]);
+  });
+});
+
+describe("des factures datées du mois, hors de sa TVA (alpha, Nadia N110)", () => {
+  const d = (o: Partial<DocumentHorsDuMois> = {}): DocumentHorsDuMois => ({ numero: "FA-0001", genre: "facture", commande: "K-1", client: "Leïla", emise_le: "2027-01-18T09:00:00Z", ttc: 338_000, tva: 53_966, tva_le: null, pourquoi: "pas_livree", ...o });
+  const clair = (x: string) => x.replace(/[\u00a0\u202f]/g, " ");
+  test("combien, et de quel mois", () => {
+    expect(clair(phraseHorsDuMois({ nombre: 2, ttc: 351_000, tva: 56_042, documents: [d(), d({ numero: "FA-0004" })] }, "janvier 2027"))).toBe("2 factures datées de janvier 2027 ne sont pas dans ces chiffres : 351,000 TND, dont 56,042 TND de TVA.");
+    expect(clair(phraseHorsDuMois({ nombre: 1, ttc: 13_000, tva: 2_076, documents: [d()] }, "avril 2027"))).toBe("1 facture datée d'avril 2027 n'est pas dans ces chiffres : 13,000 TND, dont 2,076 TND de TVA.");
+    expect(phraseHorsDuMois({ nombre: 2, ttc: 0, tva: 0, documents: [d(), d({ genre: "avoir" })] }, "avril 2027")).toStartWith("2 documents datés d'avril");
+  });
+  test("quand elles compteront : à la livraison, un autre mois, jamais ; à l'heure de Tunis", () => {
+    expect(quandElleCompte(d(), "2027-01")).toBe("pas encore livré : comptera ici le mois de la livraison");
+    expect(quandElleCompte(d({ pourquoi: "autre_mois", tva_le: "2027-01-31T23:30:00Z" }), "2027-01")).toBe("dans la TVA de février 2027");
+    expect(quandElleCompte(d({ pourquoi: "autre_mois", tva_le: "2026-12-22T09:00:00Z" }), "2027-01")).toBe("déjà dans la TVA de décembre 2026");
+    expect(quandElleCompte(d({ pourquoi: "annulee" }), "2027-01")).toStartWith("commande annulée ou refusée");
   });
 });
 
