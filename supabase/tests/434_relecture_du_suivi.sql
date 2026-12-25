@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(30);
+select plan(31);
 
 select tests.connecte('proprio_a');
 select public.mouvement_stock(tests.id('A'), tests.id('variante_a'), 50, 'reception', 'Pour le jeu d''essai');
@@ -129,7 +129,8 @@ end $$;
 select is(pg_temp.dite('Le colis n''est jamais arrivé'), '{"cause": "jamais_arrivee", "motif": "Le colis n''est jamais arrivé"}'::jsonb, 'jamais arrivé');
 select is(pg_temp.dite('Annulée à la demande du client, avant la livraison') ->> 'cause', 'plus_voulue', 'à sa demande : ce n''est pas la boutique qui annule');
 select is(pg_temp.dite('Annulée à la demande du client, avant la livraison', true) ->> 'cause', 'plus_voulue', 'à sa demande, et perdu depuis : à sa demande');
-select is(pg_temp.dite('Le colis n''est jamais arrivé', true) ->> 'cause', 'perdue', 'perdu : c''est ce qu''il apprend');
+select is(pg_temp.dite('Le colis n''est jamais arrivé', true) ->> 'cause', 'jamais_arrivee', 'jamais arrivé, et noté perdu : la raison que la boutique a choisie');
+select is(pg_temp.dite('Aramex ne le retrouve pas', true) ->> 'cause', 'perdue', 'perdu, dit avec ses mots : le livreur l''a perdu');
 select is(pg_temp.dite('Adresse fausse'), '{"cause": null, "motif": "Adresse fausse"}'::jsonb, 'un motif écrit à la main reste un motif');
 
 -- ---------------------------------------------------------------------

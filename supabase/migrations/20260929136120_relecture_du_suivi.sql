@@ -83,12 +83,12 @@ select pg_temp.retouche('private.etat_prevenance(public.commandes, text, timesta
   $a$m.evenement = v_evenement)$a$,
   $b$m.evenement = v_evenement and m.cree_le >= p_depuis - interval '1 minute')$b$);
 
--- 5. Pourquoi, quand le motif le dit
+-- 5. Pourquoi : la raison que la boutique a choisie d'abord, le colis perdu sinon
 select pg_temp.retouche('private.annulation_dite(public.commandes)',
   $a$'cause', case when p_c.colis_perdu_le is not null then 'perdue' end)$a$,
   $b$'cause', case when p_c.motif_annulation like 'Annulée à la demande du client%' then 'plus_voulue'
-                    when p_c.colis_perdu_le is not null then 'perdue'
-                    when p_c.motif_annulation = 'Le colis n''est jamais arrivé' then 'jamais_arrivee' end)$b$);
+                    when p_c.motif_annulation = 'Le colis n''est jamais arrivé' then 'jamais_arrivee'
+                    when p_c.colis_perdu_le is not null then 'perdue' end)$b$);
 
 -- Le réglage le dit pareil
 update plateforme.reglages_catalogue
