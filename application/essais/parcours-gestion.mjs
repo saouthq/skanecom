@@ -531,7 +531,7 @@ if (section("2")) {
     await page.setViewportSize(taille);
     await envoie(page.getByRole("button", { name: "Corriger le jour" }));
     champ = await ouvreLe();
-    verifie(await champ.inputValue() === plusTot && /Jour de la livraison corrigé\s+Livrée le .+, et non le /.test(await page.locator("main").innerText()), "le jour est corrigé, et l'historique dit les deux");
+    verifie(await champ.inputValue() === plusTot && /Jour de la livraison corrigé.+Livrée le .+, et non le /.test(await page.locator("main").innerText()), "le jour est corrigé, et l'historique dit les deux");
     await champ.fill(avant);
     await envoie(page.getByRole("button", { name: "Corriger le jour" }));
   });
