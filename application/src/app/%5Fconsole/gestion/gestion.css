@@ -4622,7 +4622,8 @@ label.em-ligne { cursor: pointer; }
 .bo-facture-pour .opt > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .bo-facture-pour .opt .discret { display: block; font-size: .8125rem; }
 .bo-facture-pour:has([value="societe"]:checked) ~ .bo-facture-nom,
-.bo-facture-pour[data-adresse]:has([value="societe"]:checked) ~ .bo-facture-ou { display: none; }
+.bo-facture-pour[data-adresse]:has([value="societe"]:checked) ~ .bo-facture-ou,
+.bo-facture-pour:has([value="personne"]:checked) ~ .bo-facture-ou .aide { display: none; }
 /* La page d'une facture : de quoi l'envoyer, au-dessus de la feuille. */
 .ff-gestion { display: grid; gap: 1rem; margin-block-end: 1.25rem; }
 .ff-envoi { max-inline-size: 210mm; margin-inline: auto; inline-size: 100%; }

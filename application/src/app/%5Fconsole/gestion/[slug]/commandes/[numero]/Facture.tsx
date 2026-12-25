@@ -5,7 +5,7 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { ChampsSiege, type AdresseSociete } from "@/components/console/ChampsSiege";
 import { Icone } from "@/components/console/Icone";
 import { jourFacture, type FactureLue } from "@/lib/factures";
-import type { FactureDeCommande } from "@/lib/gestion/factures";
+import { aideDuSiege, type FactureDeCommande } from "@/lib/gestion/factures";
 import { jourDit } from "@/lib/suites";
 import { quand } from "@/lib/gestion/libelles";
 import { deNom } from "@/lib/de-nom";
@@ -61,7 +61,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
       <br />
       MF {f.matricule_fiscal}
       <br />
-      {f.adresse ? <>{f.adresse.ligne1}<br />{f.adresse.code_postal ? `${f.adresse.code_postal} ` : ""}{f.adresse.ville}</> : s.siege ? s.siege : <span className="discret">Adresse : celle de la livraison</span>}
+      {f.adresse ? <>{f.adresse.ligne1}<br />{f.adresse.code_postal ? `${f.adresse.code_postal} ` : ""}{f.adresse.ville}</> : s.siege ? s.siege : <span className="discret">{s.client.adresse ? "Adresse : celle de la livraison" : "Adresse : pas encore notée"}</span>}
     </address>
   ) : null;
 
@@ -185,7 +185,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                         {/* (masqué quand on choisit la société : une règle ici bloquerait l'envoi sans un mot ; la base la dit) */}
                         <input id="fa-nom" name="nom" required={!choix} minLength={choix ? undefined : 2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
                       </div>
-                      <ChampAdresse adresse={s.client.adresse} />
+                      {/* La société choisie, sans siège connu : la même phrase que si la commande était à son nom. */}
+                      <ChampAdresse adresse={s.client.adresse} siege={choix && !choix.adresse ? "a_choisir" : null} />
                     </>
                   )}
                 </Confirmation>
@@ -206,15 +207,15 @@ function ditsDocument(d: FactureLue, maintenant: Date): (string | null)[] {
   return [jourFacture(d.emise_le), suite];
 }
 
-/** L'adresse écrite sur la facture. D'une société : son siège s'il est connu ; sinon celle de la livraison, et on le dit. */
-function ChampAdresse({ adresse, siege = null }: { adresse: string | null; siege?: "connu" | "inconnu" | null }) {
+/** L'adresse écrite sur la facture. D'une société : son siège s'il est connu ; sinon celle de la livraison, et on le dit.
+ *  `a_choisir` : la société est proposée au choix, la phrase se lit tant que c'est elle (gestion.css). */
+function ChampAdresse({ adresse, siege = null }: { adresse: string | null; siege?: "connu" | "inconnu" | "a_choisir" | null }) {
   return (
     <div className="champ bo-facture-ou">
-      <label htmlFor="fa-adresse">{siege ? "Adresse de la société" : "Son adresse"} <span className="facultatif">(facultatif)</span></label>
+      <label htmlFor="fa-adresse">{siege === "connu" || siege === "inconnu" ? "Adresse de la société" : "Son adresse"} <span className="facultatif">(facultatif)</span></label>
       <input type="hidden" name="adresse_vue" value={adresse ?? ""} />
       <input id="fa-adresse" name="adresse" maxLength={300} defaultValue={adresse ?? ""} autoComplete="off" aria-describedby={siege ? "fa-adresse-aide" : undefined} />
-      {siege === "inconnu" ? <p id="fa-adresse-aide" className="aide">{typographie("C'est l'adresse de livraison. Si le siège de la société est ailleurs, écrivez-le ici.")}</p>
-        : siege ? <p id="fa-adresse-aide" className="aide">Son siège, noté dans son compte professionnel.</p> : null}
+      {siege ? <p id="fa-adresse-aide" className="aide">{aideDuSiege(adresse, siege === "connu")}</p> : null}
     </div>
   );
 }

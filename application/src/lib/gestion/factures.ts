@@ -3,6 +3,7 @@ import { formatePrix } from "@/lib/prix";
 import type { DocumentFacture, FactureLue } from "@/lib/factures";
 import { enNombre } from "@/lib/gestion/mots";
 import { duMois, nomDuMois } from "@/lib/gestion/tva-mois";
+import { typographie } from "@/lib/typographie";
 
 /* ============================================================================
    LES FACTURES AU BACKOFFICE (migration …_facture_simple) — ce que la base rend
@@ -64,6 +65,14 @@ export type RegistreFactures = {
 export function messageFacture(d: DocumentFacture, boutique: string, lien: string): string {
   const quoi = d.genre === "avoir" ? "votre avoir" : "votre facture";
   return `Bonjour, voici ${quoi} ${d.numero} ${deNom(boutique)}, pour la commande ${d.commande} (${formatePrix(d.total_millimes)}) :\n${lien}\nVous pouvez l'imprimer ou l'enregistrer en PDF.`;
+}
+
+/** Sous l'adresse d'une facture au nom d'une société : d'où vient celle qui est écrite. Son siège n'est pas connu : on le
+ *  dit, avant l'émission ; à un retrait au magasin, il n'y a pas d'adresse de livraison à proposer. */
+export function aideDuSiege(adresse: string | null, connu: boolean): string {
+  return typographie(connu ? "Son siège, noté dans son compte professionnel."
+    : adresse ? "C'est l'adresse de livraison. Si le siège de la société est ailleurs, écrivez-le ici."
+    : "Le siège de cette société n'est pas noté : écrivez-le ici.");
 }
 
 /** Une marche du rapprochement, en mots : ce que c'est, et ce qui aide à la vérifier. `mois` : celui de l'écran. */

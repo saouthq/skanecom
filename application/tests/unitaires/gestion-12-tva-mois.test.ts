@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { ditEcartTva, type EcartTva } from "@/lib/gestion/factures";
+import { aideDuSiege, ditEcartTva, type EcartTva } from "@/lib/gestion/factures";
 import { duMois, moisDeTva, nomDuMois } from "@/lib/gestion/tva-mois";
+import { typographie } from "@/lib/typographie";
 
 /* La TVA du mois (alpha, Mourad N053) : le mois demandé, ses bornes, ses voisins. */
 
@@ -39,5 +40,13 @@ describe("des factures à la TVA du mois (alpha, Mourad N077)", () => {
     expect(dit({ genre: "echanges_en_cours" }).detail).toBe("1 commande : l'avoir se fera quand la nouvelle pièce sera remise.");
     const quoi = (["pas_livrees", "annulees", "avoirs_a_faire", "echanges_en_cours", "sans_taux", "autres"] as const).map((genre) => dit({ genre }).quoi);
     expect(quoi).toEqual(["Pas encore livré", "Commandes annulées ou refusées", "Rendu au client, sans avoir encore", "Rendu pour un échange en cours", "Articles sans taux de TVA", "Autre écart"]);
+  });
+});
+
+describe("l'adresse d'une facture au nom d'une société (alpha, Mourad R1)", () => {
+  test("son siège ; à défaut l'adresse de livraison, et on le dit ; à un retrait au magasin, il n'y en a pas", () => {
+    expect(aideDuSiege("Zone industrielle, Sousse", true)).toBe("Son siège, noté dans son compte professionnel.");
+    expect(aideDuSiege("Chantier, Sfax", false)).toBe("C'est l'adresse de livraison. Si le siège de la société est ailleurs, écrivez-le ici.");
+    expect(aideDuSiege(null, false)).toBe(typographie("Le siège de cette société n'est pas noté : écrivez-le ici."));
   });
 });
