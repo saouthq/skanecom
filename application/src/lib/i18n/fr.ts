@@ -1536,6 +1536,8 @@ export const fr = {
       whatsapp: (jour: string) => `Confirmée sur WhatsApp le ${jour}.`,
       sms: (jour: string) => `Confirmée par SMS le ${jour}.`,
       sans: (jour: string) => `Expédiée sans appel, le ${jour}.`,
+      /** Elle l'attend au magasin : rien n'a été expédié. */
+      sansRetrait: (jour: string) => `Préparée sans appel, le ${jour}.`,
     } as Record<string, (jour: string) => string>,
     /** Notée livrée par la boutique, et le client dit que non. */
     etatNonRecue: "La boutique l'a notée livrée ; vous lui avez dit ne pas l'avoir reçue.",
@@ -2280,9 +2282,10 @@ export const fr = {
         suspendue: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur vous appelle avant de passer.",
         fermee: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur vous appelle avant de passer.",
       },
+      /** « Demandez-lui » : son numéro ne se lit pas toujours (elle n'en a pas donné, ou elle est suspendue pour fraude). */
       prete: {
-        suspendue: "Prête au magasin. La boutique est fermée en ce moment : appelez avant de venir.",
-        fermee: "Prête au magasin, mais la boutique a fermé : appelez avant de venir.",
+        suspendue: "Prête au magasin. La boutique est fermée en ce moment : demandez-lui avant de venir.",
+        fermee: "Prête au magasin, mais la boutique a fermé : demandez-lui avant de venir.",
       },
     } as Record<string, Partial<Record<string, string>>>,
     dejaPayee: "Elle est déjà payée : si elle ne part pas, la boutique doit vous rembourser.",

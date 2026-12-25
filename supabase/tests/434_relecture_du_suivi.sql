@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(26);
+select plan(30);
 
 select tests.connecte('proprio_a');
 select public.mouvement_stock(tests.id('A'), tests.id('variante_a'), 50, 'reception', 'Pour le jeu d''essai');
@@ -81,6 +81,7 @@ update public.commandes set confirmee_at = '2027-01-18 10:00+01', expediee_at = 
 update public.commandes set confirmee_at = '2027-01-18 10:00+01', expediee_at = '2027-01-19 11:00+01' where id = tests.id('ecrit');
 select is(public.commandes_retards_prevenir(1, '2027-01-23 10:00+01'), 1, 'une place : elle va à qui on peut écrire');
 select is(pg_temp.partis('muet', 'retard') || ' ' || pg_temp.partis('ecrit', 'retard'), '0/0 1/0', 'sans e-mail ni SMS, rien ; avec un e-mail, un');
+select is((select count(*)::int from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted), 1, 'un passage à la fois : un second, au même moment, passe son tour');
 select is(public.commandes_retards_prevenir(1, '2027-01-23 11:00+01'), 0, 'l''heure d''après : personne de plus, et ça ne se compte pas');
 select pg_temp.regle('commande.messages_client', '"sms"');
 select is(public.commandes_retards_prevenir(500, '2027-01-24 10:00+01'), 1, 'la boutique allume ses SMS : le premier l''apprend le lendemain');
@@ -132,7 +133,22 @@ select is(pg_temp.dite('Le colis n''est jamais arrivé', true) ->> 'cause', 'per
 select is(pg_temp.dite('Adresse fausse'), '{"cause": null, "motif": "Adresse fausse"}'::jsonb, 'un motif écrit à la main reste un motif');
 
 -- ---------------------------------------------------------------------
--- 6. La liste des demandes garde ce qu'un autre chantier y a mis
+-- 6. Il a écrit le premier : on ne lui apprend pas son retard
+-- ---------------------------------------------------------------------
+select pg_temp.commande('amira', 'expediee');
+update public.commandes set confirmee_at = now() - interval '21 days', expediee_at = now() - interval '20 days' where id = tests.id('amira');
+select tests.connecte('proprio_a');
+select isnt(pg_temp.sujet('amira', 'retard'), null, 'en retard, et il n''a rien dit : la fiche propose de le prévenir');
+reset role;
+insert into public.commande_demandes (id, boutique_id, commande_id, genre) values (tests.nouvel_id('d3'), tests.id('A'), tests.id('amira'), 'plus_voulue');
+select tests.connecte('proprio_a');
+select is(pg_temp.sujet('amira', 'retard'), null, 'il n''en veut plus : c''est à sa demande qu''on répond');
+select public.gestion_repondre_demande(tests.id('A'), tests.id('d3'), 'C''est noté, je rappelle le colis', null);
+select isnt(pg_temp.sujet('amira', 'reponse'), null, 'et c''est la réponse qu''il reste à lui dire');
+reset role;
+
+-- ---------------------------------------------------------------------
+-- 7. La liste des demandes garde ce qu'un autre chantier y a mis
 -- ---------------------------------------------------------------------
 select throws_ok(format($$insert into public.commande_demandes (boutique_id, commande_id, genre) values (%L, %L, 'inconnu')$$, tests.id('A'), tests.id('ecrit')), '23514', null, 'un genre inconnu est refusé');
 select lives_ok(format($$insert into public.commande_demandes (boutique_id, commande_id, genre) values (%L, %L, 'plus_voulue')$$, tests.id('A'), tests.id('ecrit')), '« Je n''en veux plus » est admis');

@@ -32,7 +32,7 @@ describe("etatVitrineFermee", () => {
     expect(etatVitrineFermee(c("a_arbitrer"), "suspendue")).toBe(etatVitrineFermee(c("recue"), "suspendue"));
     expect(etatVitrineFermee(c("recue"), "fermee")).toContain("ne l'attendez plus");
     expect(etatVitrineFermee(c("expediee"), "fermee")).toContain("le colis est parti");
-    expect(etatVitrineFermee(c("expediee", { mode_livraison: "retrait" }), "suspendue")).toContain("appelez avant de venir");
+    expect(etatVitrineFermee(c("expediee", { mode_livraison: "retrait" }), "suspendue")).toContain("demandez-lui avant de venir");
   });
   test("déjà payée et pas partie : elle se rembourse, c'est dit", () => {
     expect(etatVitrineFermee(c("confirmee", { payee_en_ligne: true }), "fermee")).toContain("doit vous rembourser");

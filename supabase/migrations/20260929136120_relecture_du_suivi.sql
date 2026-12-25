@@ -1,5 +1,5 @@
 -- =====================================================================
--- Relecture du suivi : cinq choses vues en rejouant les histoires
+-- Relecture du suivi : six choses vues en rejouant les histoires
 -- =====================================================================
 --
 -- 1. Un client refuse son colis à la porte ; le livreur le perd sur le chemin du retour, la boutique le note. Le client
@@ -10,9 +10,14 @@
 --    alors que rien ne partait. Elle revenait à chaque heure et prenait la place d'un client à qui on pouvait écrire.
 --    Et ceux qu'un tour n'a pas eu le temps d'envoyer se comptent au tour suivant : sans eux, la tâche ne rouvrait pas
 --    la file, et le SMS attendait que la boutique ouvre son backoffice, le soir peut-être.
+--    Deux passages en même temps (la tâche de l'heure et le bouton de la console) mettaient deux fois le même message
+--    en file : le second passe son tour.
 -- 4. « Réponse envoyée » se lisait sur la fiche après une seconde réponse que personne n'avait envoyée : le SMS de la
 --    première comptait pour elle. Un message ne compte que s'il est né après ce qu'il doit dire.
 -- 5. Annulée après son départ : pourquoi, quand le motif le dit (le colis n'est jamais arrivé, à la demande du client).
+-- 6. « Je n'en veux plus », écrit le client d'un colis en retard ; dessous, la fiche proposait « Prévenez-le : son colis est
+--    en retard ». Il le sait, il vient de l'écrire : c'est sa demande qui attend une réponse. La même règle que le message
+--    automatique, qui se taisait déjà.
 
 create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
 returns void
@@ -43,7 +48,11 @@ select pg_temp.retouche('private.commande_dit_la_suite()',
   $b$     and new.refus_origine is distinct from 'client' and (old.statut <> 'refusee' or (old.colis_perdu_le is null and new.colis_perdu_le is not null))$b$);
 select pg_temp.retouche('private.a_dire_sur_la_fiche(public.commandes)',
   $a$and (p_c.refus_origine is distinct from 'client' or p_c.colis_perdu_le is not null)$a$,
-  $b$and p_c.refus_origine is distinct from 'client'$b$);
+  $b$and p_c.refus_origine is distinct from 'client'$b$,
+  -- 6. Il l'a écrit lui-même
+  $a$      return query select 'retard'::text, (v_arrivee + 1)::timestamp at time zone 'Africa/Tunis';$a$,
+  $b$      return query select 'retard'::text, (v_arrivee + 1)::timestamp at time zone 'Africa/Tunis'
+                    where not exists (select 1 from public.commande_demandes d where d.boutique_id = p_c.boutique_id and d.commande_id = p_c.id and d.genre in ('retard', 'plus_voulue'));$b$);
 
 -- 2. Le prix du site, quand l'article y est
 select pg_temp.retouche('private.prix_baisse(public.commandes, public.commande_lignes)',
@@ -53,6 +62,9 @@ select pg_temp.retouche('private.prix_baisse(public.commandes, public.commande_l
 
 -- 3. Compté quand quelque chose attend de partir
 select pg_temp.retouche('public.commandes_retards_prevenir(integer, timestamptz)',
+  $a$not between 9 and 17 then return 0; end if;$a$,
+  $b$not between 9 and 17 then return 0; end if;
+  if not pg_try_advisory_xact_lock(hashtextextended('commandes_retards_prevenir', 0)) then return 0; end if;$b$,
   $a$      v_n := v_n + 1;$a$,
   $b$      -- Ni e-mail, ni SMS : rien ne part, et ça ne prend la place de personne. La fiche le propose à l'équipe.
       continue when not exists (select 1 from public.courriels_commandes e where e.commande_id = v_c.id and e.evenement = 'retard')
@@ -77,3 +89,8 @@ select pg_temp.retouche('private.annulation_dite(public.commandes)',
   $b$'cause', case when p_c.motif_annulation like 'Annulée à la demande du client%' then 'plus_voulue'
                     when p_c.colis_perdu_le is not null then 'perdue'
                     when p_c.motif_annulation = 'Le colis n''est jamais arrivé' then 'jamais_arrivee' end)$b$);
+
+-- Le réglage le dit pareil
+update plateforme.reglages_catalogue
+   set description_fr = 'Oui = le client reçoit un message quand son colis revient sans avoir été livré, ou quand le livreur l''a perdu ; jamais s''il l''a refusé lui-même. Et, par e-mail, quand un remboursement déjà annoncé est annulé. Non = rien ne part : c''est à vous de le lui dire.'
+ where cle = 'commande.prevenir_echec';

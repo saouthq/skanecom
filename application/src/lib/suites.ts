@@ -117,7 +117,8 @@ export function phraseAnnulee(c: { annulee_le?: string | null; payee_en_ligne?: 
 }
 
 /** « Confirmée par téléphone le 12 janvier. », « Expédiée sans appel, le 12 janvier. » (private.confirmation_dite). */
-export const phraseConfirmation = (z: { par: string | null; le: string }): string | null => t.compte.confirmation[z.par ?? "sans"]?.(jourDit(z.le)) ?? null;
+export const phraseConfirmation = (z: { par: string | null; le: string }, retrait = false): string | null =>
+  t.compte.confirmation[z.par ?? (retrait ? "sansRetrait" : "sans")]?.(jourDit(z.le)) ?? null;
 
 /** Et la boutique ne lui a pas encore répondu : ni avis à donner, ni délai pour rendre ce qu'il attend toujours. */
 export const attendSonColis = (s: Parameters<typeof ditNonRecue>[0]): boolean =>

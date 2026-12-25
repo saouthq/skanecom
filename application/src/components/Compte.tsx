@@ -779,7 +779,7 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
     ?? t.compte.etat[c.statut] ?? "";
   const prevue = livraisonPrevue(c.prevue);
   const retard = retardDe(c.prevue);
-  const confirmee = c.confirmation ? phraseConfirmation(c.confirmation) : null;
+  const confirmee = c.confirmation ? phraseConfirmation(c.confirmation, c.mode_livraison === "retrait") : null;
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
   const vignettes = c.lignes.slice(0, 3);
   const suivi = !retrait && (c.transporteur || c.numero_suivi) ? t.compte.suivi(c.transporteur, c.numero_suivi) : null;

@@ -148,6 +148,8 @@ describe("ce que le client lit sous sa commande", () => {
     expect(phraseConfirmation({ par: "whatsapp", le })).toBe("Confirmée sur WhatsApp le 12 janvier.");
     expect(phraseConfirmation({ par: "sms", le })).toBe("Confirmée par SMS le 12 janvier.");
     expect(phraseConfirmation({ par: null, le })).toBe("Expédiée sans appel, le 12 janvier.");
+    expect(phraseConfirmation({ par: null, le }, true)).toBe("Préparée sans appel, le 12 janvier.");
+    expect(phraseConfirmation({ par: "appel", le }, true)).toBe("Confirmée par téléphone le 12 janvier.");
     expect(phraseConfirmation({ par: "pigeon", le })).toBeNull();
   });
   test("pas livrée : ce qui s'est passé, où est le colis, ce qu'il doit (alpha, clients N066)", () => {
