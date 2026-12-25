@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icone } from "@/components/console/Icone";
 import { REGLES, avisLogo, defautImage, fondDuLogo, modeDuLogo, teintesDuLogo, type Emplacement, type ImagesMarque as Images, type Regle, type TeinteLogo } from "@/lib/console/images-marque";
+import { estFoncee } from "@/lib/couleur";
 import { urlFichier } from "@/lib/photos";
 import { gabaritDe } from "@/lib/theme";
 
@@ -364,7 +365,9 @@ export function ImagesMarque({
   const logo = images.logo;
   return (
     <section className="carte im-carte" aria-labelledby="t-images"
-      style={{ "--im-fond": teintes.fond, "--im-encre": teintes.encre, "--im-surface": teintes.surface } as React.CSSProperties}>
+      style={{ "--im-fond": teintes.fond, "--im-encre": teintes.encre, "--im-surface": teintes.surface,
+        // La seconde vignette : le fond foncé du haut et du bas de la vitrine, tel qu'elle le peint.
+        ...(surFonce ? { "--im-cadre": fondDuLogo(structure, teintes), "--im-cadre-texte": estFoncee(teintes.fond) ? teintes.encre : teintes.surface } : {}) } as React.CSSProperties}>
       <div className="carte-tete">
         <div>
           <h2 id="t-images">{titre}</h2>
@@ -376,7 +379,7 @@ export function ImagesMarque({
         {ligne("logo", (
           <span className="im-paire">
             {trace(logo?.chemin ?? null, logo?.mode !== "image", "clair", surFonce ? "Logo sur un fond clair" : "Logo sur la vitrine")}
-            {trace(logo?.chemin ?? null, logo?.mode !== "image", "sombre", surFonce ? "Logo sur la vitrine" : "Logo sur un fond foncé")}
+            {trace(logo?.chemin ?? null, logo?.mode !== "image", "sombre", surFonce ? "Logo sur la vitrine" : estFoncee(teintes.encre) ? "Logo sur un fond foncé" : "Logo sur un fond clair")}
           </span>
         ), Boolean(logo), logo ? (
           <>

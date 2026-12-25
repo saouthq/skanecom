@@ -19,6 +19,7 @@ import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
 import { PIECES, pieceDite, type GenrePiece, type Piece } from "@/lib/identite";
 import { dateFr } from "@/lib/dates";
+import { deNom } from "@/lib/de-nom";
 
 export const metadata: Metadata = { title: "Abonnement" };
 
@@ -110,8 +111,8 @@ export default async function PageAbonnement({ params, searchParams }: {
                 <p>
                   {a.demonstration ? "Une boutique de démonstration n'est pas facturée."
                     : !f ? "Vos factures SkanEcom paraîtront ici, dès que SkanEcom aura relié votre boutique à sa facturation."
-                    : f.lue_le ? `Au nom de ${f.raison_sociale} · situation lue ${quand(f.lue_le, maintenant)}.`
-                    : `Au nom de ${f.raison_sociale} · pas encore lue.`}
+                    : f.lue_le ? `Au nom ${deNom(f.raison_sociale)} · situation lue ${quand(f.lue_le, maintenant)}.`
+                    : `Au nom ${deNom(f.raison_sociale)} · pas encore lue.`}
                 </p>
               </div>
             </div>

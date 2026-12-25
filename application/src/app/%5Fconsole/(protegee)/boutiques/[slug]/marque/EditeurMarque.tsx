@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ImagesMarque as Images } from "@/lib/console/images-marque";
+import { fondDuLogo, type ImagesMarque as Images } from "@/lib/console/images-marque";
+import { estFoncee } from "@/lib/couleur";
 import { urlFichier } from "@/lib/photos";
 import { gabaritDe, JETONS_COULEUR, pilePolice, structureDe, themeDeLaBoutique, type CodeTheme, type JetonCouleur, type Police, type Structure } from "@/lib/theme";
 import { LIBELLES_THEME } from "@/lib/console/libelles";
@@ -68,6 +69,12 @@ export function EditeurMarque({ slug, boutiqueId, nom, theme, images: imagesInit
     ["--theme-radius-carte", defauts.angles.carte],
     ["--theme-radius-doux", defauts.angles.doux],
   ]) as React.CSSProperties;
+
+  // Le haut et le bas, comme la vraie vitrine : deux aplats foncés au gabarit technique, la couleur de la page ailleurs.
+  // L'aperçu montrait l'inverse, et un logo foncé s'y lisait très bien.
+  const cadre = code === "technique"
+    ? { backgroundColor: fondDuLogo(code, { fond: couleur("fond"), encre: couleur("encre") }), color: couleur(estFoncee(couleur("fond")) ? "encre" : "surface") }
+    : undefined;
 
   return (
     <form action={`/boutiques/${slug}/marque/enregistrer`} method="post" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] items-start">
@@ -216,9 +223,9 @@ export function EditeurMarque({ slug, boutiqueId, nom, theme, images: imagesInit
         <p className="text-petit text-encre-doux mb-2">Aperçu</p>
         <div className="apercu border border-filet-fort rounded-carte overflow-hidden font-texte" style={variables} data-apercu data-apercu-gabarit={code}>
           <div className="bg-fond text-encre">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-filet">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-filet" style={cadre}>
               <Marque nom={nom} logo={images.logo} hauteur={20} />
-              <span className="text-legende text-encre-doux">Catalogue · Panier</span>
+              <span className={`text-legende${cadre ? "" : " text-encre-doux"}`}>Catalogue · Panier</span>
             </div>
             <div className={`px-4 py-5${images.ouverture?.chemin ? " apercu-ouverture" : ""}`}>
               {images.ouverture?.chemin ? (
@@ -244,7 +251,7 @@ export function EditeurMarque({ slug, boutiqueId, nom, theme, images: imagesInit
                 <p className="text-legende text-accent mt-1">Voir la fiche →</p>
               </div>
             </div>
-            <div className="bg-encre text-surface px-4 py-4 text-legende grid gap-3">
+            <div className="border-t border-filet px-4 py-4 text-legende grid gap-3" style={cadre}>
               {images.logo ? <Marque nom={nom} logo={images.logo} hauteur={16} /> : null}
               <span>© {nom}{textes.origine_fr ? ` — ${textes.origine_fr}` : ""}</span>
             </div>

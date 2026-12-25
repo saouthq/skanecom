@@ -287,6 +287,7 @@ html:has(.app-menu[open]) { overflow: hidden; }
 .np-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 559px) { .np-gestes { inline-size: 100%; } .np-gestes .btn { flex: 1 1 auto; } }
 /* Simuler l'activité d'une démonstration : une phrase, le bouton. */
+.pl-simuler + .dc-vider { margin-block-start: .75rem; }
 .pl-simuler { display: grid; gap: .75rem; margin-block-start: 1rem; }
 .pl-simuler p { margin: 0; color: var(--ui-texte-2); font-size: .9375rem; }
 /* Une démonstration sur le site public de SkanEcom (…_site_public) : l'état, puis le geste. */
@@ -785,7 +786,7 @@ a[aria-current="page"] .compte-onglet { background: var(--ui-texte); color: #fff
   display: grid; place-items: center; block-size: 3.25rem; padding: .5rem .625rem; border-radius: var(--ui-r);
   background: var(--im-fond, #FAF8F5); color: var(--im-encre, #141414); box-shadow: inset 0 0 0 1px rgb(24 24 27 / .08);
 }
-.im-trace-sombre { background: var(--im-encre, #141414); color: var(--im-surface, #FFFFFF); box-shadow: none; }
+.im-trace-sombre { background: var(--im-cadre, var(--im-encre, #141414)); color: var(--im-cadre-texte, var(--im-surface, #FFFFFF)); box-shadow: none; }
 .im-vignette-trace > .im-trace { block-size: 4.5rem; }
 .im-trace .im-vide { min-block-size: 0; }
 .im-trace-sombre .im-vide { color: rgb(255 255 255 / .5); }
@@ -1376,15 +1377,23 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .mt-gabarit { d
 .fa-retard a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 .fa-factures td { vertical-align: top; }
-@media (max-width: 559px) {
-  .console .fa-factures th, .console .fa-factures td { padding-inline: .5rem; }
-  .console .fa-factures th:first-child, .console .fa-factures td:first-child { padding-inline-start: 1.25rem; }
-  .console .fa-factures th:last-child, .console .fa-factures td:last-child { padding-inline-end: 1.25rem; }
-  .fa-factures th.fa-num { white-space: normal; }
-}
 .console .fa-factures tr[data-suite] > td { border-block-end: 0; padding-block-end: .25rem; }
 .console .fa-factures .fa-suite > td { padding-block-start: 0; white-space: normal; }
 .console .fa-factures .fa-suite:hover > td { background: none; }
+/* Au téléphone : le numéro et le montant sur une ligne, l'échéance dessous. En colonnes, le montant sortait de l'écran. */
+@media (max-width: 559px) {
+  .fa-factures, .fa-factures tbody { display: block; }
+  .fa-factures thead { display: none; }
+  .console .fa-factures tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; padding: .75rem 1.25rem; }
+  .console .fa-factures tr:not(:last-child):not([data-suite]) { border-block-end: 1px solid var(--ui-bord-leger); }
+  .console .fa-factures tr[data-suite] { padding-block-end: .25rem; }
+  .console .fa-factures .fa-suite { padding-block-start: 0; }
+  .console .fa-factures tr > td:nth-child(n) { padding: 0; border: 0; }
+  .fa-factures tr:not(.fa-suite) > td:nth-child(2), .fa-factures .fa-suite > td { grid-column: 1 / -1; }
+  .fa-factures tr:not(.fa-suite) > td:nth-child(2) { grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-size: .8125rem; }
+  .fa-factures tr:not(.fa-suite) > td:nth-child(2)::before { content: "Échéance"; color: var(--ui-texte-2); }
+  .fa-factures td:nth-child(2) .fa-detail { margin-block-start: 0; }
+}
 .fa-consigne { display: grid; gap: .375rem; font-size: .8125rem; }
 .fa-consigne p { margin: 0; overflow-wrap: anywhere; }
 .fa-consigne > .fa-pli { margin-block-start: 0; }
