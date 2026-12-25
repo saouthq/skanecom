@@ -6,7 +6,7 @@ import { Icone } from "@/components/console/Icone";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { dateFr } from "@/lib/dates";
-import { colonnesDeCaisse, detailDuJour, ventesEtRetraits, type CaissePeriode } from "@/lib/gestion/caisse-mois";
+import { colonnesDeCaisse, detailDuJour, montantDe, ventesEtRetraits, type CaissePeriode } from "@/lib/gestion/caisse-mois";
 import { lieuDemande } from "@/lib/gestion/lieux";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { duMois, moisDeTva } from "@/lib/gestion/tva-mois";
@@ -88,12 +88,12 @@ export default async function CaisseDuMois({ params, searchParams }: {
                     return (
                       <tr key={j.jour}>
                         <th scope="row">{JOUR.format(new Date(`${j.jour}T12:00:00Z`))}{detail ? <span className="discret">{detail}</span> : null}</th>
-                        {colonnes.map((m) => <td key={m.cle} className={m.cle === "dans_la_caisse" ? "tva-montant" : undefined}>{formateMontant(j[m.cle])}</td>)}
+                        {colonnes.map((m) => <td key={m.cle} className={m.cle === "dans_la_caisse" ? "tva-montant" : undefined}>{formateMontant(montantDe(j, m.cle))}</td>)}
                       </tr>
                     );
                   })}
                 </tbody>
-                <tfoot><tr><th scope="row">Le mois</th>{colonnes.map((m) => <td key={m.cle}>{formateMontant(c[m.cle])}</td>)}</tr></tfoot>
+                <tfoot><tr><th scope="row">Le mois</th>{colonnes.map((m) => <td key={m.cle}>{formateMontant(montantDe(c, m.cle))}</td>)}</tr></tfoot>
               </table>
             </section>
           );
@@ -103,6 +103,7 @@ export default async function CaisseDuMois({ params, searchParams }: {
             <summary>Comment c&apos;est compté</summary>
             <ul className="tva-regles">
               <li>Les espèces sont celles qui devaient être dans la caisse ce soir-là, en plus du fond de caisse : reçues, moins rendues. Un jour où l&apos;on a rendu plus que reçu est en moins.</li>
+              <li>La carte se compte pareil : reçue, moins ce qui est reparti sur des cartes. C&apos;est le total de votre terminal.</li>
               <li>Une vente compte le jour où le client est reparti avec ses articles, un remboursement le jour où l&apos;argent est sorti, même sur une vente plus vieille.</li>
               <li>Un jour sans rien n&apos;est pas écrit.</li>
               <li>L&apos;argent des livreurs n&apos;est pas ici : il est dans leurs versements. Les chèques, virements et traites des professionnels non plus : ils sont dans « Règlements reçus ».</li>
