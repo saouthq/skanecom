@@ -8,7 +8,7 @@
 begin;
 \ir outils.psql
 
-select plan(32);
+select plan(35);
 
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
@@ -205,6 +205,24 @@ select is((select concat_ws(' ', tiroir, terminal, banque, livreur) from compte)
 select is((select tiroir + terminal + banque + livreur from compte),
   (select sum(c.total_millimes) filter (where c.statut = 'livree') + sum(c.regle_millimes) filter (where c.statut = 'expediee') from public.commandes c where c.boutique_id = tests.id('A') and c.numero in (select numero from n))::numeric,
   'la somme fait ce qui est livré, plus ce qui est payé et encore en route');
+
+-- ---------------------------------------------------------------------
+-- 8. Sa fiche : ce qu'il a payé d'avance, et ce qui est à lui rendre (…_avance_sur_la_fiche_client)
+-- ---------------------------------------------------------------------
+create function tests.client(p_numero text) returns text language sql security definer as $$ select (tests.cmd(p_numero)).client_id::text $$;
+create function pg_temp.sa_fiche(p_numero text) returns text language sql as $$
+  select concat_ws(' ', c ->> 'encaisse', c ->> 'avance', c ->> 'a_rendre') from (select public.gestion_client(tests.id('A'), tests.client(p_numero)) -> 'chiffres' as c) x $$;
+select tests.connecte('proprio_a');
+insert into n select 'sienne', pg_temp.commande('domicile', '55111222');
+select pg_temp.paye(pg_temp.n('sienne'), 40000);
+select is(pg_temp.sa_fiche(pg_temp.n('sienne')), '0 40000 0', 'payée, pas livrée : rien de vendu, mais ses 40 se lisent');
+select pg_temp.livre(pg_temp.n('sienne'));
+insert into n select 'laissee', pg_temp.commande('domicile', '55111222');
+select pg_temp.paye(pg_temp.n('laissee'), 40000, 'virement');
+select public.gestion_annuler(tests.id('A'), pg_temp.n('laissee'), 'confirmee', 'Il a changé d''avis');
+select is(pg_temp.sa_fiche(pg_temp.n('sienne')), '40000 0 40000', 'livrée : encaissée ; l''autre annulée : ses 40 sont à lui rendre');
+select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('laissee'), 40000, 'virement');
+select is(pg_temp.sa_fiche(pg_temp.n('sienne')), '40000 0 0', 'rendus : il ne reste que ce qui est livré');
 
 select * from finish();
 rollback;
