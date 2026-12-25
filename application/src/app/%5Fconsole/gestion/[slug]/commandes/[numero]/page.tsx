@@ -1575,7 +1575,7 @@ export default async function FicheCommande({
                 </span>
               </div>
               {contactModifiable ? (
-                <ModifierContact slug={slug} numero={f.numero} domicile={f.mode_livraison === "domicile"}
+                <ModifierContact slug={slug} numero={f.numero} domicile={f.mode_livraison === "domicile"} compte={Boolean(f.client?.compte)}
                   factureIci={factureSimple?.en_cours} peutAnnulerFacture={peut(role, REGLER)}
                   key={`${f.contact.nom}|${f.contact.telephone}|${f.livraison.nom}|${f.livraison.telephone}`}
                   actuel={{ nom: f.contact.nom, telephone: telephoneLisible(f.contact.telephone), recoit_nom: f.livraison.nom ?? "", recoit_telephone: f.livraison.telephone ? telephoneLisible(f.livraison.telephone) : "" }} />

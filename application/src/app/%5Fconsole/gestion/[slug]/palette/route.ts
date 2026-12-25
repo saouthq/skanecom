@@ -42,7 +42,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   ]);
 
   type C = { numero: string; statut: string; mode_livraison: string; contact_nom: string; total_millimes: number };
-  type Cl = { id: string; nom: string | null; telephone: string; nb_commandes: number };
+  type Cl = { id: string; nom: string | null; telephone: string; autre_telephone?: string | null; nb_commandes: number };
   type P = { id: string; nom: string; marque: string | null; stock_total: number };
   const elements: ElementPalette[] = [
     // Un code-barres scanné (ou tapé) : l'article qui le porte, en premier.
@@ -59,7 +59,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     })),
     ...((clients.data as { clients?: Cl[] } | null)?.clients ?? []).map((c) => ({
       groupe: "Clients", icone: "personne" as const, href: `${base}/clients/${c.id}`,
-      titre: c.nom ?? telephoneLisible(c.telephone), detail: `${telephoneLisible(c.telephone)} · ${c.nb_commandes} commande${c.nb_commandes > 1 ? "s" : ""}`,
+      titre: c.nom ?? telephoneLisible(c.telephone), detail: `${telephoneLisible(c.autre_telephone ?? c.telephone)} · ${c.nb_commandes} commande${c.nb_commandes > 1 ? "s" : ""}`,
     })),
     ...((produits.data as { produits?: P[] } | null)?.produits ?? []).map((p) => ({
       groupe: "Produits", icone: "colis" as const, href: `${base}/produits/${p.id}`,
