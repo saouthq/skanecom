@@ -2973,6 +2973,13 @@ export const fr = {
       maintenant: (apres: string) => `Maintenant : ${apres}.`,
       total: (avant: string, apres: string) => `Total : ${avant}, maintenant ${apres}.`,
     },
+    /** La date où il règle n'est plus celle qu'il a lue : la nouvelle, l'ancienne, et pourquoi (clients N080). */
+    echeance: {
+      change: (le: string, avant: string, apres: string) => `L'échéance a changé le ${le} : à régler avant le ${apres}, au lieu du ${avant}.`,
+      livraison: (jour: string) => `La boutique a corrigé le jour où vous avez reçu la commande : le ${jour}.`,
+      reglement: "La boutique a changé le règlement convenu.",
+      passee: "Cette date est déjà passée : voyez avec la boutique.",
+    },
     moment: (jour: string, heure: string) => `${jour} à ${heure}`,
     /** Elle a essayé de l'appeler pour confirmer : il croyait à un silence. */
     appelManque: (le: string) => `La boutique vous a appelé le ${le}, sans vous joindre. Gardez votre téléphone près de vous.`,

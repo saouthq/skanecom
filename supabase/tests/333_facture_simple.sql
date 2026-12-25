@@ -96,7 +96,7 @@ select is((select jsonb_agg(l.x - 'sku') from pg_temp.f((select fa || '1' from n
   '[{"genre": "article", "nom": "Câble", "detail": null, "quantite": 1, "prix_millimes": 107000, "remise_millimes": 10700, "taux": 7, "ht": 90000, "ttc": 96300},
     {"genre": "article", "nom": "Disjoncteur", "detail": null, "quantite": 2, "prix_millimes": 50000, "remise_millimes": 10000, "taux": 19, "ht": 75631, "ttc": 90000},
     {"genre": "livraison", "nom": "Livraison", "detail": null, "quantite": 1, "prix_millimes": 7000, "remise_millimes": 0, "taux": 19, "ht": 5882, "ttc": 7000}]'::jsonb, 'chaque ligne : le prix affiché, la remise, le hors taxe');
-select is((select f.contenu -> 'vendeur' from pg_temp.f((select fa || '1' from no)) f) - 'telephone' - 'email' - 'rne' - 'forme_juridique',
+select is((select f.contenu -> 'vendeur' from pg_temp.f((select fa || '1' from no)) f) - 'telephone' - 'logo' - 'email' - 'rne' - 'forme_juridique',
   '{"nom": "Essai A", "raison_sociale": "Essai SARL", "adresse": "12 avenue de Carthage, Tunis", "matricule_fiscal": "7654321B/A/M/000"}'::jsonb, 'qui vend');
 select is((select f.contenu #>> '{paiement,paye}' from pg_temp.f((select fa || '1' from no)) f), 'true', 'payée');
 select is((select e.commentaire from public.commande_evenements e where e.commande_id = tests.id('hajer') order by e.created_at desc, e.id desc limit 1) like 'Facture FA-%-0001 faite pour Hajer Ben Salah.', true, 'l''historique de la commande la raconte');

@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { previensEquipe } from "@/lib/prevenir-equipe";
 import { resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { documentsOuvrables, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
+import { documentsOuvrables, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseEcheance, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE — sous « Mes commandes » et au suivi sans compte :
@@ -28,10 +28,11 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
   const demandes = s.demandes ?? [];
   // Déjà demandée au suivi : on ne lui redit pas qu'il peut la demander.
   const annulationDemandee = demandes.some((d) => d.genre === "a_annuler" && !d.traitee_le);
-  if (!changements.length && !demandes.length && !s.facture && !s.appel_manque && !s.appel_prevu) return null;
+  if (!changements.length && !demandes.length && !s.facture && !s.appel_manque && !s.appel_prevu && !s.echeance_changee) return null;
   return (
     <div className="compte-suites">
       {changements.map((c, i) => <p key={`c${i}`} className="compte-suite" data-genre="changement">{phraseChangement(c)}</p>)}
+      {s.echeance_changee ? <p className="compte-suite" data-genre="changement">{phraseEcheance(s.echeance_changee)}</p> : null}
       {s.facture ? <LireFacture f={s.facture} /> : null}
       {demandes.map((d, i) => (
         <div key={`d${i}`} className="compte-suite">

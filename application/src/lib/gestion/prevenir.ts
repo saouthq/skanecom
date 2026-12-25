@@ -1,5 +1,6 @@
 import { contactQuiChange } from "@/lib/contact-change";
 import { formatePrix } from "@/lib/prix";
+import { jourLong, type EcheanceChangee } from "@/lib/reglement";
 import { quand } from "./libelles";
 
 /* ============================================================================
@@ -13,7 +14,7 @@ import { quand } from "./libelles";
    « prévenez le client », et rien ne retenait si quelqu'un l'avait fait.
    ========================================================================== */
 
-export type Sujet = "prete" | "modifiee" | "reponse" | "partie" | "appel" | "retard" | "refusee";
+export type Sujet = "prete" | "modifiee" | "reponse" | "partie" | "appel" | "retard" | "refusee" | "echeance";
 export type EtatSujet = {
   sujet: Sujet; depuis: string;
   courriel: { etat: string; le: string } | null;
@@ -24,7 +25,8 @@ export type EtatSujet = {
 };
 export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
 export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[]; /** Le dernier jour annoncé, « 2027-01-22 ». */ arrivee?: string | null;
-  /** Pas d'e-mail : ses réponses lui arrivent par ce canal (private.reponse_au_telephone). */ reponse_par?: "sms" | "whatsapp" | null };
+  /** Pas d'e-mail : ses réponses lui arrivent par ce canal (private.reponse_au_telephone). */ reponse_par?: "sms" | "whatsapp" | null;
+  /** Livrée : la date où il règle a changé depuis qu'il l'a lue (…_echeance_deplacee). */ echeance?: EcheanceChangee | null };
 
 export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
   prete: (p) => `Prévenir ${p} : sa commande est prête`,
@@ -34,11 +36,12 @@ export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
   appel: (p) => `Écrire à ${p} : vous l'avez appelé sans le joindre`,
   retard: (p) => `Prévenir ${p} : son colis est en retard`,
   refusee: (p) => `Prévenir ${p} : son colis n'a pas été livré`,
+  echeance: (p) => `Prévenir ${p} : la date où il doit régler a changé`,
 };
 
 /** Prévenu : de quoi. */
 const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre message",
-  partie: "Colis parti", appel: "Appel manqué", retard: "Retard", refusee: "Colis non livré" };
+  partie: "Colis parti", appel: "Appel manqué", retard: "Retard", refusee: "Colis non livré", echeance: "Échéance changée" };
 
 /** Un numéro fixe tunisien (7x, 3x…) ne reçoit ni SMS ni WhatsApp : on l'appelle. */
 export function recoitDesMessages(telephone: string): boolean {
@@ -133,6 +136,16 @@ export const messageNonLivree = (c: { prenom: string; boutique: string; numero: 
     : `Le livreur n'a pas pu ${c.autrui?.recoit ? "" : "vous "}remettre votre commande ${c.numero} : elle revient chez nous.`) +
   `${c.avoirMillimes ? ` Les ${formatePrix(c.avoirMillimes)} de votre avoir sont revenus dessus${c.avoirArrete ? ", mais il n'est plus valable" : ""}.` : ""} ` +
   `Voulez-vous que nous ${c.perdu ? "vous en envoyions un autre" : `${c.autrui?.recoit ? "" : "vous "}la renvoyions`}${c.payee ? ", ou préférez-vous être remboursé" : c.perdu ? ", ou préférez-vous en rester là" : ""} ?`;
+
+/** La date où il règle a changé : pourquoi, la nouvelle au lieu de l'ancienne, et s'il n'a déjà plus le temps
+ *  (alpha, clients N080). Une date passée ne se réclame pas sèchement : c'est la boutique qui l'a corrigée. */
+export const messageEcheance = (c: { prenom: string; boutique: string; numero: string; resteMillimes: number; echeance: EcheanceChangee; aujourdhui: string }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. ` +
+  (c.echeance.raison === "livraison"
+    ? `Nous avons corrigé le jour de livraison de votre commande ${c.numero} : vous l'avez reçue le ${jourLong(c.echeance.livree_le)}. L'échéance change donc : `
+    : `Le règlement convenu pour votre commande ${c.numero} a changé : `) +
+  `${formatePrix(c.resteMillimes)} à régler avant le ${jourLong(c.echeance.apres)}, au lieu du ${jourLong(c.echeance.avant)}.` +
+  (c.echeance.apres < c.aujourdhui ? " Cette date est déjà passée : dites-nous quand vous pouvez régler." : "");
 
 /** Le livreur passe reprendre une pièce (…_reprise) : le client sait quoi préparer, et ce qu'on lui rend. Un autre a reçu
  *  la commande : c'est chez lui que le livreur passe, et à lui qu'il remet l'argent. */

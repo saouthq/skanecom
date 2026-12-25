@@ -11,7 +11,7 @@ import { attendEncore, type AvantDePartir as Avant } from "@/lib/gestion/avant-d
 import { consigneDeDepart } from "@/lib/gestion/cadeau";
 import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
-import { autruiDe, messageAppelManque, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
+import { autruiDe, messageAppelManque, messageEcheance, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
 import { EchangeClient, type SouhaitEchange } from "./EchangeClient";
 import { RetourClient, type RetoursCommande, type RetourAnnulable } from "./RetourClient";
 import { EnvoyerReprendre, RepriseEnCours } from "./Reprise";
@@ -779,11 +779,12 @@ export default async function FicheCommande({
         aPayerMillimes: f.mode_paiement === "cod" ? f.total_millimes : 0, aRendre: Boolean(estEchange?.rendues.some((x) => x.attendue)), autrui })
     : s === "appel" ? messageAppelManque({ prenom, boutique: boutique.nom, numero: f.numero })
     : s === "retard" && prevenir?.arrivee ? messageRetard({ prenom, boutique: boutique.nom, numero: f.numero, jour: jourAnnonce(prevenir.arrivee, maintenant) })
+    : s === "echeance" && prevenir?.echeance ? messageEcheance({ prenom, boutique: boutique.nom, numero: f.numero, resteMillimes: resteDu, echeance: prevenir.echeance, aujourdhui: jourTunis() })
     : s === "refusee" ? messageNonLivree({ prenom, boutique: boutique.nom, numero: f.numero, perdu: Boolean(colisPerdu), payee: payeeEnLigne || dejaRegle > 0, avoirMillimes: f.par_avoir_millimes, avoirArrete: f.avoir_arrete, autrui })
     : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.filter((x) => x.par !== "client").at(-1) ?? null });
   const aPrevenir = (sujets: EtatSujet["sujet"][]) => prevenir?.sujets.filter((s) => sujets.includes(s.sujet)).map((s) => (
     <PrevenirClient key={s.sujet} p={prevenir} s={s} action={action} prenom={prenom} telephone={f.contact.telephone} texte={texteSujet(s.sujet)}
-      nomDe={nomDe} maintenant={maintenant} peutAgir={peut(role, LIVRER)} />
+      nomDe={nomDe} maintenant={maintenant} peutAgir={peut(role, LIVRER) || (s.sujet === "echeance" && peut(role, REGLER))} />
   )) ?? null;
   // Baissés depuis qu'il a commandé : il vaut mieux le savoir avant de l'appeler.
   const moinsCheres = f.lignes.filter((l) => typeof l.au_prix_du_jour_millimes === "number");
@@ -1230,7 +1231,7 @@ export default async function FicheCommande({
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
                       {rienAEncaisser || payeeEnLigne || plusTard ? null : <ChoixPayePar legende={`${prenom} paie`} />}
-                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} retrait />
+                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} retrait delai={plusTard?.delai} />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
                           <Icone nom="coche" /> {rienAEncaisser || payeeEnLigne || plusTard ? "Retirée" : "Retirée et payée au comptoir"}
@@ -1365,7 +1366,7 @@ export default async function FicheCommande({
                     <form action={action} method="post" className="bo-retirer">
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
-                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} />
+                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} delai={plusTard?.delai} />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
                           <Icone nom="coche" /> {payeeEnLigne || rienAEncaisser || plusTard ? "Livrée" : "Livrée, le livreur a encaissé"}
@@ -1421,7 +1422,9 @@ export default async function FicheCommande({
                       ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${sansPoint(f.refus_commentaire)}` : ""}.${colisEnRetour || colisPerdu ? "" : " Le stock est revenu."}`
                       : `Motif : ${f.motif_annulation ? sansPoint(f.motif_annulation) : "non précisé"}.${colisEnRetour || colisPerdu ? "" : " Le stock est revenu."}`}
                 </p>
-                {f.statut === "livree" && f.jour_livraison && peut(role, REGLER) ? <CorrigerLivreeLe key={f.livree_le} action={action} statut={f.statut} jour={f.jour_livraison} aujourdhui={jourTunis()} retrait={retrait} /> : null}
+                {aPrevenir(["echeance"])}
+                {f.statut === "livree" && f.jour_livraison && peut(role, REGLER) ? <CorrigerLivreeLe key={f.livree_le} action={action} statut={f.statut} jour={f.jour_livraison} aujourdhui={jourTunis()} retrait={retrait}
+                  echeance={plusTard && plusTard.delai !== null && resteDu > 0 ? plusTard.echeance_le : null} /> : null}
                 {/* Une carte notée en espèces, ou l'inverse : la caisse du soir ne tomberait pas juste (alpha, Mourad N071). */}
                 {f.statut === "livree" && retrait && !rienAEncaisser && !plusTard && !payeeEnLigne && role !== "lecture" ? (
                   <details className="bo-pli bo-pli-paye">

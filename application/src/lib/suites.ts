@@ -4,6 +4,8 @@ import { t } from "./i18n";
 import { formatePrix } from "./prix";
 import { deduitDe, sortiDe } from "./rendu";
 import { dateFr } from "@/lib/dates";
+import { jourTunis } from "@/lib/jours";
+import { jourLong, type EcheanceChangee } from "@/lib/reglement";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE, VU DU CLIENT (private.commande_pour_acheteur) — sa
@@ -47,6 +49,8 @@ export type SuitesClient = {
   appel_manque?: string | null;
   /** Elle a noté de le rappeler : le jour de la note (…_appel_manque_ecrit). */
   appel_prevu?: string | null;
+  /** Livrée, à régler plus tard : la date n'est plus celle qu'il a lue (private.echeance_changee). */
+  echeance_changee?: EcheanceChangee | null;
   /** L'échange, s'il se demande encore : jusqu'à quand, et les autres versions en stock de chaque ligne. */
   echange_possible?: { jusqu_a: string; versions: Record<string, { id: string; libelle: string; /** Sa différence de prix avec la pièce achetée, par pièce. */ ecart_millimes?: number }[]>;
     /** Combien de pièces de chaque ligne il peut encore échanger. */ restes?: Record<string, number> } | null;
@@ -271,6 +275,14 @@ export function phraseChangement(change: Changement): string {
     c.apres ? x.maintenant(c.apres) : null,
     c.total_avant !== undefined && c.total_apres !== undefined && c.total_avant !== c.total_apres ? x.total(formatePrix(c.total_avant), formatePrix(c.total_apres)) : null,
   ].filter(Boolean).join(" ");
+}
+
+/** « L'échéance a changé le 1er mars : à régler avant le 18 février 2027, au lieu du 10 mars 2027. » et pourquoi. */
+export function phraseEcheance(e: EcheanceChangee, aujourdhui = jourTunis()): string {
+  const x = t.suites.echeance;
+  return [x.change(jourDit(e.le), jourLong(e.avant), jourLong(e.apres)),
+    e.raison === "livraison" ? x.livraison(jourLong(e.livree_le)) : x.reglement,
+    e.apres < aujourdhui ? x.passee : null].filter(Boolean).join(" ");
 }
 
 /** Ce qu'il a dit, et où ça en est. `annulableDes` : relancée sans réponse, quand il pourra l'annuler (« ici » : maintenant) ;

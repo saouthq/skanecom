@@ -120,10 +120,10 @@ select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.
 reset role; select tests.connecte('compta_a');
 select lives_ok(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(8)), 'la comptable, si');
 select ok(tests.le('pro') = tests.jour(8) and (tests.cmd('pro')).echeance_le = tests.jour(-22) and (tests.cmd('pro')).cloturee_at = (tests.cmd('pro')).livree_at, 'le jour, la clôture et l''échéance suivent');
-select matches(tests.mot('pro'), '^Livrée le .+, et non le .+ : jour corrigé$', 'l''historique dit le nouveau jour et l''ancien');
+select matches(tests.mot('pro'), '^Livrée le .+, et non le .+ : jour corrigé\. L''échéance passe du .+ au .+$', 'l''historique dit le nouveau jour et l''ancien, et l''échéance qui suit (444)');
 reset role;
 select results_eq($$ select avant, apres from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'commande.jour_livraison' and cible = tests.num('pro') $$,
-  $$ values (jsonb_build_object('livree_le', tests.jour(4)), jsonb_build_object('livree_le', tests.jour(8))) $$, '… et le journal de la boutique garde qui l''a changé');
+  $$ values (jsonb_build_object('livree_le', tests.jour(4), 'echeance_le', tests.jour(-26)), jsonb_build_object('livree_le', tests.jour(8), 'echeance_le', tests.jour(-22))) $$, '… et le journal de la boutique garde qui l''a changé');
 select tests.connecte('proprio_a');
 select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(12))), 'jour', 'pas avant la commande');
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee') $$, tests.num('tard2')), 'livrée d''un clic, au jour du clic : le mauvais mois');
