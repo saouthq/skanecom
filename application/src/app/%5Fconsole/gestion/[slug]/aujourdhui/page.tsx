@@ -7,6 +7,7 @@ import { Icone, type NomIcone } from "@/components/console/Icone";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
 import { resteDuStock, type ArticlesEnAlerte } from "@/lib/gestion/stock";
+import { depuis, lesPlusVieuxDabord, phraseAttente } from "@/lib/gestion/attente";
 import { LIBELLES_RESULTAT, PEUT_REPONDRE, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -96,6 +97,8 @@ type Etat = {
   };
   journee: { recues: number; annulees?: number; livrees: number; refusees: number; recues_millimes: number | null; livrees_millimes: number | null };
   modules: { sav: number | null; devis: number | null; devis_finissent?: number | null; avis: number | null; comptes_pro: number | null; prix_barres?: number | null };
+  /** Depuis quand la plus ancienne attend (…_depuis_quand_il_attend). */
+  attentes?: { sav: string | null; devis: string | null; avis: string | null; comptes_pro: string | null };
   stock: {
     ruptures: number;
     bas: number;
@@ -112,9 +115,14 @@ type Tache = {
   /** Ce qui suit son cours sans geste de l'équipe (colis en route, précommandes) :
    *  compté, mais sans la couleur « à faire » tant que rien n'est anormal. */
   enCours?: boolean; alerte?: boolean;
+  /** Un client attend une réponse, depuis cette date : au-delà de trois jours, la carte remonte (lib/gestion/attente.ts). */
+  attend?: string | null;
   /** Le geste est réservé (chiffrer un devis, valider un compte pro…) : la carte ne se montre qu'à qui peut le faire. */
   roles?: Role[];
 };
+
+/** Les suites où un client attend qu'on lui réponde. */
+const ATTEND_UNE_REPONSE = new Set<string>(["non_recue", "retard", "plus_voulue", "echange", "message", "a_corriger", "a_annuler"]);
 
 /** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
 type CleSuite = "relance" | "non_recue" | "retard" | "plus_voulue" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "avance_a_rendre" | "facture";
@@ -147,14 +155,6 @@ function ouverteDepuis(iso: string, maintenant: Date): string {
 }
 
 /** « 35 min », « 2 h », « 3 jours » : depuis quand la plus ancienne attend. */
-function depuis(iso: string, maintenant: Date): string {
-  const minutes = Math.max(1, Math.round((maintenant.getTime() - new Date(iso).getTime()) / 60000));
-  if (minutes < 60) return `${minutes}\u00a0min`;
-  const heures = Math.round(minutes / 60);
-  if (heures < 48) return `${heures}\u00a0h`;
-  return `${Math.round(heures / 24)}\u00a0jours`;
-}
-
 /** « 19 h », « demain à 9 h » : quand rappeler celle qu'on vient d'essayer. */
 const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Tunis" });
 const JOUR_CLE = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
@@ -292,10 +292,13 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   // Une promotion finie que l'accueil ou l'annonce dit encore : les clients demandent un prix qui n'existe plus (alpha, Nadia N104).
   const perimes = PEUT_PROMOUVOIR.includes(boutique.role) && boutique.statut === "active" ? await depasses(sb, boutique.boutique_id, maintenant) : [];
   // Ce qui suit la commande : la carte mène à la plus ancienne, sur sa fiche.
-  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string }>>;
+  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string; depuis?: string | null }>>;
   const tachesSuites: Tache[] = SUITES.flatMap(([cle, x]) => {
     const s = suites[cle];
-    return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: s.nombre > 1 ? x.titres[1] : x.titres[0], detail: x.detail,
+    return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: s.nombre > 1 ? x.titres[1] : x.titres[0],
+      // Ce qu'un client a écrit porte son âge ; une pièce à récupérer ou une facture à remettre, non.
+      detail: s.depuis && ATTEND_UNE_REPONSE.has(cle) ? `${x.detail} ${phraseAttente(s.nombre, s.depuis, "une réponse", maintenant)}` : x.detail,
+      attend: ATTEND_UNE_REPONSE.has(cle) ? s.depuis : null,
       href: `${base}/commandes/${encodeURIComponent(s.numero)}${x.ancre ?? ""}` }] : [];
   });
   const taches: Tache[] = [
@@ -360,11 +363,13 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...(e.modules.sav !== null
       ? [{ cle: "sav", nombre: e.modules.sav, icone: "outil" as const, href: `${base}/sav`,
-          titre: "Demandes de SAV", detail: e.modules.sav ? "Nouvelles : le client attend un appel." : "Aucune nouvelle demande." }]
+          titre: (e.modules.sav ?? 0) > 1 ? "Demandes de SAV" : "Demande de SAV", attend: e.attentes?.sav,
+          detail: !e.modules.sav ? "Aucune nouvelle demande." : e.attentes?.sav ? phraseAttente(e.modules.sav, e.attentes.sav, "votre appel", maintenant) : "Nouvelles : le client attend un appel." }]
       : []),
     ...(e.modules.devis !== null
       ? [{ cle: "devis", nombre: e.modules.devis, icone: "fichier" as const, href: `${base}/devis`, roles: PEUT_CHIFFRER,
-          titre: "Devis à chiffrer", detail: e.modules.devis ? "Des listes de chantier attendent vos prix." : "Aucune demande de devis en attente." }]
+          titre: "Devis à chiffrer", attend: e.attentes?.devis,
+          detail: !e.modules.devis ? "Aucune demande de devis en attente." : e.attentes?.devis ? phraseAttente(e.modules.devis, e.attentes.devis, "vos prix", maintenant) : "Des listes de chantier attendent vos prix." }]
       : []),
     ...(e.modules.devis_finissent
       ? [{ cle: "devis_finissent", nombre: e.modules.devis_finissent, icone: "horloge" as const, href: `${base}/devis?filtre=envoyes`, roles: PEUT_PREPARER,
@@ -372,7 +377,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...(e.modules.avis !== null
       ? [{ cle: "avis", nombre: e.modules.avis, icone: "etoile" as const, href: `${base}/avis`, roles: PEUT_MODERER,
-          titre: "Avis à relire", detail: e.modules.avis ? "Relisez-les avant qu'ils paraissent sur la vitrine." : "Aucun avis à relire." }]
+          titre: "Avis à relire", detail: e.modules.avis ? `Relisez-les avant qu'ils paraissent sur la vitrine.${e.attentes?.avis ? ` ${e.modules.avis > 1 ? "Le plus ancien attend" : "Il attend"} depuis ${depuis(e.attentes.avis, maintenant)}.` : ""}` : "Aucun avis à relire." }]
       : []),
     ...(reassort && (reassort.actif || reassort.ouvertes)
       ? [{ cle: "reassort", nombre: reassort.a_prevenir, icone: "cloche" as const, href: `${base}/reassort`, roles: PEUT_PREVENIR,
@@ -419,7 +424,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...(e.modules.comptes_pro !== null
       ? [{ cle: "pros", nombre: e.modules.comptes_pro, icone: "personne" as const, href: `${base}/clients/pros`, roles: PEUT_DECIDER_PRO,
-          titre: "Comptes pro à valider", detail: e.modules.comptes_pro ? "Des professionnels demandent leurs prix." : "Aucune demande de compte pro." }]
+          titre: "Comptes pro à valider", attend: e.attentes?.comptes_pro,
+          detail: !e.modules.comptes_pro ? "Aucune demande de compte pro." : e.attentes?.comptes_pro ? phraseAttente(e.modules.comptes_pro, e.attentes.comptes_pro, "ses prix", maintenant) : "Des professionnels demandent leurs prix." }]
       : []),
   ];
   const COMMANDES = new Set(["a_confirmer", "a_preparer", "en_livraison"]);
@@ -429,7 +435,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const permises = taches.filter((x) => (!x.roles || x.roles.includes(boutique.role)) && mene(x.href))
     .map((x) => ({ ...x, action: mene(x.action?.href) ? x.action : undefined }));
   const montrees = vitrineSeule ? permises.filter((x) => x.nombre > 0 || !COMMANDES.has(x.cle)) : permises;
-  const aFaire = montrees.filter((x) => x.nombre > 0);
+  const aFaire = lesPlusVieuxDabord(montrees.filter((x) => x.nombre > 0), maintenant);
   const aJour = montrees.filter((x) => x.nombre === 0);
   // Un site vitrine ne vend ni ne livre : ni stock à réassortir, ni chiffres de commandes.
   // Ce qui attend un geste : pas ce qui suit son cours (les colis en route, les

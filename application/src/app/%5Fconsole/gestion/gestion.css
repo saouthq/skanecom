@@ -125,6 +125,8 @@
 .bo-ligne-id { grid-area: id; display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; min-inline-size: 0; }
 .bo-numero { font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
 .bo-age { display: inline-flex; align-items: center; gap: .25rem; font-size: .75rem; color: var(--ui-texte-3); white-space: nowrap; }
+/* Trois jours sans réponse : ça se voit (alpha, Mourad N101). */
+.bo-age[data-longue] { color: var(--ui-ambre); font-weight: 600; }
 .bo-ligne-client { grid-area: client; display: flex; align-items: center; gap: .625rem; min-inline-size: 0; }
 .bo-ligne-client .avatar { inline-size: 28px; block-size: 28px; font-size: .625rem; }
 .bo-ligne-client-texte { display: grid; min-inline-size: 0; line-height: 1.3; }
