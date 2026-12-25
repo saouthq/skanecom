@@ -141,7 +141,8 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
   try {
     const { data, error } = await service.rpc("commandes_retards_prevenir", { p_limite: 500 });
     if (error) throw new Error(error.message);
-    for (let i = 0; Number(data ?? 0) > 0 && i < 10 && Date.now() < fin && (await envoyerMessagesCommandes(null)) === 10; i++);
+    // Un numéro refusé n'arrête pas la file : on s'arrête quand plus rien ne part.
+    for (let i = 0; Number(data ?? 0) > 0 && i < 20 && Date.now() < fin && (await envoyerMessagesCommandes(null)) > 0; i++);
   } catch (e) {
     console.error("colis en retard :", enClair(e));
   }

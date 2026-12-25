@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
    Les trois files sont simulées (puis rendues à la fin) ; la base est un faux
    `fetch` qui note chaque appel. */
 
-const ENV = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY"] as const;
+const ENV = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SMS_ENVOI"] as const;
 const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 const fetchAvant = globalThis.fetch;
 const BASE = "http://base-essai.invalid";
@@ -140,6 +140,7 @@ beforeEach(() => {
   bilanSf = () => ({ faits: 0, refuses: 0, plus_tard: 0, coupee: false });
   tourRef = { indexnow: () => ({ faits: 0, echecs: 0, raison: null }), search_console: () => ({ faits: 0, echecs: 0, raison: null }) };
   globalThis.fetch = mock(async (url: string | URL | Request, init?: RequestInit) => {
+    if (String(url).startsWith("https://api.twilio.com/")) return new Response(null, { status: String(init?.body).includes("20000000") ? 400 : 201 });
     const fn = String(url).replace(`${BASE}/rest/v1/rpc/`, "");
     rpcs.push({ fn, args: JSON.parse(String(init?.body ?? "{}")) });
     if (fn === "soldes_terminer_dues") {
@@ -241,6 +242,18 @@ describe("les démonstrations restent fraîches", () => {
     try { await viderFiles("heure"); } finally { console.error = avant; }
     expect(erreurs).toHaveBeenCalledWith("colis en retard :", expect.stringContaining("verrou"));
     expect(notes("courriels")).toHaveLength(2);
+  });
+  test("un numéro refusé n'arrête pas la file : les autres clients en retard l'apprennent au même tour", async () => {
+    process.env.SMS_ENVOI = "twilio:AC1:jeton:+21671000000";
+    const sms = (i: number, a = `+2162100000${i}`) => ({ id: i, evenement: "retard", detail: { arrivee: "2027-01-22" }, canal: "sms", a, boutique: { id: "b", slug: "nadia", nom: "Nadia", telephone: null, hote: null }, commande: { numero: `KHE-2027-0000${i}` } });
+    retards = 12;
+    messagesDus = [[sms(0, "+21620000000"), ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => sms(i))], [sms(10), sms(11)]];
+    await viderFiles("heure");
+    const partis = rpcs.filter((r) => r.fn === "messages_commandes_noter");
+    expect(partis).toHaveLength(12);
+    expect(partis.filter((r) => r.args.p_ok)).toHaveLength(11);
+    // Plus rien qui parte : le tour s'arrête.
+    expect(rpcs.filter((r) => r.fn === "messages_commandes_file")).toHaveLength(3);
   });
   test("un raté n'arrête pas les autres files", async () => {
     erreurDemos = true;

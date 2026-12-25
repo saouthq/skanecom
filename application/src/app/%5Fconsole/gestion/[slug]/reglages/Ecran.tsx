@@ -594,7 +594,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <Interrupteur cle="commande.prevenir_retard" ferme={ferme("commande.prevenir_retard")} valeur={Boolean(v("commande.prevenir_retard"))} titre="Prévenir d'un retard"
                       aide="Le lendemain du dernier jour annoncé, si le colis est encore « En route » : un message dit le retard et la date, une seule fois, entre 9 h et 18 h. Notez « Livrée » le jour même : un client déjà servi le recevrait aussi." />
                     <Interrupteur cle="commande.prevenir_echec" ferme={ferme("commande.prevenir_echec")} valeur={Boolean(v("commande.prevenir_echec"))} titre="Prévenir quand ça n'a pas marché"
-                      aide="Le colis revient sans avoir été livré (sauf s'il l'a refusé lui-même), ou le livreur l'a perdu. Et, par e-mail, un remboursement annoncé que vous annulez ensuite." />
+                      aide="Le colis revient sans avoir été livré, ou le livreur l'a perdu : le client l'apprend, sauf s'il l'a refusé lui-même. Et, par e-mail, un remboursement annoncé que vous annulez ensuite." />
                     <Interrupteur cle="commande.messages_reponse" ferme={ferme("commande.messages_reponse")} valeur={Boolean(v("commande.messages_reponse"))} titre="Vos réponses sur son téléphone"
                       aide="Vous répondez à un client qui n'a pas donné d'adresse e-mail : votre réponse part aussi par SMS ou WhatsApp. Au-delà de 200 caractères, elle est coupée et l'invite à vous appeler." />
                   </ul>

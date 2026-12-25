@@ -8,6 +8,8 @@
 -- 2. « 30,000 TND sur le site » s'affichait aussi pour un article retiré de la vitrine : le client ne voit aucun prix.
 -- 3. Les retards : une commande dont le client n'a pas d'e-mail, dans une boutique sans SMS, comptait comme prévenue
 --    alors que rien ne partait. Elle revenait à chaque heure et prenait la place d'un client à qui on pouvait écrire.
+--    Et ceux qu'un tour n'a pas eu le temps d'envoyer se comptent au tour suivant : sans eux, la tâche ne rouvrait pas
+--    la file, et le SMS attendait que la boutique ouvre son backoffice, le soir peut-être.
 -- 4. « Réponse envoyée » se lisait sur la fiche après une seconde réponse que personne n'avait envoyée : le SMS de la
 --    première comptait pour elle. Un message ne compte que s'il est né après ce qu'il doit dire.
 -- 5. Annulée après son départ : pourquoi, quand le motif le dit (le colis n'est jamais arrivé, à la demande du client).
@@ -55,7 +57,12 @@ select pg_temp.retouche('public.commandes_retards_prevenir(integer, timestamptz)
   $b$      -- Ni e-mail, ni SMS : rien ne part, et ça ne prend la place de personne. La fiche le propose à l'équipe.
       continue when not exists (select 1 from public.courriels_commandes e where e.commande_id = v_c.id and e.evenement = 'retard')
                 and not exists (select 1 from public.messages_commandes m where m.commande_id = v_c.id and m.evenement = 'retard');
-      v_n := v_n + 1;$b$);
+      v_n := v_n + 1;$b$,
+  $a$  return v_n;$a$,
+  $b$  return v_n + (select count(*)::integer from public.messages_commandes m
+                  where m.evenement = 'retard' and m.etat = 'a_envoyer' and m.prochain_essai <= now() and m.cree_le < now());$b$);
+comment on function public.commandes_retards_prevenir(integer, timestamptz) is
+  'Le lendemain de la date annoncée : met en file le message des colis encore en route, et rend combien de messages de retard sont à envoyer (ceux d''un tour d''avant compris). 0 avant 9 h et après 18 h.';
 
 -- 4. Né avec ce qu'il doit dire, ou après (le geste et sa file s'écrivent à quelques instants l'un de l'autre)
 select pg_temp.retouche('private.etat_prevenance(public.commandes, text, timestamptz)',

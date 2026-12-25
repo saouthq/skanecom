@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(23);
+select plan(26);
 
 select tests.connecte('proprio_a');
 select public.mouvement_stock(tests.id('A'), tests.id('variante_a'), 50, 'reception', 'Pour le jeu d''essai');
@@ -85,6 +85,11 @@ select is(public.commandes_retards_prevenir(1, '2027-01-23 11:00+01'), 0, 'l''he
 select pg_temp.regle('commande.messages_client', '"sms"');
 select is(public.commandes_retards_prevenir(500, '2027-01-24 10:00+01'), 1, 'la boutique allume ses SMS : le premier l''apprend le lendemain');
 select is(pg_temp.partis('muet', 'retard') || ' ' || pg_temp.partis('ecrit', 'retard'), '0/1 1/0', 'et le second n''est pas prévenu deux fois');
+update public.messages_commandes set cree_le = now() - interval '1 hour' where evenement = 'retard';
+select is(public.commandes_retards_prevenir(500, '2027-01-24 11:00+01'), 1, 'pas parti au tour d''avant : la tâche rouvre la file');
+select is(public.commandes_retards_prevenir(500, '2027-01-24 20:00+01'), 0, 'mais pas le soir');
+update public.messages_commandes set etat = 'fait', fait_le = now() where evenement = 'retard';
+select is(public.commandes_retards_prevenir(500, '2027-01-24 12:00+01'), 0, 'parti : plus rien');
 
 -- ---------------------------------------------------------------------
 -- 4. La seconde réponse
