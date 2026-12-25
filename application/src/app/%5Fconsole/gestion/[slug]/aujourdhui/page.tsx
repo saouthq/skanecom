@@ -659,8 +659,8 @@ function ProchainAppel({ commande: c, appel, base, boutique, maintenant }: { com
     <section className="jd-prochain" aria-labelledby="jd-prochain-titre">
       <p className="jd-prochain-sur" id="jd-prochain-titre">
         <span className="jd-prochain-pouls" aria-hidden="true" />
-        {/* Toutes viennent d'être essayées : la première à rappeler, et quand. */}
-        {appel.pas_avant ? <>À rappeler {versQuand(appel.pas_avant, maintenant)}</> : <>Le prochain appel · attend depuis {depuis(c.cree_le, maintenant)}</>}
+        {/* Personne à appeler maintenant : la première, et quand. Essayée tout à l'heure, ou « Appelez après 17 h » (alpha, Nadia N111). */}
+        {appel.pas_avant ? <>{c.appels > 0 ? "À rappeler" : "À appeler"} {versQuand(appel.pas_avant, maintenant)}</> : <>Le prochain appel · attend depuis {depuis(c.cree_le, maintenant)}</>}
       </p>
       <div className="jd-prochain-corps">
         <span className="avatar jd-prochain-avatar" style={styleAvatar(c.contact_nom)} aria-hidden="true">{initiales(c.contact_nom)}</span>
