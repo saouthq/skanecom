@@ -98,10 +98,10 @@ select throws_ok(format($$ select public.gestion_reception_lieu(%L, %L, '[]') $$
 
 select is(public.gestion_inventaire_lieu(tests.id('A'), pg_temp.lieu('Magasin'),
             jsonb_build_object(tests.id('variante_a')::text, (select magasin + reserve from avant)::text)),
-  '{"ecarts": 0, "confirmes": 1, "pieces": 0, "manquent": []}'::jsonb, 'un inventaire juste : confirmé, aucun écart');
+  '{"ecarts": 0, "confirmes": 1, "pieces": 0, "manquent": [], "a_recompter": []}'::jsonb, 'un inventaire juste : confirmé, aucun écart');
 select is(public.gestion_inventaire_lieu(tests.id('A'), pg_temp.lieu('Magasin'),
             jsonb_build_object(tests.id('variante_a')::text, (select magasin + reserve + 3 from avant)::text, tests.id('variante_a_inactive')::text, '  ')),
-  '{"ecarts": 1, "confirmes": 0, "pieces": 3, "manquent": []}'::jsonb, 'trois pièces de plus comptées : un écart de +3 (une case vide est ignorée)');
+  '{"ecarts": 1, "confirmes": 0, "pieces": 3, "manquent": [], "a_recompter": []}'::jsonb, 'trois pièces de plus comptées : un écart de +3 (une case vide est ignorée)');
 reset role;
 select is(pg_temp.dans('Magasin'), (select magasin + 3 from avant), 'le magasin tient le compte');
 select is(pg_temp.dans('Dépôt'), (select depot + 4 from avant), 'le dépôt n''a pas bougé');
