@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icone } from "@/components/console/Icone";
-import { REGLES, defautImage, modeDuLogo, type Emplacement, type ImagesMarque as Images, type Regle } from "@/lib/console/images-marque";
+import { REGLES, avisLogo, defautImage, fondDuLogo, modeDuLogo, teintesDuLogo, type Emplacement, type ImagesMarque as Images, type Regle, type TeinteLogo } from "@/lib/console/images-marque";
 import { urlFichier } from "@/lib/photos";
+import { gabaritDe } from "@/lib/theme";
 
 /* ============================================================================
    LE LOGO ET LES IMAGES — dans l'éditeur de marque, chaque image
@@ -19,7 +20,10 @@ import { urlFichier } from "@/lib/photos";
    Un logo sans transparence est affiché avec ses couleurs : en monochrome,
    ce serait un rectangle plein. Un logo qui a des couleurs, ou plusieurs
    tons, aussi (lib/console/images-marque.ts, modeDuLogo). La ligne du logo
-   laisse toujours changer d'avis.
+   laisse toujours changer d'avis, et prévient quand le fond de la vitrine
+   avale ses couleurs (le pied foncé d'une boutique technique, surtout) : les
+   pixels du logo posé se lisent par la route des images (GET), l'avis suit
+   ensuite les couleurs qu'on essaie dans l'éditeur.
 
    Chaque réponse rend les images à jour et la nouvelle version du thème :
    le formulaire de marque la garde, et reste enregistrable.
@@ -169,16 +173,34 @@ async function preparer(fichier: File, e: Emplacement): Promise<Prepare> {
   return { blob, nom: `${e}.png`, mode };
 }
 
+/** Les teintes du logo posé, lues sur une petite copie. Illisible (réseau) : pas d'avis, plutôt qu'un avis au hasard. */
+async function lireTeintes(adresse: string): Promise<TeinteLogo[]> {
+  const r = await fetch(adresse, { credentials: "same-origin" });
+  if (!r.ok) return [];
+  const bitmap = await createImageBitmap(await r.blob());
+  const echelle = Math.min(1, 400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * echelle));
+  canvas.height = Math.max(1, Math.round(bitmap.height * echelle));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return [];
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return teintesDuLogo(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+}
+
 /* --- L'écran ------------------------------------------------------------- */
 
 export function ImagesMarque({
-  slug, images, surChangement, teintes, action: actionDonnee, seulement, titre = "Logo et images", intro,
+  slug, images, surChangement, teintes, structure, action: actionDonnee, seulement, titre = "Logo et images", intro,
 }: {
   slug: string;
   images: Images;
   surChangement: (images: Images) => void;
   /** Les couleurs en cours de la marque, pour montrer le logo sur ses fonds. */
   teintes: { fond: string; encre: string; surface: string };
+  /** La structure en cours : le haut et le bas de la vitrine sont foncés au gabarit technique, clairs ailleurs. */
+  structure: string;
   /** Où envoyer : la console par défaut ; l'éditeur de la vitrine (le commerçant) a sa route. */
   action?: string;
   /** Les emplacements montrés (l'éditeur de la vitrine : logo, monogramme, icône d'onglet). */
@@ -196,6 +218,20 @@ export function ImagesMarque({
   useEffect(() => { version.current = images.version; }, [images.version]);
   const file = useRef<Promise<void>>(Promise.resolve());
   const action = actionDonnee ?? `/boutiques/${slug}/marque/images`;
+  // Les teintes du logo montré avec ses couleurs, et de quel fichier elles viennent.
+  const [lues, setLues] = useState<{ chemin: string; teintes: TeinteLogo[] } | null>(null);
+  const aLire = images.logo?.mode === "image" ? images.logo.chemin : null;
+  useEffect(() => {
+    if (!aLire) return;
+    let actuel = true;
+    // Le fichier dans l'adresse : un logo remplacé se relit.
+    lireTeintes(`${action}?${new URLSearchParams({ fichier: aLire })}`)
+      .then((x) => { if (actuel) setLues({ chemin: aLire, teintes: x }); })
+      .catch(() => {});
+    return () => { actuel = false; };
+  }, [action, aLire]);
+  const surFonce = gabaritDe(structure) === "technique";
+  const avis = lues && lues.chemin === aLire ? avisLogo(lues.teintes, fondDuLogo(structure, teintes)) : null;
   const montre = (e: Emplacement) => !seulement || seulement.includes(e);
   const etat = (e: Emplacement): Etat => etats[e] ?? { phase: "repos" };
   const poser = (e: Emplacement, x: Etat) => setEtats((s) => ({ ...s, [e]: x }));
@@ -339,12 +375,15 @@ export function ImagesMarque({
       <div className="im-liste">
         {ligne("logo", (
           <span className="im-paire">
-            {trace(logo?.chemin ?? null, logo?.mode !== "image", "clair", "Logo sur fond clair")}
-            {trace(logo?.chemin ?? null, logo?.mode !== "image", "sombre", "Logo sur le pied de page")}
+            {trace(logo?.chemin ?? null, logo?.mode !== "image", "clair", surFonce ? "Logo sur un fond clair" : "Logo sur la vitrine")}
+            {trace(logo?.chemin ?? null, logo?.mode !== "image", "sombre", surFonce ? "Logo sur la vitrine" : "Logo sur un fond foncé")}
           </span>
         ), Boolean(logo), logo ? (
-          <ModeLogo key={logo.mode} mode={logo.mode} occupe={etat("logo").phase !== "repos"}
-            surChoix={(m) => { if (pret) void envoyer("logo", "mode", { logo_mode: m }); }} />
+          <>
+            {avis ? <p className="im-message im-message-attention" role="status"><Icone nom="alerte" taille={14} /> <span>{avis}</span></p> : null}
+            <ModeLogo key={logo.mode} mode={logo.mode} occupe={etat("logo").phase !== "repos"}
+              surChoix={(m) => { if (pret) void envoyer("logo", "mode", { logo_mode: m }); }} />
+          </>
         ) : <p className="aide">Sans logo, le nom de la boutique s&apos;écrit dans la police des titres.</p>)}
 
         {montre("monogramme") ? ligne("monogramme", trace(images.monogramme, true, "clair", "Monogramme"), Boolean(images.monogramme)) : null}

@@ -769,6 +769,7 @@ a[aria-current="page"] .compte-onglet { background: var(--ui-texte); color: #fff
 .im-message .icone { flex: none; margin-block-start: .125rem; }
 .im-message-ok { color: var(--ui-vert); }
 .im-message-erreur { color: var(--ui-rouge); }
+.im-message-attention { color: var(--ui-ambre); }
 
 /* Vignettes */
 .im-vignette-photo {

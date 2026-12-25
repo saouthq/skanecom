@@ -105,7 +105,7 @@ export function EditeurMarque({ slug, boutiqueId, nom, theme, images: imagesInit
           </div>
         </section>
 
-        <ImagesMarque slug={slug} images={images} surChangement={setImages}
+        <ImagesMarque slug={slug} images={images} surChangement={setImages} structure={structure}
           teintes={{ fond: couleur("fond"), encre: couleur("encre"), surface: couleur("surface") }} />
 
         <section className="carte formulaire" aria-labelledby="t-couleurs">

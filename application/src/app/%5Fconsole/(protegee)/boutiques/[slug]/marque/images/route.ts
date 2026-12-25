@@ -1,7 +1,8 @@
 import { clientService } from "@/lib/console/service";
+import { acces } from "@/lib/console/session";
 import { ecriture, memeOrigine, messageBase, vers } from "@/lib/console/http";
 import { EMPLACEMENTS, REGLES, defautImage, imagesDuTheme, sectionsParDefaut, type Emplacement } from "@/lib/console/images-marque";
-import { POIDS_MAX, deposerFichier, dimensionsImage, retirerFichier, typeImage } from "@/lib/gestion/fichiers";
+import { POIDS_MAX, deposerFichier, dimensionsImage, reponseImage, retirerFichier, typeImage } from "@/lib/gestion/fichiers";
 
 /* ============================================================================
    LE LOGO ET LES IMAGES DE LA MARQUE — déposer, retirer, décrire, et le mode
@@ -25,6 +26,14 @@ const ENVOI_MAX = 12 * 1024 * 1024;
 
 function nomAuHasard(): string {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+}
+
+/** Le logo posé, à la même adresse que l'éditeur, qui en lit les pixels (ImagesMarque). */
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const [a, { slug }] = [await acces(), await params];
+  if (a.etat !== "ok") return new Response("Image introuvable", { status: 404 });
+  const { data } = await clientService().rpc("console_boutique", { p_slug: slug });
+  return reponseImage((data as { theme?: { logo_chemin?: string | null } } | null)?.theme?.logo_chemin);
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
