@@ -335,8 +335,8 @@ select pg_temp.retouche('public.gestion_repondre_demande(uuid, uuid, text, text)
 select pg_temp.retouche('public.push_file(uuid, integer)',
   $a$jsonb_build_object('numero', c.numero, 'sujet', d.genre), c.lieu_id$a$, $b$jsonb_build_object('numero', c.numero, 'sujet', d.genre, 'voie', d.voie), c.lieu_id$b$);
 select pg_temp.retouche('public.gestion_suites(uuid)',
-  $a$'numero', (array_agg(numero order by le, numero))[1]) as j$a$,
-  $b$'numero', (array_agg(numero order by le, numero))[1],
+  $a$'numero', (array_agg(numero order by le, numero))[1], 'depuis', min(le)) as j$a$,
+  $b$'numero', (array_agg(numero order by le, numero))[1], 'depuis', min(le),
                      -- Combien sans se connecter : à vérifier avant de s'y fier.
                      'au_suivi', (select count(*) from public.commande_demandes d join miennes c on c.id = d.commande_id
                                    where d.boutique_id = p_boutique_id and d.traitee_le is null and d.genre = suites.cle and d.voie = 'suivi')) as j$b$);

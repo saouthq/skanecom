@@ -173,7 +173,7 @@ select lives_ok($$ select public.gestion_annuler(tests.id('A'), pg_temp.n('roles
 -- ---------------------------------------------------------------------
 select tests.connecte('proprio_a');
 select is(public.gestion_reglements_dus(tests.id('A')) -> 'a_rendre', jsonb_build_array(jsonb_build_object('numero', pg_temp.n('roles'), 'client', 'Ridha', 'montant_millimes', 40000, 'statut', 'annulee', 'avance', true)), 'annulée : 40 à rendre');
-select is(public.gestion_suites(tests.id('A')) #- '{avance_a_rendre,depuis}' -> 'avance_a_rendre', jsonb_build_object('nombre', 1, 'numero', pg_temp.n('roles')), 'Aujourd''hui le dit, avec la commande à ouvrir');
+select is(public.gestion_suites(tests.id('A')) #- '{avance_a_rendre,depuis}' #- '{avance_a_rendre,au_suivi}' -> 'avance_a_rendre', jsonb_build_object('nombre', 1, 'numero', pg_temp.n('roles')), 'Aujourd''hui le dit, avec la commande à ouvrir');
 select is(pg_temp.fiche(pg_temp.n('roles')) ->> 'a_rendre_millimes', '40000', 'la fiche le dit aussi');
 select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('roles'), 30000, 'especes') $$), 'change', 'ni plus ni moins');
 select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('roles'), 40000, 'avoir') $$), 'moyen', 'comment ?');

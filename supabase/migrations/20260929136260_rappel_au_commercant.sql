@@ -226,8 +226,8 @@ $b$);
 -- « Aujourd'hui » le propose au propriétaire et à l'administrateur, tant que personne n'a choisi : « jamais » choisi, c'est
 -- une réponse, elle reste écrite et on ne redemande pas. (Les autres réglages effacent la ligne qui vaut la valeur d'office.)
 select pg_temp.retouche('public.gestion_enregistrer_reglages(uuid, jsonb)',
-$a$if v_val = v_def.defaut and v_cle <> 'catalogue.tva_defaut' then$a$,
-$b$if v_val = v_def.defaut and v_cle not in ('catalogue.tva_defaut', 'commande.rappel_equipe_jours') then$b$);
+$a$if v_val = v_def.defaut and v_cle not in ('catalogue.tva_defaut', 'livraison.ouvrir_colis') then$a$,
+$b$if v_val = v_def.defaut and v_cle not in ('catalogue.tva_defaut', 'livraison.ouvrir_colis', 'commande.rappel_equipe_jours') then$b$);
 create function public.gestion_rappel_choisir(p_boutique_id uuid, p_jours text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
