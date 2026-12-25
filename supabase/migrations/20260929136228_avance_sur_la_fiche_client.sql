@@ -29,8 +29,10 @@ end;
 $$;
 
 select pg_temp.retouche('public.gestion_client(uuid,text)',
-  $a$        'du', private.du_par_client(p_boutique_id, v_cl.id),$a$,
+  $a$        'du', private.du_par_client(p_boutique_id, v_cl.id),
+        'rembourse',$a$,
   $b$        'du', private.du_par_client(p_boutique_id, v_cl.id),
         -- Payé avant d'être livré ; puis ce qui est à lui rendre (annulée, refusée, moins chère).
         'avance', coalesce(sum(c.regle_millimes - private.a_rendre(c)) filter (where c.payee_avance and c.statut <> 'livree'), 0),
-        'a_rendre', coalesce(sum(private.a_rendre(c)) filter (where c.payee_avance), 0),$b$);
+        'a_rendre', coalesce(sum(private.a_rendre(c)) filter (where c.payee_avance), 0),
+        'rembourse',$b$);
