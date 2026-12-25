@@ -101,7 +101,7 @@ select is((select jsonb_agg(m ->> 'mot') from jsonb_array_elements(public.mes_sa
   '["Deux disjoncteurs neufs vous attendent au magasin de Gabès.", "Le magasin est fermé samedi."]'::jsonb, 'les mots de la boutique, dans l''ordre');
 select isnt((select s ->> 'change_le' from jsonb_array_elements(public.mes_sav(tests.id('A'))) s where s ->> 'numero' = 'SAV-sav'), null, 'et le jour de la dernière étape');
 select ok(public.mes_sav(tests.id('A'))::text !~ 'il passe demain', 'jamais une note');
-select tests.connecte('client_b');
+select tests.connecte('client_ab');
 select is(public.mes_sav(tests.id('A')), '[]'::jsonb, 'un autre client n''y lit rien');
 set local role anon;
 select throws_ok($$ select public.gestion_avancer_sav(tests.id('A'), 'SAV-sav', 'resolue', 'en_cours', null, null, null, 'x') $$, '42501', null, 'sans compte, on n''avance rien');

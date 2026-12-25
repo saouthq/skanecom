@@ -86,8 +86,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "compte_pro": {
       const depuisListe = texte("depuis") === "pros";
       const r = depuisListe
-        ? (m: string, ok = false) => vers(`/gestion/${slug}/clients/pros?${new URLSearchParams(ok ? { ok: m } : { erreur: m })}`)
-        : retour("t-pro");
+        ? (m: string, ok = false, dire = false) => vers(`/gestion/${slug}/clients/pros?${new URLSearchParams({ [ok ? "ok" : "erreur"]: m, ...(dire ? { dire: id } : {}) })}`)
+        : (m: string, ok = false, dire = false) => vers(`${fiche}?${new URLSearchParams({ [ok ? "ok" : "erreur"]: m, ...(dire ? { dire: "pro" } : {}) })}#t-pro`);
       const decision = texte("decision");
       const { error } = await sb.rpc("gestion_decider_compte_pro", {
         p_boutique_id: boutique.boutique_id, p_client_id: id, p_decision: decision,
@@ -95,14 +95,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       });
       if (error) return r(messagePro(error.hint, error.message));
       // Le client l'apprend tout de suite, par les moyens que la boutique a réglés pour lui écrire ; sinon, on dit à l'équipe de le faire.
-      const partis = decision === "valide" || decision === "refuse" ? await repondreComptePro(boutique.boutique_id, id) : [];
+      const repond = decision === "valide" || decision === "refuse";
+      const partis = repond ? await repondreComptePro(boutique.boutique_id, id) : [];
       const prevenu = partis.length ? `Le client est prévenu par ${partis.join(" et par ")}.`
-        : "Aucun message n'est parti (pas d'adresse, ou e-mails au client éteints) : prévenez-le.";
+        : "Aucun message n'est parti (pas d'adresse, ou e-mails au client éteints) : dites-le-lui sur WhatsApp, le message est prêt.";
       return r(
         decision === "valide" ? `Compte professionnel ouvert : ses prix pro s'affichent dès sa prochaine visite. ${prevenu}`
         : decision === "refuse" ? `Demande refusée : le client lira votre motif dans son compte. ${prevenu}`
         : "Compte professionnel retiré : il repaie le prix public.",
-        true,
+        true, repond && !partis.length,
       );
     }
 

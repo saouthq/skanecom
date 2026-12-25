@@ -98,6 +98,13 @@ describe("Un compte professionnel est demandé", () => {
     expect(texte).toContain("Pour répondre :\nWalid Hamdi\n+216 98 330 412\n");
     expect(texte).toContain("Son message :\nCompte à 30 jours ?\nMerci\n");
   });
+  test("relancée, ou complétée : l'e-mail dit depuis quand il attend (alpha, clients N033)", () => {
+    const c = courrielPourEquipe(marque, pro({ attend_depuis: "2027-01-04T09:00:00Z" }), "https://app.skanecom.tn");
+    expect(c.sujet).toBe("Bâtiplus SARL attend votre réponse pour son compte professionnel");
+    expect(c.texte).toContain("a demandé un compte professionnel le 4 janvier, et attend toujours votre réponse");
+    expect(c.texte).toContain("Matricule fiscal : 1234567A/M/000");
+    expect(c.html).toContain("https://app.skanecom.tn/gestion/khelil/clients/c-1");
+  });
   test("rien d'autre que le nom : ni encart vide, ni bouton sans adresse", () => {
     const { texte } = courrielPourEquipe(marque, pro({ contact: "Bâtiplus SARL", telephone: null, metier: null, matricule: null, message: null }), null);
     expect(texte).toContain("La société :\nBâtiplus SARL\n");

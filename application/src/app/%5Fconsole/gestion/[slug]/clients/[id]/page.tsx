@@ -15,7 +15,7 @@ import { PEUT_PREPARER } from "@/lib/gestion/devis";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { CarteComptePro } from "@/components/console/ComptePro";
-import { PEUT_DECIDER_PRO, accesDe, messageCompteOuvert, type FicheComptePro } from "@/lib/gestion/pro";
+import { PEUT_DECIDER_PRO, accesDe, messageCompteOuvert, messageDecisionPro, type FicheComptePro } from "@/lib/gestion/pro";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 
 export const metadata: Metadata = { title: "Client" };
@@ -35,7 +35,7 @@ export default async function FicheClientBackoffice({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; coordonnees?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; coordonnees?: string; dire?: string }>;
 }) {
   const [{ slug, id }, messages] = await Promise.all([params, searchParams]);
   const cle = decodeURIComponent(id);
@@ -70,6 +70,9 @@ export default async function FicheClientBackoffice({
   const prenom = prenomDe(c);
   const societe = societeACote(c);
   const maintenant = new Date();
+  // Sa demande vient d'être décidée, et rien n'a pu partir : le message WhatsApp, prêt (alpha, clients N033).
+  const proADire = messages.dire === "pro" && fichePro?.compte
+    ? messageDecisionPro(boutique.nom, prenom, hote ? adresseVitrine(hote, hoteConsole) : null, fichePro.compte) : null;
 
   return (
     <>
@@ -250,6 +253,7 @@ export default async function FicheClientBackoffice({
               <CarteComptePro fiche={{ ...fichePro, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action}
                 ouvrir={`/gestion/${slug}/clients/pros/ouvrir?client=${c.id}`} enLigne={c.compte}
                 whatsapp={lienWhatsApp(c.telephone, messageCompteOuvert(boutique.nom, prenom, hote ? adresseVitrine(hote, hoteConsole) : null, accesDe(fichePro.verification, fichePro.compte?.acces_email)))}
+                aDire={proADire ? lienWhatsApp(c.telephone, proADire) : null}
                 decide={PEUT_DECIDER_PRO.includes(boutique.role)} maintenant={maintenant} />
             ) : null}
 

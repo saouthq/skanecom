@@ -15,7 +15,7 @@ import { direReglement, type Reglement } from "@/lib/reglement";
    échéances (réglage paiement.echeance). Chaque formulaire dit l'étape vue
    (statut_vu) : la base refuse un geste périmé.
    ========================================================================== */
-export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, action, decide, maintenant }: {
+export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, aDire, action, decide, maintenant }: {
   fiche: FicheComptePro;
   /** Où lui ouvrir un compte. */
   ouvrir: string;
@@ -23,6 +23,8 @@ export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, action, decid
   enLigne: boolean;
   /** Le message prêt : « votre compte est ouvert ». */
   whatsapp: string;
+  /** Sa demande vient d'être décidée, et aucun message n'a pu partir : celui qu'on lui envoie soi-même. */
+  aDire?: string | null;
   action: string;
   decide: boolean;
   maintenant: Date;
@@ -58,7 +60,7 @@ export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, action, decid
             <span className={CLASSES_STATUT_PRO[c.statut]}>{LIBELLES_STATUT_PRO[c.statut]}</span>
             <span className="aide">
               {c.statut === "demande"
-                ? `Demandé ${quand(c.demande_le, maintenant)}`
+                ? `Demandé ${quand(c.demande_le, maintenant)}${c.relance_le ? `, relancé ${quand(c.relance_le, maintenant)}` : ""}`
                 : `${c.origine === "equipe" && ouvert ? "Ouvert par vous, " : ""}${quand(c.decide_le ?? c.demande_le, maintenant)}${c.decide_par ? ` · ${c.decide_par}` : ""}`}
             </span>
           </div>
@@ -74,6 +76,10 @@ export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, action, decid
                 ? `Il ne s'est pas encore connecté : ses prix pro s'afficheront dès qu'il le fera, ${acces}.`
                 : "Votre boutique se connecte par e-mail, et vous n'avez pas le sien : il ne pourra pas voir ses prix pro en ligne. Notez-le, puis rouvrez son compte."}</p>
               <a className="btn btn-second btn-petit" href={whatsapp} target="_blank" rel="noreferrer"><Icone nom="message" taille={14} /> Le lui dire sur WhatsApp</a>
+            </div>
+          ) : aDire ? (
+            <div className="pro-acces-dit">
+              <a className="btn btn-second btn-petit" href={aDire} target="_blank" rel="noreferrer"><Icone nom="message" taille={14} /> Le lui dire sur WhatsApp</a>
             </div>
           ) : null}
           {c.message ? <blockquote className="pro-ligne-message mt-3">« {c.message} »</blockquote> : null}

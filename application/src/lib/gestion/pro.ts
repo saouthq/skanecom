@@ -1,5 +1,6 @@
 import type { Role } from "@/lib/console/session";
 import type { Moyen } from "@/lib/reglement";
+import { enPhrase } from "@/lib/typographie";
 
 /* ============================================================================
    LES COMPTES PROFESSIONNELS AU BACKOFFICE (module comptes_pro) — types,
@@ -16,6 +17,8 @@ export type ComptePro = {
   message: string | null;
   motif: string | null;
   demande_le: string;
+  /** Sans réponse, il a relancé la boutique (ou complété sa demande). */
+  relance_le?: string | null;
   decide_le: string | null;
   decide_par?: string | null;
   /** « equipe » : ouvert par la boutique, sans demande du client. */
@@ -91,6 +94,17 @@ export function accesDe(verification: string | null | undefined, email: string |
 /** Le message WhatsApp prêt, quand la boutique lui a ouvert son compte. */
 export function messageCompteOuvert(boutique: string, prenom: string, vitrine: string | null, acces: string | null): string {
   return `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique}. Votre compte professionnel est ouvert : connectez-vous${acces ? ` ${acces}` : ""}${vitrine ? ` sur ${vitrine}/compte` : " sur notre boutique en ligne"}, et vos prix professionnels s'affichent partout.`;
+}
+
+/** Le même, pour une demande refusée : la raison est déjà dans son compte, WhatsApp la dit aussi. */
+export function messageDemandeRefusee(boutique: string, prenom: string, motif: string | null): string {
+  return `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique}. Nous avons lu votre demande de compte professionnel, et nous ne pouvons pas l'ouvrir pour l'instant${motif ? ` : ${enPhrase(motif)}` : "."} Vous pouvez nous répondre ici.`;
+}
+
+/** Aucun message n'a pu partir tout seul : ce que l'équipe envoie elle-même (alpha, clients N033). */
+export function messageDecisionPro(boutique: string, prenom: string, vitrine: string | null, compte: Pick<ComptePro, "statut" | "motif">): string | null {
+  if (compte.statut === "valide") return messageCompteOuvert(boutique, prenom, vitrine, null);
+  return compte.statut === "refuse" ? messageDemandeRefusee(boutique, prenom, compte.motif) : null;
 }
 
 export function messagePro(indice: string | undefined, message: string): string {

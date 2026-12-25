@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accesDe, messageCompteOuvert, CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, messagePro, type StatutPro } from "@/lib/gestion/pro";
+import { accesDe, messageCompteOuvert, messageDecisionPro, CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, messagePro, type StatutPro } from "@/lib/gestion/pro";
 
 /* Les comptes professionnels au backoffice : filtres, statuts, qui décide,
    et les refus de la base. */
@@ -72,6 +72,13 @@ describe("un compte ouvert par la boutique : comment il se connecte, et le lui d
   test("le message WhatsApp prêt", () => {
     expect(messageCompteOuvert("Khelil", "Walid", "https://khelil.tn", "avec ce numéro")).toBe("Bonjour Walid, ici Khelil. Votre compte professionnel est ouvert : connectez-vous avec ce numéro sur https://khelil.tn/compte, et vos prix professionnels s'affichent partout.");
     expect(messageCompteOuvert("Khelil", "", null, null)).toBe("Bonjour, ici Khelil. Votre compte professionnel est ouvert : connectez-vous sur notre boutique en ligne, et vos prix professionnels s'affichent partout.");
+  });
+  test("aucun message n'a pu partir : celui de WhatsApp est prêt, ouvert ou refusé (alpha, clients N033)", () => {
+    expect(messageDecisionPro("Khelil", "Karim", "https://khelil.tn", { statut: "valide", motif: null })).toBe("Bonjour Karim, ici Khelil. Votre compte professionnel est ouvert : connectez-vous sur https://khelil.tn/compte, et vos prix professionnels s'affichent partout.");
+    expect(messageDecisionPro("Khelil", "Karim", null, { statut: "refuse", motif: "il manque votre matricule fiscal" })).toBe("Bonjour Karim, ici Khelil. Nous avons lu votre demande de compte professionnel, et nous ne pouvons pas l'ouvrir pour l'instant : il manque votre matricule fiscal. Vous pouvez nous répondre ici.");
+    expect(messageDecisionPro("Khelil", "", null, { statut: "refuse", motif: null })).toContain("pour l'instant. Vous pouvez");
+    expect(messageDecisionPro("Khelil", "Karim", null, { statut: "retire", motif: null })).toBeNull();
+    expect(messageDecisionPro("Khelil", "Karim", null, { statut: "demande", motif: null })).toBeNull();
   });
   test("un refus de la base se lit tel quel", () => {
     expect(messagePro("raison_sociale", "La raison sociale : de 2 à 120 caractères")).toBe("La raison sociale : de 2 à 120 caractères.");

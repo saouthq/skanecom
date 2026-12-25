@@ -1052,6 +1052,11 @@ export const fr = {
     envoyee: "Demande envoyée : la boutique l'examine et vous répond ici.",
     demandeTitre: "Demande de compte pro envoyée",
     demandeTexte: (le: string) => `Envoyée le ${le} : la boutique l'examine et vous répond ici.`,
+    /** Sans réponse au bout de 48 heures : il relance d'un geste, et c'est écrit (alpha, clients N033). */
+    relanceTexte: (le: string, relance: string) => `Envoyée le ${le}, relancée le ${relance} : la boutique l'examine et vous répond ici.`,
+    relancer: "Relancer la boutique",
+    relancee: "C'est fait : la boutique est prévenue de nouveau. Sa réponse s'affichera ici.",
+    relanceErreur: "La boutique n'a pas pu être prévenue. Réessayez dans un instant.",
     modifier: "Compléter",
     valideTitre: "Compte professionnel",
     valideTexte: (raison: string) => `${raison} : vos prix pro s'affichent sur les fiches, au panier et à la commande.`,
@@ -2813,6 +2818,13 @@ export const fr = {
       societe: "La société",
       matricule: (x: string) => `Matricule fiscal : ${x}`,
       bouton: "Voir la demande",
+      /** Il a relancé, ou complété sa demande sans réponse (alpha, clients N033). */
+      relance: {
+        sujet: (nom: string) => `${nom} attend votre réponse pour son compte professionnel`,
+        apercu: (le: string) => `Sa demande date du ${le}.`,
+        titre: "Une demande de compte professionnel attend",
+        texte: (nom: string, le: string) => `${nom} a demandé un compte professionnel le ${le}, et attend toujours votre réponse. D'ici là, cette société voit les prix de tout le monde.`,
+      },
     },
     devis: {
       sujet: (numero: string, nom: string) => `Demande de devis ${numero} ${deNom(nom)}`,
