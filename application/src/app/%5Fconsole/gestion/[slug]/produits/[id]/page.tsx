@@ -1124,7 +1124,7 @@ export default async function FicheProduitBackoffice({
                         {f.variantes.length > 1 ? <span className="fp-histo-var">{libelleDe.get(h.variante_id)}</span> : null}
                         {h.achat ? (
                           <span className="tabular-nums">
-                            prix d&apos;achat{h.apres === null ? " retiré" : " : "}{h.avant !== null ? <><s className="discret"><Prix millimes={h.avant} /></s>{h.apres !== null ? " → " : null}</> : null}{h.apres !== null ? <b><Prix millimes={h.apres} /></b> : null}
+                            prix d&apos;achat{h.apres === null ? " retiré : " : " : "}{h.avant !== null ? <><s className="discret"><Prix millimes={h.avant} /></s>{h.apres !== null ? " → " : null}</> : null}{h.apres !== null ? <b><Prix millimes={h.apres} /></b> : null}
                           </span>
                         ) : h.prix_avant !== h.prix_apres ? (
                           <span className="tabular-nums">
@@ -1240,8 +1240,8 @@ export default async function FicheProduitBackoffice({
                           <span className="font-medium">{LIBELLES_MOTIF[m.motif] ?? m.motif}</span>
                           {m.commande ? <> · <Link className="lien" href={`/gestion/${slug}/commandes/${m.commande}`}>{m.commande}</Link></> : null}
                         </span>
-                        {/* (le commentaire d'une commande ne fait que répéter son numéro) */}
-                        {m.commentaire && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
+                        {/* (le commentaire d'une commande répète son numéro, celui d'une réception sans note répète « Réception ») */}
+                        {m.commentaire && m.commentaire !== (LIBELLES_MOTIF[m.motif] ?? m.motif) && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
                           <span className="mvt-note-texte">{m.commentaire}</span>
                         ) : null}
                         <span className="mvt-meta">
@@ -1266,8 +1266,8 @@ export default async function FicheProduitBackoffice({
                           <span className="font-medium">{LIBELLES_MOTIF[m.motif] ?? m.motif}</span>
                           {m.commande ? <> · <Link className="lien" href={`/gestion/${slug}/commandes/${m.commande}`}>{m.commande}</Link></> : null}
                         </span>
-                        {/* (le commentaire d'une commande ne fait que répéter son numéro) */}
-                        {m.commentaire && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
+                        {/* (le commentaire d'une commande répète son numéro, celui d'une réception sans note répète « Réception ») */}
+                        {m.commentaire && m.commentaire !== (LIBELLES_MOTIF[m.motif] ?? m.motif) && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
                           <span className="mvt-note-texte">{m.commentaire}</span>
                         ) : null}
                         <span className="mvt-meta">

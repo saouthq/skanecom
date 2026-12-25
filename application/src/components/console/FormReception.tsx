@@ -202,7 +202,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
             <button type="button" className="lien" onClick={() => { setInconnu(null); setRattache({ envoi: null, erreur: null }); }}>Ne pas le rattacher</button>
           </div>
         ) : null}
-        {achats ? <p className="rc-aide discret">Le prix d&apos;achat{ht} se change ici si le bon en porte un autre : le prix moyen et la marge suivent. Laissé vide, il ne bouge pas.</p> : null}
+        {achats ? <p className="rc-aide discret">Le prix d&apos;achat{ht} se change ici si le bon en porte un autre. Le prix moyen et la marge suivent. Laissé vide, il ne bouge pas.</p> : null}
         {gros && !cherche ? (
           <p className="rc-aide discret">
             {tout
@@ -252,7 +252,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
                     {/* Pendant qu'on rattache un code, « C'est lui » prend la place du prix ; ce qui est tapé part quand même. */}
                     {achats && inconnu && associer ? (prix[v.id] ? <input type="hidden" name={`p:${v.id}`} value={prix[v.id]} /> : null) : achats ? (
                       <input name={`p:${v.id}`} className="entree ar-prix tabular-nums" inputMode="decimal" autoComplete="off"
-                             value={prix[v.id] ?? ""} placeholder={achats.couts[v.id] ? formateMontant(achats.couts[v.id]!) : `Prix d'achat${ht}`}
+                             value={prix[v.id] ?? ""} placeholder={achats.couts[v.id] ? formateMontant(achats.couts[v.id]!) : `Achat${ht}`}
                              onChange={(e) => setPrix((a) => ({ ...a, [v.id]: chiffresLatins(e.target.value).replace(/\s/g, "") }))}
                              onKeyDown={suivante} aria-invalid={Number.isNaN(millimes(prix[v.id] ?? "") ?? 0) || undefined}
                              aria-label={`Prix d'achat unitaire${ht}, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`} />

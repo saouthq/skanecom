@@ -283,7 +283,7 @@ export default async function Bordereaux({
         <section className="carte bdx-attendent bdx-ecran" aria-labelledby="t-attendent">
           <h2 id="t-attendent" className="carte-titre-icone"><Icone nom="horloge" /> {attendent.length === 1 ? "1 colis n'est pas prêt à partir" : `${enNombre(attendent.length)} colis ne sont pas prêts à partir`}</h2>
           <ul role="list">
-            {attendent.map((c) => <li key={c.numero}><Link href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {c.nom} : {ceQuiManque(c)}</li>)}
+            {attendent.map((c) => <li key={c.numero}><Link className="lien" href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {c.nom} : {ceQuiManque(c)}</li>)}
           </ul>
           <p className="discret">
             {tournee ? `Le message et le total à rapporter ne ${attendent.length > 1 ? "les" : "le"} comptent pas.`

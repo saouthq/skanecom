@@ -124,7 +124,7 @@ export default async function PageVisites({
       />
 
       {!v.actif ? (
-        <p className="message">
+        <p className="message vi-coupee">
           La mesure d&apos;audience est coupée : plus rien n&apos;est compté. Les chiffres d&apos;avant restent ici.{" "}
           <AllumerOption slug={slug} role={boutique.role} fermes={fermes} droit="vitrine.statistiques" reglages="vitrine" texte="La rallumer" />
         </p>

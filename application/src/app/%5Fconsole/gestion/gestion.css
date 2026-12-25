@@ -2503,6 +2503,7 @@ a.pg-titre:hover { color: var(--ui-accent); }
 
 /* ---- Les visites de la vitrine (gestion/[slug]/visites) : les jauges du
    tableau de bord, à la couleur de l'action plutôt que du refus. ---- */
+.vi-coupee { margin-block-end: 1.25rem; }
 .vi-jauge span { background: var(--ui-accent); }
 .vi-barre { position: relative; overflow: visible; background: color-mix(in srgb, var(--ui-accent) 70%, var(--ui-bord)); }
 .vi-commande {
@@ -3224,7 +3225,7 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
   position: sticky; inset-block-end: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
   padding: .75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--ui-panneau); border-block-start: 1px solid var(--ui-bord); box-shadow: 0 -8px 20px -14px rgb(0 0 0 / .25);
 }
-.ss-bas p { margin: 0; font-size: .875rem; }
+.ss-bas > p { margin: 0; font-size: .875rem; }
 @media (max-width: 640px) {
   .ss-ligne { grid-template-columns: 40px minmax(0, 1fr); padding-inline: 1rem; }
   .ss-case { grid-column: 1 / -1; }
@@ -3895,7 +3896,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 /* Au téléphone, le pied collant reste bas : le compté d'abord, la note et le bouton sur une ligne. */
 @media (max-width: 640px) {
   .inv-form .ss-bas { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .375rem .625rem; padding: .625rem 1rem calc(.625rem + env(safe-area-inset-bottom)); }
-  .inv-form .ss-bas p { grid-column: 1 / -1; grid-row: 1; font-size: .8125rem; }
+  .inv-form .ss-bas > p { grid-column: 1 / -1; grid-row: 1; font-size: .8125rem; }
   .inv-form .ss-bas .btn { inline-size: auto; min-block-size: 2.75rem; }
   .inv-form .ss-bas .inv-note, .inv-form .ss-bas .tr-vers { flex: none; min-inline-size: 0; }
   .tr-note { padding-inline: 1rem; }
@@ -4733,4 +4734,4 @@ label.em-ligne { cursor: pointer; }
 /* ---- D'où part une livraison : le lieu qui a tout, ou la question ---- */
 .sc-depart[data-demande] select { border-color: #F59E0B; }
 .sc-depart[data-demande] .aide { color: #92400E; font-weight: 500; }
-.sc-depart .aide svg { vertical-align: -2px; }
+.sc-depart .aide svg { display: inline-block; vertical-align: -2px; }

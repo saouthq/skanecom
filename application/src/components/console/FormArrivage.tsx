@@ -252,7 +252,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
                         className="entree ar-prix tabular-nums"
                         inputMode="decimal"
                         autoComplete="off"
-                        placeholder={achats.couts[v.id] ? formateMontant(achats.couts[v.id]!) : `Prix d'achat${ht}`}
+                        placeholder={achats.couts[v.id] ? formateMontant(achats.couts[v.id]!) : `Achat${ht}`}
                         value={prix[v.id] ?? ""}
                         onChange={(e) => setPrix((avant) => ({ ...avant, [v.id]: chiffresLatins(e.target.value).replace(/\s/g, "") }))}
                         aria-label={`Prix d'achat unitaire${ht}, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}
