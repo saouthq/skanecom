@@ -38,7 +38,7 @@ describe("livraison.ouvrir_colis (clients N077)", () => {
   });
 
   test("non : on ne dit plus « si l'article ne convient pas, refusez-le », qu'on ne peut pas savoir ; le délai légal est dit", () => {
-    expect(refusDe(non)).toEqual({ titre: t.produit.refusPossible, texte: t.colis.fermeTexte });
+    expect(refusDe(non)).toEqual({ titre: t.produit.refusPossible, texte: "Vous pouvez refuser le colis sans l'ouvrir\u202f: rien n'est dû. Il s'ouvre une fois payé." });
     expect(phraseColis(non)).toBe("Le colis s'ouvre une fois payé.");
     expect(reponseColis(non)).toContain("10 jours ouvrables pour changer d'avis");
   });
@@ -50,7 +50,7 @@ describe("livraison.ouvrir_colis (clients N077)", () => {
   test("les pages déjà écrites : la réponse s'ajoute, la phrase d'origine suit ; avec ses mots à elle, on n'y touche pas", () => {
     const page = `### Puis-je refuser le colis ?\n${t.produit.refusPossibleTexte}`;
     const faq = avecLeColis(page, FAQ, non);
-    expect(faq).toContain(t.colis.fermeTexte);
+    expect(faq).toContain(refusDe(non).texte);
     expect(faq).toContain("### Puis-je ouvrir le colis avant de payer ?\nNon,");
     expect(faq).not.toContain(t.produit.refusPossibleTexte);
     expect(avecLeColis("## Livraison\nPartout.", LIVRAISON, oui)).toEndWith(`## Ouvrir le colis\n${t.colis.ouvrirReponse}`);

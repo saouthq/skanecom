@@ -1870,7 +1870,7 @@ function HorairesPeriode({ periode, ecrits, autres }: { periode: PeriodeHoraires
   const ramadan = etat === null || etat === "finie" ? prochainRamadan(jour) : null;
   return (
     <fieldset className="champ rg-jours rg-periode">
-      <legend className="rg-etiquette">Horaires d&apos;une période <span className="discret">facultatif</span></legend>
+      <legend className="rg-etiquette">Horaires d&apos;une période <span className="facultatif">(facultatif)</span></legend>
       <span className="aide">Le ramadan, l&apos;été, un inventaire : entre ces deux jours, ces horaires remplacent les autres partout (Contact, pied des pages, retrait en magasin). Le lendemain, vos horaires de tous les jours reviennent seuls.</span>
       <span className="rg-jour rg-jour-deux">
         <input type="date" name="contact.periode_du" aria-label="Premier jour de ces horaires" defaultValue={ecrit("contact.periode_du")} />

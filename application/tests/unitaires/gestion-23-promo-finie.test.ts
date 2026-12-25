@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { phraseDepasse, textesDepasses, type Promotion, type PromotionFinie } from "@/lib/gestion/promo-finie";
+import { typographie } from "@/lib/typographie";
 import type { SectionBrute } from "@/lib/gestion/accueil";
 
 /* La promotion finie que l'accueil annonce encore (alpha, Nadia N104) : le 8 février, « −20 % sur les robes,
@@ -24,13 +25,13 @@ describe("textesDepasses — ce que la vitrine annonce encore et qui est fini", 
     });
     expect(r).toEqual({ cle: "s0", ou: "« Ouverture », sur l'accueil,", mots: "−20 %", finieLe: "2027-01-31", promotion: "Promotion d'hiver" });
     expect(autres).toEqual([]);
-    expect(phraseDepasse(r, LE_8)).toBe("« Ouverture », sur l'accueil, dit encore « −20 % », et la promotion « Promotion d'hiver » est finie depuis le 31 janvier. Changez ce texte, ou donnez-lui un dernier jour.");
+    expect(phraseDepasse(r, LE_8)).toBe(typographie("« Ouverture », sur l'accueil, dit encore « −20 % », et la promotion « Promotion d'hiver » est finie depuis le 31 janvier. Changez ce texte, ou donnez-lui un dernier jour."));
   });
 
   test("sans promotion en base, la date passée suffit ; la phrase ne parle d'aucune promotion", () => {
     const [r] = relit({ sections: [ouverture({ titre_fr: "Les soldes", chapo_fr: "Partout, jusqu’au dimanche 31 janvier inclus" })] });
     expect(r).toMatchObject({ mots: "jusqu’au dimanche 31 janvier", finieLe: "2027-01-31", promotion: null });
-    expect(phraseDepasse(r, LE_8)).toBe("« Ouverture », sur l'accueil, dit encore « jusqu’au dimanche 31 janvier » : ce jour est passé. Changez ce texte, ou donnez-lui un dernier jour.");
+    expect(phraseDepasse(r, LE_8)).toBe(typographie("« Ouverture », sur l'accueil, dit encore « jusqu’au dimanche 31 janvier » : ce jour est passé. Changez ce texte, ou donnez-lui un dernier jour."));
   });
 
   test("une date sans année est la plus proche du jour : l'année d'avant en janvier, celle qui vient en décembre", () => {

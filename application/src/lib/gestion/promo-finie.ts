@@ -1,6 +1,7 @@
 import { entreeDe, type SectionBrute } from "@/lib/gestion/accueil";
 import { jourLisible, jourTunis } from "@/lib/jours";
 import { estFini, type Structure } from "@/lib/theme";
+import { typographie } from "@/lib/typographie";
 
 /* ============================================================================
    LA PROMOTION FINIE QUE LA VITRINE ANNONCE ENCORE — « Soldes d'hiver, −20 %
@@ -119,7 +120,7 @@ export function textesDepasses({ sections, annonce, annonceJusquau, structure, f
 /** La carte d'« Aujourd'hui », en une phrase. */
 export function phraseDepasse(d: TexteDepasse, maintenant: Date): string {
   const jour = jourLisible(d.finieLe, maintenant);
-  return d.promotion
+  return typographie(d.promotion
     ? `${d.ou} dit encore « ${d.mots} », et la promotion « ${d.promotion} » est finie depuis le ${jour}. Changez ce texte, ou donnez-lui un dernier jour.`
-    : `${d.ou} dit encore « ${d.mots} » : ce jour est passé. Changez ce texte, ou donnez-lui un dernier jour.`;
+    : `${d.ou} dit encore « ${d.mots} » : ce jour est passé. Changez ce texte, ou donnez-lui un dernier jour.`);
 }

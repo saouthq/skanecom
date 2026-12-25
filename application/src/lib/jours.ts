@@ -41,6 +41,11 @@ export const FERIES_FIXES: ReadonlyMap<string, string> = new Map([
 export type Fermeture = { du: string; au: string; nom: string | null };
 const LIGNE = /^(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?: (.{1,40}))?$/;
 
+/** Le jour d'après : « 2027-01-31 » donne « 2027-02-01 ». */
+export function lendemain(jour: string): string {
+  return new Date(Date.parse(`${jour}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Le réglage, une ligne par jour ou période : « 2027-03-10/2027-03-11 Aïd el-Fitr ». Une ligne illisible ne compte pas. */
 export function lisFermetures(v: unknown): Fermeture[] {
   return (typeof v === "string" ? v.split("\n") : []).flatMap((l) => {

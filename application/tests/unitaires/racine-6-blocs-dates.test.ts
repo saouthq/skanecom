@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { problemesReglages, photosDe, type ContenuApparence } from "@/lib/apparence";
 import type { CadreBrut } from "@/lib/boutique";
 import { finDeSection, gardeLaSuite, problemesAccueil, sectionMasquee, suiteDepuis, versBase, type AccueilGestion, type SectionBrute } from "@/lib/gestion/accueil";
-import { dernierJourDe, estUnJour, jourLisible, jourTunis } from "@/lib/jours";
+import { dernierJourDe, estUnJour, jourLisible, jourTunis, lendemain } from "@/lib/jours";
 import { definitionDe, estFini, sectionsDuJour, themeDeLaBoutique, type Section } from "@/lib/theme";
 
 /* Les blocs datés (alpha, Nadia N104) : une promotion quitte l'accueil et l'annonce le lendemain de son dernier
@@ -161,4 +161,8 @@ describe("au backoffice — la date et la suite", () => {
     const c = { sections: [hero({ image: { chemin: "n/s.webp" }, apres: { image: { chemin: "n/h.webp", chemin_portrait: "n/hp.webp" } } })] } as unknown as ContenuApparence;
     expect(photosDe(c)).toEqual(["n/s.webp", "n/h.webp", "n/hp.webp"]);
   });
+});
+
+test("la suite prend la place le lendemain du dernier jour, d'un mois ou d'une année à l'autre", () => {
+  expect([lendemain("2027-01-31"), lendemain("2027-12-31"), lendemain("2028-02-28")]).toEqual(["2027-02-01", "2028-01-01", "2028-02-29"]);
 });

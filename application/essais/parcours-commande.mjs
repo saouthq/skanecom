@@ -15,7 +15,7 @@ import { creeTesteur } from "./testeur.mjs";
    compte.verification) : http://127.0.0.1:54321/email-dev/dernier?email=…
    Jeu de démo requis (supabase/seed.sql), base fraîche de préférence : les
    numéros de commande vérifiés sont les premiers de chaque boutique.
-   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,texte :
+   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,texte :
    n'en jouer que certaines (« compte » annule la commande de « selma »).
    ========================================================================== */
 
@@ -26,7 +26,7 @@ const Q = t.adresse("quincaillerie.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const navigateur = await t.navigateur();
 const annee = new Date().getFullYear();
-const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,texte").split(",").map((x) => x.trim());
+const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,texte").split(",").map((x) => x.trim());
 const joue = (partie) => PARTIES.includes(partie);
 
 async function codeRecu(numero) {
@@ -2088,6 +2088,93 @@ if (joue("suites")) {
     await cliente.context().close();
     await gerante.context().close();
   }
+}
+
+/* ----------------------------------------------------------------------------
+   Un panier laissé quelques jours (alpha, clients N073 et N076) : le prix a changé
+   entre-temps, dans un sens puis dans l'autre ; et « Commander à nouveau » quand le
+   stock ne suit pas. Le prix et le stock sont rendus à la fin.
+   -------------------------------------------------------------------------- */
+if (joue("prix")) {
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const service = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" };
+  const plat = async (loc) => (await loc.innerText()).replace(/\s+/g, " ");
+  const lisVariante = async (sku) => (await (await fetch(`${RELAIS}/rest/v1/variantes?sku=eq.${sku}&select=id,boutique_id,prix_millimes,stock`, { headers: service })).json())[0];
+  const coute = async (v, prix) => { const r = await fetch(`${RELAIS}/rest/v1/variantes?id=eq.${v.id}`, { method: "PATCH", headers: service, body: JSON.stringify({ prix_millimes: prix }) }); if (!r.ok) throw new Error(await r.text()); };
+  const reste = async (sku, n) => {
+    const v = await lisVariante(sku);
+    if (v.stock !== n) await fetch(`${RELAIS}/rest/v1/rpc/mouvement_stock`, { method: "POST", headers: service,
+      body: JSON.stringify({ p_boutique_id: v.boutique_id, p_variante_id: v.id, p_delta: n - v.stock, p_motif: "correction", p_commentaire: "parcours de commande" }) });
+    return v.stock;
+  };
+  const robe = await lisVariante("SEL01-TER-S");
+  for (const [vue, options] of [
+    ["tel", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+    ["bureau", { viewport: { width: 1280, height: 900 } }],
+  ]) {
+    console.log(`\n== 6. Un panier retrouvé, ${vue === "tel" ? "au téléphone" : "au bureau"} (Maison Selma) ==`);
+    const page = await (await navigateur.newContext({ locale: "fr-FR", ...options })).newPage();
+    t.espion(page, `prix-${vue}`);
+    const panneau = page.locator(".tiroir-panier .panier-ligne").first();
+    const ouvre = async () => {
+      await page.goto(`${S}/`, { waitUntil: "networkidle" });
+      await clic(page, page.locator("header button[aria-label*='anier'], header .bouton-panier").first());
+      await panneau.waitFor({ timeout: 8000 });
+    };
+    const change = page.locator(".panier-change").locator("visible=true").first();
+    await etape("la robe était à 229, elle passe à 259,900 : le panneau dit les deux prix, et le total suit", async () => {
+      await coute(robe, 229000);
+      await page.goto(`${S}/produit/robe-bretelles-terracotta`, { waitUntil: "networkidle" });
+      await clic(page, page.locator(".valeur", { hasText: /^S$/ }));
+      await clic(page, page.locator(".achat .btn-ajout"));
+      await page.locator(".confirmation-ajout").waitFor({ timeout: 5000 });
+      await ouvre();
+      await pause(900);
+      verifie(await change.count() === 0, "rien n'a changé : le panier n'en dit rien");
+      await coute(robe, 259900);
+      await ouvre();
+      await change.waitFor({ timeout: 8000 });
+      verifie(await plat(change) === "Cet article était à 229,000 TND, il est à 259,900 TND.", `« ${await plat(change)} »`);
+      verifie(/259,900/.test(await plat(page.locator(".tiroir-panier .panier-total").first())), "et le total est au prix d'aujourd'hui");
+      await capture(page, `prix-${vue}-monte`);
+    });
+    await etape("puis elle baisse à 145,500 : la page du panier le dit aussi, dans ce sens", async () => {
+      await coute(robe, 145500);
+      await page.goto(`${S}/panier`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => /145,500/.test(document.querySelector(".panier-change")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+      verifie(/^Cet article était à (229,000|259,900) TND, il est à 145,500 TND\.$/.test(await plat(change)), `« ${await plat(change)} »`);
+      verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde");
+      await capture(page, `prix-${vue}-baisse`);
+      await clic(page, page.locator(".tiroir-panier").getByRole("link", { name: /^Commander/ })); // la page du panier ouvre son panneau
+      await page.waitForURL(/\/commande$/);
+      await page.locator(".tunnel-bouton, .tunnel-recap-bascule").filter({ hasText: "TND" }).first().waitFor({ timeout: 8000 });
+      verifie(/145,500/.test(await page.locator(".tunnel-recap").evaluate((e) => e.textContent)), "la commande chiffre le même prix que le panier");
+    });
+    await coute(robe, robe.prix_millimes);
+    await page.context().close();
+  }
+
+  await etape("« Commander à nouveau » trois sérums quand il en reste deux : le panier dit les deux nombres", async () => {
+    const Y = t.adresse("beaute.localhost");
+    const avant = await reste("YAS-SER-30", 2);
+    try {
+      const p = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" })).newPage();
+      await p.goto(`${Y}/compte#commandes`, { waitUntil: "networkidle" });
+      await clic(p, p.getByLabel("Téléphone")); await tape(p, "20 444 412");
+      await clic(p, p.getByRole("button", { name: "Recevoir le code" }));
+      await p.getByLabel("Code reçu par SMS").waitFor(); await tape(p, await codeRecu("20444412"));
+      const carte = p.locator(".compte-carte", { hasText: "YAS-2025-00112" });
+      await carte.waitFor({ timeout: 10000 });
+      await clic(p, carte.getByRole("button", { name: "Commander à nouveau" }));
+      const ligne = p.locator(".tiroir-panier .panier-ligne").first();
+      await ligne.waitFor({ timeout: 8000 });
+      verifie((await plat(ligne)).includes("Vous en aviez pris 3, il en reste 2."), `« ${(await plat(ligne)).slice(0, 160)} »`);
+      await capture(p, "prix-commander-a-nouveau");
+      await p.context().close();
+    } finally {
+      await reste("YAS-SER-30", avant);
+    }
+  });
 }
 
 /* ----------------------------------------------------------------------------

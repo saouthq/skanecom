@@ -2,6 +2,7 @@ import type { Cadre } from "./boutique";
 import { t } from "./i18n";
 import { identiteLegale } from "./legal";
 import { normalise } from "./recherche-phrase";
+import { typographie } from "./typographie";
 
 /* ============================================================================
    OUVRIR LE COLIS AVANT DE PAYER (réglage livraison.ouvrir_colis) — la
@@ -18,7 +19,7 @@ type AvecColis = Pick<Cadre, "livraison">;
 /** Le refus à la remise, en deux lignes : l'accueil, la fiche, le pied de page. */
 export function refusDe({ livraison }: AvecColis): { titre: string; texte: string } {
   if (livraison.ouvrirColis === "oui") return { titre: t.colis.ouvrirTitre, texte: t.colis.ouvrirTexte };
-  if (livraison.ouvrirColis === "non") return { titre: t.produit.refusPossible, texte: t.colis.fermeTexte };
+  if (livraison.ouvrirColis === "non") return { titre: t.produit.refusPossible, texte: typographie(t.colis.fermeTexte) };
   return { titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte };
 }
 

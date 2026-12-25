@@ -10,7 +10,7 @@ import {
 } from "@/lib/gestion/accueil";
 import { REGLES } from "@/lib/console/images-marque";
 import { preparerPhoto } from "@/lib/console/photo-navigateur";
-import { jourLisible, jourTunis } from "@/lib/jours";
+import { jourLisible, jourTunis, lendemain } from "@/lib/jours";
 import { estFini, gabaritDe, MAX_ENTREES, MAX_PARTENAIRES, type Structure, type TypeSection } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 
@@ -515,7 +515,7 @@ function Suite({ s, suite, entree, destinations, id, changer, garder }: {
   return (
     <div className="ac-suite" role="group" aria-labelledby={id("suite-titre")}>
       <div>
-        <b id={id("suite-titre")}>{passee ? "Depuis, l'ouverture dit" : `Ensuite, à partir du lendemain du ${jourLisible(s.jusquau!)}`}</b>
+        <b id={id("suite-titre")}>{passee ? "Depuis, l'ouverture dit" : `Ensuite, dès le ${jourLisible(lendemain(s.jusquau!))}`}</b>
         <p className="aide">Un titre laissé vide : le nom de votre boutique. {suite.image ? "La photo change aussi." : "La photo reste la même."}</p>
       </div>
       {entree.filter((c) => c.cle !== "image_alt").map((c) => (
