@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(24);
+select plan(27);
 create function tests.v(p_sku text) returns uuid language sql stable security definer set search_path = '' as $$ select id from public.variantes where boutique_id = tests.id('A') and sku = p_sku $$;
 create function tests.jour(p integer default 0) returns date language sql stable as $$ select (now() at time zone 'Africa/Tunis')::date + p $$;
 create function tests.histoire(p_sku text) returns text language sql stable security definer set search_path = '' as $$
@@ -75,6 +75,19 @@ select public.gestion_enregistrer_grille(tests.id('A'), jsonb_build_array(jsonb_
 select is(tests.histoire('AUTRE'), '- > 30000 grille', 'la saisie en série se dit');
 select public.gestion_enregistrer_cout(tests.id('A'), tests.v('AUTRE'), 31000);
 select is(tests.histoire('AUTRE'), '- > 30000 grille | 30000 > 31000 saisie', 'et une saisie d''après n''en porte pas le nom');
+
+-- Reçue il y a cinq jours, son prix noté aujourd'hui seulement : l'inventaire d'il y a trois jours prend le premier prix
+-- noté ensuite, et n'en change plus (il suivait celui d'aujourd'hui).
+create function pg_temp.autre(p_jour integer) returns text language sql stable as $$
+  select l ->> 'valeur_achat' from jsonb_array_elements(public.gestion_export_stock_au(tests.id('A'), tests.jour(p_jour))) l where l ->> 'reference' = 'AUTRE' $$;
+select public.gestion_reception(tests.id('A'), jsonb_build_array(jsonb_build_object('variante_id', tests.v('AUTRE'), 'quantite', 10)), 'Sans prix');
+reset role;
+update public.stock_mouvements set created_at = now() - interval '5 days' where boutique_id = tests.id('A') and variante_id = tests.v('AUTRE');
+select tests.connecte('proprio_a');
+select is(pg_temp.autre(-3), '300000', 'il y a trois jours : 10 au premier prix noté depuis');
+select public.gestion_enregistrer_cout(tests.id('A'), tests.v('AUTRE'), 45000);
+select is(pg_temp.autre(-3) || ' ' || pg_temp.autre(0), '300000 450000', 'le prix change encore : l''inventaire d''avant ne bouge pas');
+select is((public.gestion_stock_au(tests.id('A'), tests.jour(-3)) ->> 'prix_actuel')::integer, 1, 'et l''écran dit qu''il n''était pas encore noté');
 
 -- ---------------------------------------------------------------------
 -- 3. À la direction seule

@@ -16,7 +16,7 @@ export type StockAu = {
   versions: number; pieces: number; a_vendre: number; promises: number; en_livraison: number;
   /** En millimes ; null quand le suivi des achats est coupé. */
   valeur_achat: number | null; valeur_vente: number;
-  /** Versions sans prix d'achat ; versions dont on ne connaît que le prix d'aujourd'hui. */
+  /** Versions sans prix d'achat ; versions dont il n'était pas encore noté (le premier noté ensuite, …_stock_au_premier_prix_connu). */
   sans_prix: number | null; prix_actuel: number | null;
   rayons: { nom: string; versions: number; pieces: number; valeur_achat: number | null; valeur_vente: number; sans_prix: number | null }[];
 };
