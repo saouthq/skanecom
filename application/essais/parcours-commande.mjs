@@ -2119,10 +2119,21 @@ if (joue("suites")) {
       await sansDebord(q, "le suivi");
       const [avant] = await lis(`commandes?numero=eq.${n}&boutique_id=eq.${SELMA}&select=contact_nom`);
       verifie(avant.contact_nom === "Walid Hamdi", "la commande n'a pas bougé");
+      // Il change d'avis, puis non : l'écran ne garde pas « C'est demandé » au-dessus d'une demande retirée (clients N082).
+      await clic(q, r.getByRole("button", { name: "Finalement, ne rien corriger" }));
+      await clic(q, r.getByRole("button", { name: "Garder la commande comme elle est" }));
+      await r.getByText("Cette demande a été retirée.").waitFor({ timeout: 10000 });
+      verifie(!/C'est demandé/.test(await plat(r)), "retirée : plus de « C'est demandé : la boutique vous appelle »");
+      await capture(q, `suites-${vue}-suivi-retiree`);
+      await clic(q, r.getByRole("button", { name: "Faire corriger le nom ou l'adresse" }));
+      await r.getByLabel("Nom et prénom").fill("Walid Ben Hamdi");
+      await clic(q, r.getByRole("button", { name: "Demander la correction" }));
+      await r.getByText("La boutique vous appelle au numéro de la commande avant de changer").waitFor({ timeout: 10000 });
       await q.context().close();
       await fiche("maison-selma", n);
       const d = gerante.locator(".bo-demande", { hasText: "Une correction est demandée au suivi" });
       verifie(/Walid Ben Hamdi/.test(await plat(d)) && new RegExp(`appelez le (\\+216 )?${dit}`).test(await plat(d)), `la fiche : ce qui changerait, et qui rappeler (« ${(await plat(d)).slice(0, 200)}… »)`);
+      verifie(await gerante.getByText("Ne corrigez rien").count() === 0, "redemandée : la fiche ne dit plus « Ne corrigez rien » sous la correction à appliquer");
       await capture(gerante, `suites-${vue}-a-verifier`);
       await sansDebord(gerante, "la fiche");
       await envoie(gerante, d.getByRole("button", { name: "Vérifié : appliquer la correction" }));

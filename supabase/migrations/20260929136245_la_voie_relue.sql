@@ -15,6 +15,8 @@
 --  · « Finalement, je la garde » s'ajoutait sans bruit à un message pas
 --    encore lu : la boutique avait reçu « il n'en veut plus » par e-mail, et
 --    jamais la suite. Sur une case pleine, le mot se perdait même tout à fait ;
+--  · demandée, retirée, puis redemandée : la boutique lisait « Ne corrigez
+--    rien » sous la correction à appliquer ;
 --  · une adresse corrigée sur une demande du suivi se lisait « à votre
 --    demande », comme l'annulation avant.
 -- =====================================================================
@@ -114,8 +116,58 @@ end;
 $$;
 revoke all on function private.mot_du_client(public.commandes, text, text, boolean) from public, anon, authenticated, service_role;
 
+-- La phrase d'un retrait, écrite une fois : elle se dit au retrait, et s'efface quand il redemande.
+create function private.mot_du_retrait(p_genre text)
+returns text language sql immutable set search_path = '' as $$
+  select case p_genre
+    when 'plus_voulue' then 'Je garde ma commande : ne tenez plus compte de « Je n''en veux plus ».'
+    when 'a_annuler'   then 'Je garde ma commande : ne tenez plus compte de la demande d''annulation.'
+    when 'a_corriger'  then 'Ne corrigez rien : ma commande reste comme elle est.'
+    when 'echange'     then 'Je garde ma pièce : ne tenez plus compte de la demande d''échange.' end
+$$;
+revoke all on function private.mot_du_retrait(text) from public, anon, authenticated, service_role;
+
 select pg_temp.retouche('private.demande_retiree(public.commandes, text, text)',
+  $a$  v_dit text := case p_genre
+    when 'plus_voulue' then 'Je garde ma commande : ne tenez plus compte de « Je n''en veux plus ».'
+    when 'a_annuler'   then 'Je garde ma commande : ne tenez plus compte de la demande d''annulation.'
+    when 'a_corriger'  then 'Ne corrigez rien : ma commande reste comme elle est.'
+    when 'echange'     then 'Je garde ma pièce : ne tenez plus compte de la demande d''échange.' end;$a$,
+  $b$  v_dit text := private.mot_du_retrait(p_genre);$b$,
   $a$perform private.mot_du_client(p_c, v_dit, p_voie);$a$, $b$perform private.mot_du_client(p_c, v_dit, p_voie, true);$b$);
+
+-- Il redemande ce qu'il venait de retirer : « Ne corrigez rien », pas encore lu, dirait le contraire de sa demande. La demande retirée, elle, reste écrite.
+-- Au suivi, on n'efface pas ce qui vient du compte : « Ce n'est pas moi » reste, quoi qu'un autre redemande.
+create function private.oublie_le_retrait(p_d public.commande_demandes)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_dit   text := private.mot_du_retrait(p_d.genre);
+  v_m     public.commande_demandes;
+  v_reste text;
+begin
+  if v_dit is null then return; end if;
+  select * into v_m from public.commande_demandes d
+   where d.boutique_id = p_d.boutique_id and d.commande_id = p_d.commande_id and d.genre = 'message' and d.traitee_le is null for update;
+  if not found or right(v_m.message, char_length(v_dit)) <> v_dit then return; end if;
+  if p_d.voie = 'suivi' and private.voie_du_dernier_mot(v_m.message, v_m.voie) = 'compte' then return; end if;
+  v_reste := regexp_replace(left(v_m.message, -char_length(v_dit)), E'\\n(\\((Au suivi, sans se connecter|Depuis le compte)\\) )?$', '');
+  if v_reste = '' then
+    delete from public.commande_demandes d where d.boutique_id = v_m.boutique_id and d.id = v_m.id;
+  else
+    update public.commande_demandes d set message = v_reste where d.boutique_id = v_m.boutique_id and d.id = v_m.id;
+  end if;
+end;
+$$;
+revoke all on function private.oublie_le_retrait(public.commande_demandes) from public, anon, authenticated, service_role;
+
+select pg_temp.retouche('private.demande_previent()',
+  $a$  perform private.demande_dite_a_l_equipe(new);$a$,
+  $b$  perform private.oublie_le_retrait(new);
+  perform private.demande_dite_a_l_equipe(new);$b$);
 
 -- ---------------------------------------------------------------------
 -- 3. On change d'avis, pas dix fois par jour

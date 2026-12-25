@@ -3,7 +3,7 @@ import type { CourrielDu } from "@/lib/courriels/commandes";
 import type { Marque } from "@/lib/courriels/modele";
 import { phraseAvant, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 import { fr } from "@/lib/i18n/fr";
-import { partieDuCompte, peutDirePasMoi, phraseAnnulee, phraseChangement, phraseDemande, type DemandeDite, type GenreDemande } from "@/lib/suites";
+import { partieDuCompte, peutDirePasMoi, phraseAnnulee, phraseChangement, phraseDemande, redemandee, type DemandeDite, type GenreDemande } from "@/lib/suites";
 
 /* Avec le numéro de commande de Ridha et son téléphone, quelqu'un a écrit « Finalement annulez tout » au suivi, sans se
    connecter. Son compte disait « vous avez écrit à la boutique », et ni l'e-mail ni la notification de la commerçante ne
@@ -209,4 +209,11 @@ test("avant d'expédier : écrit au suivi, on ne dit pas que c'est lui", () => {
   expect(p("plus_voulue", "compte")).toBe("Ridha n'en veut plus : appelez-le, ou annulez.");
   expect(p("message", "compte")).toBe("Ridha vous a écrit, et personne ne lui a répondu.");
   expect(p("appel")).toStartWith("Ridha a demandé qu'on l'appelle.");
+});
+
+test("retirée, puis redemandée : la fiche ne dit plus « ne corrigez rien » sous la correction qui attend", () => {
+  const avant = { genre: "a_corriger" as const, cree_le: "2027-03-01T10:00:00.5+00:00" }, apres = { genre: "a_corriger" as const, cree_le: "2027-03-01T10:04:00+00:00" };
+  expect(redemandee(avant, [apres, avant])).toBe(true);
+  expect(redemandee(apres, [apres, avant])).toBe(false);
+  expect(redemandee(avant, [avant, { genre: "a_annuler", cree_le: "2027-03-02T10:00:00+00:00" }])).toBe(false);
 });

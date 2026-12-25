@@ -920,7 +920,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>
       <ResumeCommande c={c} recu={aUnRecu(c) ? `/compte/recu?n=${encodeURIComponent(c.numero)}` : null} facture={peutDemander ? () => commencer(t.compte.detail.factureAmorce) : null} fermee={joindre?.fermee} />
       {c.corrigeable ? (
-        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} chezLui={chezLui} surCorrection={surCorrection} />
+        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} convenu={Boolean(c.reglement)} chezLui={chezLui} surCorrection={surCorrection} />
       ) : null}
       {c.annulable ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} /> : null}
       <JoindreBoutique c={c} joindre={joindre} />

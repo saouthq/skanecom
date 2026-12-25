@@ -1,7 +1,7 @@
 import { Icone } from "@/components/console/Icone";
 import { lienAppel, lienSms, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { effetDit, ouLaReponse, phraseAnnulation, type EffetCorrection } from "@/lib/gestion/demandes-suivi";
-import { partieDuCompte } from "@/lib/suites";
+import { partieDuCompte, redemandee } from "@/lib/suites";
 import { TITRE_SUJET, dejaPrevenu, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 
 /* ============================================================================
@@ -89,6 +89,10 @@ const FAIT_SUIVI: Partial<Record<DemandeLue["genre"], string>> = {
 const RETIREE: Partial<Record<DemandeLue["genre"], string>> = {
   plus_voulue: "Il n'en voulait plus : il a changé d'avis, il la garde", a_annuler: "Annulation demandée, puis retirée : il garde sa commande", a_corriger: "Correction demandée, puis retirée : ne corrigez rien", echange: "Échange demandé, puis retiré : il garde sa pièce",
 };
+/** Redemandée ensuite : « ne corrigez rien » contredirait la correction qui attend juste au-dessus. */
+const REDEMANDEE: Partial<Record<DemandeLue["genre"], string>> = {
+  plus_voulue: "« Je n'en veux plus » : dit, retiré, puis redit", a_annuler: "Annulation demandée, puis retirée, puis redemandée", a_corriger: "Correction demandée, puis retirée, puis redemandée", echange: "Échange demandé, puis retiré, puis redemandé",
+};
 const TITRE_FAIT: Record<DemandeLue["genre"], string> = {
   relance: "Le client vous avait relancé", non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", plus_voulue: "Il n'en voulait plus : vous avez répondu", echange: "Échange demandé : vous avez répondu",
   message: "Message du client : lu", correction: "Corrigée par le client : vu",
@@ -119,7 +123,7 @@ const ICONE: Record<DemandeLue["genre"], "echange" | "telephone" | "camion" | "m
 };
 
 /** « Le client vous relançait : vous avez répondu », « Message du client : lu ». */
-const titreFait = (d: DemandeLue) => d.issue === "retiree" ? RETIREE[d.genre] ?? "Demande retirée"
+const titreFait = (d: DemandeLue, toutes: DemandeLue[]) => d.issue === "retiree" ? (redemandee(d, toutes) ? REDEMANDEE : RETIREE)[d.genre] ?? "Demande retirée"
   : d.voie === "suivi" && FAIT_SUIVI[d.genre] ? `${FAIT_SUIVI[d.genre]} : ${d.reponse ? "vous avez répondu" : d.genre === "message" ? "lu" : "classé"}`
   : d.reponse && d.genre === "relance" ? "Le client vous relançait : vous avez répondu"
   : d.reponse && d.genre === "message" ? "Message du client : vous avez répondu"
@@ -177,7 +181,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
       <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={d.issue === "retiree" ? "coche" : ICONE[d.genre]} /></span>
       <div className="bo-retractation-texte">
-        <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d) : d.voie === "suivi" && partieDuCompte(d) ? "Un message est laissé, en partie au suivi, sans se connecter" : (d.voie === "suivi" ? TITRE_SUIVI[d.genre] : undefined) ?? TITRE[d.genre]}</h2>
+        <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d, demandes) : d.voie === "suivi" && partieDuCompte(d) ? "Un message est laissé, en partie au suivi, sans se connecter" : (d.voie === "suivi" ? TITRE_SUIVI[d.genre] : undefined) ?? TITRE[d.genre]}</h2>
         <p className="discret">
           {d.genre === "message" || d.genre === "boutique" ? "Écrit" : d.genre === "correction" ? "Corrigée" : aAppliquer(d.genre) ? "Demandé" : "Dit"} {quand(d.cree_le, maintenant)}{d.genre === "boutique" ? d.auteur ? ` par ${nomDe(d.auteur)}` : "" : d.traitee_le ? ` · ${d.issue === "retiree" ? "retiré" : d.reponse || !(aLire(d.genre) || d.genre === "relance") ? "répondu" : aAppliquer(d.genre) ? (d.issue === "acceptee" ? "appliqué" : "classé") : aLire(d.genre) ? "vu" : "réglé"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
         </p>

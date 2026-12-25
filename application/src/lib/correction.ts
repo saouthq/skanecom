@@ -1,4 +1,6 @@
 import { telephoneLisible } from "./commande";
+import { t } from "./i18n";
+import { formatePrix } from "./prix";
 
 /* ============================================================================
    CORRIGER SA COMMANDE tant que la boutique ne l'a pas confirmée (migration
@@ -62,4 +64,12 @@ export function memeAdresse(a: AdresseCommande, b: AdresseCommande): boolean {
 export function champRefuse(raison: RaisonCorrection): keyof ChampsCorrection | null {
   if (raison === "telephone_refuse") return "telephone";
   return raison in CHAMPS_VIDES ? (raison as keyof ChampsCorrection) : null;
+}
+
+/** Le nouveau total, et qui le règle (alpha, clients N082). `connu` : on sait qui reçoit (pas au
+ *  suivi sans compte, qui ne montre pas l'adresse). `convenu` : un virement, une échéance ; celui qui reçoit le colis ne paie alors rien au livreur. */
+export function phraseNouveauTotal(total: number, c: { connu: boolean; autre: boolean; convenu: boolean }): string {
+  const prix = formatePrix(total);
+  if (!c.connu || total === 0) return t.corriger.totalPasse(prix);
+  return c.autre && !c.convenu ? t.recoit.paie(prix) : t.corriger.nouveauTotal(prix);
 }

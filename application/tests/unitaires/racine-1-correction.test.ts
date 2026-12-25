@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ADRESSE_VIDE, adresseDe, autreLieu, champRefuse, champsDe, CHAMPS_VIDES, memeAdresse, memesChamps } from "@/lib/correction";
+import { ADRESSE_VIDE, adresseDe, autreLieu, champRefuse, champsDe, CHAMPS_VIDES, memeAdresse, memesChamps, phraseNouveauTotal } from "@/lib/correction";
 
 test("ce que la base rend devient des champs : jamais null", () => {
   expect(adresseDe(null)).toEqual(ADRESSE_VIDE);
@@ -34,4 +34,14 @@ test("un autre lieu peut corriger le carnet ; un nom ou un numéro, non (bêta, 
   const c = champsDe({ nom: "Hajer", telephone: "+21698204517", ligne1: "1 rue de Rome", ville: "Tunis", gouvernorat: "tunis" });
   expect(autreLieu(c, { ...c, nom: "Hajer M." })).toBe(false);
   expect(autreLieu(c, { ...c, ligne1: "3 rue de Rome" })).toBe(true);
+});
+
+test("le nouveau total dit qui le règle ; un virement convenu n'est jamais payé par celui qui reçoit (clients N082)", () => {
+  const dit = (total: number, c: Partial<Parameters<typeof phraseNouveauTotal>[1]> = {}) => phraseNouveauTotal(total, { connu: true, autre: false, convenu: false, ...c }).replace(/[\u00a0\u202f]/g, " ");
+  expect(dit(238_550)).toBe("Vous paierez 238,550 TND.");
+  expect(dit(238_550, { autre: true })).toBe("La personne qui reçoit paiera 238,550 TND au livreur.");
+  expect(dit(238_550, { autre: true, convenu: true })).toBe("Vous paierez 238,550 TND.");
+  // Au suivi sans compte, on ne sait pas qui reçoit ; un avoir qui couvre tout ne laisse rien à payer.
+  expect(dit(238_550, { connu: false })).toBe("Le total passe à 238,550 TND.");
+  expect(dit(0, { autre: true })).toBe("Le total passe à 0,000 TND.");
 });

@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(52);
+select plan(62);
 
 create function pg_temp.regle(p_cle text, p_valeur text) returns void language sql security definer as $$
   insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), p_cle, p_valeur::jsonb) on conflict (boutique_id, cle) do update set valeur = excluded.valeur $$;
@@ -132,6 +132,38 @@ select is(public.annuler_suivie(tests.id('A'), pg_temp.num('annule'), '20 000 00
 select is(public.corriger_commande_suivie(tests.id('A'), pg_temp.num('annule'), '20 000 001', '{"ligne1": "3 rue de Gabès", "ville": "Tunis", "gouvernorat": "tunis"}', false, 43000) ->> 'raison', 'change_avis', 'une correction aussi');
 reset role;
 select ok(private.change_trop_d_avis((select c from public.commandes c where c.id = tests.id('annule')), 'a_annuler') and not private.change_trop_d_avis((select c from public.commandes c where c.id = tests.id('annule')), 'plus_voulue'), 'compté demande par demande');
+
+-- Retirée, puis redemandée : « Je garde ma commande », pas encore lu, ne contredit plus la demande.
+select pg_temp.commande('hesite', 'expediee');
+select pg_temp.vieillit('hesite');
+set local role service_role;
+select pg_temp.suivi('hesite', '{"genre": "plus_voulue"}');
+select pg_temp.suivi('hesite', '{"genre": "plus_voulue", "retirer": true}');
+select is((pg_temp.dite('hesite', 'message')).message, 'Je garde ma commande : ne tenez plus compte de « Je n''en veux plus ».', 'retirée : la boutique lit qu''il la garde');
+select is(pg_temp.suivi('hesite', '{"genre": "plus_voulue"}') ->> 'ok', 'true', 'il n''en veut plus, pour de bon');
+select ok((pg_temp.dite('hesite', 'message')).id is null and (pg_temp.dite('hesite', 'plus_voulue')).traitee_le is null, 'plus de phrase contraire : la demande seule attend');
+select pg_temp.suivi('hesite', '{"genre": "message", "message": "Sonnez deux fois."}');
+select pg_temp.suivi('hesite', '{"genre": "plus_voulue", "retirer": true}');
+reset role;
+update public.commande_demandes set traitee_le = traitee_le - interval '25 hours' where commande_id = tests.id('hesite') and issue = 'retiree';
+set local role service_role;
+select is(pg_temp.suivi('hesite', '{"genre": "plus_voulue"}') ->> 'ok', 'true', 'le lendemain, encore');
+select is((pg_temp.dite('hesite', 'message')).message, 'Sonnez deux fois.', 'ce qu''il avait écrit d''autre reste');
+reset role;
+-- Le client l'a retirée depuis son compte : un inconnu qui la redemande au suivi n'efface pas ses mots ; lui, si.
+create function pg_temp.mot_reste(p_message text, p_voie_message text, p_voie_demande text) returns text language plpgsql security definer as $$
+declare v_id uuid; v_d public.commande_demandes;
+begin
+  delete from public.commande_demandes where commande_id = tests.id('hesite');
+  insert into public.commande_demandes (boutique_id, commande_id, genre, message, voie) values (tests.id('A'), tests.id('hesite'), 'message', p_message, p_voie_message);
+  insert into public.commande_demandes (boutique_id, commande_id, genre, voie) values (tests.id('A'), tests.id('hesite'), 'plus_voulue', p_voie_demande);
+  return (select message from public.commande_demandes where commande_id = tests.id('hesite') and genre = 'message');
+end $$;
+select is(pg_temp.mot_reste(private.mot_du_retrait('plus_voulue'), 'compte', 'suivi'), private.mot_du_retrait('plus_voulue'), 'dit depuis le compte, redemandé au suivi : ses mots restent');
+select is(pg_temp.mot_reste(private.mot_du_retrait('plus_voulue'), 'compte', 'compte'), null, 'redemandé depuis le compte : ils s''effacent');
+select is(pg_temp.mot_reste('Vite.' || E'\n(Depuis le compte) ' || private.mot_du_retrait('plus_voulue'), 'suivi', 'suivi'), 'Vite.' || E'\n(Depuis le compte) ' || private.mot_du_retrait('plus_voulue'), 'un message mêlé, pareil');
+select is(pg_temp.mot_reste('Vite.' || E'\n(Depuis le compte) ' || private.mot_du_retrait('plus_voulue'), 'suivi', 'compte'), 'Vite.', 'et le reste du message mêlé se garde');
+select is(pg_temp.mot_reste(private.mot_du_retrait('a_corriger'), 'suivi', 'suivi'), private.mot_du_retrait('a_corriger'), 'le retrait d''une autre demande n''est pas touché');
 
 -- « retirer » : un oui franc, et rien d'autre ne fait une erreur.
 select pg_temp.commande('drole', 'expediee');

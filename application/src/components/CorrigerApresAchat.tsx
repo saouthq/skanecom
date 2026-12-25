@@ -6,7 +6,7 @@ import type { ChampsCorrection } from "@/lib/correction";
 
 /** Sur la page qui suit la commande : la faute qu'on voit en se relisant se corrige là, les champs déjà remplis
  *  (bêta, Hajer H006 : renvoyée au suivi, elle retapait tout). La page se relit ensuite avec le bon texte. */
-export function CorrigerApresAchat({ numero, adresse, retrait }: { numero: string; adresse: ChampsCorrection; retrait: boolean }) {
+export function CorrigerApresAchat({ numero, adresse, retrait, convenu }: { numero: string; adresse: ChampsCorrection; retrait: boolean; convenu: boolean }) {
   const router = useRouter();
-  return <CorrigerCommande numero={numero} passee adresse={adresse} retrait={retrait} livrable surCorrection={() => router.refresh()} />;
+  return <CorrigerCommande numero={numero} passee adresse={adresse} retrait={retrait} livrable convenu={convenu} surCorrection={() => router.refresh()} />;
 }

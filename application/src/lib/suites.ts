@@ -290,6 +290,9 @@ export function phraseDemande(d: DemandeDite, annulableDes: string | null = null
 
 /** Écrite au suivi, sans se connecter : par lui, ou par qui a son numéro de commande et son téléphone (clients N079). */
 export const vientDuSuivi = (d: Pick<DemandeDite, "voie">): boolean => d.voie === "suivi";
+/** Retirée, puis redemandée : ce que disait le retrait (« ne corrigez rien ») ne vaut plus. */
+export const redemandee = (d: Pick<DemandeDite, "genre" | "cree_le">, toutes: Pick<DemandeDite, "genre" | "cree_le">[]): boolean =>
+  toutes.some((autre) => autre.genre === d.genre && autre.cree_le > d.cree_le);
 /** Une suite écrite d'une autre voie le dit dans le message même (private.mots_a_la_suite). */
 const MELE = /\n\((Au suivi, sans se connecter|Depuis le compte)\) /;
 /** Le dernier mot est de lui, depuis son compte : il a déjà dit que ce n'était pas lui. Qu'on réécrive au suivi, et il peut le redire. */
