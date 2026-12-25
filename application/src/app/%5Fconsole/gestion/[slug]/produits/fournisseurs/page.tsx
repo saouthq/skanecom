@@ -6,7 +6,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { boutiqueSansTva, etatAchats, type Fournisseur } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, sansCompter, type Fournisseur } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
@@ -89,7 +89,7 @@ export default async function Fournisseurs({ params, searchParams }: {
             <dl className="frn-faits">
               <div><dt>Arrivages attendus</dt><dd className="tabular-nums">{f.attendus}</dd></div>
               <div><dt>Pièces à recevoir</dt><dd className="tabular-nums">{f.pieces_attendues}</dd></div>
-              <div><dt>Reste à recevoir</dt><dd>{f.montant_attendu ? <><Prix millimes={f.montant_attendu} />{horsTva ? "" : " HT"}</> : <span className="discret">—</span>}</dd></div>
+              <div><dt>Reste à recevoir</dt><dd>{f.montant_attendu ? <><Prix millimes={f.montant_attendu} />{horsTva ? "" : " HT"}</> : <span className="discret">—</span>}{f.lignes_sans_prix ? <span className="frn-sans-prix discret">{sansCompter(f.lignes_sans_prix)}</span> : null}</dd></div>
               <div><dt>Arrivages reçus</dt><dd className="tabular-nums">{f.recus}</dd></div>
             </dl>
             <details className="frn-pli" open={v.f === f.id ? true : undefined}>

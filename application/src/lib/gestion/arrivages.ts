@@ -47,6 +47,8 @@ export type ReceptionArrivage = {
   nom: string; pieces: number; declinaisons: number; servies: string[]; en_attente: number;
   /** Le suivi des achats allumé, et des pièces manquaient : le nouvel arrivage qui les attend. */
   reliquat: { id: string; nom: string; pieces: number; date_prevue: string } | null;
+  /** Combien de prix d'achat moyens ont changé ; null pour qui ne les voit pas. */
+  prix_changes: number | null;
 };
 
 const MESSAGES: Record<string, string> = {
@@ -61,6 +63,7 @@ const MESSAGES: Record<string, string> = {
   introuvable: "Cet arrivage n'existe pas (ou plus) dans la boutique.",
   etat: "Cet arrivage est déjà reçu ou annulé.",
   commentaire: "La note est trop longue (300 caractères).",
+  prix_achat: "Un prix d'achat est illisible : écrivez par exemple 120,500.",
 };
 
 export function messageArrivage(indice: string | undefined, message: string): string {

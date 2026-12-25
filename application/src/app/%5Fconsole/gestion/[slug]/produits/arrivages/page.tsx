@@ -8,11 +8,11 @@ import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivage, joursAvant, type Arrivage, type EcranArrivages } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
 import { Prix } from "@/components/Prix";
-import { boutiqueSansTva, etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, montantAchat, sansCompter, type AchatsArrivages } from "@/lib/gestion/achats";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
 import { lieuxDuMembre } from "@/lib/gestion/roles";
-import { Liste } from "@/components/console/Liste";
+import { ReceptionArrivage } from "@/components/console/ReceptionArrivage";
 
 export const metadata: Metadata = { title: "Arrivages" };
 
@@ -50,9 +50,10 @@ export default async function Arrivages({
   const ecran = data as EcranArrivages;
   // Le suivi des achats (réglage achats.suivi) : fournisseur, montant et reliquat de chaque arrivage.
   const etat = await etatAchats(sb, boutique.boutique_id);
-  const [{ data: lusAchats }, horsTva] = etat.lisible
-    ? await Promise.all([sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id)])
-    : [{ data: null }, false];
+  const [{ data: lusAchats }, { data: lusCouts }, horsTva] = etat.lisible
+    ? await Promise.all([sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }), sb.rpc("gestion_couts", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id)])
+    : [{ data: null }, { data: null }, false];
+  const couts = (lusCouts ?? {}) as Record<string, number | null>;
   const achats = lusAchats as AchatsArrivages | null;
   // Plusieurs lieux de stock (réglage stock.lieux) : la réception dit où entrent les pièces.
   const lieux = lieuxDuMembre(boutique, await lieuxDe(sb, boutique.boutique_id));
@@ -104,7 +105,7 @@ export default async function Arrivages({
             </div>
           ) : (
             <ul className="pm-liste ar-liste" role="list">
-              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} />)}
+              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} />)}
             </ul>
           )}
         </section>
@@ -113,7 +114,7 @@ export default async function Arrivages({
           <section aria-labelledby="t-passes" className="pm-section">
             <h2 id="t-passes" className="pm-titre">Reçus et annulés, ces 60 derniers jours <span className="compte-onglet">{passes.length}</span></h2>
             <ul className="pm-liste ar-liste" role="list">
-              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} />)}
+              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} />)}
             </ul>
           </section>
         ) : null}
@@ -123,14 +124,18 @@ export default async function Arrivages({
 }
 
 /** Un arrivage : sa date, ce qu'il apporte, ce qui en est précommandé, ses gestes. */
-function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux }: {
+function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, suivi, couts }: {
   lieux: Lieu[];
+  /** Le suivi des achats est allumé : ce qui manque à la réception reste attendu. */
+  suivi: boolean;
+  /** Le prix d'achat connu de chaque version. */
+  couts: Record<string, number | null>;
   a: Arrivage; base: string; action: string; maintenant: Date;
   /** Avec le suivi des achats : son fournisseur, ses prix d'achat, son reliquat. */
   achat?: AchatsArrivages["arrivages"][string];
   horsTva: boolean;
 }) {
-  const montant = achat ? a.lignes.reduce((t, l) => t + (achat.prix[l.variante_id] ?? 0) * l.quantite, 0) : 0;
+  const { montant, sans_prix } = montantAchat(a.lignes.map((l) => ({ quantite: l.quantite, prix: achat?.prix[l.variante_id] })));
   const attendu = a.statut === "attendu";
   const dans = joursAvant(a.date_prevue, maintenant);
   const pieces = a.lignes.reduce((s, l) => s + l.quantite, 0);
@@ -148,7 +153,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux }: {
       {achat && (achat.fournisseur || montant > 0 || achat.reliquat_de_nom) ? (
         <p className="ar-achat">
           {achat.fournisseur ? <span><Icone nom="equipe" taille={14} /> {achat.fournisseur}</span> : null}
-          {montant > 0 ? <span>Commande de <Prix millimes={montant} />{horsTva ? "" : " HT"} au prix d&apos;achat</span> : null}
+          {montant > 0 ? <span>Commande de <Prix millimes={montant} />{horsTva ? "" : " HT"} au prix d&apos;achat{sans_prix ? `, ${sansCompter(sans_prix)}` : ""}</span> : null}
           {achat.reliquat_de_nom ? <span className="ar-reliquat">Reliquat de « {achat.reliquat_de_nom} »</span> : null}
         </p>
       ) : null}
@@ -192,40 +197,8 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux }: {
         <div className="pm-gestes">
           <details className="pm-pli ar-pli">
             <summary className="btn btn-primaire"><Icone nom="colis" taille={15} /> Réceptionner</summary>
-            <form method="post" action={action} className="ar-recevoir">
-              <input type="hidden" name="geste" value="recevoir" />
-              <input type="hidden" name="arrivage_id" value={a.id} />
-              <p className="aide">
-                Les quantités vraiment reçues (celles annoncées d&apos;abord) : tout passe au journal du stock, les précommandes sont servies d&apos;abord.
-                {achat ? " Ce qui manque reste attendu dans un reliquat." : ""}
-              </p>
-              <ul className="rc-lignes" role="list">
-                {a.lignes.map((l) => (
-                  <li key={l.variante_id} className="rc-ligne">
-                    <label htmlFor={`r-${a.id}-${l.variante_id}`} className="rc-quoi">
-                      <b>{l.produit}</b>
-                      <span className="discret tabular-nums">{[l.libelle, l.sku].filter(Boolean).join(" · ")}</span>
-                    </label>
-                    <span className="rc-stock tabular-nums">
-                      {l.quantite} annoncée{l.quantite > 1 ? "s" : ""}
-                      {l.precommandees > 0 ? <span className="ar-pre"> · {l.precommandees} à servir</span> : null}
-                    </span>
-                    <input id={`r-${a.id}-${l.variante_id}`} name={`q:${l.variante_id}`} className="entree rc-quantite tabular-nums"
-                           inputMode="numeric" autoComplete="off" defaultValue={l.quantite} pattern="\d{0,6}"
-                           aria-label={`Quantité reçue : ${l.produit}${l.libelle ? `, ${l.libelle}` : ""}`} />
-                  </li>
-                ))}
-              </ul>
-              {lieux.length > 1 ? (
-                <label className="champ ar-lieu">
-                  <span>Les pièces entrent dans</span>
-                  <Liste name="lieu" className="entree rc-lieu" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
-                    {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-                  </Liste>
-                </label>
-              ) : null}
-              <button type="submit" className="btn btn-primaire"><Icone nom="colis" taille={15} /> Enregistrer la réception</button>
-            </form>
+            <ReceptionArrivage action={action} arrivageId={a.id} lignes={a.lignes} lieux={lieux} reliquat={suivi}
+              achats={achat ? { prix: achat.prix, couts, sans_tva: horsTva } : undefined} />
           </details>
           <Link href={`${base}/${a.id}`} className="btn btn-second"><Icone nom="crayon" taille={14} /> Changer</Link>
           <details className="pm-pli ar-pli">

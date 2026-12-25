@@ -8,6 +8,9 @@ import { ScanCode, type Lecture } from "./ScanCode";
 import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
+import { millimes } from "@/lib/console/import";
+import { montantAchat, sansCompter } from "@/lib/gestion/achats";
+import { formateMontant } from "@/lib/prix";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import { QUANTITE } from "@/lib/gestion/quantite";
 import { motsCherches, produitTrouve } from "@/lib/gestion/recherche-articles";
@@ -50,7 +53,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
     // Venu du bon de commande : le prix d'achat connu, à corriger si le fournisseur a changé le sien.
     ...Object.keys(initiales ?? {}).flatMap((k) => (achats?.couts[k] ? [[k, achats.couts[k]!] as const] : [])),
     ...Object.entries(achats?.prix ?? {}),
-  ].map(([k, m]) => [k, (Number(m) / 1000).toFixed(3).replace(".", ",")])));
+  ].map(([k, m]) => [k, formateMontant(Number(m))])));
   // Une boutique qui ne s'occupe pas de TVA tape ce qu'elle a payé (bêta, Slim S007).
   const ht = achats?.sans_tva ? "" : " HT";
   const [filtre, setFiltre] = useState("");
@@ -88,9 +91,16 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   const gros = produits.length > GROS_CATALOGUE;
   // Un gros catalogue s'ouvre sur ce qu'il faut recommander (rupture, sous le seuil) et sur ce qui est déjà saisi.
   const prioritaire = (p: ProduitReception) => p.variantes.some((v) => v.stock <= 0 || (v.seuil !== null && v.stock <= v.seuil) || quantites[v.id]);
+  // Ce que l'arrivage apporte déjà passe en tête, dans son ordre : on ouvre « Changer » pour ces lignes-là, pas pour
+  // les deux cents ruptures du catalogue (alpha, Mourad N092). Figé à l'ouverture : une quantité tapée ne déplace rien.
+  const [siens] = useState(() => new Set(Object.keys(quantites)));
+  const sien = (p: ProduitReception) => p.variantes.some((v) => siens.has(v.id));
+  const enTete = useMemo(() => (siens.size ? [...produits.filter(sien), ...produits.filter((p) => !sien(p))] : produits),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [produits, siens]);
   const visibles = useMemo(
     () =>
-      produits.filter(
+      enTete.filter(
         (p) =>
           (!epuisees || p.variantes.some((v) => v.stock <= 0 || quantites[v.id])) &&
           (cherche
@@ -99,13 +109,16 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
       ),
     // Les quantités ne refont pas la liste : une valeur tapée n'escamote pas sa ligne.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [produits, cherche, epuisees, duCode, gros, tout, montres],
+    [enTete, cherche, epuisees, duCode, gros, tout, montres],
   );
   const caches = produits.length - visibles.length;
   // Soixante produits à la fois ; ceux qu'un scan vient de toucher passent en tête s'ils ne sont pas à l'écran.
   const [montre, setMontre] = useState(PAS_DE_LISTE);
   const premiers = visibles.slice(0, montre);
   const affiches = [...produits.filter((p) => montres.has(p.id) && !premiers.includes(p)), ...premiers];
+  // Où finissent ses lignes et où commence ce qu'on peut y ajouter : la même liste, coupée d'un titre.
+  const siennes = affiches.filter(sien).length;
+  const premierAjout = arrivage && siennes ? affiches.findIndex((p) => !sien(p) && !montres.has(p.id)) : -1;
   const aLEcran = new Set(affiches.flatMap((p) => p.variantes.map((v) => v.id)));
 
   const saisies = Object.entries(quantites).filter(([, q]) => QUANTITE.test(q) && Number(q) > 0);
@@ -115,11 +128,10 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   const negatives = Object.values(quantites).filter((q) => /^\s*[-−]\s*\d+\s*$/.test(q)).length;
   const stockDe = new Map(produits.flatMap((p) => p.variantes.map((v) => [v.id, v.stock] as const)));
   const aPrecommander = saisies.filter(([id]) => (stockDe.get(id) ?? 0) <= 0).length;
-  // Le montant de la commande au fournisseur : les lignes dont le prix est tapé.
-  const montant = achats ? saisies.reduce((t, [vid, q]) => {
-    const p = Number((prix[vid] ?? "").replace(",", "."));
-    return Number.isFinite(p) && p > 0 ? t + p * Number(q) : t;
-  }, 0) : 0;
+  // Le montant de la commande au fournisseur, et combien d'articles il laisse de côté faute de prix (Nadia N111).
+  const { montant, sans_prix } = achats
+    ? montantAchat(saisies.map(([vid, q]) => { const m = millimes(prix[vid] ?? ""); return { quantite: Number(q), prix: m === null || Number.isNaN(m) ? null : m }; }))
+    : { montant: 0, sans_prix: 0 };
 
   const suivante = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
@@ -189,15 +201,18 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
           <p className="rc-aide discret">
             {tout
               ? <>Tout le catalogue ({produits.length} produits). </>
-              : <>En tête : les ruptures et les stocks bas ({visibles.length}). Pour le reste, cherchez un nom ou une référence, ou scannez{caches ? ` (${caches} autres produits)` : ""}. </>}
+              : <>{arrivage ? "D'abord ses lignes, puis les" : "En tête : les"} ruptures et les stocks bas ({visibles.length}). Pour le reste, cherchez un nom ou une référence, ou scannez{caches ? ` (${caches} autres produits)` : ""}. </>}
             <button type="button" className="lien" onClick={() => setTout((t) => !t)}>{tout ? "Ne montrer que les stocks bas" : "Tout afficher"}</button>
           </p>
         ) : null}
       </div>
 
       <div className="rc-produits">
-        {affiches.map((p) => (
-          <section key={p.id} className="carte rc-produit" aria-labelledby={id(`ar-${p.id}`)}>
+        {arrivage && siennes ? <h2 className="ar-groupe">Dans cet arrivage <span className="compte-onglet">{siennes}</span></h2> : null}
+        {affiches.map((p, i) => (
+          <Fragment key={p.id}>
+          {i === premierAjout ? <h2 className="ar-groupe">{cherche ? "Hors de cet arrivage" : "À y ajouter"}</h2> : null}
+          <section className="carte rc-produit" aria-labelledby={id(`ar-${p.id}`)}>
             <div className="rc-produit-tete">
               <span className="rc-vignette" aria-hidden="true">
                 {p.image ? <Image src={urlFichier(p.image)} alt="" fill sizes="44px" /> : <Icone nom="colis" taille={18} />}
@@ -232,7 +247,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
                         className="entree ar-prix tabular-nums"
                         inputMode="decimal"
                         autoComplete="off"
-                        placeholder={achats.couts[v.id] ? (achats.couts[v.id]! / 1000).toFixed(3).replace(".", ",") : `Prix d'achat${ht}`}
+                        placeholder={achats.couts[v.id] ? formateMontant(achats.couts[v.id]!) : `Prix d'achat${ht}`}
                         value={prix[v.id] ?? ""}
                         onChange={(e) => setPrix((avant) => ({ ...avant, [v.id]: chiffresLatins(e.target.value).replace(/\s/g, "") }))}
                         aria-label={`Prix d'achat unitaire${ht}, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}
@@ -257,6 +272,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
               })}
             </ul>
           </section>
+          </Fragment>
         ))}
         <Suite reste={visibles.length - premiers.length} quoi={["produit", "produits"]} onSuite={() => setMontre((n) => n + PAS_DE_LISTE)} />
         {/* Saisi puis caché par le filtre, ou plus bas dans la liste : la quantité et son prix partent quand même. */}
@@ -275,7 +291,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
           ) : (
             <>
               <b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""} sur <b className="tabular-nums">{saisies.length}</b> version{saisies.length > 1 ? "s" : ""}
-              {montant > 0 ? <span> · <b className="tabular-nums">{montant.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</b> TND</span> : null}
+              {montant > 0 ? <span> · <b className="tabular-nums">{formateMontant(montant)}</b> TND{ht}{sans_prix ? <span className="discret">, {sansCompter(sans_prix)}</span> : null}</span> : null}
               {aPrecommander ? <span className="discret"> · {aPrecommander} épuisée{aPrecommander > 1 ? "s" : ""}</span> : null}
             </>
           )}

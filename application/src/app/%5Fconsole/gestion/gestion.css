@@ -3596,16 +3596,16 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .frn-form { margin-block-start: .5rem; }
 
 /* ---- L'arrivage avec le suivi des achats : un prix d'achat par ligne, le fournisseur, le reliquat ---- */
-.ar-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) auto 7.5rem 6.5rem; }
+.rc-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) auto 7.5rem 6.5rem; }
 .console .entree.ar-prix { text-align: end; }
 .ar-achat { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
 .ar-achat > span { display: inline-flex; align-items: center; gap: .3rem; }
 .ar-reliquat { color: #B45309; font-weight: 500; }
 .ar-reliquat-msg { font-size: .875rem; }
 @media (max-width: 699px) {
-  .ar-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) 6rem 5rem; }
-  .ar-form .rc-ligne:has(.ar-prix) .ar-prix { grid-column: 2; grid-row: 1 / span 2; }
-  .ar-form .rc-ligne:has(.ar-prix) .rc-quantite { grid-column: 3; }
+  .rc-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) 6rem 5rem; }
+  .rc-form .rc-ligne:has(.ar-prix) .ar-prix { grid-column: 2; grid-row: 1 / span 2; }
+  .rc-form .rc-ligne:has(.ar-prix) .rc-quantite { grid-column: 3; }
 }
 
 /* ---- Scanner un code-barres (la caméra, en feuille) ---- */
@@ -4690,4 +4690,35 @@ label.em-ligne { cursor: pointer; }
   .fi-table { font-size: 8.5pt; }
   .fi-table :is(th, td) { padding: 1.2mm 1mm; }
   .fi-table tr { break-inside: avoid; }
+}
+
+/* ---- Réceptionner un arrivage : pointer le bon du fournisseur, quantités et prix ---- */
+.ar-pointer .es-etat { cursor: pointer; font: inherit; font-size: .8125rem; }
+.ar-recevoir .rc-ligne { grid-template-columns: auto minmax(0, 1fr) auto 6rem; gap: .5rem .75rem; padding-inline: .75rem; }
+.ar-recevoir[data-prix] .rc-ligne { grid-template-columns: auto minmax(0, 1fr) auto 6.5rem 5rem; }
+.ar-coche { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--ui-texte); cursor: pointer; }
+.ar-recevoir .rc-ligne:not([data-saisie]) .rc-quoi b { color: var(--ui-texte-2); }
+.ar-entetes { display: flex; justify-content: flex-end; gap: .75rem; margin: 0 0 -.375rem; padding-inline: .75rem; font-size: .75rem; }
+.ar-entetes span:first-child { display: none; }
+.ar-entetes span { inline-size: 6.5rem; text-align: end; }
+.ar-entetes span:last-child { inline-size: 5rem; }
+.console .entree.ar-prix[aria-invalid] { border-color: #DC2626; }
+.ar-total { font-size: .8125rem; }
+.ar-sans-prix { color: #B45309; }
+.ar-groupe { display: flex; align-items: baseline; gap: .5rem; margin: .5rem 0 0; font-size: .9375rem; font-weight: 650; }
+.frn-sans-prix { display: block; font-size: .75rem; font-weight: 400; }
+/* La carte d'un arrivage qu'on pointe prend toute la largeur : six colonnes ne tiennent pas dans une demie. */
+.ar-liste > .ar-carte:has(.ar-pli[open] .ar-recevoir) { grid-column: 1 / -1; }
+@media (max-width: 699px) {
+  .ar-recevoir .rc-ligne { grid-template-columns: auto minmax(0, 1fr) 5rem; }
+  .ar-recevoir[data-prix] .rc-ligne { grid-template-columns: auto minmax(0, 1fr) 5.75rem 4rem; gap: .125rem .5rem; padding-inline: .625rem; }
+  .ar-recevoir .ar-coche { grid-row: 1 / span 2; }
+  .ar-recevoir .rc-stock { grid-column: 2; grid-row: 2; white-space: normal; }
+  .ar-recevoir .rc-quantite { grid-column: 3; grid-row: 1 / span 2; }
+  .ar-recevoir[data-prix] .ar-prix { grid-column: 3; grid-row: 1 / span 2; }
+  .ar-recevoir[data-prix] .rc-quantite { grid-column: 4; }
+  .console .ar-recevoir .entree { padding-inline: .5rem; }
+  .ar-entetes { gap: .5rem; padding-inline: .625rem; }
+  .ar-entetes span { inline-size: 5.75rem; }
+  .ar-entetes span:last-child { inline-size: 4rem; }
 }

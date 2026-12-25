@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { achatsPourArrivage, boutiqueSansTva, etatAchats, libelleTaux, margeArticle, messageAchats, sansTva, tauxMarge } from "@/lib/gestion/achats";
+import { achatsPourArrivage, boutiqueSansTva, etatAchats, libelleTaux, margeArticle, messageAchats, montantAchat, prixTapes, sansCompter, sansTva, sommeRecue, tauxMarge } from "@/lib/gestion/achats";
 
 /* Les achats (prix d'achat, marges, fournisseurs) : le taux de marge et son
    libellé, les messages des refus, et ce que l'écran d'un arrivage reçoit.
@@ -172,5 +172,32 @@ describe("sansTva : une boutique qui ne s'occupe pas de TVA (bêta, Slim S007)",
   test("état illisible : on garde les mots HT et TTC", async () => {
     expect(sansTva(null)).toBe(false);
     expect(await boutiqueSansTva(fauxClient({}).sb, "b-1")).toBe(false);
+  });
+});
+
+describe("un arrivage : ce qu'il coûte, et ce qu'on ne sait pas (alpha, Nadia N111, Mourad N092)", () => {
+  test("« Commande de 90,000 HT » dit les 33 articles sans prix", () => {
+    const r = montantAchat([{ quantite: 3, prix: 30_000 }, ...Array.from({ length: 32 }, () => ({ quantite: 2, prix: undefined })), { quantite: 1, prix: null }]);
+    expect(r).toEqual({ montant: 90_000, sans_prix: 33 });
+    expect(sansCompter(r.sans_prix)).toBe("sans compter 33 articles dont le prix d'achat n'est pas écrit");
+    expect(sansCompter(1)).toBe("sans compter un article dont le prix d'achat n'est pas écrit");
+    expect(sansCompter(0)).toBe("");
+    // Donné par le fournisseur : zéro est un prix.
+    expect(montantAchat([{ quantite: 5, prix: 0 }])).toEqual({ montant: 0, sans_prix: 0 });
+  });
+  test("le bon pointé : reçu, manquant, valeur au prix du bon ou, à défaut, au prix connu", () => {
+    expect(sommeRecue([
+      { annoncee: 40, recue: 30, prix: 12_000, connu: 10_000 },
+      { annoncee: 5, recue: 6, prix: null, connu: 4_500 },
+      { annoncee: 2, recue: 1, prix: null, connu: null },
+      { annoncee: 7, recue: 0, prix: null, connu: null },
+    ])).toEqual({ pieces: 37, manque: 18, montant: 387_000, sans_prix: 1 });
+  });
+  test("les prix tapés : au millime, un champ vide dit « sans prix », un prix illisible arrête tout", () => {
+    const f = new FormData();
+    f.set("q:a", "3"); f.set("p:a", "12,5"); f.set("p:b", ""); f.set("p:c", "1 249,000");
+    expect(prixTapes(f)).toEqual([{ variante_id: "a", prix_achat: 12_500 }, { variante_id: "b", prix_achat: null }, { variante_id: "c", prix_achat: 1_249_000 }]);
+    f.set("p:b", "douze");
+    expect(prixTapes(f)).toBeNull();
   });
 });

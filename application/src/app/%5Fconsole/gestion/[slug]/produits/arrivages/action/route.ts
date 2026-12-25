@@ -2,7 +2,8 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { messageArrivage, jourArrivage, type ReceptionArrivage } from "@/lib/gestion/arrivages";
-import { messageAchats } from "@/lib/gestion/achats";
+import { messageAchats, prixTapes } from "@/lib/gestion/achats";
+import { enNombre } from "@/lib/gestion/mots";
 import { millimes } from "@/lib/console/import";
 
 /* ============================================================================
@@ -95,7 +96,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (geste === "recevoir") {
     // Un lieu choisi (réglage stock.lieux) : les pièces y entrent ; sinon, le lieu qui reçoit les arrivages.
     const lieu = UUID.test(texte("lieu")) ? texte("lieu") : null;
-    const { data, error } = lieu
+    // Les prix du bon (propriétaire, administrateur) : corrigés dans le même geste que les quantités.
+    const prix = f.has("achats") ? prixTapes(f) : [];
+    if (!prix) return retour("Un prix d'achat est illisible : écrivez par exemple 120,500. Rien n'est enregistré.", false, base, `arrivage-${id}`);
+    const { data, error } = f.has("achats")
+      ? await sb.rpc("gestion_recevoir_arrivage_prix", { p_boutique_id: boutique.boutique_id, p_arrivage_id: id, p_lignes: lignes(), p_prix: prix, p_lieu_id: lieu })
+      : lieu
       ? await sb.rpc("gestion_recevoir_arrivage_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_arrivage_id: id, p_lignes: lignes() })
       : await sb.rpc("gestion_recevoir_arrivage", { p_boutique_id: boutique.boutique_id, p_arrivage_id: id, p_lignes: lignes() });
     if (error) return retour(messageArrivage(error.hint, error.message), false, base, `arrivage-${id}`);
@@ -108,7 +114,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const reliquat = r.reliquat
       ? ` Il manquait ${r.reliquat.pieces} pièce${r.reliquat.pieces > 1 ? "s" : ""} : « ${r.reliquat.nom} » ${r.reliquat.pieces > 1 ? "les " : "l'"}attend, prévu le ${jourArrivage(r.reliquat.date_prevue)}.`
       : "";
-    return retour(`« ${r.nom} » reçu : ${r.pieces} pièce${r.pieces > 1 ? "s" : ""} au stock.${reliquat}${servies}${attente}`, true, base, r.reliquat ? `arrivage-${r.reliquat.id}` : "");
+    const changes = r.prix_changes ? ` ${r.prix_changes > 1 ? `${enNombre(r.prix_changes)} prix d'achat ont changé` : "Un prix d'achat a changé"} : la marge suit.` : "";
+    return retour(`« ${r.nom} » reçu : ${r.pieces} pièce${r.pieces > 1 ? "s" : ""} au stock.${reliquat}${changes}${servies}${attente}`, true, base, r.reliquat ? `arrivage-${r.reliquat.id}` : "");
   }
 
   if (geste === "annuler") {
