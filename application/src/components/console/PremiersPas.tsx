@@ -3,6 +3,8 @@ import { Icone } from "./Icone";
 import type { clientSession } from "@/lib/console/session";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { SUJET_OUVERTURE } from "@/lib/console/ouverture";
+import { lienReglages } from "@/lib/gestion/reglages-ecrans";
+import { etatTva } from "@/lib/tva";
 
 /* ============================================================================
    LES PREMIERS PAS — en tête d'« Aujourd'hui » tant que la boutique est en
@@ -35,7 +37,7 @@ export function demandeOuverture(slug: string): string {
 export const ouvrirPourEquipe = (slug: string) => `/gestion/${slug}/apparence/ouvrir`;
 
 export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: string, visible: boolean): Promise<Etape[]> {
-  const [{ data: reglages }, { count: produits }, { count: rayons }, { data: theme }, { data: tickets }, { data: aChoisir }] = await Promise.all([
+  const [{ data: reglages }, { count: produits }, { count: rayons }, { data: theme }, { data: tickets }, { data: aChoisir }, { count: tauxPoses }] = await Promise.all([
     sb.from("reglages").select("cle, valeur").eq("boutique_id", boutiqueId),
     sb.from("produits").select("id", { count: "exact", head: true }).eq("boutique_id", boutiqueId).eq("publie", true),
     sb.from("categories").select("id", { count: "exact", head: true }).eq("boutique_id", boutiqueId),
@@ -43,6 +45,8 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
     sb.rpc("gestion_tickets", { p_boutique_id: boutiqueId, p_vue: "en_cours", p_limite: 200, p_decalage: 0 }),
     // Les rayons posés par le métier, pas encore choisis (« Homme › Chemises » chez qui ne vend que pour femmes).
     sb.rpc("gestion_rayons_a_choisir", { p_boutique_id: boutiqueId }),
+    // Des articles qui portent déjà leur taux répondent à la question de la TVA (private.tva_dite).
+    sb.from("produits").select("id", { count: "exact", head: true }).eq("boutique_id", boutiqueId).not("tva", "is", null),
   ]);
   const choisir = Array.isArray(aChoisir) && (aChoisir as { produits?: number }[]).some((c) => !c.produits);
   const r = new Map(((reglages ?? []) as { cle: string; valeur: unknown }[]).map((x) => [x.cle, x.valeur]));
@@ -52,6 +56,9 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
   const ouverture = Array.isArray(sections) && sections.some((s) => s?.type === "hero" && Boolean(s.image?.chemin));
   const livraison = [...r.keys()].some((c) => c.startsWith("livraison."));
   const demandee = (((tickets as { tickets?: { sujet: string }[] } | null)?.tickets) ?? []).some((t) => t.sujet === SUJET_OUVERTURE);
+  const tva = r.get("catalogue.tva_defaut");
+  const reponseTva = typeof tva === "string" ? tva : null;
+  const tvaDite = reponseTva !== null || (tauxPoses ?? 0) > 0;
   const base = `/gestion/${slug}`;
   return [
     { cle: "produit", titre: "Votre premier article", fait: (produits ?? 0) > 0, href: `${base}/produits/nouveau`, geste: "Ajouter un article",
@@ -72,6 +79,10 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
     { cle: "legal", titre: "Vos informations légales", fait: manquants.length === 0, href: `${base}/reglages/legal`, geste: "Les remplir",
       detail: manquants.length ? `À la fin, avant d'ouvrir. Il manque : ${manquants.join(", ")}. Vous n'avez pas encore de matricule fiscal ou de RNE ? Dites-le à SkanEcom, on regarde avec vous.`
         : "Raison sociale, adresse, RNE, matricule fiscal, e-mail." },
+    // Personne ne prévenait avant la première facture, partie sans TVA et qui ne se corrige plus (console N100).
+    { cle: "tva", titre: "Facturez-vous la TVA ?", fait: tvaDite, href: lienReglages(slug, "tva"), geste: "Répondre",
+      detail: tvaDite ? `${etatTva(reponseTva, tauxPoses ?? 0)}.`
+        : "Oui ou non, à dire avant votre première facture : une facture faite ne se corrige plus. Votre comptable le sait." },
     { cle: "ouvrir", titre: "Ouvrir au public", fait: demandee, href: demandeOuverture(slug), geste: "Demander l'ouverture",
       detail: demandee ? "Demandé : SkanEcom regarde votre boutique, puis l'ouvre." : "SkanEcom regarde votre boutique avec vous, puis l'ouvre à tout le monde." },
   ];

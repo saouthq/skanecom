@@ -191,7 +191,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
               </>
             ) : <p className="aide mt-2">Pas encore faite : l&apos;équipe qui vend la fait d&apos;ici.</p>}
           {!skanfact && (!s.empechee || enRoute) && s.sans_tva && droits.faire ? (
-            <p className="aide mt-2">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
+            s.tva_dite ? <p className="aide mt-2">Sans TVA : votre boutique n&apos;en facture pas.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Changer</Link></> : null}</p>
+              : <p className="message message-attention bo-facture-a-faire"><span>Facturez-vous la TVA ? Répondez avant votre première facture : pour l&apos;instant, elle part sans.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Répondre</Link></> : " Demandez à la direction."}</span></p>
           ) : null}
           {droits.nommer && !fact?.facturee && !sansObjet ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? (fact?.compte_pro ? { ...fact.compte_pro, adresse: null } : null)} action={action} /> : null}
         </>

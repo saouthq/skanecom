@@ -22,6 +22,8 @@ export type FactureDeCommande = {
   /** L'identité qui manque, par clé de réglage. */
   manque: string[];
   sans_tva: boolean;
+  /** La boutique a répondu à « Facturez-vous la TVA ? » (private.tva_dite). */
+  tva_dite: boolean;
   timbre_millimes: number;
   client: { societe: boolean; nom: string | null; matricule_fiscal: string | null; adresse: string | null; telephone: string | null };
   /** Connu comme société (compte pro, fiche, dernière facture), et la commande ne le dit pas ; matricule null : il manque ou n'est pas complet. */

@@ -636,7 +636,7 @@ await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le
   // Le taux de la boutique vaut pour les articles sans le leur ; celui de la fiche l'emporte.
   await page.locator("#tva-taux").selectOption("");
   await envoie(page.locator("#tva").getByRole("button", { name: "Enregistrer" }));
-  await page.goto(`${B}/reglages/stock`, { waitUntil: "networkidle" });
+  await page.goto(`${B}/reglages/legal`, { waitUntil: "networkidle" });
   const section = page.locator("section:has(#t-tva)");
   await section.locator("#tva-defaut").selectOption("7");
   await envoie(section.getByRole("button", { name: "Enregistrer" }));
@@ -644,10 +644,10 @@ await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le
   await page.goto(`${B}/marges`, { waitUntil: "networkidle" });
   verifie(await page.locator("#mg-tva").count() === 0 && (await page.locator(".mg-table thead").innerText()).includes("Prix d'achat HT"),
     "les marges : plus rien à réclamer, l'achat est dit hors taxe");
-  await page.goto(`${B}/reglages/stock`, { waitUntil: "networkidle" });
+  await page.goto(`${B}/reglages/legal`, { waitUntil: "networkidle" });
   await section.locator("#tva-defaut").selectOption("");
   await envoie(section.getByRole("button", { name: "Enregistrer" }));
-  verifie(await section.locator(".ui-etat").first().innerText() === "Non suivie", "le taux de la boutique retiré, comme au départ");
+  verifie(await section.locator(".ui-etat").first().innerText() === "Sans TVA", "« non » enregistré : la boutique ne facture pas la TVA");
   await page.goto(`${B}/marges`, { waitUntil: "networkidle" });
   verifie(await page.locator("#mg-tva").count() === 0 && !/\b(HT|TTC)\b/.test(await page.locator(".mg-table thead").innerText())
     && espaces(await page.locator("main").innerText()).includes("Votre boutique ne s'occupe pas de TVA"),

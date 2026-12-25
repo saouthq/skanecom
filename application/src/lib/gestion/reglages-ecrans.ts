@@ -15,7 +15,7 @@ export type Groupe =
 
 export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description: string }[] = [
   { cle: "commandes", titre: "Commandes", icone: "commandes", description: "Qui peut commander, le code de connexion, la confirmation." },
-  { cle: "stock", titre: "Stock et achats", icone: "colis", description: "Lieux de stock, colis refusés, prix d'achat, marges et TVA." },
+  { cle: "stock", titre: "Stock et achats", icone: "colis", description: "Lieux de stock, colis refusés, prix d'achat et marges." },
   { cle: "equipe", titre: "Équipe", icone: "equipe", description: "Ce que voit le rôle Préparation, l'écran d'arrivée." },
   { cle: "livraison", titre: "Livraison", icone: "camion", description: "Tarifs, zones, gouvernorats, poids, retrait en magasin." },
   { cle: "paiement", titre: "Paiement", icone: "billet", description: "Comment l'acheteur règle sa commande." },
@@ -24,13 +24,13 @@ export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description
   { cle: "service", titre: "Service client", icone: "outil", description: "La garantie annoncée et les avis des clients." },
   { cle: "publicite", titre: "Publicité", icone: "graphique", description: "Les pixels Meta et TikTok de vos campagnes." },
   { cle: "referencement", titre: "Référencement", icone: "recherche", description: "Être trouvé sur Google, Bing et par les assistants (IA)." },
-  { cle: "legal", titre: "Informations légales", icone: "fichier", description: "L'identité de la boutique, pour ses pages légales et ses factures." },
+  { cle: "legal", titre: "Informations légales", icone: "fichier", description: "L'identité de la boutique, la TVA, le timbre : pour ses pages légales et ses factures." },
   { cle: "donnees", titre: "Vos données", icone: "importer", description: "Tout ce que la boutique a enregistré, dans un tableur." },
   { cle: "journal", titre: "Journal", icone: "journal", description: "Chaque changement, avec son auteur et son heure." },
 ];
 
 const SECTION_GROUPE: Record<string, Groupe> = {
-  commandes: "commandes", stock: "stock", tva: "stock", equipe: "equipe",
+  commandes: "commandes", stock: "stock", equipe: "equipe",
   livraison: "livraison", zones: "livraison", gouvernorats: "livraison", poids: "livraison", retrait: "livraison",
   paiement: "paiement", konnect: "paiement",
   vitrine: "vitrine",
@@ -38,7 +38,8 @@ const SECTION_GROUPE: Record<string, Groupe> = {
   sav: "service", avis: "service",
   publicite: "publicite",
   referencement: "referencement",
-  legal: "legal", facture: "legal",
+  // La TVA : à côté des factures qui la portent ; sous « Stock et achats », personne ne la cherchait (console N100).
+  legal: "legal", tva: "legal", facture: "legal",
   donnees: "donnees",
   journal: "journal",
 };

@@ -3361,7 +3361,7 @@ if (section("4ter")) {
     return lu;
   };
   let lien = "", numero = "", commande = "", manque = 0;
-  /** Le taux de TVA de la boutique (Réglages → Stock et achats), posé et retiré par l'API : le jeu de démo n'en a pas. */
+  /** Le taux de TVA de la boutique (Réglages → Informations légales), posé et retiré par l'API : le jeu de démo n'en a pas. */
   const cleService = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   const QUINCAILLERIE = "00000000-0000-4000-8000-000000000002";
   const reglage = (methode, cle, valeur) => fetch(`${process.env.RELAIS ?? "http://127.0.0.1:54321"}/rest/v1/reglages${methode === "DELETE" ? `?boutique_id=eq.${QUINCAILLERIE}&cle=eq.${cle}` : ""}`, {

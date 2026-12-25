@@ -15,7 +15,9 @@ describe("ce qu'une page demande", () => {
     expect(journalDuGroupe("legal").p_genres).toEqual([]);
     expect(journalDuGroupe("livraison").p_genres).toContain("reglages.zone");
     // Les zones, les tranches et le retrait vivent sur la page Livraison.
-    expect(journalDuGroupe("stock").p_cles).toEqual(expect.arrayContaining(["stock.lieux", "catalogue.tva_defaut"]));
+    // La TVA se dit à côté des factures (console N100).
+    expect(journalDuGroupe("stock").p_cles).toContain("stock.lieux");
+    expect(journalDuGroupe("legal").p_cles).toEqual(expect.arrayContaining(["catalogue.tva_defaut", "facture.timbre_millimes"]));
   });
   test("chaque réglage se retrouve sur une page, une seule fois", () => {
     const toutes = GROUPES.flatMap((g) => journalDuGroupe(g.cle).p_cles);

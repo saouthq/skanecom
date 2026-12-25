@@ -2,6 +2,7 @@ import { codeDeValidation, proprieteSearchConsole } from "@/lib/seo";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 import { lisDelai } from "@/lib/delais";
+import { TVA_A_DIRE } from "@/lib/tva";
 import { ecrisFermetures, lisFermetures } from "@/lib/jours";
 import { compteColle, refusReseau, type Reseau } from "@/lib/reseaux";
 
@@ -239,7 +240,8 @@ function lisChamp(cle: string, genre: Genre, brut: string): { valeur: unknown } 
     case "booleen":
       return { valeur: brut === "1" };
     case "choix":
-      return { valeur: brut };
+      // « À choisir » n'est pas une réponse : l'enregistrer dirait « non » à la place de la boutique.
+      return brut === TVA_A_DIRE ? { refus: "Choisissez votre réponse : oui, à quel taux, ou non." } : { valeur: brut };
     case "entier": {
       const n = Number.parseInt(brut || "0", 10);
       return !Number.isFinite(n) || n < 0 ? { refus: "Nombre illisible." } : { valeur: n };
@@ -366,7 +368,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "stock.lieux": "Plusieurs lieux de stock",
   "stock.seuil_alerte": "Alerte de stock bas",
   "achats.suivi": "Prix d'achat, marges et fournisseurs",
-  "catalogue.tva_defaut": "TVA par défaut",
+  "catalogue.tva_defaut": "TVA de la boutique",
   "equipe.preparation_restreinte": "La préparation limitée à son travail",
   "commande.messages_client": "Messages au client",
   "fidelite.actif": "Fidélité",
@@ -484,7 +486,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "sav.garantie_mois") return Number(v) > 0 ? `${v} mois` : "aucune durée";
   if (cle === "retrait.delai_heures" && Number(v) > 0) return `${v} heure${Number(v) > 1 ? "s" : ""}`;
   if (cle === "legal.retour_frais") return v === "boutique" ? "offerts par la boutique" : "à la charge du client";
-  if (cle === "catalogue.tva_defaut") return v === "" || v === null || v === undefined ? "aucune" : `${v} %`;
+  if (cle === "catalogue.tva_defaut") return v === null || v === undefined ? "pas encore dit" : v === "" ? "pas de TVA" : `${v} %`;
   if (typeof v === "boolean") return v ? "oui" : "non";
   return v === "" || v === null || v === undefined ? "vide" : String(v);
 }
