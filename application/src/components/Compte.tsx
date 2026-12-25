@@ -986,7 +986,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
 }
 
 type LigneRecommandee = {
-  variante_id: string; produit_slug: string; sku: string; libelle: string; quantite: number; quantite_min: number | null;
+  variante_id: string; produit_id: string; produit_slug: string; sku: string; libelle: string; quantite: number; quantite_min: number | null;
   prix_millimes: number; stock: number; image: string | null; disponible: boolean;
 };
 
@@ -1006,8 +1006,10 @@ function Recommander({ boutiqueId, numero }: { boutiqueId: string; numero: strin
     for (const l of lignes.filter((x) => x.disponible)) {
       const min = Math.max(1, l.quantite_min ?? 1);
       ajouteAuPanier({
-        varianteId: l.variante_id, produitSlug: l.produit_slug, sku: l.sku, libelle: l.libelle,
+        varianteId: l.variante_id, produitId: l.produit_id, produitSlug: l.produit_slug, sku: l.sku, libelle: l.libelle,
         quantite: Math.min(Math.max(l.quantite, min), l.stock), prixMillimesAjout: l.prix_millimes,
+        // Il en reste moins qu'il n'en avait pris : sa ligne le dit, au panier (alpha, clients N073).
+        ...(l.stock < l.quantite ? { dejaPris: l.quantite } : {}),
         ...(l.image ? { image: l.image } : {}), ...(min > 1 ? { quantiteMin: min } : {}),
       }, l.stock);
       ajoutes += 1;

@@ -10,6 +10,8 @@ import { jourPrevu } from "@/lib/catalogue";
 import { Prix } from "./Prix";
 import { Connexion, Identification } from "./Connexion";
 import { ouvrePanier, ramenePanier, retireDuPanier, usePanierLu } from "@/lib/panier";
+import { LigneChangee, useManques } from "./ManquesPanier";
+import { usePanierPro } from "@/lib/prix-pro";
 import type { LignePanier } from "@/lib/panier-contrat";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import {
@@ -293,6 +295,16 @@ export function Tunnel({
     [devis],
   );
   const lignesPanier = useMemo(() => (fige ? lignesLues : (panierLu?.lignes ?? [])), [fige, lignesLues, panierLu]);
+  // Le panier au prix du jour, aux prix de qui commande : une ligne dont le prix a changé depuis qu'il l'a mise le dit,
+  // ici aussi (alpha, clients N076) ; replié au téléphone, le récapitulatif s'ouvre pour qu'on le voie.
+  useManques(lignesPanier, !fige && lignesPanier.length > 0);
+  const { panier: panierVu } = usePanierPro({ lignes: lignesPanier });
+  const aChange = !fige && panierVu.lignes.some((l) => l.prixAvant || l.dejaPris);
+  const [changeVu, setChangeVu] = useState(false);
+  if (aChange && !changeVu) {
+    setChangeVu(true);
+    setRecapOuvert(true);
+  }
   const lignes = useMemo(
     () =>
       express
@@ -1407,7 +1419,7 @@ export function Tunnel({
       </form>
 
       <Recap
-        panier={lignesPanier}
+        panier={fige ? lignesPanier : panierVu.lignes}
         devis={devis}
         enPanne={devisEnPanne}
         ouvert={recapOuvert}
@@ -1714,6 +1726,7 @@ function Recap({
                   <span className="tunnel-ligne-nom">{d?.produit_nom ?? ligne.libelle}</span>
                   {d?.variante_libelle ? <span className="legende">{d.variante_libelle}</span> : null}
                   <span className="legende">{t.commande.quantite(ligne.quantite)}</span>
+                  {fige ? null : <LigneChangee ligne={ligne} />}
                   {d?.precommande && !indisponible ? (
                     <span className="tunnel-ligne-precommande">
                       <Calendrier taille={13} /> {(() => { const j = d.precommande.date_prevue ? jourPrevu(d.precommande.date_prevue) : null; return d.precommande.manque || !j ? t.precommande.aRecevoir(d.precommande.manque ?? ligne.quantite, j) : t.precommande.ligne(j); })()}

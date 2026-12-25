@@ -1,37 +1,63 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ramenePanier } from "@/lib/panier";
+import { metPanierAuJour, ramenePanier } from "@/lib/panier";
 import type { LignePanier } from "@/lib/panier-contrat";
 import { VIDES, manquesLus, type Manque, type ManquesLus, type ReponseManques } from "@/lib/panier-manques";
+import { formatePrix } from "@/lib/prix";
 import { t } from "@/lib/i18n";
 
+/* Le panneau et la page /panier regardent le même panier au même moment : une seule question pour les deux (le vrai
+   stock ne se dit qu'un nombre de fois par visiteur). */
+let derniere: { cle: string; le: number; reponse: Promise<ReponseManques> } | null = null;
+function demande(cle: string, lignes: { varianteId: string; quantite: number }[]): Promise<ReponseManques> {
+  if (derniere?.cle === cle && Date.now() - derniere.le < 3000) return derniere.reponse;
+  const reponse = fetch("/stock", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ lignes: lignes.map((l) => ({ variante_id: l.varianteId, quantite: l.quantite })) }),
+  })
+    .then((r) => r.json() as Promise<ReponseManques>)
+    // Muet (hors ligne, base lente) : le panier ne dit rien, la commande vérifiera.
+    .catch((): ReponseManques => ({ ok: false }));
+  derniere = { cle, le: Date.now(), reponse };
+  return reponse;
+}
+
 /** Les lignes du panier qui dépassent ce qui reste, redemandées quand il change — et seulement
- *  quand quelqu'un le regarde (`actif` : le tiroir ouvert, ou la confirmation d'un ajout). */
+ *  quand quelqu'un le regarde (`actif` : le tiroir ouvert, la page du panier, la commande). Au
+ *  passage, chaque ligne prend son prix du jour (lib/panier.ts : metPanierAuJour). */
 export function useManques(lignes: LignePanier[], actif: boolean): ManquesLus {
   const [lus, setLus] = useState<ManquesLus>(VIDES);
   const cle = actif ? lignes.map((l) => `${l.varianteId}:${l.quantite}`).join(",") : "";
   useEffect(() => {
     if (!cle) return;
-    const arret = new AbortController();
+    let parti = false;
     const demandees = cle.split(",").map((l) => ({ varianteId: l.split(":")[0], quantite: Number(l.split(":")[1]) }));
     // Un petit temps : « + + + » ne demande qu'une fois.
     const minuterie = window.setTimeout(() => {
-      fetch("/stock", {
-        method: "POST", signal: arret.signal, headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lignes: demandees.map((l) => ({ variante_id: l.varianteId, quantite: l.quantite })) }),
-      })
-        .then((r) => r.json() as Promise<ReponseManques>)
-        // Muet (hors ligne, base lente) : le panier ne dit rien, la commande vérifiera.
-        .then((rep) => { if (rep.ok) setLus(manquesLus(demandees, rep.manques)); })
-        .catch(() => {});
+      void demande(cle, demandees).then((rep) => {
+        if (parti || !rep.ok) return;
+        setLus(manquesLus(demandees, rep.manques));
+        metPanierAuJour(rep.prix ?? []);
+      });
     }, 250);
     return () => {
+      parti = true;
       window.clearTimeout(minuterie);
-      arret.abort();
     };
   }, [cle]);
   return lus;
+}
+
+/** Ce qu'une ligne a de différent de ce qu'il a connu : son prix (« était à 116, il est à 145,500 »), sa quantité
+ *  (« vous en aviez pris 40 »). Deux nombres, rien sur la cause. */
+export function LigneChangee({ ligne }: { ligne: LignePanier }) {
+  return (
+    <>
+      {ligne.prixAvant ? <span className="panier-change">{t.panier.prixChange(formatePrix(ligne.prixAvant), formatePrix(ligne.prixMillimesAjout))}</span> : null}
+      {ligne.dejaPris ? <span className="panier-change">{t.panier.moinsQuAvant(ligne.dejaPris, ligne.quantite)}</span> : null}
+    </>
+  );
 }
 
 /** « Il n'en reste que 8. Ramener à 8 » : sous la ligne qui dépasse, un geste la corrige. */

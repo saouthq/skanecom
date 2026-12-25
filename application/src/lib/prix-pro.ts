@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { supabaseNavigateur } from "./supabase-navigateur";
+import { notePrixProAuPanier, oubliePrixProDuPanier } from "./panier";
 import type { LignePanier } from "./panier-contrat";
 
 /* ============================================================================
@@ -64,6 +65,8 @@ function ecouteSession() {
     if (!connecte) {
       lus.clear();
       if (prix !== VIDE) publie(VIDE);
+      // Un prix pro ne reste jamais à l'écran, ni dans le panier, de qui n'est pas connecté.
+      oubliePrixProDuPanier();
     } else if (!avant) {
       lus.clear();
       planifie();
@@ -101,21 +104,38 @@ export function prixApplique(pro: PrixPro, variante: { id: string; prix_millimes
   return p !== undefined && p < variante.prix_millimes ? p : variante.prix_millimes;
 }
 
+/** Les prix d'une pièce qu'on met au panier : le public, et le prix pro à part quand c'est lui qui s'applique. Le panier
+ *  ne garde jamais un prix pro à la place du prix public : déconnecté, il l'aurait montré à n'importe qui. */
+export const prixAuPanier = (publicMillimes: number, applique: number): { prixMillimesAjout: number; prixPro?: number } =>
+  ({ prixMillimesAjout: publicMillimes, ...(applique < publicMillimes ? { prixPro: applique } : {}) });
+
+/** Une ligne telle qu'on la montre : `auPrixPro`, son prix est celui du pro connecté. */
+export type LigneVue = LignePanier & { auPrixPro?: boolean };
+
 /** Un panier rempli avant de se connecter (ou d'être validé), relu aux prix pro ; `pro` : au moins une ligne y est.
  *  Au prix public, il promettait la livraison offerte que la commande reprenait (N034). */
-export function auxPrixPro(pros: PrixPro, lignes: LignePanier[]): { lignes: LignePanier[]; pro: boolean } {
+export function auxPrixPro(pros: PrixPro, lignes: LignePanier[]): { lignes: LigneVue[]; pro: boolean } {
   return {
     lignes: lignes.map((l) => {
       const prix = prixApplique(pros, { id: l.varianteId, prix_millimes: l.prixMillimesAjout });
-      return prix === l.prixMillimesAjout ? l : { ...l, prixMillimesAjout: prix };
+      if (prix === l.prixMillimesAjout) return l;
+      // Ce qui a changé pour lui, c'est son prix à lui : pas le prix public.
+      const { prixAvant: _public, ...reste } = l;
+      void _public;
+      const avant = l.prixPro !== undefined && l.prixPro !== prix ? l.prixPro : l.prixProAvant;
+      return { ...reste, prixMillimesAjout: prix, auPrixPro: true, ...(avant !== undefined && avant !== prix ? { prixAvant: avant } : {}) };
     }),
     pro: lignes.some((l) => (pros[l.varianteId] ?? Infinity) <= l.prixMillimesAjout),
   };
 }
 
 /** Le panier de la page, aux prix de qui le regarde. */
-export function usePanierPro<P extends { lignes: LignePanier[] }>(panier: P): { panier: P; pro: boolean } {
+export function usePanierPro<P extends { lignes: LignePanier[] }>(panier: P): { panier: Omit<P, "lignes"> & { lignes: LigneVue[] }; pro: boolean } {
   const pros = usePrixPro([...new Set(panier.lignes.map((l) => l.produitId).filter((x): x is string => Boolean(x)))]);
+  // Ce qu'il voit est noté : si la boutique change un prix pro, son panier le lui dira.
+  useEffect(() => {
+    if (pros !== VIDE) notePrixProAuPanier(pros);
+  }, [pros, panier.lignes]);
   const { lignes, pro } = auxPrixPro(pros, panier.lignes);
   return { panier: { ...panier, lignes }, pro };
 }

@@ -338,4 +338,32 @@ describe("le panier rempli avant de se connecter, relu aux prix pro (N034)", () 
     renderToString(createElement(() => { lu = usePanierPro({ version: 1, lignes: [ligne("v1", 149_000, { produitId: "p1" }), ligne("v3", 7_000)] }); return null; }));
     expect(lu).toMatchObject({ panier: { version: 1, lignes: [{ prixMillimesAjout: 149_000 }, {}] }, pro: false });
   });
+  test.skipIf(!internes)("connecté, le prix qu'il voit est noté au panier ; déconnecté, il n'en reste rien (clients N073)", async () => {
+    const donnees = new Map<string, string>();
+    const avant = Object.getOwnPropertyDescriptor(globalThis, "window");
+    g.window = Object.assign(new EventTarget(), { localStorage: { getItem: (k: string) => donnees.get(k) ?? null, setItem: (k: string, v: string) => void donnees.set(k, v) } });
+    try {
+      await pageNeuve();
+      const pageDuPro = (await import(`${CHEMIN}?page=${page}`)) as ModulePrixPro;
+      await connecte();
+      const cle = "skanecom.panier.boutique.v1";
+      const lignes = [ligne("v1", 189_000, { produitId: "p1", ajouteLe: "x" })];
+      donnees.set(cle, JSON.stringify({ version: 1, lignes, majLe: "" }));
+      const effets: (() => void)[] = [];
+      const h = internes!.H;
+      internes!.H = { useEffect: (f: () => void) => void effets.push(f), useSyncExternalStore: (_a: unknown, lit: () => unknown) => lit() };
+      let vu: ReturnType<ModulePrixPro["usePanierPro"]>;
+      try { vu = pageDuPro.usePanierPro({ lignes }); } finally { internes!.H = h; }
+      expect(vu.panier.lignes[0]).toMatchObject({ prixMillimesAjout: 150_000, auPrixPro: true });
+      for (const f of effets) f();
+      const garde = () => JSON.parse(donnees.get(cle)!).lignes[0];
+      expect(garde()).toMatchObject({ prixMillimesAjout: 189_000, prixPro: 150_000 });
+      rappelSession!("SIGNED_OUT", null);
+      expect(garde()).not.toHaveProperty("prixPro");
+      expect(garde().prixMillimesAjout).toBe(189_000);
+    } finally {
+      if (avant) Object.defineProperty(globalThis, "window", avant);
+      else delete g.window;
+    }
+  });
 });

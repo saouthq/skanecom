@@ -10,7 +10,7 @@ import { ConfirmationAjout } from "./ConfirmationAjout";
 import { EnsembleDuPanier } from "./EnsembleDuPanier";
 import { CompleterLots, RemiseLot, useLotsDuPanier } from "./LotsDuPanier";
 import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
-import { LigneManque, useManques } from "./ManquesPanier";
+import { LigneChangee, LigneManque, useManques } from "./ManquesPanier";
 import { manqueDe } from "@/lib/panier-manques";
 import { changeQuantitePanier, remetDansPanier, retireDuPanier, usePanier, usePanierLu } from "@/lib/panier";
 import { usePanierPro } from "@/lib/prix-pro";
@@ -134,7 +134,9 @@ export function BoutonPanier({
   const boutonAnnuler = useRef<HTMLButtonElement>(null);
   const remise = useRef<string | null>(null);
   const retirer = (ligne: LignePanier) => {
-    setRetiree({ ligne, position: panier.lignes.findIndex((l) => l.varianteId === ligne.varianteId) });
+    // Gardée telle qu'elle est au panier, pas telle qu'on la montre (à un pro, elle porte son prix à lui).
+    const position = garde.lignes.findIndex((l) => l.varianteId === ligne.varianteId);
+    setRetiree({ ligne: garde.lignes[position] ?? ligne, position });
     retireDuPanier(ligne.varianteId);
     setAnnonce(t.panier.retiree(ligne.libelle));
   };
@@ -315,6 +317,7 @@ export function BoutonPanier({
                   <p className="legende tabular-nums">
                     {ligne.sku}
                     {ligne.quantite > 1 && !totalLigne(ligne).palier ? <span> · {t.panier.quantiteFois(ligne.quantite, formatePrix(ligne.prixMillimesAjout))}</span> : null}
+                    {ligne.auPrixPro ? <span> · {t.pro.prixPro}</span> : null}
                     {minimum > 1 ? <span className="panier-minimum"> · {t.panier.parMinimum(minimum)}</span> : null}
                     {totalLigne(ligne).palier ? <span className="panier-palier"> · {t.panier.palierApplique(totalLigne(ligne).palier!.quantite, formatePrix(totalLigne(ligne).palier!.prixMillimes))}</span> : null}
                   </p>
@@ -338,6 +341,7 @@ export function BoutonPanier({
                       {t.panier.retirerCourt}
                     </button>
                   </div>
+                  <LigneChangee ligne={ligne} />
                   <NoteQuantite note={note?.varianteId === ligne.varianteId ? note.texte : null} />
                   {manque ? <LigneManque ligne={ligne} manque={manque} onRetirer={() => retirer(ligne)} /> : null}
                 </div>

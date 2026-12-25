@@ -646,6 +646,8 @@ html[data-animations="non"] .tiroir-menu .tiroir-corps [style*="--i"] { animatio
 .qte-note:empty { display: none; }
 .panier-manque { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; margin: .375rem 0 0; font-size: .8125rem; color: var(--theme-erreur); }
 .panier-manque .btn-lien { min-block-size: 44px; padding-block: 0; margin-block: -.375rem; font-weight: 600; color: inherit; }
+/* Le prix a changé, ou il en reste moins qu'avant : une phrase, pas une alarme. */
+.panier-change { display: block; margin-block-start: .375rem; padding: .375rem .625rem; border-radius: var(--theme-radius-net); font-size: .8125rem; line-height: 1.4; color: var(--theme-encre); background: var(--theme-surface-2); }
 .panier-ligne { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 1rem; padding-block: 1rem; border-block-end: 1px solid var(--theme-filet); }
 .panier-vignette { position: relative; display: block; aspect-ratio: 4 / 5; background: var(--theme-surface-2); overflow: hidden; border-radius: var(--theme-radius-net); }
 .panier-vignette img { object-fit: cover; }

@@ -6,6 +6,9 @@ import {
   ajouteAuPanier,
   annonceAjout,
   changeQuantitePanier,
+  metPanierAuJour,
+  notePrixProAuPanier,
+  oubliePrixProDuPanier,
   ouvrePanier,
   ramenePanier,
   remetDansPanier,
@@ -390,5 +393,29 @@ describe("usePanierLu — le panier comme source externe", () => {
     fenetre.dispatchEvent(new Event("storage"));
     videPanier();
     expect(n).toBe(2);
+  });
+});
+
+describe("le panier au prix du jour, et les prix pro qu'on y note", () => {
+  const duJour = { variante_id: "v-cabine-noir", produit_id: "p1", prix_millimes: 199_000, quantite_min: 1, paliers: [] };
+  test("le prix du jour est écrit, l'ancien gardé pour le dire ; rien de neuf : rien n'est réécrit, personne n'est réveillé", () => {
+    pose(ligne());
+    expect(ecoute(PANIER_EVENEMENT, () => metPanierAuJour([duJour]))).toHaveLength(1);
+    expect(stocke().lignes[0]).toMatchObject({ prixMillimesAjout: 199_000, prixAvant: 189_000, produitId: "p1" });
+    expect(ecoute(PANIER_EVENEMENT, () => metPanierAuJour([duJour]))).toHaveLength(0);
+  });
+  test("le prix pro vu est noté, puis oublié à la déconnexion", () => {
+    pose(ligne());
+    notePrixProAuPanier({ "v-cabine-noir": 150_000 });
+    expect(stocke().lignes[0]).toMatchObject({ prixMillimesAjout: 189_000, prixPro: 150_000 });
+    expect(ecoute(PANIER_EVENEMENT, () => notePrixProAuPanier({ "v-cabine-noir": 150_000 }))).toHaveLength(0);
+    oubliePrixProDuPanier();
+    expect(stocke().lignes[0].prixPro).toBeUndefined();
+    expect(ecoute(PANIER_EVENEMENT, oubliePrixProDuPanier)).toHaveLength(0);
+  });
+  test("un pro ajoute : la ligne garde le prix public, l'ajout annoncé vaut son prix à lui", () => {
+    const [e] = ecoute<{ prixMillimes: number }>(PANIER_LIGNE, () => ajouteAuPanier({ ...sansDate(ligne()), prixPro: 150_000 }, 10));
+    expect(e.prixMillimes).toBe(150_000);
+    expect(stocke().lignes[0]).toMatchObject({ prixMillimesAjout: 189_000, prixPro: 150_000 });
   });
 });

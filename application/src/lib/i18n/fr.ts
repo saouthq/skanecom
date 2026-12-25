@@ -665,6 +665,10 @@ export const fr = {
     gratuiteAtteinte: "La livraison vous est offerte.",
     /** Plus que ce qui reste (components/ManquesPanier.tsx). */
     pasAutant: "Il n'en reste pas autant : baissez la quantité.",
+    /** Le prix a changé depuis qu'on l'a vu dans ce panier : les deux prix, et rien sur la cause. */
+    prixChange: (avant: string, maintenant: string) => `Cet article était à ${avant}, il est à ${maintenant}.`,
+    /** « Commander à nouveau » quand le stock ne suit pas. */
+    moinsQuAvant: (avant: number, reste: number) => `Vous en aviez pris ${nb(avant)}, il en reste ${nb(reste)}.`,
     ramenerDe: (libelle: string, n: number) => `Ramener à ${n} : ${libelle}`,
     aAjuster: (n: number) => (n > 1 ? "Des articles dépassent ce qui reste : ajustez-les ci-dessus." : "Un article dépasse ce qui reste : ajustez-le ci-dessus."),
     commander: "Commander",

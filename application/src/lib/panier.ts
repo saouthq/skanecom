@@ -11,11 +11,15 @@ import {
   ajouteLigne,
   changeQuantite,
   litPanier,
+  metAuJour,
   nombreArticles,
+  notePrixPro,
+  oubliePrixPro,
   retireLigne,
   serialisePanier,
   type AjoutAnnonce,
   type LigneAjoutee,
+  type LigneDuJour,
   type LignePanier,
   type Panier,
 } from "./panier-contrat";
@@ -55,7 +59,7 @@ function ecrit(panier: Panier): void {
 export function ajouteAuPanier(ligne: Omit<LignePanier, "ajouteLe">, stockMax: number): void {
   ecrit(ajouteLigne(lit(), ligne, stockMax));
   // Le prix à l'unité réellement appliqué : une offre « 3 pour 147 » vaut 147, pas 3 × 59, pour les pixels aussi.
-  const { total } = totalAvecPaliers(ligne.prixMillimesAjout, ligne.quantite, ligne.paliers);
+  const { total } = totalAvecPaliers(ligne.prixPro ?? ligne.prixMillimesAjout, ligne.quantite, ligne.paliers);
   window.dispatchEvent(new CustomEvent<LigneAjoutee>(PANIER_LIGNE, {
     detail: { sku: ligne.sku, libelle: ligne.libelle, quantite: ligne.quantite, prixMillimes: Math.round(total / Math.max(1, ligne.quantite)) },
   }));
@@ -111,6 +115,19 @@ export function videPanier(): void {
 export function ramenePanier(varianteId: string, quantite: number): void {
   ecrit(changeQuantite(lit(), varianteId, quantite, quantite));
 }
+
+/** Écrit le panier s'il a changé : une ligne qui n'a pas bougé ne réveille personne. */
+function ecritSiChange(suivant: (p: Panier) => Panier): void {
+  const avant = lit();
+  const apres = suivant(avant);
+  if (apres !== avant) ecrit(apres);
+}
+
+/** Le panier au prix du jour (POST /stock le donne quand on le regarde). */
+export const metPanierAuJour = (duJour: LigneDuJour[]): void => ecritSiChange((p) => metAuJour(p, duJour));
+/** Ce que ce pro voit en ce moment ; et, déconnecté, plus rien (lib/prix-pro.ts). */
+export const notePrixProAuPanier = (pros: Readonly<Record<string, number>>): void => ecritSiChange((p) => notePrixPro(p, pros));
+export const oubliePrixProDuPanier = (): void => ecritSiChange(oubliePrixPro);
 
 export function changeQuantitePanier(varianteId: string, quantite: number): void {
   // Le plafond de stock est reposé à l'ajout ; ici on borne à ce qui est déjà
