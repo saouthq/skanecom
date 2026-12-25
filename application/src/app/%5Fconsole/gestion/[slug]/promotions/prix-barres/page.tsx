@@ -328,7 +328,7 @@ function CarteOperation({ s, vitrine, maintenant, termine, action, actif }: {
       ) : null}
       <div className="pm-chiffres">
         {s.vendues > 0 ? (
-          <p>
+          <p title="Ce que vos clients ont gardé : un colis refusé, un article remboursé ou la pièce d'un échange n'y ajoutent rien.">
             <span className="ligne-points">
               <span><b className="tabular-nums">{s.vendues}</b> pièce{s.vendues > 1 ? "s" : ""} vendue{s.vendues > 1 ? "s" : ""}</span>
               <span><b className="tabular-nums">{formateMontant(s.ventes_millimes)}</b> TND de ventes</span>
