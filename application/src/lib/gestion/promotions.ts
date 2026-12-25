@@ -2,6 +2,7 @@ import type { Role } from "@/lib/console/session";
 import { margeArticle } from "@/lib/gestion/achats";
 import { formateMontant } from "@/lib/prix";
 import { jourLisible, jourTunis } from "@/lib/jours";
+import { enNombre } from "@/lib/gestion/mots";
 
 export { jourLisible };
 
@@ -30,9 +31,14 @@ export type CodePromo = {
   actif: boolean;
   etat: EtatCode;
   note: string | null;
+  /** Toutes les commandes qui l'ont pris, colis refusés compris : c'est ce que compte sa limite. */
   utilisations: number;
+  /** Celles que le client garde : ni annulées, ni refusées, ni tout rendu (…_commandees_et_livrees). */
+  commandees: number;
+  livrees: number;
   remises_millimes: number;
   ventes_millimes: number;
+  /** Dans ces ventes, ce qui est livré. */
   encaisse_millimes: number;
   derniere_utilisation: string | null;
   a_servi: boolean;
@@ -42,7 +48,7 @@ export type CodePromo = {
 
 export type ListeCodes = {
   actif: boolean;
-  compteurs: { vivants: number; termines: number; utilisations: number; remises_millimes: number; ventes_millimes: number };
+  compteurs: { vivants: number; termines: number; utilisations: number; commandees: number; livrees: number; remises_millimes: number; ventes_millimes: number; encaisse_millimes: number };
   codes: CodePromo[];
   /** Les avoirs rendus sur des retours (…_modules_prets) : à part, avec leur solde. */
   avoirs?: AvoirClient[];
@@ -137,9 +143,9 @@ export type OperationPrix = {
   gardees: number;
   vendues: number;
   ventes_millimes: number;
-  /** Dans ces ventes, ce que le client n'a pas encore reçu (…_vendu_apres_un_echange). */
-  en_route: number;
-  en_route_millimes: number;
+  /** Dans ces ventes, ce que le client a reçu et gardé (…_commandees_et_livrees). */
+  livrees: number;
+  livrees_millimes: number;
 };
 
 export type EcranPrixBarres = {
@@ -187,6 +193,20 @@ export function phraseCodes(codes: ApercuPrix["codes"], remise: number): string 
   if (!fort) return `${debut}.`;
   const total = Math.round(100 - ((100 - remise) * (100 - fort.valeur)) / 100);
   return `${debut} : −${remise} % puis −${fort.valeur} %, cela fait −${total} % pour votre client.`;
+}
+
+/** Ce qui est commandé n'est pas encore vendu : le colis peut être refusé. L'écran dit les deux, avec les mots du
+ *  tableau de bord (alpha, Nadia N100). `livre` : le montant, seulement s'il dit autre chose que celui d'à côté. */
+export function partLivree(commandees: number, livrees: number): { texte: string; montant: boolean } {
+  const s = (n: number) => (n > 1 ? "s" : "");
+  if (livrees <= 0) return { texte: `pas encore livrée${s(commandees)}`, montant: false };
+  if (livrees >= commandees) return { texte: commandees > 1 ? "toutes livrées" : "livrée", montant: false };
+  return { texte: `dont ${enNombre(livrees)} livrée${s(livrees)}`, montant: true };
+}
+
+/** « terminée d'elle-même le 31 janvier à minuit » : l'heure promise, pas celle où la tâche est passée (alpha, Nadia N111). null : à la main, l'écran dit quand et par qui. */
+export function finieALHeure(s: Pick<OperationPrix, "d_office" | "dernier_jour">, maintenant: Date): string | null {
+  return s.d_office && s.dernier_jour ? `terminée d'elle-même le ${jourLisible(s.dernier_jour, maintenant)} à minuit` : null;
 }
 
 /** « jusqu'au 31 décembre inclus », « jusqu'à ce soir, minuit ». `aujourdhui` : le jour de Tunis. */

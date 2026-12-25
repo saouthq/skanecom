@@ -21,7 +21,12 @@ export type LotGestion = {
   actif: boolean;
   cree_le: string;
   produits: ProduitDuLot[];
+  /** Les commandes où le client en a gardé quelque chose : ni annulées, ni refusées, ni rendues (…_commandees_et_livrees). */
   commandes: number;
+  livrees: number;
+  /** Ce que ces articles ont rapporté, le prix du pack appliqué. */
+  ventes_millimes: number;
+  livrees_millimes: number;
   remises_millimes: number;
 };
 

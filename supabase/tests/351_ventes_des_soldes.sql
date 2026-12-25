@@ -91,7 +91,7 @@ select public.gestion_expedier(tests.id('A'), tests.n('code2'), 'confirmee', 'Ar
 select public.gestion_refuser(tests.id('A'), tests.n('code2'), 'expediee', 'client', 'Absente');
 select is(tests.code(), '2 60000 5000', 'l''une refusée : utilisée, mais ni vendue ni remisée');
 select tests.rend('code1', 1, 60000, 'especes');
-select is(tests.code(), '2 0 5000', 'l''autre remboursée : plus rien de vendu');
+select is(tests.code(), '2 0 0', 'l''autre remboursée : plus rien de vendu, ni de remisé (…_commandees_et_livrees)');
 
 -- Et pour un pack.
 reset role;
