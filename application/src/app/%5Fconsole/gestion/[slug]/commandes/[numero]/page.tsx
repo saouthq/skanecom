@@ -1,5 +1,5 @@
 import { nomsEquipe } from "@/lib/gestion/noms";
-import { ModifierCommande, type LigneModifiable } from "./ModifierCommande";
+import { ModifierCommande, type AjustementsLus, type LigneModifiable } from "./ModifierCommande";
 import { ModifierAdresse } from "./ModifierAdresse";
 import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
@@ -237,7 +237,7 @@ const FAIT: Record<string, string> = {
   "lieu-ici": "C'est noté : toutes ses pièces se prennent ici.",
   "lieu-partiel": "Lieu changé. Il n'a pas toutes les pièces : les autres se prennent ailleurs, article par article ci-dessous.",
   "lieu-retrait": "Magasin changé. Sa commande le dit au client, sur sa page.",
-  modifiee: "Articles modifiés : le stock et le total suivent. Sa commande le dit au client, sur sa page.",
+  modifiee: "Commande modifiée : le stock et le total suivent. Sa commande le dit au client, sur sa page.",
   adresse: "Adresse changée : les frais de livraison suivent. Sa commande le dit au client, sur sa page.",
   "a-livrer": "Elle sera livrée, au lieu du retrait : les frais et le total ont suivi. Sa commande le dit au client, sur sa page.",
   contact: "Contact corrigé. Sa commande le dit au client, sur sa page.",
@@ -341,7 +341,7 @@ const CORRIGEE_PAR_LE_CLIENT = "Corrigée par le client : ";
 /** … et celui d'un changement de lieu (…_lieu_des_commandes). */
 const LIEU_CHANGE = "Lieu changé : ";
 /** … et ceux d'un changement par la boutique : l'adresse, ou qui commande et qui reçoit (…_a_qui_on_livre). */
-const CHANGE = /^(Adresse changée|Contact corrigé) : /;
+const CHANGE = /^(Adresse changée|Prix changé|Contact corrigé) : /;
 /** … et ceux d'un règlement à échéance, reçu, revenu impayé ou convenu (…_paiement_a_echeance). */
 const REGLEMENT = /^(Règlement [^:]+|Chèque revenu impayé|Traite revenue impayée) : /;
 /** … le moyen de paiement corrigé après coup (…_caisse_du_magasin). */
@@ -1403,7 +1403,8 @@ export default async function FicheCommande({
                 <div>
                   <h2 id="articles-titre" className="carte-titre-icone"><Icone nom="colis" /> Articles</h2>
                 </div>
-                {modifiable?.length ? <ModifierCommande key={modifiable.map((l) => `${l.variante_id}:${l.quantite}`).join(",")} slug={slug} numero={f.numero} lignes={modifiable}
+                {modifiable?.length ? <ModifierCommande key={`${modifiable.map((l) => `${l.variante_id}:${l.quantite}`).join(",")} ${f.frais_livraison_millimes} ${f.remise_millimes}`} slug={slug} numero={f.numero} lignes={modifiable}
+                  ajustements={(dm as { ajustements?: AjustementsLus | null }).ajustements}
                   factureIci={factureSimple?.en_cours} peutAnnulerFacture={peut(role, REGLER)} /> : null}
               </div>
               {f.lieu ? (

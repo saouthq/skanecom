@@ -2421,11 +2421,32 @@ if (section("3")) {
     await capture(page, "gestion-telephone-modifier");
     await page.getByRole("button", { name: "Enregistrer la modification" }).tap();
     await page.waitForURL(/fait=modifiee/);
-    verifie((await message(page)).includes("Articles modifiés"), `« ${await message(page)} »`);
+    verifie((await message(page)).includes("Commande modifiée"), `« ${await message(page)} »`);
     const ligne = (await page.locator(".bo-article").first().innerText()).replace(/\s+/g, " ");
     verifie(/Gris/.test(ligne) && /^2 /.test(ligne), `la fiche suit : ${ligne.slice(0, 80)}`);
     verifie((await page.locator(".bo-journal").innerText()).includes("Modifiée : 1 × Valise cabine business"), "le journal garde avant → après");
     verifie(await page.locator(".bo-modif").count() === 0, "l'éditeur s'est refermé");
+  });
+
+  // « Je vous offre la livraison » : sur la même commande, sans l'annuler (alpha, Nadia N099).
+  await etape("et la livraison, offerte après coup, avec une remise", async () => {
+    await page.getByRole("button", { name: "Modifier les articles ou le prix" }).tap();
+    const voir = page.getByRole("button", { name: "Voir le nouveau total" });
+    verifie(await voir.isDisabled(), "rien de changé : rien à chiffrer");
+    await page.getByLabel("Livraison offerte").check();
+    await page.getByLabel(/^Remise accordée/).fill("dix");
+    verifie(await voir.isDisabled() && (await page.locator(".bo-modif .sc-erreur-champ").innerText()).includes("Un montant en dinars"), "une remise illisible : dite sous le champ");
+    await page.getByLabel(/^Remise accordée/).fill("5");
+    await voir.tap();
+    const vu = page.locator(".bo-modif-total");
+    await vu.waitFor();
+    verifie(/Livraison\s*Offerte/.test(await vu.innerText()) && /Remise\s*−5,000/.test(await vu.innerText()), `le chiffrage : ${(await vu.innerText()).replace(/\s+/g, " ")}`);
+    verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde au téléphone");
+    await capture(page, "gestion-telephone-ajuster");
+    await page.getByRole("button", { name: "Enregistrer la modification" }).tap();
+    await page.waitForLoadState("networkidle");
+    await page.locator(".bo-journal", { hasText: "Prix changé" }).waitFor();
+    verifie(/livraison offerte, remise de 5,000/.test((await page.locator(".bo-journal").innerText()).replace(/\s+/g, " ")), "l'historique le dit, avant et après");
   });
 
   await etape("et une autre adresse : chez sa sœur, à Sfax", async () => {

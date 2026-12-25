@@ -2377,7 +2377,7 @@ export const fr = {
         titre: "Votre commande a changé",
         texte: (numero: string, marque: string) => `${marque} a modifié votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas ce que vous aviez demandé ? Dites-le-nous avant qu'elle parte.`,
         encart: "Ce qui a changé",
-        quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin", livraison: "Livraison" } as Record<string, string>,
+        quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin", livraison: "Livraison", prix: "Prix" } as Record<string, string>,
         /** Il l'a corrigée lui-même : une confirmation ; et du suivi par numéro, une alerte s'il n'y est pour rien (H007). */
         parLui: {
           sujet: (numero: string, marque: string) => `Votre commande ${numero} est corrigée — ${marque}`,
@@ -2597,7 +2597,8 @@ export const fr = {
         magasin: (le: string) => `La boutique a changé le magasin de retrait le ${le}.`,
         contact: (le: string) => `La boutique a corrigé le nom ou le téléphone le ${le}.`,
         livraison: (le: string) => `Depuis le ${le}, elle vous sera livrée.`,
-      } as Record<"adresse" | "contact" | "articles" | "magasin" | "livraison", (le: string) => string>,
+        prix: (le: string) => `La boutique a changé le prix le ${le}.`,
+      } as Record<"adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix", (le: string) => string>,
       // Par lui (ou par qui a son numéro de commande et son téléphone) : sans dire « vous », qui serait parfois faux.
       parLui: {
         adresse: (le: string) => `L'adresse a été corrigée le ${le}, à votre demande.`,

@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (!boutique) return repond({ ok: false, raison: "introuvable" }, 404);
   if (!PEUT_CONFIRMER.includes(boutique.role)) return repond({ ok: false, raison: "role" }, 403);
 
-  const corps = (await req.json().catch(() => null)) as { lignes?: unknown; simuler?: unknown; total?: unknown } | null;
+  const corps = (await req.json().catch(() => null)) as { lignes?: unknown; simuler?: unknown; total?: unknown; ajustements?: unknown } | null;
   const lignes = Array.isArray(corps?.lignes)
     ? corps.lignes.flatMap((l) => {
         const o = l as { variante_id?: unknown; quantite?: unknown };
@@ -36,11 +36,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const simuler = corps?.simuler !== false;
   const total = typeof corps?.total === "number" && Number.isSafeInteger(corps.total) ? corps.total : null;
 
+  // La remise et la livraison offerte (direction) : ce qui est dit seulement, la base revérifie le rôle et le montant.
+  const dits = corps?.ajustements && typeof corps.ajustements === "object" ? (corps.ajustements as { remise_millimes?: unknown; livraison_offerte?: unknown }) : null;
+  const ajustements = dits && {
+    ...(typeof dits.remise_millimes === "string" ? { remise_millimes: dits.remise_millimes } : {}),
+    ...(typeof dits.livraison_offerte === "boolean" ? { livraison_offerte: dits.livraison_offerte } : {}),
+  };
+
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_modifier_commande", {
-    p_boutique_id: boutique.boutique_id, p_numero: decodeURIComponent(numero), p_lignes: lignes, p_simuler: simuler, p_total_attendu: total,
+    p_boutique_id: boutique.boutique_id, p_numero: decodeURIComponent(numero), p_lignes: lignes, p_simuler: simuler, p_total_attendu: total, p_ajustements: ajustements,
   });
-  if (error) return repond({ ok: false, raison: "erreur" }, 500);
+  if (error) return repond({ ok: false, raison: error.hint === "ajustement" ? "ajustement" : "erreur" }, error.hint === "ajustement" ? 403 : 500);
   // Enregistrée : le client en est prévenu, si la boutique envoie ces messages (…_client_prevenu).
   if ((data as { enregistree?: boolean } | null)?.enregistree) {
     enFond(envoyerCourrielsCommandes(boutique.boutique_id));

@@ -151,6 +151,9 @@ describe("prévenir le client", () => {
       .toBe("Bonjour Sana, ici Chez Nadia. Nous avons changé le nom ou le téléphone de votre commande CHE-7 : Zohra, +216 55 310 882 reçoit le colis. Le total ne change pas : 64,000 TND. Est-ce que cela vous convient ?");
     expect(clair(messageModifiee({ ...base, changement: { le, quoi: "livraison", avant: "Retrait au magasin (Nabeul)", apres: "8 rue Ibn Khaldoun, Hammam-Lif", total_avant: 56_000, total_apres: 64_000 } })))
       .toContain("Votre commande CHE-7 vous sera livrée, au lieu du retrait au magasin : 8 rue Ibn Khaldoun, Hammam-Lif. Nouveau total : 64,000 TND, au lieu de 56,000 TND.");
+    // La livraison offerte après coup (alpha, Nadia N099).
+    expect(clair(messageModifiee({ ...base, changement: { le, quoi: "prix", avant: "livraison 8,000 TND", apres: "livraison offerte", total_avant: 72_000, total_apres: 64_000 } })))
+      .toBe("Bonjour Sana, ici Chez Nadia. Nous avons changé le prix de votre commande CHE-7 : livraison offerte. Nouveau total : 64,000 TND, au lieu de 72,000 TND. Est-ce que cela vous convient ?");
     expect(messageModifiee({ ...base, changement: null })).toContain("Nous avons changé votre commande CHE-7.");
     expect(messageReponse({ ...base, reponse: "Il passe demain." })).toBe("Bonjour Sana, ici Chez Nadia, au sujet de votre commande CHE-7. Il passe demain.");
   });
