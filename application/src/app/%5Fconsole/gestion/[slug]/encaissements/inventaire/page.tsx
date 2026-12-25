@@ -73,7 +73,9 @@ export default async function PageFeuille({ params, searchParams }: {
         <EnTetePage
           avant={<Link href={`/gestion/${slug}/encaissements/stock`}><Icone nom="retour" taille={14} /> Stock à une date</Link>}
           titre="Feuille d'inventaire"
-          description={`Ce ${boutique.role === "comptable" ? "que la boutique a" : "que vous avez"} compté, l'écart avec ce qu'elle attendait, et ce que cela vaut${boutique.role === "comptable" ? "" : " : à donner à votre comptable"}.`}
+          description={boutique.role === "comptable"
+            ? "Ce que la boutique a compté, l'écart avec ce qu'elle attendait, et ce que cela vaut."
+            : "Ce que vous avez compté, l'écart avec ce que la boutique attendait, et ce que cela vaut : à donner à votre comptable."}
           actions={f.lignes.length ? (
             <>
               <a className="btn btn-second" href={`/gestion/${slug}/export/inventaire?${new URLSearchParams({ du: f.du, au: f.au, ...(ici ? { lieu: ici } : {}) })}`} download>
