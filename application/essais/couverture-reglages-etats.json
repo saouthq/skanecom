@@ -303,6 +303,17 @@
         ]
       }
     },
+    "equipe.caisse_du_magasin": {
+      "effet": "le vendeur et le préparateur lisent toute la caisse du soir de leur magasin, ou seulement ce qu'ils ont encaissé",
+      "etats": {
+        "non": [
+          "supabase/tests/363_tiroir_du_magasin.sql » réglage éteint : la sienne seulement"
+        ],
+        "oui": [
+          "supabase/tests/363_tiroir_du_magasin.sql » réglage allumé : 80 de lui, 180 dans le tiroir"
+        ]
+      }
+    },
     "equipe.preparation_restreinte": {
       "effet": "la préparation ne lit plus le fichier clients ni les devis",
       "etats": {

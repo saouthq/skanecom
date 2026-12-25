@@ -83,6 +83,10 @@ export type Caisse = Omit<ChoixLieu, "id" | "nom"> & {
   caisse: JourDeCaisse; hier: JourDeCaisse;
 };
 
+/** Celle du vendeur ou du préparateur qui regarde (public.gestion_ma_caisse) : ce qu'il y a mis et en a sorti ; `d_autres`, ses collègues aussi ;
+    `magasin`, toute la caisse, quand la boutique l'a réglé (equipe.caisse_du_magasin). */
+export type MaCaisse = { nom: string | null; caisse: JourDeCaisse; hier: JourDeCaisse; d_autres: boolean; magasin: JourDeCaisse | null };
+
 /** Qui enregistre et annule un versement (la base revérifie). */
 export const TRESORERIE = ["proprietaire", "admin", "comptable"];
 

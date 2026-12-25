@@ -23,7 +23,8 @@ import { PEUT_RELANCER } from "@/lib/gestion/paniers";
 import { duMois, enTnd, PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages";
-import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
+import { joursDepuis, type Encaissements, type MaCaisse } from "@/lib/gestion/encaissements";
+import { VotreCaisse } from "@/components/console/CaisseDuSoir";
 import { formateMontant } from "@/lib/prix";
 
 import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
@@ -166,7 +167,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const confirme = CONFIRMER.includes(boutique.role);
-  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }, { data: enc }, { data: lues }] = await Promise.all([
+  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }, { data: enc }, { data: lues }, { data: maC }] = await Promise.all([
     sb.rpc("gestion_aujourdhui", { p_boutique_id: boutique.boutique_id }),
     // Qui appeler maintenant : la plus ancienne « à confirmer », sauf celles qu'on vient d'essayer.
     confirme ? prochaineAAppeler(sb, boutique.boutique_id) : Promise.resolve({ data: null }),
@@ -186,6 +187,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     COMPTES.includes(boutique.role) ? sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
     // Ce qui suit les commandes parties ou livrées : ce que les clients en disent, qui prévenir, les échanges, les factures.
     sb.rpc("gestion_suites", { p_boutique_id: boutique.boutique_id }),
+    // Ce que ceux qui vendent au comptoir doivent trouver dans la caisse ce soir (alpha, Mourad N082).
+    boutique.role === "vendeur" || boutique.role === "preparateur" ? sb.rpc("gestion_ma_caisse", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
   ]);
   // Référence → la date du premier arrivage attendu qui l'apporte (recette du 05/10).
   const arrivePar = new Map<string, string>();
@@ -461,6 +464,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
           </div>
         </div>
       )}
+
+      {maC ? <VotreCaisse m={maC as MaCaisse} /> : null}
 
       {stockAlerte ? (
         <section className="carte jd-stock" aria-labelledby="jd-stock">

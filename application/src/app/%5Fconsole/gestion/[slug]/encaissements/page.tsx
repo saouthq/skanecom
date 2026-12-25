@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
+import { CaisseDuSoir } from "@/components/console/CaisseDuSoir";
 import { Compteur } from "@/components/console/Compteur";
 import { FormVersement } from "@/components/console/FormVersement";
 import { VersementRecu } from "@/components/console/VersementRecu";
@@ -14,7 +15,7 @@ import { formateMontant } from "@/lib/prix";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
-import { ecartTrenteJours, joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
+import { ecartTrenteJours, joursDepuis, nomTransporteur, TRESORERIE, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
 import { dateFr } from "@/lib/dates";
 import { typographie } from "@/lib/typographie";
 
@@ -36,27 +37,6 @@ export const metadata: Metadata = { title: "Encaissements" };
    ========================================================================== */
 
 const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** Une caisse, ce soir : les espèces entrées moins celles rendues ; la carte, le chèque et le virement à part ; hier, et trente jours. */
-function CaisseDuSoir({ m }: { m: Caisse }) {
-  const c = m.caisse;
-  const ailleurs = ([["carte", "par carte"], ["cheque", "par chèque"], ["virement", "par virement"]] as const).filter(([k]) => c[k]);
-  const n = m.ventes + m.retraits;
-  const rang = (quoi: string, v: number, signe = "") => <div><dt>{quoi}</dt><dd className="tabular-nums">{signe}{formateMontant(v)}</dd></div>;
-  return (
-    <article className="ec-caisse">
-      {m.nom ? <h3>{m.nom}</h3> : null}
-      <p className="ec-caisse-fort"><span>À trouver en espèces ce soir</span><b className="tabular-nums">{formateMontant(c.dans_la_caisse)} <small>TND</small></b></p>
-      <dl>
-        {rang("Espèces reçues", c.especes)}
-        {c.reglements ? rang("Réglé par des professionnels", c.reglements) : null}
-        {c.rendu ? rang("Rendu à des clients", c.rendu, "− ") : null}
-      </dl>
-      {ailleurs.length ? <p className="ec-caisse-ailleurs">Pas dans la caisse : {ailleurs.map(([k, dit], i) => <span key={k}>{i ? ", " : ""}<b className="tabular-nums">{formateMontant(c[k])}</b> {dit}</span>)}.</p> : null}
-      <p className="ec-caisse-pied">Hier : <b className="tabular-nums">{formateMontant(m.hier.dans_la_caisse)}</b> en espèces. Sur 30 jours : <b className="tabular-nums">{formateMontant(m.trente_millimes)}</b>{n ? `, ${[m.ventes ? `${m.ventes} vente${m.ventes > 1 ? "s" : ""}` : "", m.retraits ? `${m.retraits} retrait${m.retraits > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")}` : ""}.</p>
-    </article>
-  );
-}
 
 export default async function EncaissementsPage({
   params,

@@ -101,6 +101,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
   ],
   equipe: [
     { cle: "equipe.preparation_restreinte", genre: "booleen" },
+    { cle: "equipe.caisse_du_magasin", genre: "booleen" },
     { cle: "backoffice.accueil", genre: "choix" },
   ],
   livraison: [
@@ -368,6 +369,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "achats.suivi": "Prix d'achat, marges et fournisseurs",
   "catalogue.tva_defaut": "TVA par défaut",
   "equipe.preparation_restreinte": "La préparation limitée à son travail",
+  "equipe.caisse_du_magasin": "Le magasin voit toute sa caisse du soir",
   "commande.messages_client": "Messages au client",
   "fidelite.actif": "Fidélité",
   "fidelite.palier_millimes": "Palier de fidélité",

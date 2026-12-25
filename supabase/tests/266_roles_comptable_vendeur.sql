@@ -53,8 +53,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     -- lire les articles et le stock
     'arrivages', 'bordereaux', 'cadre', 'codes_barres', 'etat_stock', 'fiche_technique', 'inventaire_liste', 'inventaire_liste_lieu', 'journal_stock',
     'liste_produits', 'origine_variantes', 'paliers', 'produit', 'soldes_du_produit', 'stock_a_corriger', 'stock_lieux_produit', 'stock_tableau', 'trouver_code',
-    -- vendre au comptoir
-    'chiffrer_saisie', 'saisie', 'saisie_client', 'reconnaitre_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
+    -- vendre au comptoir, et compter sa caisse le soir (…_tiroir_du_magasin)
+    'ma_caisse', 'chiffrer_saisie', 'saisie', 'saisie_client', 'reconnaitre_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
     -- préparer, remettre, reprendre
     'annuler_retour', 'annuler_echange', 'annuler_reprise', 'envoyer_reprendre', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'echanger', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
     'noter_colis', 'noter_prevenu', 'piece_echange', 'prendre_commande', 'refuser', 'retour_client',

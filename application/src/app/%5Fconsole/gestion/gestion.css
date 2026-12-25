@@ -4334,6 +4334,9 @@ p.bo-retour-annuler { font-size: .8125rem; }
 .ec-caisses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
 .ec-caisse { display: grid; align-content: start; gap: .75rem; padding: 1.125rem 1.25rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l); }
 .ec-caisse:only-child { max-inline-size: 28rem; }
+/* « Votre caisse ce soir », dans Aujourd'hui : une carte à elle seule, sans cadre dans le cadre. */
+.ec-ma-caisse { margin-block-start: 1rem; }
+.ec-ma-caisse .ec-caisse { padding: 0; border: 0; }
 .ec-caisse h3 { margin: 0; font-size: .9375rem; font-weight: 650; }
 .ec-caisse-fort { display: grid; gap: .125rem; margin: 0; }
 .ec-caisse-fort > span { font-size: .8125rem; color: var(--ui-texte-2); }
