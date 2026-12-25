@@ -14,7 +14,8 @@ import type { ArticleAPrendre } from "@/lib/gestion/envois";
 import { aRemettre, piecesEnClair, RENDU_PAR, type EchangeLu } from "@/lib/gestion/echange";
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
-import { aEncaisser as sommeDue, lienTournee, messagesTournee, pourquoiRien } from "@/lib/gestion/tournee";
+import { enNombre } from "@/lib/gestion/mots";
+import { aEncaisser as sommeDue, ceQuiManque, lienTournee, messagesTournee, pourquoiRien, pretsAPartir, type Attente } from "@/lib/gestion/tournee";
 import { repriseEnTournee, type Reprise } from "@/lib/gestion/reprise";
 import { dateFr } from "@/lib/dates";
 
@@ -47,7 +48,7 @@ type Bordereau = {
   lignes: { produit: string; declinaison: string | null; reference: string | null; quantite: number; prises?: Prise[] | null }[];
   /** Le lieu d'où part le colis ; null à un seul lieu (…_lieu_des_commandes). */
   lieu?: { nom: string; adresse: string | null; ville: string | null; telephone: string | null } | null;
-};
+} & Attente;
 
 type Donnees = {
   expediteur: { nom: string; raison_sociale: string | null; adresse: string | null; telephone: string | null };
@@ -156,7 +157,10 @@ export default async function Bordereaux({
   // En route, chaque livreur a sa tournée : ses colis à lui, pas ceux du voisin.
   const livreurs = [...new Set(lus.commandes.map((c) => (c.transporteur ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const livreur = q.vue === "tournee" && livreurs.includes(q.livreur ?? "") ? q.livreur! : null;
-  const d: Donnees = livreur ? { ...lus, commandes: lus.commandes.filter((c) => (c.transporteur ?? "").trim() === livreur) } : lus;
+  const choisies = livreur ? lus.commandes.filter((c) => (c.transporteur ?? "").trim() === livreur) : lus.commandes;
+  // Ce qui n'est pas prêt n'est pas de la tournée : elle annonçait huit colis et leur total, la liste en remettait sept.
+  const { prets, attendent } = pretsAPartir(choisies);
+  const d: Donnees = { ...lus, commandes: q.vue === "tournee" ? prets : choisies };
   const exp = d.expediteur;
   const n = d.commandes.length;
   // En route, leurs bordereaux sont déjà imprimés : il ne reste que le message au livreur, et pas la tournée d'un seul transporteur.
@@ -225,7 +229,7 @@ export default async function Bordereaux({
                 ? tournee ? "Qui, où, à quel numéro et quoi reprendre : le message part sur WhatsApp, sans rien imprimer."
                   : `À donner au livreur : ce qu'il reprend chez le client, et ce qu'il lui remet. Rien à livrer.`
                 : nCommandes === 0
-                ? tournee ? "Aucune commande à livrer : pas de tournée à envoyer." : "Aucune commande à livrer : rien à imprimer."
+                ? tournee ? (attendent.length ? "Aucun colis n'est prêt à partir : pas de tournée à envoyer." : "Aucune commande à livrer : pas de tournée à envoyer.") : "Aucune commande à livrer : rien à imprimer."
                 : liste
                   ? `Tout ce qu'il faut sortir des étagères${nomIci ? ` de ${nomIci}` : ""} pour ${nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}, dont ${nRetraits} à retirer au magasin` : `${n} colis`}, article par article. Cochez au fur et à mesure, ou imprimez-la.`
                   : tournee
@@ -236,12 +240,12 @@ export default async function Bordereaux({
                 : ""}
             </>
           }
-          actions={nCommandes + nR > 0 ? (
+          actions={nCommandes + nR + attendent.length > 0 ? (
             <>
               <nav className="segments bdx-vues" aria-label="Ce qu'on prépare">
-                <Link href={adresse("bordereaux")} aria-current={vueLue === "bordereaux" ? "page" : undefined}>{n + nR > 1 ? "Bordereaux" : "Bordereau"}</Link>
-                {n > 1 || d.a_retirer?.length ? <Link href={adresse("liste")} aria-current={liste ? "page" : undefined}>Liste de préparation</Link> : null}
-                {n + nR > 0 ? <Link href={adresse("tournee")} aria-current={tournee ? "page" : undefined}>Pour le livreur</Link> : null}
+                <Link href={adresse("bordereaux")} aria-current={vueLue === "bordereaux" ? "page" : undefined}>{choisies.length + nR > 1 ? "Bordereaux" : "Bordereau"}</Link>
+                {choisies.length > 1 || d.a_retirer?.length ? <Link href={adresse("liste")} aria-current={liste ? "page" : undefined}>Liste de préparation</Link> : null}
+                {choisies.length + nR > 0 ? <Link href={adresse("tournee")} aria-current={tournee ? "page" : undefined}>Pour le livreur</Link> : null}
               </nav>
               {tournee || (!liste && n + nR === 0) ? null : <BoutonImprimer libelle={liste ? "Imprimer la liste" : n + nR === 1 ? "Imprimer le bordereau" : `Imprimer les ${n + nR} bordereaux`} />}
             </>
@@ -272,6 +276,20 @@ export default async function Bordereaux({
             ))}
           </ul>
           <Link className="btn btn-second btn-petit bdx-ecran" href={`/gestion/${slug}/stock/envois${ici ? `?lieu=${ici}` : ""}`}><Icone nom="echange" taille={14} /> Noter l&apos;envoi</Link>
+        </section>
+      ) : null}
+
+      {/* Pas prêts : nommés, avec ce qui leur manque, pour qu'on ne les croie pas oubliés. */}
+      {attendent.length && !liste ? (
+        <section className="carte bdx-attendent bdx-ecran" aria-labelledby="t-attendent">
+          <h2 id="t-attendent" className="carte-titre-icone"><Icone nom="horloge" /> {attendent.length === 1 ? "1 colis n'est pas prêt à partir" : `${enNombre(attendent.length)} colis ne sont pas prêts à partir`}</h2>
+          <ul role="list">
+            {attendent.map((c) => <li key={c.numero}><Link className="lien" href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {c.nom} : {ceQuiManque(c)}</li>)}
+          </ul>
+          <p className="discret">
+            {tournee ? `Le message et le total à rapporter ne ${attendent.length > 1 ? "les" : "le"} comptent pas.`
+              : attendent.length > 1 ? "Leur bordereau est plus bas : à coller quand tout est là." : "Son bordereau est plus bas : à coller quand tout est là."}
+          </p>
         </section>
       ) : null}
 
@@ -308,7 +326,7 @@ export default async function Bordereaux({
           {/* À l'impression, l'en-tête de l'écran disparaît : la feuille garde son titre. */}
           <h2 className="bdx-liste-imprime">Liste de préparation{nomIci ? `, ${nomIci}` : ""} : {nRetraits ? `${nCommandes} commandes` : `${n} colis`}</h2>
           <p className="bdx-liste-tete discret">{pieces} pièce{pieces > 1 ? "s" : ""} · {articles.length} article{articles.length > 1 ? "s" : ""} · {nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}` : `${n} colis`}</p>
-          <ListePreparation articles={articles.map((a) => ({
+          <ListePreparation base={`/gestion/${slug}`} articles={articles.map((a) => ({
             cle: `${a.reference}|${a.produit}|${a.declinaison}`, produit: a.produit, declinaison: a.declinaison,
             reference: a.reference, quantite: a.quantite, colis: a.colis, ouPrendre: ouPrendre(a.prises), code: a.reference ? codeDeRef.get(a.reference.toUpperCase()) ?? null : null,
           }))} />

@@ -129,6 +129,19 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "vente", titre: "PV TTC", format: "montant" }, { cle: "valeur_vente", titre: "Valeur de vente TTC", format: "montant" },
     ],
   },
+  // La feuille d'inventaire : du premier au dernier jour où l'on a compté (…_comptages.sql).
+  inventaire: {
+    titre: "Feuille d'inventaire",
+    aide: "Une ligne par version comptée : attendu, compté, écart, et leur valeur.",
+    periode: true,
+    colonnes: [
+      { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },
+      { cle: "lieu", titre: "Lieu", si_remplie: true }, { cle: "attendu", titre: "Attendu", format: "nombre" }, { cle: "compte", titre: "Compté", format: "nombre" }, { cle: "ecart", titre: "Écart", format: "nombre" },
+      { cle: "achat", titre: "PA HT", format: "montant", si_remplie: true }, { cle: "valeur_achat", titre: "Valeur d'achat HT", format: "montant", si_remplie: true },
+      { cle: "vente", titre: "PV TTC", format: "montant" }, { cle: "valeur_vente", titre: "Valeur de vente TTC", format: "montant" }, { cle: "valeur_ecart", titre: "Valeur de l'écart", format: "montant" },
+      { cle: "compte_le", titre: "Compté le", format: "date" }, { cle: "compte_par", titre: "Compté par" },
+    ],
+  },
   clients: {
     titre: "Clients",
     aide: "Coordonnées, commandes, refus, confiance, note de l'équipe.",

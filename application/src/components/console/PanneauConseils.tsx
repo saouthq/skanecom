@@ -14,6 +14,7 @@ import {
   type ChampConseil, type ChoixProduit, type ChoixRayon, type ConseilEditeur, type ContenuConseil,
 } from "@/lib/gestion/conseils";
 import { dateFr } from "@/lib/dates";
+import { motsCherches, seLit } from "@/lib/gestion/recherche-articles";
 
 /* ============================================================================
    LES CONSEILS, DANS L'ÉDITEUR DE LA VITRINE (migration …_conseils) — la
@@ -31,7 +32,6 @@ import { dateFr } from "@/lib/dates";
 export type RefusConseil = { champ: ChampConseil | null; texte: string } | null;
 
 const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
-const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function PanneauConseils({
   conseils, produits, rayons, ecrit, affichee, gabaritTitre, photoAction, courante, ouvrir, ecrire, creer, retirer, videurRef, generation, menu, reglerMenu,
@@ -228,8 +228,8 @@ function EcritureConseil({ conseil, produits, rayons, affichee, gabaritTitre, ph
   // Les produits liés, dans l'ordre ; ceux qu'on peut ajouter, filtrés par la recherche.
   const parId = useMemo(() => new Map(produits.map((x) => [x.id, x])), [produits]);
   const lies = c.produits.map((id) => parId.get(id) ?? { id, slug: "", nom: "Produit retiré du catalogue", image: null, publie: false });
-  const q = sansAccents(cherche.trim());
-  const proposes = produits.filter((x) => x.publie && !c.produits.includes(x.id) && (!q || sansAccents(`${x.nom} ${x.slug}`).includes(q))).slice(0, 6);
+  const mots = motsCherches(cherche);
+  const proposes = produits.filter((x) => x.publie && !c.produits.includes(x.id) && seLit(mots, x.nom, x.slug)).slice(0, 6);
   const pleins = c.produits.length >= LIMITES_CONSEIL.produits;
   const deplacer = (i: number, sens: -1 | 1) => {
     const liste = [...c.produits];
@@ -370,7 +370,7 @@ function EcritureConseil({ conseil, produits, rayons, affichee, gabaritTitre, ph
                   </button>
                 </li>
               ))}
-              {!pleins && q && proposes.length === 0 ? <li className="aide">Aucun produit en vitrine ne s&apos;appelle ainsi.</li> : null}
+              {!pleins && mots.length > 0 && proposes.length === 0 ? <li className="aide">Aucun produit en vitrine ne s&apos;appelle ainsi.</li> : null}
             </ul>
           </div>
         ) : null}

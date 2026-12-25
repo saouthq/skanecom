@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { AllumerOption, fermesDe } from "@/components/console/AllumerOption";
 import { OptionFermee } from "@/components/console/OptionFermee";
 import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -21,6 +22,8 @@ export const metadata: Metadata = { title: "Prix barrés" };
 const PREMIERES = 12;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const BARRES = "catalogue.afficher_prix_barres";
 
 /* ============================================================================
    LES PRIX BARRÉS D'UN RAYON (module promotions) — « −30 % sur les robes » :
@@ -56,6 +59,10 @@ export default async function PrixBarres({
   if (!ecran.actif && ecran.soldes.length === 0) redirect(`/gestion/${slug}/promotions/packs`);
   const hote = cadre?.boutique.hote_principal ?? null;
   const vitrine = hote ? slug : null;
+
+  // Les prix barrés de la vitrine, hors formule : ni lien ni case à cocher, ils ne s'afficheraient pas.
+  const fermes = ecran.prix_barres ? {} : await fermesDe(sb, boutique.boutique_id);
+  const barresFermes = BARRES in fermes;
 
   const action = `/gestion/${slug}/promotions/prix-barres/action`;
   const direction = PEUT_PROMOUVOIR.includes(boutique.role);
@@ -105,7 +112,7 @@ export default async function PrixBarres({
         <p className="message pb-reglage mb-4">
           <span>
             La vitrine n&apos;affiche pas les prix barrés : vos clients voient le nouveau prix, sans l&apos;ancien à côté.
-            {direction ? <> <Link href={`/gestion/${slug}/reglages/vitrine`}>Les afficher</Link> (Réglages, Fonctions de la vitrine), ou cochez-le au lancement.</> : null}
+            {direction || barresFermes ? <> <AllumerOption slug={slug} role={boutique.role} fermes={fermes} droit={BARRES} reglages="vitrine" texte="Les afficher" />{barresFermes ? null : " (Réglages, Fonctions de la vitrine), ou cochez-le au lancement."}</> : null}
           </span>
         </p>
       ) : null}
@@ -212,7 +219,7 @@ export default async function PrixBarres({
                   {pluriel(apercu.deja_soldees, "version est déjà", "versions sont déjà")} dans une autre opération en cours : {apercu.deja_soldees > 1 ? "elles restent telles quelles" : "elle reste telle quelle"}.
                 </p>
               ) : null}
-              {!ecran.prix_barres ? (
+              {!ecran.prix_barres && !barresFermes ? (
                 <label className="pm-case">
                   <input type="checkbox" name="afficher" value="1" defaultChecked />
                   <span>

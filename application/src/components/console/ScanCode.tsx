@@ -27,7 +27,9 @@ import { Icone } from "./Icone";
    ========================================================================== */
 
 /** Ce que l'écran a fait d'un code lu : dit dans la feuille. */
-export type Lecture = { ok: boolean; texte: string };
+export type Lecture = { ok: boolean; texte: string;
+  /** Une phrase plus juste, qui arrive après (l'article demandé à la base) : elle remplace la première. */
+  suite?: Promise<string> };
 
 type Detecteur = { detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"];
@@ -106,7 +108,8 @@ export function ScanCode({ onCode, libelle = "Scanner", continu = false }: {
     const retour = onCode(propre);
     if (retour) {
       const n = ++compteur.current;
-      setLectures((avant) => [{ ...retour, n, code: propre }, ...avant].slice(0, 6));
+      setLectures((avant) => [{ ok: retour.ok, texte: retour.texte, n, code: propre }, ...avant].slice(0, 6));
+      void retour.suite?.then((texte) => setLectures((ls) => ls.map((l) => (l.n === n ? { ...l, texte } : l))));
       setEclair({ n, ok: retour.ok });
       window.setTimeout(() => setEclair((e) => (e?.n === n ? null : e)), 650);
       bip(audio.current, retour.ok);

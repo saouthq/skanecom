@@ -17,13 +17,20 @@ const reponse = (corps: unknown, statut = 200) =>
 
 /** Les codes-barres de la boutique ({ variante_id: code }) : les écrans qui scannent (saisie d'une
  *  commande, commande fournisseur…) y retrouvent l'article d'un code lu. Réservé à l'équipe. */
-export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
+/** Avec ?code= : l'article qui porte ce code (ou cette référence), son nom et son rayon ; null si personne. */
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const a = await accesEquipe();
   if (a.etat !== "ok") return reponse({ ok: false, codes: {} }, 401);
   const boutique = a.boutiques.find((b) => b.slug === slug);
   if (!boutique) return reponse({ ok: false, codes: {} }, 404);
   const sb = await clientSession();
+  const code = new URL(req.url).searchParams.get("code")?.trim().slice(0, 60);
+  if (code) {
+    const { data, error } = await sb.rpc("gestion_trouver_code", { p_boutique_id: boutique.boutique_id, p_code: code });
+    const a = data as { produit: string; libelle: string | null; rayon: string | null } | null;
+    return reponse({ ok: !error, article: a ? { nom: `${a.produit}${a.libelle ? ` ${a.libelle}` : ""}`, rayon: a.rayon } : null });
+  }
   const { data, error } = await sb.rpc("gestion_codes_barres", { p_boutique_id: boutique.boutique_id });
   if (error) console.error(`gestion_codes_barres (${slug}) : ${error.code} ${error.message}`);
   return reponse({ ok: !error, codes: (data ?? {}) as Record<string, string> });

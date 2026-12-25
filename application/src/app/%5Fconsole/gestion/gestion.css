@@ -2510,6 +2510,7 @@ a.pg-titre:hover { color: var(--ui-accent); }
 
 /* ---- Les visites de la vitrine (gestion/[slug]/visites) : les jauges du
    tableau de bord, à la couleur de l'action plutôt que du refus. ---- */
+.vi-coupee { margin-block-end: 1.25rem; }
 .vi-jauge span { background: var(--ui-accent); }
 .vi-barre { position: relative; overflow: visible; background: color-mix(in srgb, var(--ui-accent) 70%, var(--ui-bord)); }
 .vi-commande {
@@ -3238,7 +3239,7 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
   position: sticky; inset-block-end: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
   padding: .75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--ui-panneau); border-block-start: 1px solid var(--ui-bord); box-shadow: 0 -8px 20px -14px rgb(0 0 0 / .25);
 }
-.ss-bas p { margin: 0; font-size: .875rem; }
+.ss-bas > p { margin: 0; font-size: .875rem; }
 @media (max-width: 640px) {
   .ss-ligne { grid-template-columns: 40px minmax(0, 1fr); padding-inline: 1rem; }
   .ss-case { grid-column: 1 / -1; }
@@ -3610,16 +3611,16 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .frn-form { margin-block-start: .5rem; }
 
 /* ---- L'arrivage avec le suivi des achats : un prix d'achat par ligne, le fournisseur, le reliquat ---- */
-.ar-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) auto 7.5rem 6.5rem; }
+.rc-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) auto 7.5rem 6.5rem; }
 .console .entree.ar-prix { text-align: end; }
 .ar-achat { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
 .ar-achat > span { display: inline-flex; align-items: center; gap: .3rem; }
 .ar-reliquat { color: #B45309; font-weight: 500; }
 .ar-reliquat-msg { font-size: .875rem; }
 @media (max-width: 699px) {
-  .ar-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) 6rem 5rem; }
-  .ar-form .rc-ligne:has(.ar-prix) .ar-prix { grid-column: 2; grid-row: 1 / span 2; }
-  .ar-form .rc-ligne:has(.ar-prix) .rc-quantite { grid-column: 3; }
+  .rc-form .rc-ligne:has(.ar-prix) { grid-template-columns: minmax(0, 1fr) 6rem 5rem; }
+  .rc-form .rc-ligne:has(.ar-prix) .ar-prix { grid-column: 2; grid-row: 1 / span 2; }
+  .rc-form .rc-ligne:has(.ar-prix) .rc-quantite { grid-column: 3; }
 }
 
 /* ---- Scanner un code-barres (la caméra, en feuille) ---- */
@@ -3909,7 +3910,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 /* Au téléphone, le pied collant reste bas : le compté d'abord, la note et le bouton sur une ligne. */
 @media (max-width: 640px) {
   .inv-form .ss-bas { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .375rem .625rem; padding: .625rem 1rem calc(.625rem + env(safe-area-inset-bottom)); }
-  .inv-form .ss-bas p { grid-column: 1 / -1; grid-row: 1; font-size: .8125rem; }
+  .inv-form .ss-bas > p { grid-column: 1 / -1; grid-row: 1; font-size: .8125rem; }
   .inv-form .ss-bas .btn { inline-size: auto; min-block-size: 2.75rem; }
   .inv-form .ss-bas .inv-note, .inv-form .ss-bas .tr-vers { flex: none; min-inline-size: 0; }
   .tr-note { padding-inline: 1rem; }
@@ -4458,6 +4459,9 @@ label.em-ligne { cursor: pointer; }
 .bo-badges > .ui-etat > .icone { flex: none; }
 .console .bo-message.bo-envois { margin-block-end: .75rem; }
 .bdx-envois > * + * { margin-block-start: .875rem; }
+.bdx-attendent { margin-block-end: 1rem; }
+.bdx-attendent > * + * { margin-block-start: .625rem; }
+.bdx-attendent ul { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
 
 /* Le stock d'un magasin : ce qui lui manque et se trouve à côté. */
 .st-ailleurs { color: var(--ui-vert); font-weight: 500; }
@@ -4664,3 +4668,99 @@ label.em-ligne { cursor: pointer; }
 .sav-photos { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
 .sav-photos a { position: relative; display: block; inline-size: 7rem; block-size: 7rem; border-radius: 10px; overflow: hidden; border: 1px solid var(--ui-bord-leger); }
 .sav-photos img { object-fit: cover; }
+
+/* ---- Ce qui a été compté (SaisieInventaire) : sur la ligne, et où en est le rayon ---- */
+.inv-fait { display: flex; align-items: center; gap: .25rem; font-size: .75rem; color: var(--ui-texte-3); }
+.inv-fait[data-recent] { color: var(--ui-vert); }
+.inv-case .inv-fait { justify-content: center; font-size: .6875rem; white-space: nowrap; }
+.inv-ou { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 1rem; border-block-end: 1px solid var(--ui-bord-leger); }
+.inv-ou p { margin: 0; font-size: .875rem; }
+.inv-ou .es-etat { cursor: pointer; font: inherit; font-size: .8125rem; }
+.inv-enormes { display: grid; gap: .25rem; margin: 0; padding-inline-start: 1.125rem; list-style: disc; font-size: .875rem; overflow-wrap: anywhere; }
+
+/* ---- La feuille d'inventaire (encaissements/inventaire) : à l'écran, au téléphone, sur le papier ---- */
+.sa-choix .tb-periode-form { flex-wrap: wrap; }
+.fi { display: grid; gap: 1rem; }
+.fi-tete { display: grid; gap: .125rem; }
+.fi-tete h2 { margin: 0; }
+.fi-boutique { margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
+.fi-totaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; }
+.fi-totaux > div { display: grid; align-content: start; gap: .125rem; padding: .75rem .875rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r-s, 8px); }
+.fi-totaux dt { font-size: .8125rem; color: var(--ui-texte-2); }
+.fi-totaux dd { margin: 0; font-size: 1.125rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fi-totaux dd > span { display: block; font-size: .8125rem; font-weight: 400; color: var(--ui-texte-2); }
+.fi-totaux [data-sens="moins"] dd { color: var(--ui-rouge); }
+.fi-table { inline-size: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.fi-table :is(th, td) { padding: .5rem; border-block-end: 1px solid var(--ui-bord-leger); text-align: end; vertical-align: top; }
+.fi-table th:first-child { text-align: start; font-weight: 500; overflow-wrap: anywhere; }
+.fi-table thead th { font-size: .75rem; font-weight: 500; color: var(--ui-texte-3); vertical-align: bottom; }
+.fi-table tbody .discret { display: block; font-size: .75rem; font-weight: 400; }
+.fi-table [data-sens="moins"] { color: var(--ui-rouge); font-weight: 600; }
+.fi-table [data-sens="plus"] { color: var(--ui-vert); font-weight: 600; }
+.fi-table .fi-rayon :is(th, td) { padding-block-start: 1.125rem; font-weight: 600; border-block-end-color: var(--ui-bord-fort); }
+.fi-table tfoot :is(th, td) { border-block-end: 0; border-block-start: 1px solid var(--ui-bord-fort); font-weight: 600; }
+.fi-notes { display: grid; gap: .25rem; margin: 0; padding-inline-start: 1.125rem; list-style: disc; font-size: .8125rem; color: var(--ui-texte-2); }
+@media screen and (max-width: 719px) {
+  .fi-table, .fi-table :is(tbody, tfoot) { display: block; }
+  .fi-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fi-table tr { display: flex; flex-wrap: wrap; gap: .125rem .75rem; padding-block: .625rem; border-block-end: 1px solid var(--ui-bord-leger); }
+  .fi-table :is(tbody, tfoot) :is(th, td) { padding: 0; border: 0; text-align: start; }
+  .fi-table :is(tbody, tfoot) th { flex: 1 1 100%; }
+  .fi-table td[data-mot]::before { content: attr(data-mot) " "; color: var(--ui-texte-2); font-weight: 400; }
+  .fi-table td[data-mot="par"] { display: flex; flex-wrap: wrap; gap: 0 .375rem; flex: 1 1 100%; color: var(--ui-texte-2); }
+  .fi-table tbody td .discret { align-self: center; }
+  .fi-table .fi-rayon { justify-content: space-between; border-block-end-color: var(--ui-bord-fort); }
+  .fi-table .fi-rayon :is(th, td) { padding-block-start: .5rem; }
+  .fi-table .fi-rien { display: none; }
+}
+@media print {
+  .fi-ecran { display: none !important; }
+  .fi { display: block; padding: 0; border: 0; box-shadow: none; font-size: 9.5pt; }
+  .fi > :not(:first-child) { margin-block-start: 4mm; }
+  .fi-totaux { grid-template-columns: repeat(4, 1fr); gap: 2mm; }
+  .fi-totaux > div { padding: 2mm; }
+  .fi-totaux dd { font-size: 11pt; }
+  .fi-table { font-size: 8.5pt; }
+  .fi-table :is(th, td) { padding: 1.2mm 1mm; }
+  .fi-table tr { break-inside: avoid; }
+}
+
+/* ---- Réceptionner un arrivage : pointer le bon du fournisseur, quantités et prix ---- */
+.ar-pointer .es-etat { cursor: pointer; font: inherit; font-size: .8125rem; }
+.ar-recevoir .rc-ligne { grid-template-columns: auto minmax(0, 1fr) auto 6rem; gap: .5rem .75rem; padding-inline: .75rem; }
+.ar-recevoir[data-prix] .rc-ligne { grid-template-columns: auto minmax(0, 1fr) auto 6.5rem 5rem; }
+.ar-coche { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--ui-texte); cursor: pointer; }
+.ar-recevoir .rc-ligne:not([data-saisie]) .rc-quoi b { color: var(--ui-texte-2); }
+.ar-entetes { display: flex; justify-content: flex-end; gap: .75rem; margin: 0 0 -.375rem; padding-inline: .75rem; font-size: .75rem; }
+.ar-entetes span:first-child { display: none; }
+.ar-entetes span { inline-size: 6.5rem; text-align: end; }
+.ar-entetes span:last-child { inline-size: 5rem; }
+.console .entree.ar-prix[aria-invalid] { border-color: #DC2626; }
+.ar-total { font-size: .8125rem; }
+.ar-sans-prix { color: #B45309; }
+.ar-groupe { display: flex; align-items: baseline; gap: .5rem; margin: .5rem 0 0; font-size: .9375rem; font-weight: 650; }
+.frn-sans-prix { display: block; font-size: .75rem; font-weight: 400; }
+/* La carte d'un arrivage qu'on pointe prend toute la largeur : six colonnes ne tiennent pas dans une demie. */
+.ar-liste > .ar-carte:has(.ar-pli[open] .ar-recevoir) { grid-column: 1 / -1; }
+@media (max-width: 699px) {
+  .ar-recevoir .rc-ligne { grid-template-columns: auto minmax(0, 1fr) 5rem; }
+  .ar-recevoir[data-prix] .rc-ligne { grid-template-columns: auto minmax(0, 1fr) 5.75rem 4rem; gap: .125rem .5rem; padding-inline: .625rem; }
+  .ar-recevoir .ar-coche { grid-row: 1 / span 2; }
+  .ar-recevoir .rc-stock { grid-column: 2; grid-row: 2; white-space: normal; }
+  .ar-recevoir .rc-quantite { grid-column: 3; grid-row: 1 / span 2; }
+  /* Avec le prix : le nom sur toute la largeur, les deux cases dessous. */
+  .ar-recevoir[data-prix] .rc-quoi { grid-column: 2 / -1; }
+  .ar-recevoir[data-prix] .rc-stock { align-self: center; }
+  .ar-recevoir[data-prix] .ar-prix { grid-column: 3; grid-row: 2; }
+  .ar-recevoir[data-prix] .rc-quantite { grid-column: 4; grid-row: 2; }
+  /* Les cases seulement : la liste des lieux garde la place de sa flèche. */
+  .console .ar-recevoir input.entree { padding-inline: .5rem; }
+  .ar-entetes { gap: .5rem; padding-inline: .625rem; }
+  .ar-entetes span { inline-size: 5.75rem; }
+  .ar-entetes span:last-child { inline-size: 4rem; }
+}
+
+/* ---- D'où part une livraison : le lieu qui a tout, ou la question ---- */
+.sc-depart[data-demande] select { border-color: #F59E0B; }
+.sc-depart[data-demande] .aide { color: #92400E; font-weight: 500; }
+.sc-depart .aide svg { display: inline-block; vertical-align: -2px; }

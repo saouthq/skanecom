@@ -574,7 +574,10 @@ if (section("2")) {
     await tape(page, "cabine");
     await page.keyboard.press("Enter");
     await page.waitForURL(/q=cabine/);
-    verifie(await page.locator(".cat-ligne").count() === 1, "la recherche trouve la valise cabine");
+    // La même recherche que dans une commande : le nom, ou une version (« Cabine 55 cm »). Le set de trois n'est ni l'un ni l'autre.
+    const trouves = await page.locator(".cat-ligne").allInnerTexts();
+    verifie(trouves.length === 3 && trouves.some((x) => x.includes("Valise cabine business")) && !trouves.some((x) => x.includes("Set de 3")),
+      `la recherche trouve la valise cabine, et celles qui ont une version cabine (${trouves.length})`);
   });
 
   await etape("des gestes groupés au catalogue : cocher, retirer de la vitrine, annuler", async () => {

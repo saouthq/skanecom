@@ -46,12 +46,14 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     -- les factures : son registre, les avoirs, SkanFact
     'factures', 'export_factures', 'faire_avoir', 'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'skanfact_reste_note', 'tva_etat',
     -- le stock chiffré au soir d'un jour passé
-    'stock_au', 'export_stock_au'])) l(f)),
+    'stock_au', 'export_stock_au',
+    -- la feuille d'inventaire : compté, écart, valeur (…_comptages)
+    'feuille_inventaire', 'export_inventaire'])) l(f)),
   'la comptabilité ouvre ceci, et rien d''autre de tout le backoffice');
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'vendeur')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
     -- lire les articles et le stock
-    'arrivages', 'bordereaux', 'cadre', 'codes_barres', 'etat_stock', 'fiche_technique', 'inventaire_liste', 'inventaire_liste_lieu', 'journal_stock',
+    'arrivages', 'bordereaux', 'cadre', 'codes_barres', 'dernier_comptage', 'etat_stock', 'fiche_technique', 'inventaire_liste', 'inventaire_liste_lieu', 'journal_stock',
     'liste_produits', 'origine_variantes', 'paliers', 'produit', 'soldes_du_produit', 'stock_a_corriger', 'stock_lieux_produit', 'stock_tableau', 'trouver_code',
     -- vendre au comptoir, et compter sa caisse le soir (…_tiroir_du_magasin)
     'ma_caisse', 'chiffrer_saisie', 'saisie', 'saisie_client', 'reconnaitre_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',

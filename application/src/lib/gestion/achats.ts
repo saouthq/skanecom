@@ -10,6 +10,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formateMontant } from "@/lib/prix";
+import { millimes } from "@/lib/console/import";
+import { enNombre } from "@/lib/gestion/mots";
 import { htDe } from "@/lib/tva";
 import { typographie } from "@/lib/typographie";
 
@@ -61,6 +63,8 @@ export type Marges = {
 export type Fournisseur = {
   id: string; nom: string; telephone: string | null; email: string | null; note: string | null;
   attendus: number; pieces_attendues: number; montant_attendu: number; recus: number;
+  /** Les lignes attendues que `montant_attendu` ne compte pas : leur prix n'est pas écrit. */
+  lignes_sans_prix: number;
 };
 
 export type AchatsArrivages = {
@@ -87,6 +91,36 @@ const ORIGINES: Record<ChangementCout["provenance"], string> = {
 export function origineCout(c: ChangementCout): string {
   if (c.provenance !== "arrivage" || c.arrivage === null || c.prix_arrivage === null) return ORIGINES[c.provenance];
   return typographie(c.apres === c.prix_arrivage ? `prix de l'arrivage « ${c.arrivage} »` : `moyenne après l'arrivage « ${c.arrivage} », à ${formateMontant(c.prix_arrivage)} la pièce`);
+}
+
+/** Ce que vaut une liste d'articles au prix d'achat, et combien n'en ont pas : « Commande de 90,000 » taisait
+ *  trente-trois articles sans prix (alpha, Nadia N111). */
+export function montantAchat(lignes: { quantite: number; prix: number | null | undefined }[]): { montant: number; sans_prix: number } {
+  const connues = lignes.filter((l) => l.prix !== null && l.prix !== undefined);
+  return { montant: connues.reduce((t, l) => t + l.prix! * l.quantite, 0), sans_prix: lignes.length - connues.length };
+}
+
+/** « sans compter 33 articles dont le prix d'achat n'est pas écrit » ; rien, si tous en ont un. */
+export const sansCompter = (n: number): string =>
+  n === 0 ? "" : `sans compter ${n > 1 ? `${enNombre(n)} articles` : "un article"} dont le prix d'achat n'est pas écrit`;
+
+/** Un bon pointé : les pièces reçues, ce qui manque, leur valeur au prix tapé (`connu` : le prix d'achat qu'on avait déjà). */
+export function sommeRecue(lignes: { annoncee: number; recue: number; prix: number | null; connu: number | null }[]) {
+  const recues = lignes.filter((l) => l.recue > 0);
+  const prixDe = (l: (typeof lignes)[number]) => l.prix ?? l.connu;
+  return {
+    pieces: recues.reduce((t, l) => t + l.recue, 0),
+    manque: lignes.reduce((t, l) => t + Math.max(0, l.annoncee - l.recue), 0),
+    montant: recues.reduce((t, l) => t + (prixDe(l) ?? 0) * l.recue, 0),
+    sans_prix: recues.filter((l) => prixDe(l) === null).length,
+  };
+}
+
+/** Les prix d'achat tapés dans un formulaire (`p:<version>`) : un champ vide dit « sans prix » ; null, l'un est illisible.
+ *  `seulement` : ces versions-là ; un prix commencé en face d'un article pas reçu n'arrête pas les autres. */
+export function prixTapes(f: FormData, seulement?: string[]): { variante_id: string; prix_achat: number | null }[] | null {
+  const lus = [...f.entries()].filter(([cle]) => cle.startsWith("p:") && (!seulement || seulement.includes(cle.slice(2)))).map(([cle, brut]) => ({ variante_id: cle.slice(2), prix_achat: millimes(String(brut)) }));
+  return lus.some((l) => Number.isNaN(l.prix_achat ?? 0)) ? null : lus;
 }
 
 const MESSAGES: Record<string, string> = {

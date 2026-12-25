@@ -1,3 +1,4 @@
+import type { DepartPropose, LieuDuPanier } from "@/lib/gestion/lieux";
 import { deduitDe, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
 import { formatePrix } from "@/lib/prix";
 import { ouEnEstSaCommande, parMoyen, resteDe, type Reglement, type ReglementConvenu } from "@/lib/reglement";
@@ -53,6 +54,8 @@ export type ChiffreEchange = {
   nouvelles: (PieceEchange & { variante_id: string; total_ligne_millimes: number; meme_article: boolean; stock: number; disponible: boolean; /** Sur place, à plusieurs magasins : pas assez dans celui-ci, et où sont les autres. */ ou?: string })[];
   credit_millimes: number; sous_total_millimes: number; offert_millimes: number; frais_livraison_millimes: number; livraison_millimes: number;
   a_encaisser_millimes: number; a_rendre_millimes: number;
+  /** Envoyée au client, à plusieurs lieux : d'où elle partirait, et ce qui manque à chacun. */
+  depart?: DepartPropose | null; lieux?: LieuDuPanier[] | null;
 };
 
 /** « 1 × Blazer · 38, 2 × Pull ». */

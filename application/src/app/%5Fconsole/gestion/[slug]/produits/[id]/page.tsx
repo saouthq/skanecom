@@ -1255,8 +1255,8 @@ export default async function FicheProduitBackoffice({
                           <span className="font-medium">{LIBELLES_MOTIF[m.motif] ?? m.motif}</span>
                           {m.commande ? <> · <Link className="lien" href={`/gestion/${slug}/commandes/${m.commande}`}>{m.commande}</Link></> : null}
                         </span>
-                        {/* (le commentaire d'une commande ne fait que répéter son numéro) */}
-                        {m.commentaire && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
+                        {/* (le commentaire d'une commande répète son numéro, celui d'une réception sans note répète « Réception ») */}
+                        {m.commentaire && m.commentaire !== (LIBELLES_MOTIF[m.motif] ?? m.motif) && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
                           <span className="mvt-note-texte">{m.commentaire}</span>
                         ) : null}
                         <span className="mvt-meta">
@@ -1281,8 +1281,8 @@ export default async function FicheProduitBackoffice({
                           <span className="font-medium">{LIBELLES_MOTIF[m.motif] ?? m.motif}</span>
                           {m.commande ? <> · <Link className="lien" href={`/gestion/${slug}/commandes/${m.commande}`}>{m.commande}</Link></> : null}
                         </span>
-                        {/* (le commentaire d'une commande ne fait que répéter son numéro) */}
-                        {m.commentaire && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
+                        {/* (le commentaire d'une commande répète son numéro, celui d'une réception sans note répète « Réception ») */}
+                        {m.commentaire && m.commentaire !== (LIBELLES_MOTIF[m.motif] ?? m.motif) && !(m.commande && m.commentaire.startsWith(`Commande ${m.commande}`)) ? (
                           <span className="mvt-note-texte">{m.commentaire}</span>
                         ) : null}
                         <span className="mvt-meta">

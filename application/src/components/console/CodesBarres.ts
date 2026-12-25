@@ -16,6 +16,17 @@ export function adresseDesCodes(chemin: string): string {
   return `${chemin.split("/").slice(0, 3).join("/")}/produits/code`;
 }
 
+/** L'article d'un code que l'écran n'a pas dans sa liste : son nom, son rayon ; null, personne ne porte ce code ;
+ *  undefined, on n'a pas pu demander. */
+export async function articleDuCode(chemin: string, code: string): Promise<{ nom: string; rayon: string | null } | null | undefined> {
+  try {
+    const r = await fetch(`${adresseDesCodes(chemin)}?${new URLSearchParams({ code })}`, { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return undefined;
+    const d = (await r.json()) as { ok: boolean; article?: { nom: string; rayon: string | null } | null };
+    return d.ok ? d.article ?? null : undefined;
+  } catch { return undefined; }
+}
+
 /** `codeUrl` : l'adresse des codes de la boutique (/gestion/<slug>/produits/code).
  *  `references` : les références que l'écran connaît déjà ({ RÉFÉRENCE: variante_id }).
  *  Rend la fonction qui donne la déclinaison d'un code lu, ou null. */

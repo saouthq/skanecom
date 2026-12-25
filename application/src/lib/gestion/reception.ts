@@ -20,6 +20,7 @@ const MESSAGES: Record<string, string> = {
   variante: "Une version a été retirée de la vente entre-temps : la liste est à jour.",
   double: "Une version apparaît deux fois.",
   commentaire: "La note est trop longue (300 caractères).",
+  prix_achat: "Un prix d'achat est illisible : écrivez par exemple 120,500.",
 };
 
 export function messageReception(indice: string | undefined, message: string): string {

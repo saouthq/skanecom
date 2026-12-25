@@ -1,14 +1,17 @@
 "use client";
 
 import { chiffresLatins } from "@/lib/chiffres";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { millimes } from "@/lib/console/import";
+import { formateMontant } from "@/lib/prix";
 import { QUANTITE } from "@/lib/gestion/quantite";
+import { motsCherches, produitTrouve } from "@/lib/gestion/recherche-articles";
 import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
@@ -27,7 +30,7 @@ import { Liste } from "@/components/console/Liste";
 /** Au-delà, la page ne déroule pas tout le catalogue : on cherche, ou on part des stocks bas. */
 const GROS_CATALOGUE = 20;
 
-export function FormReception({ action, produits, filtreInitial = "", produit = null, codes = {}, associer, codeInconnu = "", lieux = [] }: {
+export function FormReception({ action, produits, filtreInitial = "", produit = null, codes = {}, associer, codeInconnu = "", lieux = [], achats }: {
   action: string; produits: ProduitReception[]; filtreInitial?: string;
   /** Plusieurs lieux de stock : où entrent les pièces reçues (celui qui reçoit les arrivages, d'abord). */
   lieux?: { id: string; nom: string; recoit_les_arrivages: boolean }[];
@@ -37,15 +40,19 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
   codeInconnu?: string;
   /** Les codes-barres de la boutique ({ variante_id: code }) : un code scanné ajoute une pièce à sa ligne. */
   codes?: Record<string, string>;
+  /** Le suivi des achats, pour qui voit les prix d'achat : le prix du bon, à côté de la quantité (alpha, Mourad N092). */
+  achats?: { couts: Record<string, number | null>; sans_tva: boolean };
   /** Venu de la fiche de ce produit : la réception faite, la page propose d'y revenir. */
   produit?: string | null;
 }) {
   const [quantites, setQuantites] = useState<Record<string, string>>({});
+  const [prix, setPrix] = useState<Record<string, string>>({});
   const [filtre, setFiltre] = useState(filtreInitial);
   const [tout, setTout] = useState(false);
   const [envoi, setEnvoi] = useState(false);
 
-  const cherche = filtre.trim().toLowerCase();
+  const cherche = filtre.trim();
+  const mots = motsCherches(cherche);
   const gros = produits.length > GROS_CATALOGUE;
   // Un gros catalogue s'ouvre sur ce qui manque (rupture, sous le seuil) et sur ce qui est déjà saisi.
   const prioritaire = (p: ProduitReception) => p.variantes.some((v) => v.stock <= 0 || (v.seuil !== null && v.stock <= v.seuil));
@@ -54,7 +61,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     () =>
       produits.filter((p) =>
         cherche
-          ? [p.nom, p.marque ?? "", ...p.variantes.map((v) => `${v.sku} ${v.libelle ?? ""}`)].some((x) => x.toLowerCase().includes(cherche))
+          ? produitTrouve(mots, p)
           : !gros || tout || prioritaire(p) || saisi(p),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,6 +81,8 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
   const saisies = Object.entries(quantites).filter(([, q]) => QUANTITE.test(q) && Number(q) > 0);
   const pieces = saisies.reduce((s, [, q]) => s + Number(q), 0);
   const invalides = Object.values(quantites).filter((q) => q !== "" && !QUANTITE.test(q)).length;
+  const prixIllisibles = saisies.filter(([id]) => Number.isNaN(millimes(prix[id] ?? "") ?? 0)).length;
+  const ht = achats?.sans_tva ? "" : " HT";
   // « -3 » n'est pas illisible : c'est une quantité négative, et le dire aide à corriger (revue de Luna).
   const negatives = Object.values(quantites).filter((q) => /^\s*[-−]\s*\d+\s*$/.test(q)).length;
   // Le récapitulatif : chaque ligne saisie, même cachée par le filtre.
@@ -150,6 +159,8 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     if (e.key !== "Enter") return;
     e.preventDefault();
     // Les produits masqués par le filtre sont sautés.
+    // Du prix, on passe à la quantité de la même ligne ; de la quantité, à la ligne suivante.
+    if (e.currentTarget.classList.contains("ar-prix")) { e.currentTarget.parentElement?.querySelector<HTMLInputElement>(".rc-quantite")?.focus(); return; }
     const champs = [...document.querySelectorAll<HTMLInputElement>(".rc-quantite")].filter((c) => c.offsetParent !== null);
     champs[champs.indexOf(e.currentTarget) + 1]?.focus();
   };
@@ -157,7 +168,8 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
   return (
     <form method="post" action={action} className="rc-form" data-envoi={envoi ? "" : undefined}
           onSubmit={() => { setEnvoi(true); window.setTimeout(() => setEnvoi(false), 8000); }}
-          onReset={() => { setQuantites({}); setEnvoi(false); }}>
+          onReset={() => { setQuantites({}); setPrix({}); setEnvoi(false); }}>
+      {achats ? <input type="hidden" name="achats" value="1" /> : null}
       {produit ? <><input type="hidden" name="produit" value={produit} /><input type="hidden" name="filtre" value={filtreInitial} /></> : null}
       <div className="rc-filtre">
         <span className="rc-filtre-ligne">
@@ -190,6 +202,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
             <button type="button" className="lien" onClick={() => { setInconnu(null); setRattache({ envoi: null, erreur: null }); }}>Ne pas le rattacher</button>
           </div>
         ) : null}
+        {achats ? <p className="rc-aide discret">Le prix d&apos;achat{ht} se change ici si le bon en porte un autre. Le prix moyen et la marge suivent. Laissé vide, il ne bouge pas.</p> : null}
         {gros && !cherche ? (
           <p className="rc-aide discret">
             {tout
@@ -215,7 +228,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
             </div>
             {/* Des pointures, des tailles : en cases côte à côte, pas une ligne chacune (sept fois moins haut).
                 Un code à rattacher (« C'est lui ») garde les lignes : le bouton y a sa place. */}
-            <ul className="rc-lignes" data-grille={!inconnu && p.variantes.length >= 4 && p.variantes.every((x) => (x.libelle ?? "").length > 0 && (x.libelle ?? "").length <= 14) ? "" : undefined}>
+            <ul className="rc-lignes" data-grille={!achats && !inconnu && p.variantes.length >= 4 && p.variantes.every((x) => (x.libelle ?? "").length > 0 && (x.libelle ?? "").length <= 14) ? "" : undefined}>
               {p.variantes.map((v) => {
                 const q = quantites[v.id] ?? "";
                 const lisible = QUANTITE.test(q) && Number(q) > 0;
@@ -236,6 +249,14 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
                       {v.stock} <span className="rc-unite">en stock</span>
                       {lisible ? <span className="rc-apres"> → {v.stock + Number(q)}</span> : null}
                     </span>
+                    {/* Pendant qu'on rattache un code, « C'est lui » prend la place du prix ; ce qui est tapé part quand même. */}
+                    {achats && inconnu && associer ? (prix[v.id] ? <input type="hidden" name={`p:${v.id}`} value={prix[v.id]} /> : null) : achats ? (
+                      <input name={`p:${v.id}`} className="entree ar-prix tabular-nums" inputMode="decimal" autoComplete="off"
+                             value={prix[v.id] ?? ""} placeholder={achats.couts[v.id] ? formateMontant(achats.couts[v.id]!) : `Achat${ht}`}
+                             onChange={(e) => setPrix((a) => ({ ...a, [v.id]: chiffresLatins(e.target.value).replace(/\s/g, "") }))}
+                             onKeyDown={suivante} aria-invalid={Number.isNaN(millimes(prix[v.id] ?? "") ?? 0) || undefined}
+                             aria-label={`Prix d'achat unitaire${ht}, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`} />
+                    ) : null}
                     <input
                       id={`q-${v.id}`}
                       name={`q:${v.id}`}
@@ -257,7 +278,9 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
         ))}
         <Suite reste={visibles.length - premiers.length} quoi={["produit", "produits"]} onSuite={() => setMontre((n) => n + PAS_DE_LISTE)} />
         {/* Saisi puis caché par la recherche, ou plus bas dans la liste : ça s'enregistre quand même. */}
-        {Object.entries(quantites).filter(([v, q]) => q !== "" && !aLEcran.has(v)).map(([v, q]) => <input key={v} type="hidden" name={`q:${v}`} value={q} />)}
+        {Object.entries(quantites).filter(([v, q]) => q !== "" && !aLEcran.has(v)).map(([v, q]) => (
+          <Fragment key={v}><input type="hidden" name={`q:${v}`} value={q} />{achats && prix[v] ? <input type="hidden" name={`p:${v}`} value={prix[v]} /> : null}</Fragment>
+        ))}
         {visibles.length === 0 ? (
           <p className="discret rc-rien">{cherche ? <>Aucun produit ne correspond à « {filtre} ».</> : "Aucune rupture ni stock bas : cherchez les produits reçus par leur nom ou leur référence."}</p>
         ) : null}
@@ -289,6 +312,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
           )}
           {negatives ? <span className="rc-invalide"> · {negatives} quantité{negatives > 1 ? "s" : ""} négative{negatives > 1 ? "s" : ""} : on reçoit des pièces, en chiffres positifs</span> : null}
           {invalides - negatives ? <span className="rc-invalide"> · {invalides - negatives} quantité{invalides - negatives > 1 ? "s" : ""} illisible{invalides - negatives > 1 ? "s" : ""}</span> : null}
+          {prixIllisibles ? <span className="rc-invalide"> · {prixIllisibles} prix d&apos;achat illisible{prixIllisibles > 1 ? "s" : ""} : écrivez par exemple 12,500</span> : null}
         </p>
         {lieux.length > 0 ? (
           <Liste name="lieu" className="entree rc-lieu" aria-label="Le lieu où entrent les pièces" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
@@ -296,7 +320,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
           </Liste>
         ) : null}
         <input name="note" className="entree rc-note" maxLength={300} placeholder="Note : n° du bon de livraison, fournisseur…" aria-label="Note de la réception" />
-        <button type="submit" className="btn btn-primaire" disabled={envoi || saisies.length === 0 || invalides > 0} aria-busy={envoi || undefined}>
+        <button type="submit" className="btn btn-primaire" disabled={envoi || saisies.length === 0 || invalides + prixIllisibles > 0} aria-busy={envoi || undefined}>
           <Icone nom="colis" taille={16} /> {envoi ? "Enregistrement…" : "Enregistrer la réception"}
         </button>
       </div>

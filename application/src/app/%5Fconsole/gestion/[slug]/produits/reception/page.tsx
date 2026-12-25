@@ -7,6 +7,8 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { boutiqueSansTva, etatAchats } from "@/lib/gestion/achats";
+import { enNombre } from "@/lib/gestion/mots";
 import { lieuxDe } from "@/lib/gestion/stock";
 import { lieuxDuMembre } from "@/lib/gestion/roles";
 
@@ -24,7 +26,7 @@ export default async function Reception({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ recues?: string; declinaisons?: string; erreur?: string; q?: string; produit?: string; prevenir?: string; code?: string }>;
+  searchParams: Promise<{ recues?: string; declinaisons?: string; erreur?: string; q?: string; produit?: string; prevenir?: string; code?: string; prix?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -38,7 +40,13 @@ export default async function Reception({
   // Les codes-barres : un code scanné (caméra ou douchette) compte une pièce.
   const { data: lusCodes } = await sb.rpc("gestion_codes_barres", { p_boutique_id: boutique.boutique_id });
   const codes = (lusCodes ?? {}) as Record<string, string>;
+  // Le suivi des achats : le prix du bon se tape à côté de la quantité (propriétaire, administrateur).
+  const { lisible } = await etatAchats(sb, boutique.boutique_id);
+  const [{ data: lusCouts }, horsTva] = lisible
+    ? await Promise.all([sb.rpc("gestion_couts", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id)])
+    : [{ data: null }, false];
   const n = Number(messages.recues ?? 0);
+  const changes = Number(messages.prix ?? 0);
   // Venu de la fiche d'un produit : la réception faite, y revenir (un brouillon s'y met en vitrine).
   const origine = messages.produit ? produits.find((p) => p.id === messages.produit) ?? null : null;
 
@@ -52,7 +60,7 @@ export default async function Reception({
       <div className="pile">
         {n > 0 ? (
           <p className="message message-succes" role="status">
-            Réception enregistrée : {n} pièce{n > 1 ? "s" : ""} sur {messages.declinaisons} version{Number(messages.declinaisons) > 1 ? "s" : ""}, au journal du stock.
+            Réception enregistrée : {n} pièce{n > 1 ? "s" : ""} sur {messages.declinaisons} version{Number(messages.declinaisons) > 1 ? "s" : ""}, au journal du stock.{changes > 0 ? (changes > 1 ? ` ${enNombre(changes)} prix d'achat ont changé : la marge suit.` : " Un prix d'achat a changé : la marge suit.") : ""}
             {Number(messages.prevenir) > 0 ? (
               <>{" "}<Link href={`/gestion/${slug}/reassort`}>
                 {Number(messages.prevenir) > 1 ? `${messages.prevenir} clients attendaient ces produits : les prévenir` : "Un client attendait ce produit : le prévenir"}
@@ -73,7 +81,7 @@ export default async function Reception({
         ) : (
           // ?q= : venu de la fiche d'un produit, la réception s'ouvre filtrée sur lui.
           <FormReception action={`${catalogue}/reception/action`} produits={produits} filtreInitial={(messages.q ?? "").slice(0, 120)} produit={origine?.id ?? null} codes={codes}
-            lieux={lieux}
+            lieux={lieux} achats={lisible ? { couts: (lusCouts ?? {}) as Record<string, number | null>, sans_tva: horsTva } : undefined}
             associer={`${catalogue}/code`}
             // ?code= : un code-barres inconnu, venu de la recherche du catalogue — on le rattache ici.
             codeInconnu={/^[0-9A-Za-z.-]{4,40}$/.test(messages.code ?? "") && !Object.values(codes).some((c) => c.toUpperCase() === (messages.code ?? "").toUpperCase()) ? messages.code : ""} />

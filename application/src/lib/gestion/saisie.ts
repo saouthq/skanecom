@@ -1,6 +1,6 @@
 import type { NomIcone } from "@/components/console/Icone";
 import type { CodeDevis, Magasin, MagasinDuPanier, RaisonCode } from "@/lib/commande";
-import type { ChoixLieu } from "@/lib/gestion/lieux";
+import type { ChoixLieu, DepartPropose, LieuDuPanier } from "@/lib/gestion/lieux";
 import type { Role } from "@/lib/console/session";
 import type { Reglement } from "@/lib/reglement";
 import type { Du } from "@/lib/gestion/reglements";
@@ -129,7 +129,9 @@ export type Chiffrage = {
   /** Les lieux ouverts au retrait, avec ce que chacun a de cette commande (…_magasins_retrait). */
   magasins?: MagasinDuPanier[];
   /** Combien d'articles manquent à chaque lieu pour une vente sur place. */
-  lieux?: (ChoixLieu & { manquent: number })[];
+  lieux?: LieuDuPanier[];
+  /** Une livraison, à plusieurs lieux : celui d'où elle partirait (alpha, Mourad N094) ; null, rien à en dire. */
+  depart?: DepartPropose | null;
   /** Ce que chaque lieu a des articles de la commande, relu à l'instant : { variante_id: [20, 0] }. */
   par_lieu?: Record<string, number[]>;
 };
@@ -172,6 +174,7 @@ export function lisLivraison(f: { get(cle: string): unknown }): Record<string, s
   return mode === "retrait" || mode === "comptoir"
     ? { mode, ...(t("magasin") ? { magasin: t("magasin") } : {}), ...(t("lieu") ? { lieu: t("lieu") } : {}) }
     : { mode: "domicile", ligne1: t("ligne1"), ligne2: t("ligne2") || null, ville: t("ville"), gouvernorat: t("gouvernorat") || null, code_postal: t("code_postal") || null,
+        ...(t("depart") ? { depart: t("depart") } : {}),
         ...(t("autre_recoit") ? { recoit_nom: t("recoit_nom") || null, recoit_telephone: t("recoit_telephone") || null } : {}) };
 }
 

@@ -53,7 +53,7 @@ const AUSSI: { titre: string; texte: string; droits?: { quoi?: string; codes: st
   { titre: "Vos tailles, vos couleurs, votre stock",
     texte: "Chaque taille, chaque couleur a son stock, son prix et sa photo. Arrivages et inventaire se font au téléphone, code-barres compris." },
   { titre: "Un magasin, ou plusieurs",
-    texte: "Chaque magasin, chaque dépôt a son stock. Le client retire sa commande où il préfère ; un colis part du lieu qui livre sa région." },
+    texte: "Chaque magasin, chaque dépôt a son stock. Le client retire sa commande où il préfère ; un colis part du magasin qui a toutes ses pièces, celui de sa région d'abord." },
   { titre: "Une équipe, chacun son rôle",
     texte: "Appels, préparation, magasin, comptabilité : chaque personne a son compte, et ne voit que ses écrans." },
   { titre: "Des clients qui reviennent",

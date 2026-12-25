@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aEncaisser, bilanLot, lienTournee, messagesTournee, ordreTournee, pourquoiRien, type ColisTournee } from "@/lib/gestion/tournee";
+import { aEncaisser, bilanLot, ceQuiManque, lienTournee, messagesTournee, ordreTournee, pourquoiRien, pretsAPartir, type ColisTournee } from "@/lib/gestion/tournee";
 import { messageReprise, repriseEnTournee } from "@/lib/gestion/reprise";
 
 /* La tournée du livreur en message (lib/gestion/tournee.ts) : pour qui n'a pas d'imprimante. */
@@ -12,6 +12,17 @@ const LE = new Date("2026-12-28T08:00:00Z");
 const lu = (x: string) => x.replace(/[\u00a0\u202f]/g, " ");
 
 describe("la tournée du livreur", () => {
+  // Mourad N097 : « 8 colis · 594,600 TND », dont un dont la pièce était encore à Sfax ; la liste n'en remettait que 7.
+  test("un colis à qui il manque une pièce n'est ni compté, ni dans le total ; il est nommé à part", () => {
+    const { prets, attendent } = pretsAPartir([
+      colis({ total: 551_100 }),
+      { ...colis({ numero: "KHE-2027-00032", total: 43_500 }), attend: "1 pièce à « Magasin Sfax »" },
+      { ...colis({ numero: "KHE-2027-00033", total: 10_000 }), attend: null, attend_arrivage: true },
+    ]);
+    expect(lu(messagesTournee("Kheireddine", prets, LE)[0])).toContain("1 colis, 551,100 TND à encaisser");
+    expect(attendent.map((c) => `${c.numero} ${ceQuiManque(c)}`)).toEqual(["KHE-2027-00032 attend 1 pièce à « Magasin Sfax »", "KHE-2027-00033 attend son arrivage"]);
+  });
+
   test("qui, où, à quel numéro, combien, et le total à rapporter", () => {
     const [m, ...suite] = messagesTournee("Chez Nadia", [
       colis({ note_client: " Sonner deux fois,\n la sonnette est faible " }),

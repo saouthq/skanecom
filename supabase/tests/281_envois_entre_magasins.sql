@@ -227,6 +227,8 @@ select is((select count(*)::int from tests.commande_de(tests.n('corrigee')) c cr
 -- KHE-00008 : des vis, une partie à Gabès, le reste à Sfax.
 select tests.connecte('proprio_a');
 select tests.commande('colis', 'domicile', '{"vis": 13}');
+-- (Sfax a les treize : elle partirait de là, …_lieu_qui_a_tout. L'équipe la veut à Gabès.)
+select public.gestion_changer_lieu_commande(tests.id('A'), tests.n('colis'), tests.lieu('Gabès'));
 select tests.commande('complet', 'domicile', '{"gants": 1}');
 reset role;
 select is(tests.compte('vis'), 'Sfax 16+4, Gabès 0+9, route 0, dehors 1 = 30', 'neuf vis à Gabès, quatre à prendre à Sfax');
