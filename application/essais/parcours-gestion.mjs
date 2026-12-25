@@ -3726,6 +3726,24 @@ if (section("5")) {
     verifie(await page.locator(".app-nav a[href$='/clients'] .app-nav-compte").count() === 0, "pas de pastille sur « Clients » : il ne valide pas les comptes pro");
   });
 
+  await etape("un client a écrit : il le lit, et sait qui lui répond (alpha, Mourad N105)", async () => {
+    const SUPA = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
+    const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const entetes = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=representation" };
+    const pose = async (table, corps) => (await (await fetch(`${SUPA}/rest/v1/${table}`, { method: "POST", headers: entetes, body: JSON.stringify(corps) })).json())[0];
+    const QUINC = "00000000-0000-4000-8000-000000000002";
+    const [v] = await (await fetch(`${SUPA}/rest/v1/variantes?boutique_id=eq.${QUINC}&sku=eq.FHSS-19&select=id,prix_millimes`, { headers: entetes })).json();
+    const c = await pose("commandes", { boutique_id: QUINC, origine: "vitrine", statut: "confirmee", confirmee_at: new Date().toISOString(), contact_nom: "Slim Gargouri", contact_telephone: "+21698412733",
+      livraison_ligne1: "14 rue de Kerkennah", livraison_ville: "Sfax", livraison_gouvernorat: "sfax", sous_total_millimes: v.prix_millimes, total_millimes: v.prix_millimes });
+    await pose("commande_lignes", { boutique_id: QUINC, commande_id: c.id, variante_id: v.id, produit_nom: "Coffret de forets", sku: "FHSS-19", prix_unitaire_millimes: v.prix_millimes, quantite: 1, total_ligne_millimes: v.prix_millimes });
+    await pose("commande_demandes", { boutique_id: QUINC, commande_id: c.id, genre: "message", voie: "suivi", message: "Dites au livreur d'appeler avant, le portail est bleu." });
+    await page.goto(`${C}/gestion/quincaillerie-demo/commandes/${c.numero}`, { waitUntil: "networkidle" });
+    const avant = (await page.locator(".bo-avant").innerText()).replace(/\s+/g, " ");
+    verifie(/Slim vous a écrit/.test(avant) && /Lui répondre revient à qui confirme les commandes/.test(avant) && await page.locator(".bo-avant a").count() === 0, `au-dessus du bouton : « ${avant} »`);
+    verifie(await page.getByText("C'est vu", { exact: false }).count() === 0, "et aucun lien vers une réponse qu'il ne peut pas donner");
+    await capture(page, "gestion-preparateur-message", true);
+  });
+
   await etape("au catalogue : il tient le stock, pas les fiches", async () => {
     await page.goto(`${C}/gestion/quincaillerie-demo/produits`, { waitUntil: "networkidle" });
     verifie(await page.getByRole("link", { name: "Nouveau produit" }).count() === 0, "pas de bouton « Nouveau produit »");
@@ -5617,6 +5635,35 @@ if (section("12")) {
     await p.goto(`${G}/commandes/${encodeURIComponent(vente)}/recu`, { waitUntil: "networkidle" });
     verifie(/Payé au comptoir en espèces le/.test(await texte(p.locator(".rcu-paiement"))), "son reçu : payé au comptoir");
     verifie(/Magasin Gabès : Avenue Farhat Hached, n° 12, Gabès/.test(await texte(p.locator(".rcu-vendeur"))), "et il porte l'adresse de Gabès, là où la vente s'est faite (alpha, Mourad N074)");
+    // Il revient : sa pièce se change, mais il faut l'attendre. Un numéro, ou « il n'en donne pas » (alpha, Mourad N104).
+    await p.goto(`${G}/commandes/${encodeURIComponent(vente)}#echange`, { waitUntil: "networkidle" });
+    const ech = p.locator("#echange");
+    await ech.getByLabel("Pourquoi").selectOption("erreur");
+    await ech.getByRole("button", { name: /^La même, neuve/ }).first().click();
+    await ech.locator("label", { hasText: "À retirer au magasin" }).click();
+    await pause(900);
+    await ech.getByRole("button", { name: "Enregistrer l'échange" }).click();
+    verifie(/Dites à quel nom garder la pièce/.test(await texte(ech.locator("[role=alert]"))) && /Il n'a laissé aucun numéro/.test(await texte(ech)), "un échange à retirer, pour un client sans nom ni numéro : l'écran les demande");
+    await ech.locator(".bo-echange-qui").scrollIntoViewIfNeeded();
+    await capture(p, "gestion-magasins-echange-numero");
+    await ech.getByLabel(/Il n'en donne pas/).check();
+    await ech.getByRole("button", { name: "Enregistrer l'échange" }).click();
+    await p.waitForURL(/fait=echange/, { timeout: 15000 });
+    await p.waitForLoadState("networkidle");
+    const garde = decodeURIComponent(/commandes\/([^/?]+)/.exec(p.url())?.[1] ?? "");
+    await t.envoie(p, p.getByRole("button", { name: "Prête au retrait" }));
+    await p.goto(`${G}/commandes/${encodeURIComponent(garde)}`, { waitUntil: "networkidle" });
+    const personne = p.locator(".bo-prevenir");
+    verifie(/Personne à prévenir : il n'a pas laissé de numéro/.test(await texte(personne)) && await p.locator('a[href="tel:"]').count() === 0, "prête : personne à prévenir, et plus de bouton « Appeler » qui n'appelle personne");
+    await capture(p, "gestion-magasins-sans-numero", true);
+    await personne.getByRole("link", { name: "ajoutez-le" }).click();
+    const son = p.locator("form#contact");
+    await son.getByLabel("Nom du client").fill("Sana Mrad");
+    await son.getByLabel("Son téléphone").fill("22 333 444");
+    await son.getByRole("button", { name: "Enregistrer" }).click();
+    await p.waitForURL(/fait=numero/, { timeout: 10000 });
+    await p.waitForLoadState("networkidle");
+    verifie(/Prévenir Sana : sa commande est prête/.test(await texte(p.locator(".bo-prevenir"))) && await p.locator('a[href="tel:+21622333444"]').count() >= 1, "il repasse et le laisse : le vendeur l'ajoute, et peut l'appeler");
     await p.goto(`${G}/stock`, { waitUntil: "networkidle" });
     verifie(/Stock de Magasin Gabès/.test(await texte(p.locator("h1"))) && /En stock à Magasin Gabès/.test(await texte(p.locator("main"))), "le stock qu'il lit est celui de Gabès (N047)");
     // Il lit le stock de Sfax ; il ne bouge que le sien.

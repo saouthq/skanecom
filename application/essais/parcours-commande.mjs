@@ -1509,6 +1509,9 @@ if (joue("acheteur")) {
       // Et c'est un cadeau : son mot part avec la commande (alpha, Nadia N106).
       await p.getByLabel(/C'est un cadeau/).check();
       await p.getByLabel(/Votre mot à joindre/).fill("Joyeux anniversaire Zohra. Amira");
+      // Et c'est elle qui l'offre : personne ne doit demander l'argent à Zohra (alpha, clients N074).
+      await clic(p, p.getByLabel(/C'est moi qui paie/));
+      verifie(/Vous payez \d+,\d{3} TND avant l'envoi/.test(await plat(p.locator(".tunnel-case-suite"))), `« C'est moi qui paie » : la page dit combien, et quand (« ${await plat(p.locator(".tunnel-case-suite"))} »)`);
       await capture(p, `acheteur-${vue}-cadeau`);
       await p.locator(".tunnel-conditions input[type=checkbox]").check();
       await clic(p, p.locator(".tunnel-bouton"));
@@ -1523,7 +1526,8 @@ if (joue("acheteur")) {
       verifie(Boolean(commande) && await p.locator(".merci").getByRole("button", { name: /Corriger le nom/ }).count() === 1, `la page de fin : le numéro à garder (${commande}), et de quoi corriger une faute`);
       verifie(/^(Sans e-mail, aucun message|Cette boutique n'envoie pas de message)/.test(await plat(p.locator(".garder-rien"))), "sans e-mail ni SMS, la page dit qu'aucun message ne viendra (bêta, H035)");
       verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde en largeur");
-      const [k] = await lis(`commandes?numero=eq.${commande}&select=cadeau,cadeau_mot`);
+      const [k] = await lis(`commandes?numero=eq.${commande}&select=cadeau,cadeau_mot,cadeau_je_paie`);
+      verifie(k.cadeau_je_paie === true && /Vous payez \d+,\d{3} TND avant l'envoi : passez à la boutique/.test(await plat(p.locator(".merci"))), "la boutique sait que c'est elle qui paie, et la page de fin lui dit comment");
       verifie(k.cadeau === true && k.cadeau_mot === "Joyeux anniversaire Zohra. Amira" && /C'est un cadeau/.test(await plat(p.locator(".merci"))), "le cadeau et son mot sont dans la commande, et la page de fin le redit");
       await capture(p, `acheteur-${vue}-merci`, true);
       await offrir(false);
@@ -2096,6 +2100,67 @@ if (joue("suites")) {
       verifie(await mene(SELMA, "SEL01-TER-S") === enRoute + 1, "le colis revient : alors seulement, sa pièce est de nouveau en vente");
     });
 
+    await etape("il paie avant que ça parte ; une remise, colis en route ; et le bordereau du livreur (alpha, Nadia N097 N099 N113 N115, Mourad N102)", async () => {
+      const avant = await mene(SELMA, "SEL01-TER-S", 6);
+      const karim = { nom: "Karim Ayadi", telephone: `24 ${rang}${String(neuf).slice(0, 2)} ${String(neuf).slice(2)}` };
+      const n = await saisir(selma, SELMA, "SEL01-TER-S", domicile, 1, karim);
+      await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: n, p_canal: "appel", p_resultat: "confirmee" });
+      await entreBackoffice("gerant@selma.test");
+      await fiche("maison-selma", n);
+      const paye = gerante.locator("#deja-paye");
+      await clic(gerante, paye.locator("summary").first());
+      await clic(gerante, paye.locator("label", { hasText: "Par virement" }));
+      await paye.locator("input[name=paye_reference]").fill("VIR 4471");
+      await capture(gerante, `suites-${vue}-il-a-deja-paye`);
+      await sansDebord(gerante, "« Il a déjà payé »");
+      await envoie(gerante, paye.getByRole("button", { name: /^C'est payé/ }));
+      verifie(/fait=deja-paye/.test(gerante.url()) && /par virement \(VIR 4471\)/.test(await plat(paye)) && /Le livreur ne demande rien/.test(await plat(paye)), "payée par virement avant de partir : le livreur ne demande rien");
+      await capture(gerante, `suites-${vue}-deja-payee`);
+      await sansDebord(gerante, "la fiche payée d'avance");
+      await gerante.goto(`${C}/gestion/maison-selma/bordereaux?n=${n}`, { waitUntil: "networkidle" });
+      verifie(/Rien à encaisser|Déjà payée?/i.test(await plat(gerante.locator("article.bdx").first())), "son bordereau aussi");
+      await capture(gerante, `suites-${vue}-bordereau-deja-payee`);
+
+      // Il en passe une autre, puis change de numéro sur la première : le dernier qu'il a donné suit partout.
+      const m = await saisir(selma, SELMA, "SEL01-TER-S", domicile, 1, karim);
+      const neufTel = karim.telephone.replace(/^24/, "55");
+      await selma("gestion_modifier_contact", { p_boutique_id: SELMA, p_numero: n, p_contact: { nom: karim.nom, telephone: neufTel } });
+      await gerante.goto(`${C}/gestion/maison-selma/clients/216${karim.telephone.replace(/\D/g, "")}`, { waitUntil: "networkidle" });
+      const appel = await gerante.getByRole("link", { name: "Appeler", exact: true }).first().getAttribute("href");
+      verifie(appel?.endsWith(neufTel.replace(/\D/g, "")) && /sur sa fiche/.test(await plat(gerante.locator("main").first())), `la fiche du client appelle le dernier numéro qu'il a donné (${appel}), et garde l'autre à côté`);
+      await capture(gerante, `suites-${vue}-bon-numero`);
+      await sansDebord(gerante, "la fiche du client");
+
+      // L'autre colis est parti : une remise, et la livraison offerte.
+      await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: m, p_canal: "appel", p_resultat: "confirmee" });
+      await selma("gestion_expedier", { p_boutique_id: SELMA, p_numero: m, p_statut_attendu: "confirmee", p_transporteur: "Rapide-Poste" });
+      await fiche("maison-selma", m);
+      const geste = gerante.locator(".bo-geste-route");
+      await clic(gerante, geste.locator("summary"));
+      await geste.getByLabel(/^Remise accordée/).fill("5");
+      await geste.getByLabel("Livraison offerte").check();
+      await capture(gerante, `suites-${vue}-remise-en-route`);
+      await envoie(gerante, geste.getByRole("button", { name: "Changer le prix" }));
+      verifie(/Dites-le au livreur : \d+,\d{3} TND, plus \d+,\d{3} TND/.test(await plat(gerante.locator(".bo-geste-dire"))), `le prix change, et quoi dire au livreur : « ${await plat(gerante.locator(".bo-geste-dire"))} »`);
+      await capture(gerante, `suites-${vue}-remise-au-livreur`);
+      await sansDebord(gerante, "la fiche en route");
+      await selma("gestion_livrer", { p_boutique_id: SELMA, p_numero: m, p_statut_attendu: "expediee" });
+      await fiche("maison-selma", m);
+      verifie(await gerante.locator("details.bo-geste-route").count() === 0 && /Livrée : son prix ne change plus\. Pour un geste, /.test(await plat(gerante.locator("p.bo-geste-route"))), "livrée : le prix ne change plus, et la fiche dit quoi faire à la place");
+
+      // Son bordereau, avec des numéros courts : lus, ou dits.
+      await gerante.goto(`${C}/gestion/maison-selma/encaissements`, { waitUntil: "networkidle" });
+      const groupe = gerante.locator(".ec-groupe", { hasText: "Rapide-Poste" }).first();
+      await clic(gerante, groupe.getByRole("button", { name: "Coller les numéros du bordereau" }));
+      await groupe.locator(".ec-coller textarea").fill(`${Number(m.split("-")[2])}\nSEL-2026-99999\n3 cartons 85,000`);
+      await clic(gerante, groupe.getByRole("button", { name: "Cocher ces colis" }));
+      const lu = await plat(groupe.locator(".ec-collage"));
+      verifie(new RegExp(`^1 colis coché\\. « ${Number(m.split("-")[2])} » est ${m}\\.`).test(lu) && /Pas dans la liste de ce livreur : SEL-2026-99999/.test(lu) && /Pas compris, à cocher vous-même : « 3 cartons 85,000 »/.test(lu), `le bordereau collé : « ${lu} »`);
+      await capture(gerante, `suites-${vue}-bordereau-colle`);
+      await sansDebord(gerante, "Encaissements");
+      await mene(SELMA, "SEL01-TER-S", avant);
+    });
+
     await etape("une commande sans compte : le suivi demande la correction, la boutique rappelle, puis l'applique (alpha, clients N062)", async () => {
       const sansCompte = `23${rang}${String(neuf).padStart(5, "0")}`;
       const dit = sansCompte.replace(/(\d{2})(\d{3})(\d{3})/, "$1 $2 $3");
@@ -2422,6 +2487,17 @@ if (joue("suites")) {
       verifie(await gerante.locator(".sav-photos img").evaluate((i) => i.complete && i.naturalWidth > 0), "et voit la photo");
       await capture(gerante, `suites-${vue}-sav-fiche`);
       await sansDebord(gerante, "la demande");
+      // Restée sans réponse trois semaines : Aujourd'hui le dit, et elle passe devant ce qui n'attend personne (alpha, Mourad N101).
+      await change(`sav_demandes?numero=eq.${sav}&boutique_id=eq.${QUINC}`, { created_at: new Date(Date.now() - 21 * 86_400_000).toISOString() });
+      await gerante.goto(`${C}/gestion/quincaillerie-demo/aujourdhui`, { waitUntil: "networkidle" });
+      const attend = gerante.locator(".jd-carte", { hasText: "SAV" }).first();
+      verifie(/attend votre appel depuis 21 jours/.test(await plat(attend)), `Aujourd'hui : « ${await plat(attend)} »`);
+      await capture(gerante, `suites-${vue}-sav-attend`, true);
+      await sansDebord(gerante, "Aujourd'hui");
+      await gerante.goto(`${C}/gestion/quincaillerie-demo/sav`, { waitUntil: "networkidle" });
+      verifie(await gerante.locator(".bo-age[data-longue]").count() >= 1, "et la liste du SAV montre celle qui attend trop");
+      await capture(gerante, `suites-${vue}-sav-liste`);
+      await gerante.goto(`${C}/gestion/quincaillerie-demo/sav/${sav}`, { waitUntil: "networkidle" });
       // Prise en charge, avec un mot : le client le relit sur sa commande (alpha, clients N050).
       await gerante.locator("#mot-prise").fill("Deux forets neufs arrivent demain au magasin.");
       await capture(gerante, `suites-${vue}-sav-mot`);
