@@ -47,7 +47,11 @@ update public.clients set email = 'ridha@essai.tn' where id = (select client_id 
 -- 1. Le réglage : éteint aujourd'hui, allumé dans une boutique neuve
 -- ---------------------------------------------------------------------
 select is((select (defaut #>> '{}') || ' ' || groupe || ' ' || public from plateforme.reglages_catalogue where cle = 'commande.prevenir_demande'), 'false commande false', 'éteint, et la vitrine n''en sait rien');
-select ok(pg_get_functiondef('public.console_creer_boutique(uuid, text, text, text, text, text, text)'::regprocedure) like '%''commande.prevenir_demande''%', 'une boutique neuve l''allume');
+-- (créée pour de vrai : ses réglages de départ sont ceux de private.reglages_de_depart, …_reglages_de_depart)
+select tests.cree_utilisateur('admin458');
+insert into plateforme.administrateurs (user_id, role) values (tests.id('admin458'), 'super_admin');
+create temp table neuve as select public.console_creer_boutique(tests.id('admin458'), 'essai-458', 'Essai 458', 'essai-458.exemple.tn') as id;
+select is((select valeur from public.reglages where boutique_id = (select id from neuve) and cle = 'commande.prevenir_demande'), 'true'::jsonb, 'une boutique neuve l''allume');
 
 -- ---------------------------------------------------------------------
 -- 2. « Annulez tout », écrit au suivi sur la commande d'un compte
