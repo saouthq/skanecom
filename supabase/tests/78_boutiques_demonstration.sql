@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(10);
+select plan(13);
 
 select is((select demonstration from plateforme.boutiques where id = tests.id('A')), false, 'une boutique est une cliente, par défaut');
 
@@ -31,8 +31,14 @@ select results_eq($$ select action, avant, apres from plateforme.journal_audit w
 select is((select x ->> 'demonstration' from jsonb_array_elements(public.console_pilotage()) x where x ->> 'id' = tests.id('A')::text), 'true',
   'le poste de pilotage le dit');
 select is(public.console_boutique('essai-a') -> 'boutique' ->> 'demonstration', 'true', 'la fiche de la boutique aussi');
+select is(public.console_boutique('essai-a') -> 'boutique' ->> 'commandes_recentes',
+  (select count(*)::text from public.commandes where boutique_id = tests.id('A') and created_at >= now() - interval '90 days'), '… avec ce qu''elle a d''activité');
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'commande.prefixe_numero', '"DEM"')
+  on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
+select is(public.console_boutique('essai-a') -> 'boutique' ->> 'prefixe', 'DEM', '… et le préfixe de ses commandes');
 select public.console_marquer_demonstration(tests.id('admin_plateforme'), tests.id('A'), false);
 select is((select demonstration from plateforme.boutiques where id = tests.id('A')), false, 'de nouveau cliente');
+select is(public.console_boutique('essai-a') -> 'boutique' -> 'commandes_recentes', 'null'::jsonb, 'l''activité d''une cliente se lit dans son pilotage, pas là');
 
 select * from finish();
 rollback;

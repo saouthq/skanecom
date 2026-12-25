@@ -134,7 +134,7 @@ select tests.connecte('proprio_a');
 select pg_temp.paye('deux', 'virement');
 select public.gestion_annuler(tests.id('A'), pg_temp.n('deux'), 'confirmee', 'Il a changé d''avis');
 select is(tests.lu('deux') ->> 'avance_rendue_millimes', '0', 'annulée, son second paiement encore chez la boutique : on ne lui dit pas « rendu »');
-select is(tests.aujourdhui('deux') - 'reglement', '{"payee": true, "statut": "annulee", "a_rendre_millimes": 40000}'::jsonb, 'sa facture sait qu''elle est annulée, et ce qui lui revient');
+select is(tests.aujourdhui('deux') - 'reglement', '{"payee": true, "statut": "annulee", "a_regler": false, "a_rendre_millimes": 40000}'::jsonb, 'sa facture sait qu''elle est annulée, et ce qui lui revient');
 select public.gestion_annuler_reglement(tests.id('A'), tests.reglement('deux'), 'rendu', 'virement');
 select is(tests.lu('deux') ->> 'avance_rendue_millimes', '40000', 'le virement rendu : 40, pas 80');
 select is(tests.aujourdhui('deux') ->> 'a_rendre_millimes', '0', 'et sa facture ne dit plus qu''on lui doit de l''argent');

@@ -45,7 +45,9 @@ import { Confirmation } from "@/components/console/Confirmation";
 type Activite = { id: string; recues: number; livrees: number; livres_colis?: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
 
 type Fiche = {
-  boutique: { id: string; slug: string; nom: string; statut: string; langue_defaut: string; created_at: string; demonstration: boolean };
+  boutique: { id: string; slug: string; nom: string; statut: string; langue_defaut: string; created_at: string; demonstration: boolean;
+    /** Le préfixe réglé pour ses commandes ; une démonstration, ses commandes des 90 derniers jours. */
+    prefixe?: string | null; commandes_recentes?: number | null };
   domaines: { hote: string; type: string; principal: boolean; statut_certificat: string }[];
   theme: { code: string; version: number; updated_at: string } | null;
   compteurs: { produits: number; publies: number; variantes: number; categories: number };
@@ -100,8 +102,8 @@ export default async function FicheBoutique({ params, searchParams }: {
     lecture("console_surveillance", { p_acteur: user.id }),
     // Ses domaines à lui, chez Cloudflare : branchés, ou ce qu'il reste à poser.
     clientService().rpc("console_branchements", { p_acteur: user.id, p_boutique_id: b.id }),
-    // Ses conditions de service acceptées, ou non (une démonstration n'en a pas à accepter) ; ses erreurs de l'application ces 24 heures.
-    b.demonstration ? Promise.resolve({ data: null }) : lecture("console_conditions_etat", { p_acteur: user.id }),
+    // Ses conditions de service acceptées, ou non ; ses erreurs de l'application ces 24 heures.
+    lecture("console_conditions_etat", { p_acteur: user.id }),
     lecture("console_erreurs_etat", { p_acteur: user.id }),
     lecture("console_maintenance", { p_acteur: user.id }),
     // Fermée : la date promise pour ses données ; fermée ou suspendue : ce que ses clients attendent encore.
@@ -117,13 +119,9 @@ export default async function FicheBoutique({ params, searchParams }: {
   const sonDepart = ((dde ?? []) as DepartLu[]).find((x) => x.id === b.id);
   if (sonDepart?.efface_le) redirect(`/boutiques/${b.slug}/depart`);
   // Une démonstration sans commande récente peut recevoir une activité simulée.
-  const { count: nbCommandes } = b.demonstration
-    ? await clientService().from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", b.id).gte("created_at", jourTunis(-90))
-    : { count: null };
+  const nbCommandes = b.commandes_recentes ?? null;
   // Le préfixe des numéros de commande : réglé ici seulement (la boutique ne le change pas).
-  const { data: prefixeReglage } = await clientService().from("reglages").select("valeur")
-    .eq("boutique_id", b.id).eq("cle", "commande.prefixe_numero").maybeSingle();
-  const prefixe = typeof prefixeReglage?.valeur === "string" ? prefixeReglage.valeur.trim().toUpperCase() : "";
+  const prefixe = (b.prefixe ?? "").trim().toUpperCase();
   const prefixeDefaut = b.slug.replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase();
   const dom = configDomaines();
   const branchements = ((dbr ?? []) as { hote: string; type: string; branchement: Branchement | null }[])

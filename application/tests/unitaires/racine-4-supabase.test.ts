@@ -83,6 +83,30 @@ describe("le client de lecture publique", () => {
     }
   });
 
+  test("une connexion perdue : la lecture repart une fois, et une seule", async () => {
+    const avertir = spyOn(console, "warn").mockImplementation(() => {});
+    const perdue = () => Promise.reject(new TypeError("Network connection lost."));
+    let fois = 0;
+    reponse = () => (++fois === 1 ? perdue() : Promise.resolve(Response.json([{ slug: "valise" }])));
+    try {
+      expect((await supabase.from("vitrine_produits").select("slug")).data).toEqual([{ slug: "valise" }]);
+      expect(envois).toHaveLength(2);
+      expect(avertir).toHaveBeenCalledWith("Lecture reprise après une connexion perdue : /rest/v1/vitrine_produits");
+      envois = [];
+      reponse = perdue;
+      expect((await supabase.rpc("liste_produits", { p_boutique: "maymar" })).error).not.toBeNull();
+      expect(envois).toHaveLength(2);
+      // Ce qui écrit ne repart pas : il compterait deux fois.
+      for (const f of ["compter_vue", "demander_alerte_retour", "lettre_confirmer", "suivre_commande", "vitrine_payer_a_la_livraison"]) {
+        envois = [];
+        expect((await supabase.rpc(f, {})).error).not.toBeNull();
+        expect(envois).toHaveLength(1);
+      }
+    } finally {
+      avertir.mockRestore();
+    }
+  });
+
   test("la vitrine ne garde ni ne rafraîchit de session (lecture publique seule)", async () => {
     const { data } = await supabase.auth.getSession();
     expect(data.session).toBeNull();

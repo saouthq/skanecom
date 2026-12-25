@@ -19,6 +19,12 @@ import { createClient } from "@supabase/supabase-js";
    et quatre secondes au plus : deux secondes coupaient parfois la première
    lecture après une heure de calme (l'aperçu, le 29/10 : « Catalogue
    illisible : AbortError » au réveil de l'heure, la base saine juste après).
+
+   UNE CONNEXION PERDUE N'EST PAS UNE PANNE : la base ferme une connexion
+   gardée ouverte au moment où on la réutilise, et la page de secours
+   s'affichait à un client pour une base saine. La lecture repart alors une
+   fois, tout de suite, dans les mêmes quatre secondes. Jamais ce qui écrit :
+   coupé après coup, il serait fait deux fois.
    ========================================================================== */
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -30,8 +36,22 @@ if (!url || !cleAnon) {
   );
 }
 
+/** Les seules fonctions de ce client qui écrivent (compteurs, alertes, lettre, paiement à la livraison, essais du suivi). */
+const ECRIT = /\/rpc\/(?:compter_|demander_|lettre_|suivre_commande|vitrine_payer_)/;
+
+async function lire(adresse: RequestInfo | URL, options?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(adresse, options);
+  } catch (e) {
+    const url = adresse instanceof Request ? adresse.url : String(adresse);
+    if (options?.signal?.aborted || ECRIT.test(url)) throw e;
+    console.warn(`Lecture reprise après une connexion perdue : ${new URL(url).pathname}`);
+    return fetch(adresse, options);
+  }
+}
+
 export const supabase = createClient(url, cleAnon, {
   auth: { persistSession: false, autoRefreshToken: false },
   db: { retry: false, timeout: 4000 },
-  global: { headers: { "x-application-name": "skanecom-vitrine" } },
+  global: { headers: { "x-application-name": "skanecom-vitrine" }, fetch: lire },
 });
