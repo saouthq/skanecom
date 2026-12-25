@@ -374,12 +374,12 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     ...(reassort && (reassort.actif || reassort.ouvertes)
       ? [{ cle: "reassort", nombre: reassort.a_prevenir, icone: "cloche" as const, href: `${base}/reassort`, roles: PEUT_PREVENIR,
           titre: reassort.a_prevenir > 1 ? "Clients à prévenir" : "Client à prévenir",
-          detail: reassort.a_prevenir ? "Leur pièce est de retour en stock : le message est prêt." : "Personne n'attend une pièce revenue." }]
+          detail: reassort.a_prevenir ? `${reassort.a_prevenir > 1 ? "Leur" : "Sa"} pièce est de retour en stock : le message est prêt.` : "Personne n'attend une pièce revenue." }]
       : []),
     ...(relances?.actif
       ? [{ cle: "paniers", nombre: relances.a_relancer, icone: "panier" as const, href: `${base}/paniers`, roles: PEUT_RELANCER,
           titre: relances.a_relancer > 1 ? "Paniers à relancer" : "Panier à relancer",
-          detail: relances.a_relancer ? "Laissés sans commande depuis plus d'une heure : le message est prêt." : "Aucun panier laissé en route." }]
+          detail: relances.a_relancer ? `Laissé${relances.a_relancer > 1 ? "s" : ""} sans commande depuis plus d'une heure : le message est prêt.` : "Aucun panier laissé en route." }]
       : []),
     // Ouverte, et personne ne peut la joindre : ses mentions légales n'ont rien à dire (bêta, Hajer H001).
     ...(e.joignable === false && boutique.statut === "active"
