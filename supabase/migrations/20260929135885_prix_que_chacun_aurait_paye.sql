@@ -77,16 +77,26 @@ begin
   end if;
   v_pros := private.comptes_pro_actif(v_i.boutique_id);
   return query
-  select l.id, c.id, c.numero, c.statut, c.created_at, l.produit_nom || coalesce(' · ' || nullif(l.variante_libelle, ''), ''), l.quantite, l.prix_unitaire_millimes, n.normal
-    from plateforme.import_traces t
-    join public.variantes v on v.boutique_id = v_i.boutique_id and v.id = t.objet_id
-    join public.commande_lignes l on l.boutique_id = v_i.boutique_id and l.variante_id = v.id and l.lot_id is null
-    join public.commandes c on c.boutique_id = v_i.boutique_id and c.id = l.commande_id
+  -- (d'abord les commandes de ce temps-là, souvent quelques-unes ; puis leur trace, par sa clé : un fichier peut toucher
+  --  des milliers d'articles)
+  with l as materialized (
+    select l.id, l.variante_id, l.quantite, l.prix_unitaire_millimes, l.created_at, c.id as commande_id, c.client_id, c.numero, c.statut, c.created_at as le,
+           l.produit_nom || coalesce(' · ' || nullif(l.variante_libelle, ''), '') as article
+      from public.commandes c join public.commande_lignes l on l.boutique_id = c.boutique_id and l.commande_id = c.id and l.lot_id is null and l.variante_id is not null
+     where c.boutique_id = v_i.boutique_id and (p_commande_id is null or c.id = p_commande_id) and c.statut not in ('annulee', 'refusee')
+       and (c.created_at between v_i.applique_le and coalesce(v_i.annule_le, now()) or l.created_at between v_i.applique_le and coalesce(v_i.annule_le, now()))
+       and not exists (select 1 from public.devis d where d.boutique_id = c.boutique_id and d.commande_id = c.id)
+  )
+  select l.id, l.commande_id, l.numero, l.statut, l.le, l.article, l.quantite, l.prix_unitaire_millimes, n.normal
+    from l
+   cross join lateral (select x.avant, x.apres from plateforme.import_traces x
+                        where x.import_id = p_import_id and x.genre = 'variante' and x.objet_id = l.variante_id and not x.cree and (x.avant ? 'prix' or x.avant ? 'pro') limit 1) t
+   cross join lateral (select x.id, x.produit_id, x.prix_millimes from public.variantes x where x.boutique_id = v_i.boutique_id and x.id = l.variante_id limit 1) v
     left join public.prix_pro pp on v_pros and pp.boutique_id = v_i.boutique_id and pp.variante_id = v.id
     left join lateral (select q.quantite, q.prix_millimes from public.prix_quantite q
                         where q.boutique_id = v_i.boutique_id and q.produit_id = v.produit_id and q.quantite <= l.quantite
                         order by q.quantite desc limit 1) pal on true
-   cross join lateral (select v_pros and exists (select 1 from public.comptes_pro cp where cp.boutique_id = v_i.boutique_id and cp.client_id = c.client_id and cp.statut = 'valide'
+   cross join lateral (select v_pros and exists (select 1 from public.comptes_pro cp where cp.boutique_id = v_i.boutique_id and cp.client_id = l.client_id and cp.statut = 'valide'
                                                     and coalesce(cp.decide_le, cp.demande_le) <= l.created_at) as oui) pro
    cross join lateral (select coalesce((t.avant ->> 'prix')::bigint, v.prix_millimes) as avant, coalesce((t.apres ->> 'prix')::bigint, v.prix_millimes) as apres,
                               case when pro.oui then case when t.avant ? 'pro' then (t.avant ->> 'pro')::bigint else pp.prix_millimes end end as pro_avant,
@@ -94,11 +104,7 @@ begin
    cross join lateral (select private.prix_de_ligne(p.avant, p.pro_avant, pal.quantite, pal.prix_millimes, l.quantite) as normal,
                               private.prix_de_ligne(p.apres, p.pro_apres, pal.quantite, pal.prix_millimes, l.quantite) as net,
                               private.prix_de_ligne(p.apres, p.pro_apres, null, null, l.quantite) as piece) n
-   where t.import_id = p_import_id and t.genre = 'variante' and not t.cree and (t.avant ? 'prix' or t.avant ? 'pro')
-     and (p_commande_id is null or c.id = p_commande_id) and c.statut not in ('annulee', 'refusee')
-     and (c.created_at between v_i.applique_le and coalesce(v_i.annule_le, now()) or l.created_at between v_i.applique_le and coalesce(v_i.annule_le, now()))
-     and l.prix_unitaire_millimes in (n.net, n.piece) and l.prix_unitaire_millimes <> n.normal
-     and not exists (select 1 from public.devis d where d.boutique_id = c.boutique_id and d.commande_id = c.id);
+   where l.prix_unitaire_millimes in (n.net, n.piece) and l.prix_unitaire_millimes <> n.normal;
 end;
 $$;
 revoke execute on function private.import_lignes(uuid, uuid) from public, anon, authenticated, service_role;
