@@ -113,6 +113,16 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     console.error("fin des droits prêtés :", enClair(e));
   }
 
+  // Minuit passé : un bloc daté, une annonce, des horaires de fête s'en vont ou arrivent (public.vitrines_du_jour). La
+  // page gardée dirait encore la promotion d'hier au premier visiteur du matin (alpha, Nadia N104).
+  try {
+    const { data, error } = await service.rpc("vitrines_du_jour");
+    if (error) throw new Error(error.message);
+    for (const slug of (data as string[] | null) ?? []) rafraichirVitrine(slug);
+  } catch (e) {
+    console.error("vitrines du jour :", enClair(e));
+  }
+
   // Les boutiques de démonstration gardent une histoire récente (public.demonstrations_rafraichir) : leurs dates
   // avancent, trois boutiques par passage (alpha, console N085). Jamais une vraie boutique, et rien ne part.
   try {

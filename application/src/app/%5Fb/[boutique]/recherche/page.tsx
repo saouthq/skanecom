@@ -6,73 +6,28 @@ import { EnteteListe } from "@/components/EnteteListe";
 import { ChampRecherche } from "@/components/ChampRecherche";
 import { ConseilsLies } from "@/components/Conseils";
 import { Loupe } from "@/components/Icones";
+import { cheminFiltres, FILTRES_VIDES } from "@/lib/filtres";
 import { cadre as chargeCadre, descendance, type Cadre } from "@/lib/boutique";
-import { listeProduits, type CriteresSql, type Liste, type TriSql } from "@/lib/catalogue";
+import { listeProduits, type TriSql } from "@/lib/catalogue";
 import { chercheConseils } from "@/lib/conseils";
 import { champ, t } from "@/lib/i18n";
-import { dinarsVersMillimes } from "@/lib/prix";
-import { comprendre, motsUtiles, neDitQueLesSoldes, neNommeRien, nomme, type Comprise } from "@/lib/recherche-phrase";
+import { cherche } from "@/lib/recherche";
+import { neDitQueLesSoldes, type Comprise } from "@/lib/recherche-phrase";
 import { contactDe } from "@/lib/contact";
-import { motsDIci } from "@/lib/mots-dici";
 
 /* La recherche lit son terme dans l'adresse (`?q=`) : c'est la seule page de
    la vitrine qui n'est pas mise en cache. Elle cherche en base (nom, marque,
    description, référence, fautes de frappe comprises : public.liste_produits).
 
-   Avec le réglage catalogue.recherche_phrase, une phrase se comprend d'abord
-   (lib/recherche-phrase.ts) : le rayon, les déclinaisons, le prix, le stock
-   deviennent des filtres, le reste est cherché en texte. Ce qui est compris
-   est montré, avec « mot pour mot » (`&mot=1`) pour chercher la phrase telle
-   quelle. Rien de compris, ou rien de trouvé : la recherche mot pour mot.
+   Un prix (« moins de 50 ») se comprend toujours ; avec le réglage
+   catalogue.recherche_phrase, le rayon et les déclinaisons aussi. Ce qui est
+   compris est montré, avec « mot pour mot » (`&mot=1`) pour chercher la phrase
+   telle quelle. L'ordre des essais, et ce qui est montré quand rien ne porte
+   les mots : lib/recherche.ts.
 
    Les conseils de la boutique qui répondent à la question se montrent aussi
    (public.chercher_conseils) : sous les pièces trouvées, ou d'abord quand
    aucune ne correspond à tous les mots. */
-
-/** Ce que la phrase comprise a trouvé, précédé des pièces qui portent ce nom : « valise cabine » est
- *  un rayon et une taille, mais aussi la « Valise cabine business » — les suggestions la montraient,
- *  la page la cachait (alpha, 23/12). */
-async function avecCellesDeCeNom(cadre: Cadre, requete: string, liste: Liste): Promise<Liste> {
-  const nom = motsUtiles(requete) ?? requete;
-  const exactes = (await listeProduits(cadre.boutique.id, { q: nom }, "pertinence", 1, 12)).produits.filter((p) => nomme(champ(p, "nom"), nom));
-  const dejaLa = new Set(liste.produits.map((p) => p.id));
-  const oubliees = exactes.filter((p) => !dejaLa.has(p.id));
-  const devant = new Set(exactes.map((p) => p.id));
-  return { ...liste, total: liste.total + oubliees.length, produits: [...exactes, ...liste.produits.filter((p) => !devant.has(p.id))] };
-}
-
-/** La phrase comprise, cherchée : avec ses mots restants, puis sans eux
- *  (`ignores` : les mots qui n'ont rien donné, dits à l'écran). */
-async function chercheComprise(cadre: Cadre, requete: string): Promise<{ comprise: Comprise; liste: Liste; ignores: string | null } | null> {
-  const tout = await listeProduits(cadre.boutique.id, {}, "nouveautes", 1, 1);
-  const comprise = comprendre(requete, {
-    rayons: cadre.categories.map((c) => ({ slug: c.slug, nom: champ(c, "nom") })),
-    axes: tout.facettes.axes.map((a) => ({
-      cle: a.cle,
-      nom: champ(a, "label"),
-      valeurs: (tout.facettes.options[a.cle] ?? []).map((o) => o.valeur),
-    })),
-  });
-  // Prix barrés masqués (réglage) : la boutique ne montre pas ses promotions, la page non plus.
-  if (!comprise || (comprise.promo && !cadre.prixBarres)) return null;
-  const criteres: CriteresSql = {
-    ...(comprise.rayon ? { rayon: comprise.rayon } : {}),
-    ...(Object.keys(comprise.options).length ? { options: comprise.options } : {}),
-    ...(comprise.enStock ? { en_stock: true } : {}),
-    ...(comprise.promo ? { promo: true } : {}),
-    ...(comprise.prixMin !== null ? { prix_min: dinarsVersMillimes(comprise.prixMin) } : {}),
-    ...(comprise.prixMax !== null ? { prix_max: dinarsVersMillimes(comprise.prixMax) } : {}),
-  };
-  // Les mots restants, puis sans leurs nombres (« tube pvc 32 », et aucun de 32).
-  const sansNombres = comprise.reste.split(" ").filter((m) => !/^\d+$/.test(m)).join(" ");
-  for (const reste of new Set([comprise.reste, sansNombres])) {
-    if (!reste) continue;
-    const avecTexte = await listeProduits(cadre.boutique.id, { ...criteres, q: reste }, "pertinence", 1, 48);
-    if (avecTexte.total > 0) return { comprise: { ...comprise, reste }, liste: await avecCellesDeCeNom(cadre, requete, avecTexte), ignores: null };
-  }
-  const sansTexte = await listeProduits(cadre.boutique.id, criteres, "pertinence", 1, 48);
-  return sansTexte.total > 0 ? { comprise: { ...comprise, reste: "" }, liste: await avecCellesDeCeNom(cadre, requete, sansTexte), ignores: comprise.reste || null } : null;
-}
 
 export const metadata: Metadata = {
   title: t.seo.rechercheTitre,
@@ -94,36 +49,19 @@ export default async function Recherche({
   const cadre = await chargeCadre(boutique);
   const requete = (q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   const lusConseils = requete.length >= 2 && cadre.conseils > 0 ? chercheConseils(cadre.boutique.id, requete) : Promise.resolve([]);
-  // « soldes », triées ou « en stock seulement » : toujours les promotions, pas le mot.
-  const promos = cadre.prixBarres && mot !== "1" && neDitQueLesSoldes(requete);
-  const comprise = requete.length >= 2 && (cadre.recherchePhrase || promos) && mot !== "1" && !affine ? await chercheComprise(cadre, requete) : null;
-  let liste = comprise?.liste ?? (requete.length >= 2 ? await listeProduits(cadre.boutique.id, { ...(promos ? { promo: true } : { q: requete }), ...(enStock ? { en_stock: true } : {}) }, tri, 1, 48) : null);
-  // Plusieurs mots, rien trouvé (« robe bretelles terracotta », une pièce retirée
-  // depuis le partage du lien) : ce que la question nomme (« comment choisir une valise cabine » :
-  // « valise cabine »), puis moins de mots — les derniers d'abord, puis chacun seul —, quatre
-  // essais au plus. Le bilan dit ce qui est montré.
-  let elargie: string | null = null;
-  if (!comprise && !affine && liste && liste.total === 0) {
-    const utile = motsUtiles(requete);
-    const mots = (utile ?? requete).split(" ").filter((m) => m.length > 1 && !neNommeRien(m));
-    // « trolley », « شنطة » : le mot des boutiques d'abord (lib/mots-dici.ts).
-    const dIci = motsDIci(utile ?? requete);
-    const essais = [...dIci, ...(utile ? [utile] : []), ...mots.slice(0, -1).map((_, i) => mots.slice(0, mots.length - 1 - i).join(" ")), ...mots.slice(1)]
-      .filter((e, i, tous) => e.length >= 2 && e !== requete && tous.indexOf(e) === i).slice(0, 4 + dIci.length);
-    for (const e of essais) {
-      const l = await listeProduits(cadre.boutique.id, { q: e }, "pertinence", 1, 48);
-      if (l.total > 0) { liste = l; elargie = e; break; }
-    }
-  }
-  // Toujours rien : le nom le plus proche de ce qu'on a tapé (« valize »), dit comme tel.
-  let proche = false;
-  if (!comprise && !affine && liste && liste.total === 0 && !neNommeRien(requete)) {
-    const l = await listeProduits(cadre.boutique.id, { q: motsUtiles(requete) ?? requete, approche: true }, "pertinence", 1, 24);
-    if (l.total > 0) { liste = l; proche = true; }
-  }
+  const trouvee = requete.length >= 2
+    ? await cherche(requete, cadre, (criteres, ordre, parPage) => listeProduits(cadre.boutique.id, criteres, ordre, 1, parPage), { mot: mot === "1", tri, enStock })
+    : null;
+  const { liste, comprise, ignores, elargie, proche, occasion } = trouvee ?? { liste: null, comprise: null, ignores: null, elargie: null, proche: false, occasion: null };
   const n = liste?.total ?? 0;
   const conseils = await lusConseils;
-  const conseilsDabord = conseils.length > 0 && (n === 0 || elargie !== null || proche);
+  const conseilsDabord = conseils.length > 0 && (n === 0 || elargie !== null || proche || occasion !== null);
+  // Rien à ce prix : ni un mot plus court, ni un autre mot n'y changera rien.
+  const prixVide = n === 0 && comprise !== null && (comprise.prixMin !== null || comprise.prixMax !== null) ? comprise : null;
+  // « moins de 50 » : il n'y a que ce prix, rien à chercher en toutes lettres.
+  const queLePrix = comprise !== null && !comprise.reste && !ignores && comprise.morceaux.every((m) => m.genre === "prix");
+  // Trier garde la phrase telle qu'elle est lue : comprise, ou mot pour mot.
+  const memeLecture: Record<string, string> = mot === "1" ? { mot } : {};
   const gabarit = cadre.theme.code;
 
   return (
@@ -143,15 +81,20 @@ export default async function Recherche({
           </button>
         </form>
         <p className="recherche-bilan" aria-live="polite">
-          {n === 0 && neDitQueLesSoldes(requete) ? t.recherche.pasDePromotion : proche ? t.recherche.resultatsProches(n, requete) : elargie ? t.recherche.resultatsElargis(n, requete, elargie) : n === 0 && conseils.length > 0 ? t.recherche.resultatsConseils(conseils.length, requete) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
+          {n === 0 && neDitQueLesSoldes(requete) ? t.recherche.pasDePromotion
+            : occasion?.genre === "rayon" ? t.recherche.occasionRayon(n, occasion.pour, occasion.nom)
+            : occasion?.genre === "promo" ? t.recherche.occasionPromo(n, occasion.pour)
+            : occasion ? t.recherche.occasionPetitsPrix(occasion.pour)
+            : proche ? t.recherche.resultatsProches(n, requete) : elargie ? t.recherche.resultatsElargis(n, requete, elargie) : n === 0 && conseils.length > 0 ? t.recherche.resultatsConseils(conseils.length, requete) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
         </p>
-        {requete.length >= 2 && (n > 1 || affine) ? (
+        {/* Nos petits prix sont déjà rangés : du moins cher au plus cher. */}
+        {requete.length >= 2 && (n > 1 || affine) && occasion?.genre !== "petits-prix" ? (
           <nav className="recherche-tri" aria-label={t.catalogue.trier}>
             {([["pertinence", t.recherche.triPertinence], ["prix-asc", t.catalogue.tris.prixCroissant], ["prix-desc", t.catalogue.tris.prixDecroissant], ["nouveautes", t.catalogue.tris.nouveautes]] as const).map(([cle, libelle]) => (
-              <Link key={cle} href={`/recherche?${new URLSearchParams({ q: requete, ...(cle !== "pertinence" ? { tri: cle } : {}), ...(enStock ? { stock: "1" } : {}) })}`}
+              <Link key={cle} href={`/recherche?${new URLSearchParams({ q: requete, ...memeLecture, ...(cle !== "pertinence" ? { tri: cle } : {}), ...(enStock ? { stock: "1" } : {}) })}`}
                     aria-current={tri === cle ? "true" : undefined} scroll={false}>{libelle}</Link>
             ))}
-            <Link href={`/recherche?${new URLSearchParams({ q: requete, ...(tri !== "pertinence" ? { tri } : {}), ...(enStock ? {} : { stock: "1" }) })}`}
+            <Link href={`/recherche?${new URLSearchParams({ q: requete, ...memeLecture, ...(tri !== "pertinence" ? { tri } : {}), ...(enStock ? {} : { stock: "1" }) })}`}
                   aria-current={enStock ? "true" : undefined} className="recherche-tri-stock" scroll={false}>{t.catalogue.enStockSeulement}</Link>
           </nav>
         ) : null}
@@ -159,15 +102,17 @@ export default async function Recherche({
           <div className="recherche-comprise">
             <span className="recherche-comprise-titre">{t.recherche.compris}</span>
             <ul>
-              {comprise.comprise.morceaux.map((m) => (
+              {comprise.morceaux.map((m) => (
                 <li key={`${m.genre}-${m.libelle}`} data-genre={m.genre}>{m.libelle}</li>
               ))}
-              {comprise.comprise.reste ? <li data-genre="texte">{t.recherche.reste(comprise.comprise.reste)}</li> : null}
+              {comprise.reste ? <li data-genre="texte">{t.recherche.reste(comprise.reste)}</li> : null}
             </ul>
-            {comprise.ignores ? <p className="recherche-comprise-ignore">{t.recherche.ignores(comprise.ignores)}</p> : null}
-            <Link className="lien-souligne" href={`/recherche?${new URLSearchParams({ q: requete, mot: "1" })}`}>
-              {t.recherche.motPourMot(requete)}
-            </Link>
+            {ignores && n > 0 ? <p className="recherche-comprise-ignore">{comprise.prixMin !== null || comprise.prixMax !== null ? t.recherche.ignoresPrix(ignores) : t.recherche.ignores(ignores)}</p> : null}
+            {queLePrix ? null : (
+              <Link className="lien-souligne" href={`/recherche?${new URLSearchParams({ q: requete, mot: "1" })}`}>
+                {t.recherche.motPourMot(requete)}
+              </Link>
+            )}
           </div>
         ) : null}
       </EnteteListe>
@@ -181,7 +126,7 @@ export default async function Recherche({
           ))}
         </div>
       ) : liste ? (
-        <RechercheVide cadre={cadre} requete={requete} />
+        <RechercheVide cadre={cadre} requete={requete} prix={prixVide} />
       ) : null}
       {conseilsDabord ? null : <ConseilsLies conseils={conseils} gabarit={gabarit} titre={t.conseils.liesRecherche} id="recherche-conseils-titre" />}
     </Gabarit>
@@ -191,7 +136,7 @@ export default async function Recherche({
 /** Rien trouvé : les rayons garnis, d'un geste, et — si la boutique a
  *  WhatsApp — la question posée à la boutique, la recherche déjà écrite.
  *  « Voir le catalogue » seul laissait repartir les mains vides. */
-function RechercheVide({ cadre, requete }: { cadre: Cadre; requete: string }) {
+function RechercheVide({ cadre, requete, prix }: { cadre: Cadre; requete: string; prix: Comprise | null }) {
   // Les rayons qui ont des pièces, sous-rayons compris (comme le menu).
   const garnis = cadre.racines.filter((r) => descendance(cadre.categories, r.slug).some((c) => (c.nb_produits ?? 0) > 0));
   // « soldes » : rien à raccourcir, ni pièce à demander à la boutique.
@@ -199,7 +144,7 @@ function RechercheVide({ cadre, requete }: { cadre: Cadre; requete: string }) {
   const whatsapp = soldes ? null : contactDe(cadre, t.recherche.demandeWhatsapp(cadre.boutique.nom, requete)).whatsapp;
   return (
     <div className="listing-vide recherche-vide">
-      <p>{soldes ? t.recherche.pasDePromotionTexte : t.recherche.videTexte}</p>
+      <p>{soldes ? t.recherche.pasDePromotionTexte : prix ? t.recherche.rienACePrix : t.recherche.videTexte}</p>
       {garnis.length ? (
         <ul className="recherche-vide-rayons" role="list" aria-label={t.recherche.rayonsAria}>
           {garnis.map((r) => (
@@ -208,7 +153,9 @@ function RechercheVide({ cadre, requete }: { cadre: Cadre; requete: string }) {
         </ul>
       ) : null}
       <div className="recherche-vide-actions">
-        <Link className="btn btn-second" href="/catalogue">{t.commun.voirLeCatalogue}</Link>
+        {prix && prix.prixMax !== null
+          ? <Link className="btn btn-second" href={cheminFiltres("/catalogue", { ...FILTRES_VIDES, tri: "prix-asc" })}>{t.recherche.duMoinsCher}</Link>
+          : <Link className="btn btn-second" href="/catalogue">{t.commun.voirLeCatalogue}</Link>}
         {whatsapp ? (
           <a className="btn btn-second" href={whatsapp.href} target="_blank" rel="noopener noreferrer">{t.recherche.demanderWhatsapp}</a>
         ) : null}

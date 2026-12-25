@@ -16,7 +16,7 @@ import { photoVisible } from "@/lib/envol";
 import { doubleAppui } from "@/lib/double-appui";
 import { evenementPub } from "@/lib/pixels";
 import { signaleEtape } from "@/lib/etapes-visite";
-import { usePrixPro } from "@/lib/prix-pro";
+import { prixAuPanier, usePrixPro } from "@/lib/prix-pro";
 import { paliersDe, totalAvecPaliers } from "@/lib/paliers";
 import { formatePrix } from "@/lib/prix";
 import { etatFiche, minimumVariante } from "@/lib/catalogue";
@@ -167,7 +167,7 @@ export function VenteMonoproduit({
         sku: variante.sku,
         libelle: libelle(),
         quantite,
-        prixMillimesAjout: prixApplique,
+        ...prixAuPanier(variante.prix_millimes, prixApplique),
         ...(image ? { image } : {}),
         ...(minimum > 1 ? { quantiteMin: minimum } : {}),
         ...(paliers.length ? { paliers } : {}),

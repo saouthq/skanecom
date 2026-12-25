@@ -44,7 +44,7 @@ html[data-gabarit="technique"] .bnr { margin-block: calc(clamp(2rem, 4.5vw, 3.5r
 .bnr-diapo:not([data-photo]) .bnr-texte { justify-items: center; }
 .bnr-diapo:not([data-photo]) .bnr-cta { background: var(--theme-fond); color: var(--theme-encre); border-color: var(--theme-fond); }
 .bnr .bnr-titre {
-  margin: 0; font-family: var(--theme-font-display); font-size: calc(clamp(1.75rem, 4.2vw, 3.5rem) * var(--echelle-titres, 1));
+  margin: 0; font-family: var(--theme-font-display); font-size: calc(clamp(calc(1.75 * var(--pas)), 4.2vw, 3.5rem) * var(--echelle-titres, 1));
   line-height: 1.02; letter-spacing: -.015em; text-wrap: balance; color: inherit;
 }
 .bnr .bnr-chapo { margin: 0; color: inherit; max-inline-size: 34rem; font-size: clamp(.9375rem, 1.4vw, 1.0625rem); line-height: 1.55; text-wrap: pretty; opacity: .92; }

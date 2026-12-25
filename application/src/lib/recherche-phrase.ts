@@ -9,7 +9,13 @@
    de stock. Une phrase dont rien n'est compris est cherchée mot pour mot,
    comme avant. Les accords se lisent par leurs formes : « noire », « noirs »
    et « Noir » se retrouvent, « grises » et « Gris », « blanche » et « Blanc ».
+
+   Le prix, lui, se comprend toujours, réglage éteint compris (`parleDePrix`) :
+   cherché mot pour mot, « moins de 50 » trouvait les nombres 50 et montrait
+   des articles à 459 (alpha, clients N075). Ce n'est pas un goût, c'est faux.
    ========================================================================== */
+
+import { dinarsVersMillimes, formateMontant } from "./prix";
 
 export type ContexteRecherche = {
   rayons: { slug: string; nom: string }[];
@@ -97,6 +103,7 @@ const VIDES = new Set([
   "je", "j'", "cherche", "recherche", "veux", "voudrais", "voudrai", "aimerais", "besoin", "il", "me", "faut", "un", "une",
   "des", "de", "du", "d'", "le", "la", "les", "l'", "pour", "avec", "en", "et", "ou", "a", "au", "aux", "mon", "ma", "mes",
   "qui", "que", "pas", "trop", "cher", "chere", "chers", "cheres", "prix", "taille", "couleur", "dt", "dinar", "dinars", "tnd",
+  "environ", "autour", "budget", "pourcent",
 ]);
 
 /** Les mots d'une question (« comment choisir une valise cabine ») : dans une boutique, ils ne nomment aucune pièce. */
@@ -147,43 +154,136 @@ export function nomme(nom: string, recherche: string): boolean {
 
 /** Les montants : « 200 », « 200dt », « 1 200 », « 199,5 ». Une espace ne
  *  sépare les milliers que devant trois chiffres : « moins de 200, 4 roues »
- *  s'arrête à 200, et non à 2004. */
-const MONTANT = String.raw`((?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d{1,3})?)\s*(?:dt|tnd|dinars?|d)?\b`;
-const enDinars = (brut: string) => Math.round(Number(brut.replace(/\s/g, "").replace(",", ".")));
+ *  s'arrête à 200, et non à 2004. Un nombre suivi d'une unité n'est pas un
+ *  prix : « moins de 10 kg », « plus de 500 W », « moins de 3 ans ». */
+const NOMBRE = String.raw`((?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d{1,3})?)`;
+const DEVISE = String.raw`(?:dt|tnd|dinars?|d)\b`;
+const PAS_UNE_MESURE = String.raw`(?![.,]?\d)(?! \d{3}\b)(?!\s*(?:[ckmd]?m|m[23]|[mk]?g|gr|[mc]?l|litres?|k?wh?|watts?|m?ah|k?v|volts?|a(?=\s*$)|amperes?|ans?|mois|jours?|semaines?|heures?|h|pouces?|go|gb|to|pieces?|places?|personnes?|roues|tours|bars?|pourcent|kilos?|grammes?|metres?)\b)`;
+const MONTANT = String.raw`${NOMBRE}(?:\s*${DEVISE})?${PAS_UNE_MESURE}`;
+const enDinars = (brut: string) => Number(brut.replace(/\s/g, "").replace(",", "."));
 
-/** « <200 », « <= 200 », « ≥ 50 » : normalise efface ces signes, ils sont
- *  donc lus avant elle, en « max » et « min », quand un montant les suit. */
+/** « <200 », « <= 200 », « ≥ 50 », « dès 100 », « 20 % » : normalise efface ces
+ *  signes, ils sont donc lus avant elle, quand un nombre est là. */
 const signesEnMots = (phrase: string) =>
-  phrase.replace(/[<≤]=?\s*(?=\d)/g, " max ").replace(/[>≥]=?\s*(?=\d)/g, " min ");
+  phrase.replace(/[<≤]=?\s*(?=\d)/g, " moins de ").replace(/[>≥]=?\s*(?=\d)/g, " plus de ")
+    .replace(/(^|\s)dès\s+(?=\d)/gi, "$1plus de ").replace(/(\d)\s*%/g, "$1 pourcent ")
+    // « moins de 200, 125 mm » : la virgule sépare, elle ne fait pas 200 125.
+    .replace(/(\d),\s+(?=\d)/g, "$1 et ");
+
+const DEVANT_PLAFOND = String.raw`(?:\bmoins\s+(?:de|que)|\b(?:en|au)[ -]dessous\s+de|(?<=\s)-\s?de|\bsous|\bmaxi?(?:mum)?|\bpas\s+plus\s+de|\bjusqu'?\s?a|\binferieure?s?\s+a|\bbudget(?:\s+(?:de|max))?)\s*`;
+const DEVANT_PLANCHER = String.raw`(?:\bplus\s+de|\ba\s+partir\s+de|\bau[ -]dessus\s+de|\bau\s+moins|\bmini?(?:mum)?|\bsuperieure?s?\s+a)\s*`;
+
+/** « Air Max 90 », « iPhone 17 Pro Max 256 », « iPad mini 7 » : au milieu d'une phrase, et sans devise, « max » et « mini »
+ *  sont aussi des noms. « 38-40 » tout court est aussi une taille, « 1234-56 » une référence. */
+const PEUT_ETRE_UN_NOM = new RegExp(String.raw`^(?:maxi?|mini?)\s*[\d., ]+$|^${NOMBRE}\s+(?:maxi?|mini?)$`);
+
+/** Le prix que dit la phrase, et la phrase sans lui ; `null` : elle n'en dit aucun. En dinars, au millime.
+ *  `doute` : ces mots sont peut-être un nom ou une taille (lib/recherche.ts regarde d'abord si la boutique les porte). */
+function lisLePrix(texte: string): { min: number | null; max: number | null; texte: string; doute: boolean } | null {
+  let min: number | null = null;
+  let max: number | null = null;
+  let suite = texte;
+  let doute = false;
+  const prends = (motif: string): number[] | null => {
+    const m = suite.match(new RegExp(motif));
+    if (m) {
+      // « max 90 » tout seul est un prix : il n'y a rien d'autre dans la phrase.
+      if (PEUT_ETRE_UN_NOM.test(m[0].trim()) && suite.trim() !== m[0].trim()) doute = true;
+      suite = suite.replace(m[0], " ");
+    }
+    return m && m.slice(1).map(enDinars);
+  };
+  // Une fourchette : « entre 50 et 100 », « de 50 à 100 dinars », « 50-100 dt » ; sans devise, seulement si la phrase
+  // ne dit rien d'autre (« vis de 4 à 5 » parle d'une vis).
+  let fourchette = prends(String.raw`\bentre\s+${MONTANT}\s+et\s+${MONTANT}`)
+    ?? prends(String.raw`(?:\bde\s+)?\b${NOMBRE}(?:\s*${DEVISE})?\s*(?:a|-)\s*${NOMBRE}\s*${DEVISE}`);
+  if (!fourchette) {
+    fourchette = prends(String.raw`^\s*(?:de\s+)?${NOMBRE}\s*(?:a|-)\s*${NOMBRE}\s*$`);
+    doute = fourchette !== null;
+  }
+  if (fourchette) [min, max] = fourchette.sort((a, b) => a - b);
+  else {
+    max = (prends(DEVANT_PLAFOND + MONTANT) ?? prends(String.raw`\b${NOMBRE}(?:\s*${DEVISE})?\s+(?:maxi?(?:mum)?|(?:ou|et)\s+moins|au\s+plus)\b`))?.[0] ?? null;
+    min = (prends(DEVANT_PLANCHER + MONTANT) ?? prends(String.raw`\b${NOMBRE}(?:\s*${DEVISE})?\s+(?:mini(?:mum)?|(?:ou|et)\s+plus)\b`))?.[0] ?? null;
+    // « une robe à 50 dinars » : c'est ce qu'on veut y mettre.
+    if (min === null && max === null) max = prends(String.raw`\b${NOMBRE}\s*(?:dt|tnd|dinars?)\b`)?.[0] ?? null;
+  }
+  if (min === null && max === null) return null;
+  return min !== null && max !== null && min > max ? { min: max, max: min, texte: suite, doute } : { min, max, texte: suite, doute };
+}
+
+const aLire = (phrase: string) => ` ${normalise(signesEnMots(phrase))} `;
+
+/** La phrase dit-elle un prix ? Elle se comprend alors toujours, réglage éteint compris. */
+export const parleDePrix = (phrase: string): boolean => lisLePrix(aLire(phrase)) !== null;
+/** Ce prix-là est peut-être un nom de modèle, une taille ou une référence. */
+export const prixIncertain = (phrase: string): boolean => lisLePrix(aLire(phrase))?.doute === true;
+
+/** « 200 TND », « 1 200 TND », « 49,900 TND » : comme les prix de la boutique, sans millimes pour rien. */
+const montant = (dinars: number) => (Number.isInteger(dinars) ? new Intl.NumberFormat("fr-FR").format(dinars) : formateMontant(dinarsVersMillimes(dinars)));
+
+/** Un cadeau, une fête : des mots qu'aucune fiche ne porte, et que l'on tape la veille (alpha, clients N075). */
+const CADEAU = new Set(["cadeau", "cadeaux", "offrir"]);
+const FETES = new Set(["ramadan", "ramadhan", "ramdan", "romdhane", "romdhan", "aid", "eid", "mouled", "mawlid", "noel", "valentin", "anniversaire", "fete", "fetes", "naissance"]);
+/** Les mots qui les entourent (« idée cadeau pour elle », « aïd el kebir ») : cherchés seuls, « elle » trouverait des semelles. */
+const AUTOUR = new Set(["idee", "idees", "petit", "petits", "elle", "lui", "maman", "papa", "mere", "meres", "pere", "peres", "el", "al", "fitr", "kebir", "kbir", "adha", "idha", "saint", "st", "jour", "special", "speciale"]);
+const ACCENTS: Record<string, string> = { aid: "aïd", noel: "Noël", fete: "fête", fetes: "fêtes", valentin: "Saint-Valentin" };
+/** Le rayon qui y répond. « Coffrets » tout court, oui ; « Coffrets électriques », non. */
+const RAYON_CADEAU = /\b(cadeaux?|offrir)\b|^coffrets?$|\bcoffrets? (beaute|decouvertes?|parfums?|gourmands?|savons?|bien-etre)\b/;
+const RAYON_FETE = /\b(fetes?|soirees?|ceremonies?|occasions?|ramadan|aid)\b/;
+
+export type Occasion = {
+  /** Les mots de l'occasion, sans accents : « cadeau », « aid » ; et tels qu'on les écrit. */
+  mots: string[];
+  nom: string;
+  /** Ce que la phrase dit d'autre (« cadeau femme » : femme). */
+  reste: string;
+  /** Les rayons de la boutique qui y répondent, le plus juste d'abord. */
+  rayons: (rayons: ContexteRecherche["rayons"]) => ContexteRecherche["rayons"];
+};
+
+export function occasionDe(phrase: string): Occasion | null {
+  const lus = normalise(phrase).split(/[ -]+/).filter(Boolean);
+  const dits = lus.filter((m) => CADEAU.has(m) || FETES.has(m));
+  if (dits.length === 0) return null;
+  const fete = dits.some((m) => FETES.has(m));
+  return {
+    mots: [...new Set(dits)],
+    nom: [...new Set(dits)].map((m) => ACCENTS[m] ?? m).join(" "),
+    reste: lus.filter((m) => !dits.includes(m) && ![AUTOUR, VIDES, DE_QUESTION].some((s) => s.has(m))).join(" "),
+    rayons: (rayons) => {
+      const lesFetes = fete ? rayons.filter((r) => RAYON_FETE.test(normalise(r.nom))) : [];
+      const lesCadeaux = rayons.filter((r) => !lesFetes.includes(r) && RAYON_CADEAU.test(normalise(r.nom)));
+      return dits.some((m) => CADEAU.has(m)) ? [...lesCadeaux, ...lesFetes] : [...lesFetes, ...lesCadeaux];
+    },
+  };
+}
+
+/** Un coffret à offrir ; pas un coffret d'embouts. */
+export const coffretAOffrir = (nom: string): boolean => {
+  const plat = normalise(nom);
+  return /^coffrets?\b/.test(plat) && !/\b(embouts?|forets?|douilles?|cles?|outils?|outillage|accessoires?|vissage|meches?|electriques?|modules?|disjoncteurs?|encastres?|saillie|chantier)\b/.test(plat);
+};
+
+/** « aïd » est aussi dans « plaid » et dans « aide » : un mot si court ne se croit qu'entier, dans le nom. */
+export const porteLeMot = (nom: string, cherches: string[]): boolean => {
+  const duNom = normalise(nom).split(/[ -]+/);
+  return cherches.some((m) => duNom.includes(m));
+};
 
 export function comprendre(phrase: string, contexte: ContexteRecherche): Comprise | null {
-  let texte = ` ${normalise(signesEnMots(phrase))} `;
+  const lu = aLire(phrase);
+  const prix = lisLePrix(lu);
+  let texte = prix?.texte ?? lu;
   const morceaux: Morceau[] = [];
-  let prixMin: number | null = null;
-  let prixMax: number | null = null;
+  const prixMin = prix?.min ?? null;
+  const prixMax = prix?.max ?? null;
   let enStock = false;
 
-  // Le prix : une fourchette, un plafond, un plancher.
-  const entre = texte.match(new RegExp(String.raw`\bentre\s+${MONTANT}\s+et\s+${MONTANT}`));
-  if (entre) {
-    [prixMin, prixMax] = [enDinars(entre[1]), enDinars(entre[2])].sort((a, b) => a - b);
-    texte = texte.replace(entre[0], " ");
-  }
-  const plafond = texte.match(new RegExp(String.raw`(?:\bmoins\s+de|\bsous|\bmax(?:imum)?|\bpas\s+plus\s+de|\bjusqu'?\s?a|\binferieur\s+a)\s*${MONTANT}`));
-  if (plafond && prixMax === null) {
-    prixMax = enDinars(plafond[1]);
-    texte = texte.replace(plafond[0], " ");
-  }
-  const plancher = texte.match(new RegExp(String.raw`(?:\bplus\s+de|\ba\s+partir\s+de|\bau\s+moins|\bmin(?:imum)?|\bsuperieur\s+a)\s*${MONTANT}`));
-  if (plancher && prixMin === null) {
-    prixMin = enDinars(plancher[1]);
-    texte = texte.replace(plancher[0], " ");
-  }
-  if (prixMin !== null && prixMax !== null && prixMin > prixMax) [prixMin, prixMax] = [prixMax, prixMin];
-  if (prixMin !== null || prixMax !== null) {
+  if (prix) {
     morceaux.push({
       genre: "prix",
-      libelle: prixMin !== null && prixMax !== null ? `${prixMin} à ${prixMax} TND` : prixMax !== null ? `${prixMax} TND au plus` : `${prixMin} TND au moins`,
+      libelle: prixMin !== null && prixMax !== null ? `${montant(prixMin)} à ${montant(prixMax)} TND` : prixMax !== null ? `${montant(prixMax)} TND au plus` : `${montant(prixMin!)} TND au moins`,
     });
   }
 

@@ -113,7 +113,7 @@ html[data-allure="contemporaine"] .ed-listing .listing-outils {
 html[data-allure="contemporaine"] .ed-entete-liste { padding-block: 1.5rem 1.75rem; text-align: start; }
 html[data-allure="contemporaine"] .ed-entete-liste .fil ol { justify-content: flex-start; }
 html[data-allure="contemporaine"] .ed-entete-liste h1 {
-  margin-block-start: 1rem; font-size: calc(clamp(3.25rem, 11vw, 6.5rem) * var(--echelle-titres, 1)); line-height: .9; text-wrap: balance;
+  margin-block-start: 1rem; font-size: calc(clamp(calc(3.25 * var(--pas)), 11vw, 6.5rem) * var(--echelle-titres, 1)); line-height: .9; text-wrap: balance;
 }
 html[data-allure="contemporaine"] .ed-entete-liste .chapo { margin-inline: 0; max-inline-size: 46ch; }
 html[data-allure="contemporaine"] .ed-entete-liste .sous-rayons { justify-content: flex-start; }

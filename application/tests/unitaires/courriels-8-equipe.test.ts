@@ -150,6 +150,11 @@ describe("Un client signale un problème (bêta, Slim S011)", () => {
     expect(c.texte).toContain("Avec 2 photos");
     expect(c.html).toContain("/gestion/khelil/sav/SAV-00001");
   });
+  test("ce que le client souhaite, juste après son message ; rien s'il n'a rien dit (alpha, clients N078)", () => {
+    expect(courrielPourEquipe(marque, sav({ souhait: "echange" }), null).texte).toContain("Ce que le client souhaite :\nUn échange\n");
+    expect(courrielPourEquipe(marque, sav({ souhait: null }), null).texte).not.toContain("souhaite");
+    expect(courrielPourEquipe(marque, sav({ souhait: "autre_chose" }), null).texte).not.toContain("souhaite");
+  });
   test("sans photo ni article lisible, il part quand même", () => {
     const { texte } = courrielPourEquipe(marque, sav({ photos: 0, lignes: undefined, numero: undefined, commande: undefined }), null);
     expect(texte).not.toContain("photo");

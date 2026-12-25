@@ -15,7 +15,7 @@ import { creeTesteur } from "./testeur.mjs";
    compte.verification) : http://127.0.0.1:54321/email-dev/dernier?email=…
    Jeu de démo requis (supabase/seed.sql), base fraîche de préférence : les
    numéros de commande vérifiés sont les premiers de chaque boutique.
-   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites :
+   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,jour,texte :
    n'en jouer que certaines (« compte » annule la commande de « selma »).
    ========================================================================== */
 
@@ -26,7 +26,7 @@ const Q = t.adresse("quincaillerie.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const navigateur = await t.navigateur();
 const annee = new Date().getFullYear();
-const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites").split(",").map((x) => x.trim());
+const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,jour,texte").split(",").map((x) => x.trim());
 const joue = (partie) => PARTIES.includes(partie);
 
 async function codeRecu(numero) {
@@ -881,6 +881,8 @@ if (joue("quincaillerie")) {
     verifie((await page.locator(".tunnel-totaux").innerText()).includes("Retrait en magasin") && totalRetrait.replace(/\D/g, "") === sousTotal && totalRetrait !== totalDomicile,
       `le récapitulatif relu en base : retrait gratuit, total ${totalRetrait.replace(/\s+/g, " ")} (au lieu de ${totalDomicile.replace(/\s+/g, " ")})`);
     verifie((await page.locator(".tunnel-mode").last().innerText()).includes("au comptoir"), "le paiement se fait au comptoir");
+    await clic(page, page.getByLabel(/^Une précision pour la boutique/));
+    await tape(page, "Mon frère Sami passera vers 17 h");
     await capture(page, "quincaillerie-commande-retrait", true);
     await clic(page, page.locator(".tunnel-conditions input[type=checkbox]"));
     await clic(page, page.locator(".tunnel-bouton"));
@@ -891,6 +893,7 @@ if (joue("quincaillerie")) {
     verifie(merci.includes(`QDS-${annee}-00001`), "numéro de commande de la quincaillerie (son préfixe, son compteur)");
     verifie(merci.includes("À retirer au magasin") && merci.includes("Route de Tunis, km 3") && merci.includes("Retrait et paiement"),
       "la page de fin : où la retirer, et le paiement au comptoir");
+    verifie(merci.includes("Votre précision") && merci.includes("Mon frère Sami passera vers 17 h"), "la précision écrite se relit : elle est bien passée (alpha, clients N078)");
     await capture(page, "quincaillerie-merci");
   });
 
@@ -902,6 +905,7 @@ if (joue("quincaillerie")) {
     verifie(carte.includes(`QDS-${annee}-00001`) && carte.includes("À retirer : Route de Tunis, km 3, Sfax")
       && carte.includes("La boutique vous appelle pour la confirmer"),
       "sa commande, où la retirer, et où elle en est");
+    verifie(carte.includes("Votre précision : « Mon frère Sami passera vers 17 h »"), "son compte garde aussi la précision qu'il a écrite");
     const liens = await page.locator(".compte-carte").first().locator(".compte-joindre a").evaluateAll((l) => l.map((a) => decodeURIComponent(a.href)));
     verifie(liens.length === 2 && liens[0].includes(`ma commande QDS-${annee}-00001`) && liens[1].startsWith("tel:"),
       `pas encore partie : « Écrire à la boutique » pour la changer ou l'annuler, le numéro de commande déjà écrit, ou l'appeler (${liens.join(" · ")})`);
@@ -934,6 +938,7 @@ if (joue("quincaillerie")) {
     const liens = await resultat.locator(".compte-joindre a").evaluateAll((l) => l.map((a) => decodeURIComponent(a.href)));
     verifie(liens.length === 2 && liens[0].includes(`ma commande QDS-${annee}-00001`) && liens[1].startsWith("tel:"),
       `suivie par numéro : « Écrire à la boutique » aussi, le numéro de commande déjà écrit, ou l'appeler (${liens.join(" · ")})`);
+    verifie(!(await resultat.innerText()).includes("Sami"), "le suivi sans compte ne montre pas la précision écrite : elle peut dire un étage, un code, un absent");
     await capture(page, "quincaillerie-suivi-joindre");
     // Son numéro et son téléphone, d'autres les connaissent (alpha, clients N062) : la suivre, oui ; la changer, dans son compte.
     verifie(await resultat.getByRole("button", { name: /corriger|livrer plutôt|annul/i }).count() === 0, "la commande d'un compte ne se change pas d'ici");
@@ -1146,6 +1151,34 @@ if (joue("quincaillerie")) {
     verifie((await carte.locator(".te-carte-prix").innerText()).includes("131,000"), "les cartes du rayon : la pastille « Pro », dès le prix pro");
     verifie((await page.locator(".te-carte [data-pro]").count()) === (await page.locator(".te-carte").count()), "chaque carte du rayon a son prix pro");
     await capture(page, "quincaillerie-rayon-prix-pro");
+  });
+
+  await etape("panier du pro : une promotion passe sous son prix, puis finit", async () => {
+    // La hausse se taisait, et l'« avant » était un prix qu'il n'avait jamais payé.
+    const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+    const coute = async (prix) => {
+      const r = await fetch(`${RELAIS}/rest/v1/variantes?sku=eq.PV14-SEULE`, { method: "PATCH", headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=minimal" },
+        body: JSON.stringify({ prix_millimes: prix }) });
+      if (!r.ok) throw new Error(`prix : ${r.status}`);
+    };
+    const tiroir = page.locator(".tiroir-panier[role=dialog]");
+    const lit = async () => {
+      await page.goto(Q + "/", { waitUntil: "networkidle" });
+      await clic(page, page.locator("header button[aria-label*='anier'], header .bouton-panier").first());
+      await tiroir.locator(".panier-ligne").first().waitFor({ timeout: 8000 });
+      await pause(900);
+      return { dit: (await tiroir.locator(".panier-change").allInnerTexts()).join(" ").replace(/\s+/g, " "), total: (await tiroir.locator(".panier-total").first().innerText()).replace(/\s+/g, " ") };
+    };
+    try {
+      await coute(120000);
+      const promo = await lit();
+      verifie(promo.dit.includes("était à 131,000 TND, il est à 120,000 TND") && promo.total.includes("120,000"), `la promotion lui profite aussi : « ${promo.dit} », ${promo.total}`);
+      await coute(149000);
+      const fini = await lit();
+      verifie(fini.dit.includes("était à 120,000 TND, il est à 131,000 TND") && fini.total.includes("131,000"), `elle finit : son prix pro revient, et c'est dit (« ${fini.dit} », ${fini.total})`);
+      const apres = await lit();
+      verifie(apres.total.includes("131,000") && !apres.dit.includes("149,000"), `il ne lit jamais le prix public comme le sien (${apres.dit || "rien à dire"})`);
+    } finally { await coute(149000); }
   });
 
   await etape("devis : le panier demandé, chiffré, accepté au tunnel", async () => {
@@ -2217,6 +2250,8 @@ if (joue("suites")) {
       const f = c.locator(".sav-formulaire");
       await f.getByLabel("Combien sont touchés ?").selectOption("2");
       await f.getByLabel("Ce qui ne va pas").fill("Deux forets sont tordus, sortis de l'emballage.");
+      verifie(await f.getByLabel("Je ne sais pas encore").isChecked(), "rien n'est choisi à sa place : « Je ne sais pas encore »");
+      await clic(cliente, f.getByText("Un échange", { exact: true }));
       const photo = await cliente.evaluate(async () => {
         const k = document.createElement("canvas"); k.width = 900; k.height = 700;
         const g = k.getContext("2d");
@@ -2234,6 +2269,7 @@ if (joue("suites")) {
       const sav = (await plat(c.locator(".sav-envoyee"))).match(/SAV-\d+/)[0];
       await gerante.goto(`${C}/gestion/quincaillerie-demo/sav/${sav}`, { waitUntil: "networkidle" });
       verifie(/2 sur 5/.test(await plat(gerante.locator(".sav-faits"))), "la boutique lit « 2 sur 5 »");
+      verifie(/Souhait du client Un échange/.test(await plat(gerante.locator(".sav-faits"))), "et ce que le client souhaite : un échange (alpha, clients N078)");
       verifie(await gerante.locator(".sav-photos img").evaluate((i) => i.complete && i.naturalWidth > 0), "et voit la photo");
       await capture(gerante, `suites-${vue}-sav-fiche`);
       await sansDebord(gerante, "la demande");
@@ -2296,6 +2332,326 @@ if (joue("suites")) {
     await cliente.context().close();
     await gerante.context().close();
   }
+}
+
+/* ----------------------------------------------------------------------------
+   Un panier laissé quelques jours (alpha, clients N073 et N076) : le prix a changé
+   entre-temps, dans un sens puis dans l'autre ; et « Commander à nouveau » quand le
+   stock ne suit pas. Le prix et le stock sont rendus à la fin.
+   -------------------------------------------------------------------------- */
+if (joue("prix")) {
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const service = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" };
+  const plat = async (loc) => (await loc.innerText()).replace(/\s+/g, " ");
+  const lisVariante = async (sku) => (await (await fetch(`${RELAIS}/rest/v1/variantes?sku=eq.${sku}&select=id,boutique_id,prix_millimes,stock`, { headers: service })).json())[0];
+  const coute = async (v, prix) => { const r = await fetch(`${RELAIS}/rest/v1/variantes?id=eq.${v.id}`, { method: "PATCH", headers: service, body: JSON.stringify({ prix_millimes: prix }) }); if (!r.ok) throw new Error(await r.text()); };
+  const reste = async (sku, n) => {
+    const v = await lisVariante(sku);
+    if (v.stock !== n) await fetch(`${RELAIS}/rest/v1/rpc/mouvement_stock`, { method: "POST", headers: service,
+      body: JSON.stringify({ p_boutique_id: v.boutique_id, p_variante_id: v.id, p_delta: n - v.stock, p_motif: "correction", p_commentaire: "parcours de commande" }) });
+    return v.stock;
+  };
+  const robe = await lisVariante("SEL01-TER-S");
+  for (const [vue, options] of [
+    ["tel", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+    ["bureau", { viewport: { width: 1280, height: 900 } }],
+  ]) {
+    console.log(`\n== 6. Un panier retrouvé, ${vue === "tel" ? "au téléphone" : "au bureau"} (Maison Selma) ==`);
+    const page = await (await navigateur.newContext({ locale: "fr-FR", ...options })).newPage();
+    t.espion(page, `prix-${vue}`);
+    const panneau = page.locator(".tiroir-panier .panier-ligne").first();
+    const ouvre = async () => {
+      await page.goto(`${S}/`, { waitUntil: "networkidle" });
+      await clic(page, page.locator("header button[aria-label*='anier'], header .bouton-panier").first());
+      await panneau.waitFor({ timeout: 8000 });
+    };
+    const change = page.locator(".panier-change").locator("visible=true").first();
+    await etape("la robe était à 229, elle passe à 259,900 : le panneau dit les deux prix, et le total suit", async () => {
+      await coute(robe, 229000);
+      await page.goto(`${S}/produit/robe-bretelles-terracotta`, { waitUntil: "networkidle" });
+      await clic(page, page.locator(".valeur", { hasText: /^S$/ }));
+      await clic(page, page.locator(".achat .btn-ajout"));
+      await page.locator(".confirmation-ajout").waitFor({ timeout: 5000 });
+      await ouvre();
+      await pause(900);
+      verifie(await change.count() === 0, "rien n'a changé : le panier n'en dit rien");
+      await coute(robe, 259900);
+      await ouvre();
+      await change.waitFor({ timeout: 8000 });
+      verifie(await plat(change) === "Cet article était à 229,000 TND, il est à 259,900 TND.", `« ${await plat(change)} »`);
+      verifie(/259,900/.test(await plat(page.locator(".tiroir-panier .panier-total").first())), "et le total est au prix d'aujourd'hui");
+      await capture(page, `prix-${vue}-monte`);
+    });
+    await etape("puis elle baisse à 145,500 : la page du panier le dit aussi, dans ce sens", async () => {
+      await coute(robe, 145500);
+      await page.goto(`${S}/panier`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => /145,500/.test(document.querySelector(".panier-change")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+      verifie(/^Cet article était à (229,000|259,900) TND, il est à 145,500 TND\.$/.test(await plat(change)), `« ${await plat(change)} »`);
+      verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde");
+      await capture(page, `prix-${vue}-baisse`);
+      await clic(page, page.locator(".tiroir-panier").getByRole("link", { name: /^Commander/ })); // la page du panier ouvre son panneau
+      await page.waitForURL(/\/commande$/);
+      await page.locator(".tunnel-bouton, .tunnel-recap-bascule").filter({ hasText: "TND" }).first().waitFor({ timeout: 8000 });
+      verifie(/145,500/.test(await page.locator(".tunnel-recap").evaluate((e) => e.textContent)), "la commande chiffre le même prix que le panier");
+    });
+    await coute(robe, robe.prix_millimes);
+    await page.context().close();
+  }
+
+  await etape("« Commander à nouveau » trois sérums quand il en reste deux : le panier dit les deux nombres", async () => {
+    const Y = t.adresse("beaute.localhost");
+    const avant = await reste("YAS-SER-30", 2);
+    try {
+      const p = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" })).newPage();
+      await p.goto(`${Y}/compte#commandes`, { waitUntil: "networkidle" });
+      await clic(p, p.getByLabel("Téléphone")); await tape(p, "20 444 412");
+      await clic(p, p.getByRole("button", { name: "Recevoir le code" }));
+      await p.getByLabel("Code reçu par SMS").waitFor(); await tape(p, await codeRecu("20444412"));
+      const carte = p.locator(".compte-carte", { hasText: "YAS-2025-00112" });
+      await carte.waitFor({ timeout: 10000 });
+      await clic(p, carte.getByRole("button", { name: "Commander à nouveau" }));
+      const ligne = p.locator(".tiroir-panier .panier-ligne").first();
+      await ligne.waitFor({ timeout: 8000 });
+      verifie((await plat(ligne)).includes("Vous en aviez pris 3, il en reste 2."), `« ${(await plat(ligne)).slice(0, 160)} »`);
+      await capture(p, "prix-commander-a-nouveau");
+      await p.context().close();
+    } finally {
+      await reste("YAS-SER-30", avant);
+    }
+  });
+}
+
+/* ----------------------------------------------------------------------------
+   Ce que la vitrine dit d'aujourd'hui (alpha, nadia N104, mourad N095, clients N075
+   et N077) : la gérante de Maison Selma répond « Oui, devant le livreur », pose les
+   horaires d'une période, donne un dernier jour à l'ouverture ; la vitrine suit
+   aussitôt. Puis elle défait tout. La recherche d'un prix et d'un cadeau, au passage.
+   -------------------------------------------------------------------------- */
+if (joue("jour")) {
+  const C = t.adresse("gestion.localhost");
+  const plat = async (loc) => (await loc.innerText()).replace(/\s+/g, " ");
+  const jourDans = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE", { timeZone: "Africa/Tunis" });
+  for (const [vue, options] of [
+    ["tel", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+    ["bureau", { viewport: { width: 1280, height: 900 } }],
+  ]) {
+    console.log(`\n== 7. La vitrine d'aujourd'hui, ${vue === "tel" ? "au téléphone" : "au bureau"} (Maison Selma, Dar Alia) ==`);
+    const contexte = () => navigateur.newContext({ locale: "fr-FR", timezoneId: "Africa/Tunis", ...options });
+    const g = await (await contexte()).newPage();
+    const v = await (await contexte()).newPage();
+    t.espion(g, `jour-gerante-${vue}`);
+    t.espion(v, `jour-visiteur-${vue}`);
+    let dAvant = "";
+    const tient = async (p, ou) => verifie(await p.evaluate(() => document.documentElement.scrollWidth) <= options.viewport.width, `${ou} : rien ne déborde en largeur`);
+    const enregistre = (champ) => t.envoie(g, g.locator("form", { has: g.locator(champ) }).getByRole("button", { name: "Enregistrer" }));
+
+    await etape("la gérante répond à « Puis-je ouvrir le colis avant de payer ? »", async () => {
+      await g.goto(C + "/connexion", { waitUntil: "networkidle" });
+      await clic(g, g.locator("#email")); await tape(g, "gerant@selma.test");
+      await clic(g, g.locator("#mot_de_passe")); await tape(g, "equipe-locale-skanecom");
+      await g.keyboard.press("Enter");
+      await g.waitForURL(/\/(gestion\/|double-authentification)/, { timeout: 15000 });
+      if (/double-authentification/.test(g.url())) await clic(g, g.getByText("Plus tard").first());
+      await g.waitForLoadState("networkidle");
+      await v.goto(`${S}/produit/robe-bretelles-terracotta`, { waitUntil: "networkidle" });
+      verifie(!/ouvr\w+ le colis/i.test(await plat(v.locator("main"))), "tant qu'elle n'a rien dit, la fiche n'en parle pas");
+      await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
+      await clic(g, g.getByText("Oui, devant le livreur", { exact: true }));
+      await capture(g, `jour-${vue}-ouvrir-reglage`);
+      await enregistre("[name='livraison.ouvrir_colis']");
+      await v.reload({ waitUntil: "networkidle" });
+      verifie(/Ouvrez le colis avant de payer Devant le livreur\./.test(await plat(v.locator("main"))), "la fiche le dit aussitôt");
+      await tient(v, "la fiche");
+      await v.goto(`${S}/questions-frequentes`, { waitUntil: "networkidle" });
+      verifie(/Puis-je ouvrir le colis avant de payer/.test(await plat(v.locator("main"))), "les questions fréquentes aussi, sans qu'elle réécrive sa page");
+    });
+
+    await etape("les horaires d'une période, une fois : la page Contact n'en montre qu'un", async () => {
+      await g.goto(`${C}/gestion/maison-selma/reglages/contact`, { waitUntil: "networkidle" });
+      const f = (n) => g.locator(`[name='${n}']`);
+      dAvant = await f("contact.horaires").inputValue();
+      await f("contact.horaires").fill("Du lundi au samedi, 9 h à 19 h");
+      await f("contact.periode_du").fill(jourDans(-1)); await f("contact.periode_au").fill(jourDans(10));
+      await f("contact.periode_horaires").fill("Ramadan : 10 h à 15 h");
+      await f("contact.periode_du").scrollIntoViewIfNeeded();
+      await capture(g, `jour-${vue}-periode-reglage`);
+      await enregistre("[name='contact.periode_du']");
+      await v.goto(`${S}/contact`, { waitUntil: "networkidle" });
+      const contact = await plat(v.locator("main"));
+      verifie(/Ramadan : 10 h à 15 h, jusqu'au/.test(contact) && !/9 h à 19 h/.test(contact), "pendant la période, ses horaires, et pas les autres à côté");
+      await capture(v, `jour-${vue}-contact`);
+      await tient(v, "la page Contact");
+    });
+
+    await etape("l'ouverture a un dernier jour, passé : l'accueil dit la suite, sans trou", async () => {
+      await v.goto(`${S}/`, { waitUntil: "networkidle" });
+      const avant = await plat(v.locator("main h1").first());
+      await g.goto(`${C}/gestion/maison-selma/apparence?panneau=accueil&bloc=s0`, { waitUntil: "networkidle" });
+      const dernier = g.locator("input[type=date][id*='jusquau']").first();
+      const publie = async () => { await pause(1500); await clic(g, g.getByRole("button", { name: "Publier" }).first()); await g.getByText("Vitrine publiée").first().waitFor({ timeout: 10000 }); };
+      await dernier.fill(jourDans(-1));
+      await publie();
+      await dernier.scrollIntoViewIfNeeded();
+      await capture(g, `jour-${vue}-editeur`);
+      await v.reload({ waitUntil: "networkidle" });
+      const apres = await plat(v.locator("main h1").first());
+      verifie(apres === "Maison Selma" && apres !== avant, `« ${avant} » laisse la place à « ${apres} »`);
+      verifie(await v.locator("main img").first().evaluate((i) => i.complete && i.naturalWidth > 0), "avec sa photo");
+      await capture(v, `jour-${vue}-accueil`);
+      await dernier.fill("");
+      await publie();
+      await v.reload({ waitUntil: "networkidle" });
+      verifie(await plat(v.locator("main h1").first()) === avant, "sans date, l'ouverture d'avant revient");
+    });
+
+    await etape("chercher un prix, chercher un cadeau (Dar Alia)", async () => {
+      const D = t.adresse("maison.localhost");
+      const prix = () => v.locator("main .carte .prix, main [class*=carte] .prix").evaluateAll((l) => l.filter((e) => !e.closest(".prix-barre, s, .ajc-prix") /* ses autres tailles, repliées */).map((e) => Number((e.textContent.match(/\d[\d\s\u202f\u00a0]*,\d{3}/)?.[0] ?? "").replace(/[^\d]/g, ""))).filter(Boolean));
+      await v.goto(`${D}/recherche?q=${encodeURIComponent("moins de 50")}`, { waitUntil: "networkidle" });
+      const sous50 = await prix();
+      verifie(sous50.length > 3 && sous50.every((n) => n <= 50000), `« moins de 50 » : ${sous50.length} prix, le plus haut à ${Math.max(...sous50) / 1000}`);
+      verifie(/50 TND au plus/.test(await plat(v.locator("main"))), "la page dit ce qu'elle a compris");
+      await v.goto(`${D}/recherche?q=cadeau`, { waitUntil: "networkidle" });
+      const petits = await prix();
+      verifie(/Rien ne porte le nom « cadeau »\. Nos petits prix/.test(await plat(v.locator("main"))) && petits.length > 3, "« cadeau », rien à ce nom : les petits prix, dits comme tels");
+      await tient(v, "la recherche");
+      await capture(v, `jour-${vue}-cadeau`);
+    });
+
+    // Rendre la boutique comme elle était.
+    await g.goto(`${C}/gestion/maison-selma/reglages/contact`, { waitUntil: "networkidle" });
+    for (const n of ["contact.horaires", "contact.periode_du", "contact.periode_au", "contact.periode_horaires"]) await g.locator(`[name='${n}']`).fill(n === "contact.horaires" ? dAvant : "");
+    await enregistre("[name='contact.periode_du']");
+    await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
+    await clic(g, g.getByText("Non précisé", { exact: true }));
+    await enregistre("[name='livraison.ouvrir_colis']");
+    await g.context().close();
+    await v.context().close();
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Le texte agrandi à 200 % (alpha, clients N045) : le réglage du téléphone, pas un
+   zoom. La racine passe de 16 à 32 px, l'écran reste à 390 px. « Recevoir le code »
+   sortait de son cadre, « Livraison à domicile » se coupait, le panneau du panier
+   perdait sa droite. Cinq structures : aucune page ne déborde, aucun mot ni bouton
+   ne sort de son cadre.
+   -------------------------------------------------------------------------- */
+if (joue("texte")) {
+  /** Ce qui déborde : la page, un bouton hors de l'écran, un mot hors du cadre qui le porte. */
+  const mesure = () => {
+    const large = document.documentElement.clientWidth;
+    const dehors = [];
+    // Le cadre : ce qui a un bord, un fond, ou qui coupe. Une bande qui défile au doigt n'en est pas un défaut.
+    const defile = (e) => /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1;
+    const cadre = (e) => { const s = getComputedStyle(e); return s.overflowX !== "visible" || parseFloat(s.borderInlineEndWidth) > 0 || !/^(transparent|rgba\(\d+, \d+, \d+, 0\))$/.test(s.backgroundColor); };
+    const juge = (droite, depart, quoi) => {
+      for (let p = depart; p && p !== document.body; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        // Dit aux lecteurs d'écran seulement (une boîte d'un pixel) : personne ne le voit.
+        if (defile(p) || s.textOverflow === "ellipsis" || (p.clientWidth > 0 && p.clientWidth <= 2)) return;
+        if (cadre(p) && s.display !== "inline") {
+          const trop = droite - p.getBoundingClientRect().right;
+          if (trop > 1.5) { dehors.push(`${quoi} sort de ${Math.round(trop)} px de .${String(p.className).split(" ")[0]}`); return; }
+        }
+        if (s.position === "absolute") return;
+        if (s.position === "fixed") break;
+      }
+      if (droite > large + 1.5) dehors.push(`${quoi} sort de l'écran de ${Math.round(droite - large)} px`);
+    };
+    const vu = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !e.closest("[aria-hidden=true],[inert],svg,.sr-only,.btn-lien");
+    const marche = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = marche.nextNode(); n; n = marche.nextNode()) {
+      const e = n.parentElement;
+      if (!n.textContent.trim() || !e || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(e.tagName) || !vu(e)) continue;
+      const portee = document.createRange(); portee.selectNodeContents(n);
+      const rects = [...portee.getClientRects()].filter((r) => r.width > 2 && r.height > 2);
+      if (rects.length) juge(Math.max(...rects.map((r) => r.right)), e, `« ${n.textContent.trim().slice(0, 40)} »`);
+    }
+    for (const e of document.body.querySelectorAll("button, input, select, textarea, .btn")) {
+      const r = e.getBoundingClientRect();
+      if (vu(e) && r.width > 4 && r.height > 4) juge(r.right, e.parentElement, `le contrôle « ${(e.innerText || e.getAttribute("aria-label") || e.name || "").trim().slice(0, 40)} »`);
+    }
+    return { racine: getComputedStyle(document.documentElement).fontSize, page: document.documentElement.scrollWidth - large, dehors: [...new Set(dehors)].slice(0, 6) };
+  };
+  const STRUCTURES = [["mode", "Immersif"], ["quincaillerie", "Commerce"], ["valises", "Éditorial"], ["maison", "Bento"], ["beaute", "Monoproduit"]];
+  for (const [hote, structure] of STRUCTURES) {
+    await etape(`Texte à 200 % sur un téléphone, structure ${structure} (${hote})`, async () => {
+      const V = t.adresse(`${hote}.localhost`);
+      const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+      const page = await contexte.newPage();
+      const reglage = await contexte.newCDPSession(page);
+      await reglage.send("Page.enable");
+      await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      const tient = async (ou) => {
+        await pause(350);
+        const m = await page.evaluate(mesure);
+        verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
+      };
+      // Un article qui s'ajoute : le premier de la page Produits qui a un bouton d'ajout.
+      await page.goto(`${V}/catalogue`, { waitUntil: "networkidle" });
+      await tient("la liste des produits");
+      const fiches = await page.locator("main a[href^='/produit/']").evaluateAll((l) => [...new Set(l.map((a) => new URL(a.href).pathname))]);
+      const ajout = page.locator(".achat .btn-ajout").first();
+      for (const f of fiches.slice(0, 5)) {
+        await page.goto(V + f, { waitUntil: "networkidle" });
+        // Chaque axe encore à choisir (la taille) : sa première valeur en stock.
+        const aChoisir = page.locator("main .valeurs[data-a-choisir]");
+        for (let i = 0; i < 4 && await aChoisir.count(); i++) await clic(page, aChoisir.first().locator(".valeur:enabled:not([data-epuise])").first());
+        if (await ajout.isEnabled().catch(() => false)) break;
+      }
+      await tient("la fiche");
+      await ajout.tap();
+      await page.locator(".confirmation-ajout, .tiroir-panier").first().waitFor({ timeout: 8000 });
+      await tient("la confirmation d'ajout");
+      await page.keyboard.press("Escape");
+      await page.goto(`${V}/`, { waitUntil: "networkidle" });
+      await tient("l'accueil");
+      await page.locator("header button[aria-label*='anier'], header .bouton-panier").first().tap();
+      await page.locator(".tiroir-panier .panier-ligne").first().waitFor({ timeout: 8000 });
+      await tient("le panneau du panier");
+      await capture(page, `texte-${hote}-panneau`);
+      await page.goto(`${V}/panier`, { waitUntil: "networkidle" });
+      await tient("la page du panier");
+      await page.goto(`${V}/commande`, { waitUntil: "networkidle" });
+      await tient("la commande");
+      const recap = page.locator(".tunnel-recap-bascule");
+      if (await recap.isVisible()) { await recap.tap(); await tient("la commande, récapitulatif ouvert"); }
+      await capture(page, `texte-${hote}-commande`, true);
+      for (const [chemin, ou] of [["/compte", "le compte"], ["/suivi", "le suivi"], ["/contact", "la page Contact"], ["/recherche?q=moins de 500", "la recherche et ses tris"]]) {
+        await page.goto(V + chemin, { waitUntil: "networkidle" });
+        await tient(ou);
+      }
+      // Une fiche qui se termine par des conseils : leur carte sortait de l'écran.
+      if (hote === "valises") for (const f of fiches) {
+        await page.goto(V + f, { waitUntil: "networkidle" });
+        if (await page.locator('.conseil-carte[data-forme="compacte"]').count()) { await tient("une fiche et ses conseils"); break; }
+      }
+      await contexte.close();
+    });
+  }
+  await etape("Texte à 200 % sur un téléphone, structure Studio (studio) : la photo ne recouvre plus le nom", async () => {
+    const V = t.adresse("studio.localhost");
+    const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+    const page = await contexte.newPage();
+    const reglage = await contexte.newCDPSession(page);
+    await reglage.send("Page.enable");
+    await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+    for (const [chemin, ou] of [["/", "l'accueil"], ["/catalogue", "les réalisations"], ["/contact", "la page Contact"]]) {
+      await page.goto(V + chemin, { waitUntil: "networkidle" });
+      await pause(350);
+      const m = await page.evaluate(mesure);
+      verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
+      if (chemin !== "/") continue;
+      const caches = await page.locator(".st-domaine").evaluateAll((l) => l.filter((e) => {
+        const photo = e.querySelector(".st-domaine-photo")?.getBoundingClientRect(); const portee = document.createRange(); portee.selectNodeContents(e.querySelector(".st-domaine-nom"));
+        return photo && [...portee.getClientRects()].some((r) => r.right > photo.left + 1 && r.left < photo.right && r.bottom > photo.top + 1 && r.top < photo.bottom - 1);
+      }).length);
+      verifie(caches === 0, `aucune photo sur le nom d'un domaine (${caches})`);
+      await capture(page, "texte-studio-accueil", true);
+    }
+    await contexte.close();
+  });
 }
 
 await navigateur.close();

@@ -5,8 +5,11 @@ import Image from "@/components/ImageFichier";
 import Link from "next/link";
 import { Fleche, Panier as IconePanier } from "./Icones";
 import { Prix } from "./Prix";
-import { ouvrePanier, usePanierLu } from "@/lib/panier";
-import { nombreArticles, totalLigne } from "@/lib/panier-contrat";
+import { LigneChangee, LigneManque, useManques } from "./ManquesPanier";
+import { ouvrePanier, retireDuPanier, usePanierLu } from "@/lib/panier";
+import { nombreArticles, PANIER_VIDE, totalLigne } from "@/lib/panier-contrat";
+import { manqueDe } from "@/lib/panier-manques";
+import { usePanierPro } from "@/lib/prix-pro";
 import { urlFichier } from "@/lib/photos";
 import { t } from "@/lib/i18n";
 
@@ -26,7 +29,12 @@ export function OuvrirLePanier() {
     const id = window.setTimeout(ouvrePanier, 0);
     return () => window.clearTimeout(id);
   }, []);
-  const panier = usePanierLu();
+  const garde = usePanierLu();
+  // Aux prix de qui le regarde, et du jour : la page disait le prix public à un pro, et l'ancien prix d'un article
+  // dont la promotion était finie (alpha, clients N073, N076).
+  const { panier: vu } = usePanierPro(garde ?? PANIER_VIDE);
+  const panier = garde ? vu : null;
+  const manques = useManques(vu.lignes, garde !== null);
   // Avant la lecture du navigateur : rien d'inventé, la place gardée.
   if (!panier) return <div className="panier-page" aria-busy="true" />;
   const n = nombreArticles(panier);
@@ -50,7 +58,9 @@ export function OuvrirLePanier() {
     <div className="panier-page">
       <p className="panier-page-compte">{t.panier.titreCompte(n)}</p>
       <ul className="panier-lignes panier-page-lignes">
-        {panier.lignes.map((ligne) => (
+        {panier.lignes.map((ligne) => {
+          const manque = manqueDe(ligne, manques);
+          return (
           <li key={ligne.varianteId} className="panier-ligne">
             <Link href={`/produit/${ligne.produitSlug}`} className="panier-vignette" tabIndex={-1} aria-hidden="true">
               {ligne.image ? (
@@ -67,10 +77,14 @@ export function OuvrirLePanier() {
               <p className="legende tabular-nums">
                 {ligne.sku}
                 <span> · {t.panier.quantiteCourte(ligne.quantite)}</span>
+                {ligne.auPrixPro ? <span> · {t.pro.prixPro}</span> : null}
               </p>
+              <LigneChangee ligne={ligne} manque={Boolean(manque)} />
+              {manque ? <LigneManque ligne={ligne} manque={manque} onRetirer={() => retireDuPanier(ligne.varianteId)} /> : null}
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <div className="panier-page-gestes">
         <Link href="/commande" className="btn btn-primaire">

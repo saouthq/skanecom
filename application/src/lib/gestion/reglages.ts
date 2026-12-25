@@ -3,6 +3,7 @@ import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 import { lisDelai } from "@/lib/delais";
 import { ecrisFermetures, lisFermetures } from "@/lib/jours";
+import { refusPeriode } from "@/lib/horaires";
 import { compteColle, refusReseau, type Reseau } from "@/lib/reseaux";
 
 /* ============================================================================
@@ -115,6 +116,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "livraison.adresse_expediteur", genre: "texte" },
     { cle: "livraison.seuil_gratuite_millimes", genre: "montant" },
     { cle: "livraison.transporteur", genre: "texte" },
+    // « Puis-je ouvrir le colis avant de payer ? » (…_ouvrir_le_colis).
+    { cle: "livraison.ouvrir_colis", genre: "choix" },
     { cle: "livraison.supplement_poids", genre: "booleen" },
     { cle: "livraison.seuil_apres_remise", genre: "booleen" },
   ],
@@ -147,6 +150,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "vitrine.lettre_accroche", genre: "texte" },
     { cle: "catalogue.revendeur_officiel", genre: "texte" },
     { cle: "vitrine.annonce", genre: "texte" },
+    { cle: "vitrine.annonce_jusquau", genre: "texte" },
   ],
   contact: [
     { cle: "contact.whatsapp", genre: "numero" },
@@ -155,6 +159,10 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "vitrine.formulaire_contact", genre: "booleen" },
     { cle: "vitrine.contact_sujets", genre: "texte" },
     { cle: "contact.horaires", genre: "texte" },
+    // Les horaires d'une période : écrits une fois, ils valent partout (…_horaires_d_une_periode, lib/horaires.ts).
+    { cle: "contact.periode_du", genre: "texte" },
+    { cle: "contact.periode_au", genre: "texte" },
+    { cle: "contact.periode_horaires", genre: "texte" },
     { cle: "contact.adresse_visite", genre: "booleen" },
     { cle: "contact.instagram", genre: "reseau" },
     { cle: "contact.facebook", genre: "reseau" },
@@ -294,7 +302,10 @@ function lisChamp(cle: string, genre: Genre, brut: string): { valeur: unknown } 
 /** Tout ce qui ne se lit pas dans une section, chaque refus avec son champ : on les corrige d'un coup,
  *  sans en découvrir un nouveau à chaque envoi. */
 export function refusDe(section: string, f: FormData, modulesActifs: (cle: string) => boolean): { cle: string; refus: string }[] {
+  const lit = (cle: string) => String(f.get(cle) ?? "").trim();
+  const periode = section === "contact" && f.has("contact.periode_horaires") ? refusPeriode(lit("contact.periode_du"), lit("contact.periode_au"), lit("contact.periode_horaires")) : null;
   return (SECTIONS[section] ?? []).flatMap(({ cle, genre }) => {
+    if (periode?.cle === cle) return [periode];
     if ((!f.has(cle) && !f.has(`champ.${cle}`)) || !modulesActifs(cle)) return [];
     const lu = lisChamp(cle, genre, saisieDe(f, cle, genre));
     return "refus" in lu ? [{ cle, refus: lu.refus }] : [];
@@ -314,7 +325,7 @@ export function champDuRefus(message: string, valeurs: Record<string, unknown>, 
   }
   const MOTS: [RegExp, string][] = [
     [/rétractation/i, "legal.retractation_jours"], [/électronique/i, "legal.email"], [/matricule/i, "legal.matricule_fiscal"], [/RNE/, "legal.identifiant_rne"],
-    [/annonce/i, "vitrine.annonce"], [/horaires/i, "contact.horaires"], [/objets/i, "vitrine.contact_sujets"], [/garantie/i, "sav.garantie_mois"],
+    [/dernier jour de l'annonce/i, "vitrine.annonce_jusquau"], [/annonce/i, "vitrine.annonce"], [/horaires d'une période/i, "contact.periode_horaires"], [/horaires/i, "contact.horaires"], [/objets/i, "vitrine.contact_sujets"], [/garantie/i, "sav.garantie_mois"],
     [/échange demandé en ligne/i, "commande.echange_client_jours"], [/sans livraison/i, "livraison.jours_fermes"], [/temps de préparation/i, "retrait.delai_heures"], [/pixel Meta/i, "pub.pixel_meta"], [/pixel TikTok/i, "pub.pixel_tiktok"],
     [/validation Google/i, "seo.google_verification"], [/validation Bing/i, "seo.bing_verification"], [/titre pour Google/i, "seo.titre"],
     [/description pour Google/i, "seo.description"], [/Search Console/i, "seo.search_console_propriete"], [/alerte de stock/i, "stock.seuil_alerte"],
@@ -396,6 +407,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "livraison.frais_fixes_millimes": "Tarif de livraison",
   "livraison.seuil_gratuite_millimes": "Livraison offerte dès",
   "livraison.transporteur": "Transporteur",
+  "livraison.ouvrir_colis": "Ouvrir le colis avant de payer",
   "livraison.supplement_poids": "Supplément au poids",
   "livraison.seuil_apres_remise": "Seuil de la livraison offerte après le code promo",
   "paiement.cod_actif": "Paiement à la livraison",
@@ -423,6 +435,9 @@ const LIBELLES_COURTS: Record<string, string> = {
   "contact.whatsapp": "WhatsApp",
   "contact.telephone": "Téléphone",
   "contact.horaires": "Horaires",
+  "contact.periode_du": "Horaires d'une période : premier jour",
+  "contact.periode_au": "Horaires d'une période : dernier jour",
+  "contact.periode_horaires": "Horaires d'une période",
   "contact.instagram": "Instagram",
   "contact.facebook": "Facebook",
   "contact.tiktok": "TikTok",
@@ -430,6 +445,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "vitrine.signature_pied": "Nom en grand au pied de page",
   "vitrine.conseils_menu": "Conseils au menu",
   "vitrine.annonce": "Annonce",
+  "vitrine.annonce_jusquau": "Annonce jusqu'au",
   "seo.google_verification": "Validation Google",
   "seo.bing_verification": "Validation Bing",
   "seo.titre": "Titre dans Google",
@@ -471,6 +487,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "compte.verification") return v === "sms" ? "par SMS" : v === "email" ? "par e-mail" : "SMS ou e-mail, au choix";
   if (cle === "backoffice.accueil") return v === "aujourdhui" ? "Aujourd'hui" : "les commandes";
   if (cle === "commande.mode_confirmation") return v === "automatique" ? "automatique" : "par téléphone";
+  if (cle === "livraison.ouvrir_colis") return v === "oui" ? "oui, devant le livreur" : v === "non" ? "non, une fois payé" : "non précisé";
   if (cle === "livraison.mode_frais") return v === "zone" ? "par zone" : "même tarif partout";
   if (cle === "livraison.seuil_gratuite_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "jamais";
   if (cle === "livraison.delai_ailleurs") return v ? `${String(v).replace("-", " à ")} jours ouvrés` : "non annoncé";

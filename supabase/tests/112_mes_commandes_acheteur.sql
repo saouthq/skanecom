@@ -29,14 +29,14 @@ select is((select (c ->> 'payee_en_ligne')::boolean from apres), true, 'payée p
 select ok((select bool_or((l ->> 'precommande')::boolean) from apres, jsonb_array_elements(c -> 'lignes') l), 'la ligne précommandée est marquée');
 
 -- Une seule vue de la commande : le suivi sans compte lit la même, moins l'adresse. Un numéro et un téléphone
--- suffisent à l'ouvrir : l'adresse ne se lit que dans le compte de celui qui a commandé.
+-- suffisent à l'ouvrir : l'adresse, et la précision qu'il a écrite, ne se lisent que dans le compte de celui qui a commandé.
 reset role;
 create temp table suivi as
 select public.suivre_commande(tests.id('A'), co.numero, co.contact_telephone) as c, co.livraison_ligne1 as ligne1
   from public.commandes co where co.id = tests.id('commande_a');
 -- (Le suivi dit aussi où lire une réponse, puisqu'il n'en montre pas le texte : test 340.)
-select is((select c - '{adresse,code_promo,par_avoir_millimes,remboursements,retractation_articles,retractation_message,retractation_reponse,retractation_reponses,revenues,tout_rendu,valeurs}'::text[] from apres), (select c - '{compte,reponse_ou}'::text[] from suivi),
-  '« Mes commandes » et le suivi lisent la commande de la même façon, l''adresse et l''argent rendu mis à part');
+select is((select c - '{adresse,code_promo,note_client,par_avoir_millimes,remboursements,retractation_articles,retractation_message,retractation_reponse,retractation_reponses,revenues,tout_rendu,valeurs}'::text[] from apres), (select c - '{compte,reponse_ou}'::text[] from suivi),
+  '« Mes commandes » et le suivi lisent la commande de la même façon, l''adresse, sa précision et l''argent rendu mis à part');
 select is((select c #>> '{adresse,ligne1}' from apres), (select ligne1 from suivi), 'son compte, lui, relit son adresse');
 select ok((select c is not null and not c ? 'adresse' and position(ligne1 in c::text) = 0 from suivi),
   'le suivi ne rend jamais l''adresse, sous aucun nom');

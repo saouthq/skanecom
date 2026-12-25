@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Coche, Fleche, Plus } from "./Icones";
 import { ajouteAuPanier } from "@/lib/panier";
 import { doubleAppui } from "@/lib/double-appui";
-import { prixApplique, usePrixPro } from "@/lib/prix-pro";
+import { prixApplique, prixAuPanier, usePrixPro } from "@/lib/prix-pro";
 import { lotsEntames, seuleDeclinaison, type Lot, type ProduitLot, type ReponseLots } from "@/lib/lots";
 import type { LignePanier } from "@/lib/panier-contrat";
 import { urlFichier } from "@/lib/photos";
@@ -56,7 +56,7 @@ export function CompleterLots({ lignes, lots, onChoix }: { lignes: LignePanier[]
         sku: v.sku,
         libelle: v.libelle ? `${p.nom} · ${v.libelle}` : p.nom,
         quantite: minimum,
-        prixMillimesAjout: prixApplique(pro, { id: v.id, prix_millimes: v.prix_millimes }),
+        ...prixAuPanier(v.prix_millimes, prixApplique(pro, { id: v.id, prix_millimes: v.prix_millimes })),
         ...(image ? { image } : {}),
         ...(minimum > 1 ? { quantiteMin: minimum } : {}),
       },

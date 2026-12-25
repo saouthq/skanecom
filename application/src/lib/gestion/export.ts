@@ -2,7 +2,7 @@ import { formateMontant } from "@/lib/prix";
 import { cleAxe } from "@/lib/console/import";
 import { LIBELLES_ORIGINE_REFUS, libelleStatut } from "@/lib/gestion/libelles";
 import { LIBELLES_MOTIF } from "@/lib/gestion/catalogue";
-import { LIBELLES_STATUT_SAV } from "@/lib/gestion/sav";
+import { LIBELLES_STATUT_SAV, SOUHAITS_SAV } from "@/lib/gestion/sav";
 import { MOTIFS_ANNULATION } from "@/lib/gestion/reglements";
 import { MOYENS, PAYE_PAR } from "@/lib/reglement";
 
@@ -173,7 +173,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "issue", titre: "Issue" }, { cle: "commande", titre: "Commande" }, { cle: "nom", titre: "Nom" },
       { cle: "telephone", titre: "Téléphone" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" },
       { cle: "reference", titre: "Référence" }, { cle: "numero_serie", titre: "Numéro de série" },
-      { cle: "description", titre: "Description" }, { cle: "cloturee_le", titre: "Close le", format: "date" },
+      { cle: "description", titre: "Description" }, { cle: "souhait", titre: "Souhait du client", mots: SOUHAITS_SAV },
+      { cle: "cloturee_le", titre: "Close le", format: "date" },
     ],
   },
   lettre: {

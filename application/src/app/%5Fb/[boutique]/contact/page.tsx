@@ -89,7 +89,8 @@ export default async function Contact({ params, searchParams }: Params) {
                 <span className="contact-canal-texte">
                   <b>{t.contact.appeler}</b>
                   <span>{c.telephone.lisible}</span>
-                  {c.horaires ? <span className="legende">{c.horaires}</span> : null}
+                  {/* Un magasin a d'autres horaires : dire que ceux-ci sont ceux du téléphone, pas les siens (Mourad N095). */}
+                  {c.horaires ? <span className="legende">{c.lieux.some((l) => l.horaires && l.horaires !== c.horaires) ? t.contact.serviceClient(c.horaires) : c.horaires}</span> : null}
                 </span>
                 <Fleche taille={18} className="icone-fleche rtl:-scale-x-100" />
               </a>
@@ -126,7 +127,7 @@ export default async function Contact({ params, searchParams }: Params) {
           {c.horaires && !c.telephone ? (
             <section>
               <h2>{t.contact.horaires}</h2>
-              <p>{c.horaires}</p>
+              <p>{c.lieux.some((l) => l.horaires && l.horaires !== c.horaires) ? t.contact.serviceClient(c.horaires) : c.horaires}</p>
             </section>
           ) : null}
           {c.reseaux.length ? (

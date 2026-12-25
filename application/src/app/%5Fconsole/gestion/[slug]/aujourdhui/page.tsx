@@ -33,6 +33,9 @@ import { mesVitrines } from "@/lib/gestion/vitrines";
 import { PartagerBoutique } from "@/components/console/PartagerBoutique";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
 import { dateFr } from "@/lib/dates";
+import { contenuDe } from "@/lib/apparence";
+import { dernierJourDe } from "@/lib/jours";
+import { phraseDepasse, textesDepasses, type TexteDepasse } from "@/lib/gestion/promo-finie";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -164,6 +167,32 @@ async function prochaineAAppeler(sb: Awaited<ReturnType<typeof clientSession>>, 
   return { data: commande ? { commande, appel } : null };
 }
 
+/** Ce que la vitrine annonce encore et qui est fini : ses textes en ligne, contre les promotions finies depuis deux mois. */
+async function depasses(sb: Awaited<ReturnType<typeof clientSession>>, boutiqueId: string, maintenant: Date): Promise<TexteDepasse[]> {
+  const depuisLe = new Date(maintenant.getTime() - 60 * 86_400_000).toISOString();
+  const [{ data: theme }, { data: annonces }, { data: soldes }, { data: codes }] = await Promise.all([
+    sb.from("themes").select("code, sections").eq("boutique_id", boutiqueId).maybeSingle(),
+    sb.from("reglages").select("cle, valeur").eq("boutique_id", boutiqueId).in("cle", ["vitrine.annonce", "vitrine.annonce_jusquau"]),
+    sb.from("soldes").select("nom, pourcentage, statut, fin, terminees_le").eq("boutique_id", boutiqueId).or(`statut.eq.en_cours,terminees_le.gte.${depuisLe}`).order("lancees_le", { ascending: false }).limit(30),
+    // Le bon d'un seul client (fidélité, geste) ne s'annonce pas sur la vitrine.
+    sb.from("codes_promo").select("code, type, valeur, fin, actif").eq("boutique_id", boutiqueId).eq("avoir", false)
+      .or("limite_utilisations.is.null,limite_utilisations.gt.1").or(`fin.is.null,fin.gte.${depuisLe}`).order("created_at", { ascending: false }).limit(60),
+  ]);
+  const dit = new Map((annonces ?? []).map((r) => [r.cle as string, String(r.valeur ?? "")]));
+  const contenu = contenuDe(theme ?? {});
+  const promos = [
+    ...(soldes ?? []).map((s) => ({ nom: s.nom as string, pourcentage: s.pourcentage as number, enCours: s.statut === "en_cours",
+      // Terminée à la main avant son dernier jour : c'est ce jour-là qui compte.
+      finieLe: s.terminees_le ? [dernierJourDe(s.terminees_le), s.fin ? dernierJourDe(s.fin) : null].filter((x): x is string => x !== null).sort()[0] : "" })),
+    ...(codes ?? []).map((c) => ({ nom: c.code as string, code: true, pourcentage: c.type === "pourcentage" ? Number(c.valeur) : null,
+      enCours: Boolean(c.actif) && (!c.fin || new Date(c.fin) > maintenant), finieLe: c.fin ? dernierJourDe(c.fin) : "" })),
+  ];
+  return textesDepasses({
+    sections: contenu.sections ?? [], annonce: dit.get("vitrine.annonce") ?? "", annonceJusquau: dit.get("vitrine.annonce_jusquau") ?? "", structure: contenu.code,
+    finies: promos.filter((p) => !p.enCours && p.finieLe !== ""), enCours: promos.filter((p) => p.enCours), maintenant,
+  });
+}
+
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 const majuscule = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
@@ -257,6 +286,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     ? await sb.rpc("gestion_options_qui_finissent", { p_boutique_id: boutique.boutique_id })
     : { data: null };
   const options = (opt ?? []) as { libelle: string; jusqu_au: string | null; fermee: boolean }[];
+  // Une promotion finie que l'accueil ou l'annonce dit encore : les clients demandent un prix qui n'existe plus (alpha, Nadia N104).
+  const perimes = PEUT_PROMOUVOIR.includes(boutique.role) && boutique.statut === "active" ? await depasses(sb, boutique.boutique_id, maintenant) : [];
   // Ce qui suit la commande : la carte mène à la plus ancienne, sur sa fiche.
   const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string }>>;
   const tachesSuites: Tache[] = SUITES.flatMap(([cle, x]) => {
@@ -376,6 +407,12 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       ? [{ cle: "retractations", nombre: nbRetractations, icone: "rendre" as const, href: `${base}/commandes/${premiereRetractation}#t-retractation`, roles: CONFIRMER_RETRACTATION,
           titre: nbRetractations > 1 ? "Rétractations à traiter" : "Rétractation à traiter",
           detail: "Le client a changé d'avis, dans le délai légal : convenez du retour, puis marquez-la traitée." }]
+      : []),
+    ...(perimes.length
+      ? [{ cle: "depasse", nombre: perimes.length, icone: "etiquette" as const, roles: PEUT_PROMOUVOIR,
+          href: perimes[0].cle === null ? `${base}/apparence?panneau=cadre` : `${base}/apparence?panneau=accueil&bloc=${perimes[0].cle}`,
+          titre: perimes.some((x) => x.promotion) ? (perimes.length > 1 ? "Promotions finies encore annoncées" : "Promotion finie encore annoncée") : (perimes.length > 1 ? "Dates passées sur la vitrine" : "Date passée sur la vitrine"),
+          detail: phraseDepasse(perimes[0], maintenant) }]
       : []),
     // Des prix barrés sans dernier jour, dans une formule qui n'ouvre plus les promotions : personne d'autre ne les rendra.
     ...(e.modules.prix_barres

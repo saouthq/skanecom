@@ -12,6 +12,7 @@ import { prixDepuis, type Produit } from "@/lib/catalogue";
 import type { DonneesAccueil } from "@/lib/accueil";
 import { texte, type Section } from "@/lib/theme";
 import { urlFichier, urlPhoto } from "@/lib/photos";
+import { refusDe } from "@/lib/colis";
 import { champ, t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
 import { SectionContact, SectionEtapes, SectionServices } from "./SectionsVitrine";
@@ -312,7 +313,7 @@ function Engagements({ rang, cadre }: { rang: number; cadre: Cadre }) {
       ? { icone: <Camion />, titre: livraison.titre, texte: cadre.seuilGratuiteMillimes ? t.annonce.livraisonOfferte(formatePrix(cadre.seuilGratuiteMillimes)) : (livraison.frais ?? "") }
       : null,
     livraison.cod && livraison.rappel ? { icone: <Telephone />, titre: t.produit.confirmationTelephonique, texte: t.produit.confirmationTelephoniqueTexte } : null,
-    { icone: <Retour />, titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte },
+    { icone: <Retour />, ...refusDe(cadre) },
   ].filter((f) => f !== null);
   return (
     <section className="enveloppe bn-section" data-section={rang}>

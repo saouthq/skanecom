@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DernierJour, type FinDePromotion } from "@/components/console/DernierJour";
 import { Icone } from "@/components/console/Icone";
 import {
   entreeDe, LONGUEUR_TEXTE, MAX_DIAPOS, MAX_POINTS, MAX_SECTIONS, TYPES,
-  nouvelleSection, problemesAccueil, sectionMasquee, titreParDefaut,
-  type AccueilGestion, type DiapoBrute, type EmplacementAccueil, type PieceCatalogue, type SectionBrute,
+  finDeSection, gardeLaSuite, nouvelleSection, problemesAccueil, sectionMasquee, suiteDepuis, titreParDefaut,
+  type AccueilGestion, type DiapoBrute, type EmplacementAccueil, type PieceCatalogue, type SectionBrute, type SuiteBrute,
 } from "@/lib/gestion/accueil";
 import { REGLES } from "@/lib/console/images-marque";
 import { preparerPhoto } from "@/lib/console/photo-navigateur";
-import { gabaritDe, MAX_ENTREES, MAX_PARTENAIRES, type Structure, type TypeSection } from "@/lib/theme";
+import { jourLisible, jourTunis, lendemain } from "@/lib/jours";
+import { estFini, gabaritDe, MAX_ENTREES, MAX_PARTENAIRES, type Structure, type TypeSection } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 
 /* ============================================================================
@@ -33,10 +35,14 @@ type Retour = { texte: string; retablir?: { section: SectionBrute; position: num
 const ordinal = (n: number) => (n === 1 ? "1re" : `${n}e`);
 
 export function PanneauAccueil({
-  sections, parStructure, structure, nomStructure, infos, ecrit, photoAction, ouverte, ouvrir, modifier, montrer,
+  sections, enLigne, fins, parStructure, structure, nomStructure, infos, ecrit, photoAction, ouverte, ouvrir, modifier, montrer,
 }: {
   /** L'accueil effectif : celui du brouillon, ou celui de la structure. */
   sections: SectionBrute[];
+  /** L'accueil en ligne : ce que l'ouverture disait avant, repris pour sa suite. */
+  enLigne: SectionBrute[] | null;
+  /** Les promotions en cours qui ont une fin : leur dernier jour se propose. */
+  fins: FinDePromotion[];
   /** L'accueil est celui de la structure (aucune composition propre). */
   parStructure: boolean;
   structure: Structure;
@@ -162,6 +168,7 @@ export function PanneauAccueil({
             const entree = entreeDe(s.type, structure);
             const titre = (s.textes?.titre_fr ?? "").trim() || s.textes?.titre_ar || titreParDefaut(s.type, structure, s.tri);
             const masquee = sectionMasquee(s, accueil, structure, sections.slice(0, i));
+            const fin = finDeSection(s);
             const ouvert = ouverte === s.cle;
             const erreur = s.cle ? problemes.parSection[s.cle] : undefined;
             const idReglages = `ac-reglages-${s.cle}`;
@@ -178,6 +185,7 @@ export function PanneauAccueil({
                       <span className="ac-section-titre">{titre.replace(/\n/g, " ")}</span>
                       {resumeReglage(s, accueil, structure) ? <span className="aide">{resumeReglage(s, accueil, structure)}</span> : null}
                       {masquee ? <span className="ac-masquee"><Icone nom="oeil" taille={12} /> {masquee}</span> : null}
+                      {!masquee && fin ? <span className="ac-masquee ac-fin"><Icone nom="horloge" taille={12} /> {fin}</span> : null}
                       {/* L'ouverture est la première chose que voit le client : sans photo, ce n'est qu'un titre sur un aplat. */}
                       {!masquee && s.type === "hero" && !s.image && i === 0 ? <span className="ac-masquee ac-conseil"><Icone nom="photo" taille={12} /> Ajoutez une photo : c&apos;est le premier écran du client.</span> : null}
                     </span>
@@ -204,7 +212,8 @@ export function PanneauAccueil({
                 {erreur ? <p className="ac-erreur" tabIndex={-1}>{erreur}</p> : null}
                 {ouvert ? (
                   <div id={idReglages} className="ac-reglages formulaire">
-                    <Reglages s={s} accueil={accueil} structure={structure} destinations={destinations} ecrit={ecrit} changer={changer} texte={texte} photoAction={photoAction} />
+                    <Reglages s={s} accueil={accueil} structure={structure} destinations={destinations} ecrit={ecrit} changer={changer} texte={texte} photoAction={photoAction}
+                      enLigne={enLigne} fins={fins} remplacer={(x) => modifier(sections.map((y) => (y.cle === s.cle ? x : y)), `suite.${s.cle}`, "l'ouverture ne garde que sa suite")} />
                   </div>
                 ) : null}
               </li>
@@ -328,7 +337,7 @@ function resumeReglage(s: SectionBrute, a: Pick<AccueilGestion, "rayons" | "page
 }
 
 function Reglages({
-  s, accueil, structure, destinations, ecrit, changer, texte, photoAction,
+  s, accueil, structure, destinations, ecrit, changer, texte, photoAction, enLigne, fins, remplacer,
 }: {
   s: SectionBrute;
   accueil: Pick<AccueilGestion, "rayons" | "pages" | "catalogue">;
@@ -338,6 +347,9 @@ function Reglages({
   changer: (cle: string, x: Partial<SectionBrute>, champ?: string) => void;
   texte: (cle: string, champ: string, valeur: string) => void;
   photoAction: string;
+  enLigne: SectionBrute[] | null;
+  fins: FinDePromotion[];
+  remplacer: (s: SectionBrute) => void;
 }) {
   const cle = s.cle ?? "";
   const id = (champ: string) => `ac-${cle}-${champ}`;
@@ -463,7 +475,7 @@ function Reglages({
       ) : null}
 
       {s.type === "bannieres" || s.type === "entrees" ? (
-        <Diapos s={s} destinations={destinations} action={photoAction} ecrit={ecrit} changer={changer} id={id} />
+        <Diapos s={s} destinations={destinations} action={photoAction} ecrit={ecrit} fins={fins} changer={changer} id={id} />
       ) : null}
 
       {s.type === "partenaires" ? (
@@ -473,7 +485,67 @@ function Reglages({
       {s.type === "lookbook" && s.image ? (
         <PointsLookbook s={s} catalogue={accueil.catalogue} ecrit={ecrit} changer={changer} id={id} />
       ) : null}
+
+      <DernierJour id={id("jusquau")} valeur={s.jusquau} fins={fins}
+        aide={s.type === "hero" ? "Pour une promotion, une arrivée : ce jour-là compris. Le lendemain, l'ouverture dit sa suite, toute seule." : "Pour une promotion, une fête : ce jour-là compris. Le lendemain, la section s'en va toute seule, et la suivante prend sa place."}
+        changer={(jusquau) => changer(cle, s.type === "hero"
+          // La première date posée : la suite reprend ce que l'ouverture en ligne disait avant.
+          ? { jusquau, apres: jusquau ? s.apres ?? suiteDepuis(s, enLigne) : undefined }
+          : { jusquau }, "jusquau")} />
+      {s.type === "hero" && s.jusquau ? (
+        <Suite s={s} suite={s.apres ?? {}} entree={entree.textes} destinations={destinations} id={id}
+          changer={(apres, champ) => changer(cle, { apres }, `apres.${champ}`)} garder={() => remplacer(gardeLaSuite(s))} />
+      ) : null}
     </fieldset>
+  );
+}
+
+/** Ce que l'ouverture dira passé son dernier jour : jamais un trou en tête de l'accueil, jamais la promotion d'hier. */
+function Suite({ s, suite, entree, destinations, id, changer, garder }: {
+  s: SectionBrute;
+  suite: SuiteBrute;
+  entree: { cle: string; libelle: string; long?: boolean }[];
+  destinations: { valeur: string; libelle: string }[];
+  id: (champ: string) => string;
+  changer: (suite: SuiteBrute, champ: string) => void;
+  garder: () => void;
+}) {
+  const passee = estFini(s, jourTunis());
+  const lien = suite.lien ?? "";
+  return (
+    <div className="ac-suite" role="group" aria-labelledby={id("suite-titre")}>
+      <div>
+        <b id={id("suite-titre")}>{passee ? "Depuis, l'ouverture dit" : `Ensuite, dès le ${jourLisible(lendemain(s.jusquau!))}`}</b>
+        <p className="aide">Un titre laissé vide : le nom de votre boutique. {suite.image ? "La photo change aussi." : "La photo reste la même."}</p>
+      </div>
+      {entree.filter((c) => c.cle !== "image_alt").map((c) => (
+        <div key={c.cle} className="champ">
+          <label htmlFor={id(`suite-${c.cle}`)}>{c.libelle}</label>
+          {c.long ? (
+            <textarea id={id(`suite-${c.cle}`)} rows={2} value={suite.textes?.[`${c.cle}_fr`] ?? ""}
+              aria-invalid={(suite.textes?.[`${c.cle}_fr`] ?? "").length > LONGUEUR_TEXTE || undefined}
+              onChange={(e) => changer({ ...suite, textes: { ...(suite.textes ?? {}), [`${c.cle}_fr`]: e.currentTarget.value } }, c.cle)} />
+          ) : (
+            <input id={id(`suite-${c.cle}`)} type="text" value={suite.textes?.[`${c.cle}_fr`] ?? ""} maxLength={LONGUEUR_TEXTE + 50}
+              onChange={(e) => changer({ ...suite, textes: { ...(suite.textes ?? {}), [`${c.cle}_fr`]: e.currentTarget.value } }, c.cle)} />
+          )}
+        </div>
+      ))}
+      <div className="champ">
+        <label htmlFor={id("suite-lien")}>Le bouton mène à</label>
+        <select id={id("suite-lien")} value={lien} onChange={(e) => changer({ ...suite, lien: e.currentTarget.value || undefined }, "lien")}>
+          <option value="">Tout le catalogue</option>
+          {lien && !destinations.some((d) => d.valeur === lien) ? <option value={lien}>{lien}</option> : null}
+          {destinations.filter((d) => d.valeur !== "/catalogue").map((d) => <option key={d.valeur} value={d.valeur}>{d.libelle}</option>)}
+        </select>
+      </div>
+      {suite.image || passee ? (
+        <p className="ac-suite-gestes">
+          {suite.image ? <button type="button" className="btn btn-fantome btn-petit" onClick={() => changer({ ...suite, image: undefined }, "photo")}>Garder la photo d&apos;aujourd&apos;hui</button> : null}
+          {passee ? <button type="button" className="btn btn-second btn-petit" onClick={garder}>Oublier la promotion, ne garder que cette suite</button> : null}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -760,8 +832,9 @@ async function deposerPhoto(action: string, e: EmplacementAccueil, fichier: File
 /** Les bannières : une carte chacune — sa photo (et son cadrage pour
  *  téléphone, sa description), son titre, son texte, son bouton et où il
  *  mène ; on les monte, les descend, les retire ; cinq au plus. */
-function Diapos({ s, destinations, action, ecrit, changer, id }: {
+function Diapos({ s, destinations, action, ecrit, fins, changer, id }: {
   s: SectionBrute;
+  fins: FinDePromotion[];
   destinations: { valeur: string; libelle: string }[];
   action: string;
   ecrit: boolean;
@@ -845,7 +918,7 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
           return (
             <li key={i} className="bd-diapo" data-diapo={i}>
               <div className="bd-tete">
-                <b>{nom} {i + 1}</b>
+                <b>{nom} {i + 1}{estFini(d, jourTunis()) ? <span className="ac-masquee ac-fin">Finie le {jourLisible(d.jusquau!)}</span> : null}</b>
                 {ecrit ? (
                   <span className="ac-gestes">
                     {i > 0 ? <button type="button" className="btn-icone" data-geste="monter" aria-label={`Monter ${la} ${i + 1}`} title="Monter" onClick={() => deplacer(i, -1)}><Icone nom="haut" /></button> : <span className="ac-geste-vide" />}
@@ -913,6 +986,11 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
                     maxLength={LONGUEUR_TEXTE + 50} onChange={(ev) => ecrire(i, "cta", ev.currentTarget.value)} />
                 </div>
               </div>
+              {/* Une entrée est une porte vers un rayon : elle reste. Une bannière annonce, et finit. */}
+              {entrees ? null : (
+                <DernierJour id={id(`b${i}-jusquau`)} valeur={d.jusquau} fins={fins} aide="Ce jour-là compris. Le lendemain, cette bannière quitte la bande toute seule."
+                  changer={(jusquau) => regler(i, { jusquau }, "jusquau")} />
+              )}
             </li>
           );
         })}

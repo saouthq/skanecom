@@ -5,6 +5,7 @@ import type { ImagesMarque as ImagesMarqueType } from "@/lib/console/images-marq
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icone } from "./Icone";
 import { BoutonCopier } from "./BoutonCopier";
+import type { FinDePromotion } from "./DernierJour";
 import { PanneauAccueil, type InfosAccueil } from "./PanneauAccueil";
 import { PanneauCadre } from "./PanneauCadre";
 import { PanneauPages, type ContenuPage, type ModelePage, type PageEditeur, type PageOffice, type Refus } from "./PanneauPages";
@@ -19,8 +20,9 @@ import {
 } from "@/lib/apparence";
 import { MAX_SECTIONS, entreeDe, nouvelleSection, type SectionBrute } from "@/lib/gestion/accueil";
 import { estHex } from "@/lib/couleur";
+import { jourTunis } from "@/lib/jours";
 import {
-  gabaritDe, JETONS_COULEUR, POLICES_INFO, pilePolice, REGLAGES_STYLE, STRUCTURES, styleConseille,
+  estFini, gabaritDe, JETONS_COULEUR, POLICES_INFO, pilePolice, REGLAGES_STYLE, STRUCTURES, styleConseille,
   type CleStyle, type JetonCouleur, type Police, type Structure, type Style,
 } from "@/lib/theme";
 
@@ -133,7 +135,7 @@ const heureTunis = () => new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", min
 const empreinteRendu = (b: { sections?: unknown; reglages?: unknown }) => JSON.stringify({ sections: b.sections ?? null, reglages: b.reglages ?? null });
 
 export function EditeurApparence({
-  action, photoAction, logo, retour: lienRetour, vitrine, ouvrirAEquipe = null, ecrit, nom, fiche, panneau: panneauInitial, vue = "reglages", infos, reglages: reglagesInitiaux, whatsapp,
+  action, photoAction, logo, retour: lienRetour, vitrine, ouvrirAEquipe = null, ecrit, nom, fiche, panneau: panneauInitial, bloc = null, vue = "reglages", infos, fins = [], reglages: reglagesInitiaux, whatsapp,
   pages: pagesInitiales, pageOuverte, modeles, office, affichee, gabaritTitre, conseils: conseilsInitiaux, conseilOuvert,
   version: versionInitiale, publie: publieInitial, brouillon: brouillonInitial, message, regard,
 }: {
@@ -156,10 +158,14 @@ export function EditeurApparence({
   fiche: { chemin: string; nom: string } | null;
   /** Le panneau ouvert d'abord (l'ancienne adresse « Page d'accueil » ouvre l'accueil). */
   panneau: Panneau;
+  /** Le bloc de l'accueil ouvert d'abord (« Aujourd'hui » y mène quand il annonce une promotion finie). */
+  bloc?: string | null;
   /** Au téléphone, ce qu'on voit d'abord : les réglages, ou l'aperçu (« Voir ma vitrine »). */
   vue?: "reglages" | "apercu";
   /** Ce que l'accueil peut montrer : rayons, pages, avis, marques, produits. */
   infos: InfosAccueil;
+  /** Les promotions en cours qui ont une fin : leur dernier jour se propose pour l'annonce et les blocs qui en parlent. */
+  fins?: FinDePromotion[];
   /** Les réglages de l'en-tête et du pied de page en vigueur. */
   reglages: ReglagesVitrine;
   /** La boutique a un numéro WhatsApp (le bouton flottant peut s'allumer). */
@@ -206,7 +212,7 @@ export function EditeurApparence({
   const dernierGeste = useRef<string | null>(null);
   const enVol = useRef(false);
   const [panneau, setPanneau] = useState<Panneau>(panneauInitial);
-  const [ouverte, setOuverte] = useState<string | null>(null);
+  const [ouverte, setOuverte] = useState<string | null>(bloc);
   // Les pages de la boutique : ce qui est en ligne, et leur brouillon.
   const [pagesEtat, setPagesEtat] = useState<PageEditeur[]>(pagesInitiales);
   const [pageCourante, setPageCourante] = useState<string | null>(pageOuverte);
@@ -735,8 +741,11 @@ export function EditeurApparence({
       const s = sections[m.section as number];
       const cle = m.champ;
       if (!s?.cle || !entreeDe(s.type, contenu.code).textes.some((c) => c.cle === cle)) return;
-      ecrire = (v) => modifierAccueil(sections.map((x) => (x.cle === s.cle ? { ...x, textes: { ...(x.textes ?? {}), [`${cle}_fr`]: v } } : x)), `texte.${s.cle}.${cle}`);
-      champ = `#ac-${s.cle}-${cle}`;
+      // Une ouverture finie montre sa suite : c'est dans la suite qu'on écrit.
+      const suite = s.type === "hero" && estFini(s, jourTunis());
+      const ecrit = <T extends { textes?: Record<string, string> }>(x: T, v: string): T => ({ ...x, textes: { ...(x.textes ?? {}), [`${cle}_fr`]: v } });
+      ecrire = (v) => modifierAccueil(sections.map((x) => (x.cle !== s.cle ? x : suite ? { ...x, apres: ecrit(x.apres ?? {}, v) } : ecrit(x, v))), `texte.${s.cle}.${suite ? "suite." : ""}${cle}`);
+      champ = `#ac-${s.cle}-${suite ? "suite-" : ""}${cle}`;
       if (m.etat === "debut") { setPanneau("accueil"); setOuverte(s.cle); }
     }
     if (!ecrire || !champ) return;
@@ -1082,6 +1091,8 @@ export function EditeurApparence({
           <div className="ap-panneau" role="tabpanel" id="ap-panneau-accueil" aria-labelledby="ap-onglet-accueil" hidden={panneau !== "accueil"}>
             <PanneauAccueil
               sections={sections}
+              enLigne={publie.sections ?? null}
+              fins={fins}
               parStructure={parStructure}
               structure={contenu.code}
               nomStructure={NOMS_STRUCTURES[contenu.code].nom}
@@ -1105,7 +1116,7 @@ export function EditeurApparence({
                 teintes={{ fond: contenu.couleurs.fond, encre: contenu.couleurs.encre, surface: contenu.couleurs.surface }}
                 surChangement={(im) => { setImagesLogo(im); setVersion(im.version); recharger(brouillon ? `${brouillon.jeton}.${brouillon.version}` : null); }} />
             ) : null}
-            <PanneauCadre reglages={reglages} ecrit={ecrit} whatsapp={whatsapp} signature={gabaritDe(contenu.code) === "editorial" && contenu.code !== "studio"} lienReglages={lienRetour + "/reglages/contact"} regler={reglerReglage} />
+            <PanneauCadre reglages={reglages} ecrit={ecrit} whatsapp={whatsapp} signature={gabaritDe(contenu.code) === "editorial" && contenu.code !== "studio"} lienReglages={lienRetour + "/reglages/contact"} fins={fins} regler={reglerReglage} />
           </div>
 
           <div className="ap-panneau" role="tabpanel" id="ap-panneau-pages" aria-labelledby="ap-onglet-pages" hidden={panneau !== "pages"}>

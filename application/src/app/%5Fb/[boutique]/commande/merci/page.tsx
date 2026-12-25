@@ -16,6 +16,7 @@ import { urlFichier } from "@/lib/photos";
 import { lignesPub } from "@/lib/pixels";
 import { formatePrix } from "@/lib/prix";
 import { delaiDeZone } from "@/lib/delais";
+import { phraseColis } from "@/lib/colis";
 import { t } from "@/lib/i18n";
 import { pretDans } from "@/lib/magasins";
 import { relirePaiement } from "@/lib/paiement/commande";
@@ -150,7 +151,7 @@ export default async function Merci({ params, searchParams }: {
           payee || commande.reglement
             ? { titre: t.commande.suiteRemise, texte: t.commande.suitePayeeTexte, fait: false }
             : enLigne ? null
-            : { titre: t.commande.suiteLivraison, texte: commande.total_millimes === 0 ? t.commande.suiteLivraisonRien : t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes)), fait: false },
+            : { titre: t.commande.suiteLivraison, texte: commande.total_millimes === 0 ? t.commande.suiteLivraisonRien : t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes), phraseColis(cadre)), fait: false },
         ] as (Etape | null)[]).filter((x): x is Etape => x !== null)),
   ];
   // Convenu avec un client professionnel : ni le livreur ni le comptoir n'encaisse, le règlement a son étape.
@@ -356,6 +357,14 @@ export default async function Merci({ params, searchParams }: {
                 {corriger}
               </>
             )}
+            {/* Ce qu'il a écrit pour le livreur ou le magasin : il ne savait pas si c'était passé (alpha, clients N078). */}
+            {commande.note_client && !discret ? (
+              <>
+                <h3>{t.commande.votrePrecision}</h3>
+                <p className="merci-note">« {commande.note_client} »</p>
+                <p className="legende">{t.commande.votrePrecisionLue}</p>
+              </>
+            ) : null}
             {facture ? (
               <>
                 <h3>{t.facture.auNomDe}</h3>

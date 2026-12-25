@@ -1,7 +1,9 @@
 import type { Role } from "@/lib/console/session";
 import { margeArticle } from "@/lib/gestion/achats";
 import { formateMontant } from "@/lib/prix";
-import { dateFr } from "@/lib/dates";
+import { jourLisible, jourTunis } from "@/lib/jours";
+
+export { jourLisible };
 
 /* ============================================================================
    LES PROMOTIONS AU BACKOFFICE (module promotions) — les codes promo et les
@@ -66,16 +68,6 @@ export const ETATS_CODE: Record<EtatCode, { libelle: string; classe: string }> =
   termine: { libelle: "Terminé", classe: "ui-etat" },
   coupe: { libelle: "Coupé", classe: "ui-etat" },
 };
-
-const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
-const JOUR_AN = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** « 12 octobre » (l'année si ce n'est pas celle de `maintenant`). Le jour
- *  vient de la base en AAAA-MM-JJ (heure de Tunis) : lu tel quel, en UTC. */
-export function jourLisible(jour: string, maintenant: Date): string {
-  const d = new Date(`${jour}T12:00:00Z`);
-  return (d.getUTCFullYear() === maintenant.getUTCFullYear() ? JOUR : JOUR_AN).format(d);
-}
 
 /** Ce que le code offre, en grand : « −10 % », « −20 TND », « Livraison offerte ». */
 export function offreDe(c: Pick<CodePromo, "type" | "valeur">): string {
@@ -203,9 +195,7 @@ export function jusquA(dernierJour: string, maintenant: Date): string {
 }
 
 /** Le jour qu'il est à Tunis, en AAAA-MM-JJ. */
-export function jourDeTunis(maintenant: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" }).format(maintenant);
-}
+export const jourDeTunis = (maintenant: Date): string => jourTunis(maintenant);
 
 /** « 1 déclinaison », « 12 déclinaisons ». */
 export function pluriel(n: number, un: string, plusieurs = `${un}s`): string {

@@ -1,15 +1,16 @@
-import type { LignePanier } from "./panier-contrat";
+import type { LigneDuJour, LignePanier } from "./panier-contrat";
 
 /* ============================================================================
    CE QUI MANQUE AU PANIER — le panier vit dans le navigateur, il ne connaît
    pas le stock : 999 valises s'y affichaient sans broncher, et le refus
    n'arrivait qu'après « Confirmer » (testeurs du 23/12). POST /stock lui dit
-   les lignes qui dépassent ce qui reste, et rien d'autre.
+   les lignes qui dépassent ce qui reste, et le prix du jour des autres
+   (public.panier_du_jour).
    ========================================================================== */
 
 /** Une ligne qui dépasse : ce qui reste (0 : plus en vente ; null : moins que demandé, sans dire combien). */
 export type Manque = { variante_id: string; reste: number | null };
-export type ReponseManques = { ok: true; manques: Manque[] } | { ok: false };
+export type ReponseManques = { ok: true; manques: Manque[]; prix?: LigneDuJour[] } | { ok: false };
 
 type Ligne = Pick<LignePanier, "varianteId" | "quantite">;
 

@@ -6,7 +6,7 @@ import { Prix } from "./Prix";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
 import { doubleAppui } from "@/lib/double-appui";
-import { prixApplique, usePrixPro } from "@/lib/prix-pro";
+import { prixApplique, prixAuPanier, usePrixPro } from "@/lib/prix-pro";
 import { couleurDeColoris } from "@/lib/coloris";
 import { t } from "@/lib/i18n";
 import type { Palier } from "@/lib/paliers";
@@ -136,7 +136,7 @@ export function AjoutCarte({ produitId, slug, nom, axe, choix: servis, paliers }
         sku: c.sku,
         libelle,
         quantite: c.minimum,
-        prixMillimesAjout: prix,
+        ...prixAuPanier(c.prixMillimes, prix),
         ...(c.image ? { image: c.image } : {}),
         ...(c.minimum > 1 ? { quantiteMin: c.minimum } : {}),
         ...(paliers?.length ? { paliers } : {}),

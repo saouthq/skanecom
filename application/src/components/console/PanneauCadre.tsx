@@ -1,7 +1,10 @@
 "use client";
 
 import { problemesReglages, type CleBascule, type CleReglageEditeur, type ReglagesVitrine } from "@/lib/apparence";
+import { DernierJour, type FinDePromotion } from "@/components/console/DernierJour";
 import { caracteres } from "@/lib/caracteres";
+import { jourLisible, jourTunis } from "@/lib/jours";
+import { estFini } from "@/lib/theme";
 
 /* ============================================================================
    L'EN-TÊTE ET LE PIED DE PAGE, DANS L'ÉDITEUR DE LA VITRINE — l'annonce en
@@ -15,7 +18,7 @@ import { caracteres } from "@/lib/caracteres";
 const LIMITE_ANNONCE = 140;
 
 export function PanneauCadre({
-  reglages, ecrit, whatsapp, signature, lienReglages, regler,
+  reglages, ecrit, whatsapp, signature, lienReglages, fins, regler,
 }: {
   /** Les réglages tels que l'éditeur les montre (publiés, ou changés). */
   reglages: ReglagesVitrine;
@@ -27,10 +30,13 @@ export function PanneauCadre({
   signature: boolean;
   /** L'écran Réglages, où se règle le numéro WhatsApp. */
   lienReglages: string;
+  /** Les promotions en cours qui ont une fin : leur dernier jour se propose pour l'annonce. */
+  fins: FinDePromotion[];
   regler: <K extends CleReglageEditeur>(cle: K, valeur: ReglagesVitrine[K]) => void;
 }) {
   const problemes = problemesReglages(reglages);
   const annonce = reglages["vitrine.annonce"];
+  const finieLe = estFini({ jusquau: reglages["vitrine.annonce_jusquau"] || undefined }, jourTunis()) ? reglages["vitrine.annonce_jusquau"] : null;
 
   const champ = (cle: Exclude<CleReglageEditeur, CleBascule>, libelle: string, aide: string, placeholder: string, max = 200) => {
     const erreur = problemes[cle];
@@ -62,6 +68,11 @@ export function PanneauCadre({
               <span className="pc-compte" aria-live="polite">{caracteres(annonce.trim())}/{LIMITE_ANNONCE}</span>
             </p>
           </div>
+          {annonce.trim() || reglages["vitrine.annonce_jusquau"] ? (
+            <DernierJour id="pc-annonce-jusquau" valeur={reglages["vitrine.annonce_jusquau"] || undefined} fins={fins}
+              aide={finieLe ? `Finie le ${jourLisible(finieLe)} : vos clients ne la voient plus.` : "Pour une promotion, une fête : ce jour-là compris. Le lendemain, l'annonce s'en va toute seule."}
+              changer={(j) => regler("vitrine.annonce_jusquau", j ?? "")} />
+          ) : null}
         </fieldset>
         <p className="aide pc-note">Le menu des rayons suit le catalogue.</p>
       </section>
@@ -95,7 +106,7 @@ export function PanneauCadre({
               </span>
             </label>
           ) : null}
-          {champ("contact.horaires", "Horaires du service client", "Sur la page Contact (« Du lundi au samedi, de 9 h à 19 h »).", "Du lundi au samedi, de 9 h à 19 h", 180)}
+          {champ("contact.horaires", "Horaires du service client", "Vos horaires de tous les jours, sur la page Contact. Pour le ramadan ou l'été : Réglages, Contact, « Horaires d'une période ».", "Du lundi au samedi, de 9 h à 19 h", 180)}
         </fieldset>
       </section>
     </div>

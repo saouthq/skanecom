@@ -37,6 +37,13 @@ export const ISSUES_RESOLUE: Record<string, string> = {
   autre: "Autre",
 };
 
+/** Ce que le client souhaite, s'il l'a dit en faisant sa demande : un souhait, la boutique décide. */
+export const SOUHAITS_SAV: Record<string, string> = {
+  reparation: "Une réparation",
+  echange: "Un échange",
+  remboursement: "Un remboursement",
+};
+
 /** Pourquoi une demande est refusée. */
 export const ISSUES_REFUS: Record<string, string> = {
   hors_garantie: "Hors garantie",

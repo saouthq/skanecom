@@ -26,6 +26,7 @@ import { formatePrix } from "@/lib/prix";
 import { lienConseil } from "@/lib/faits";
 import { cheminDePartage, texte } from "@/lib/theme";
 import { imageDePartage } from "@/lib/partage";
+import { phraseColis } from "@/lib/colis";
 import { champ, t } from "@/lib/i18n";
 import { identiteLegale } from "@/lib/legal";
 import { TexteDescription } from "@/components/TexteDescription";
@@ -240,13 +241,15 @@ export default async function FicheProduit({ params }: Params) {
 
 /** Refuser à la remise, changer d'avis après, et ce que la boutique échange : la même chose qu'aux conditions de vente. */
 function retourEtRefus(cadre: Cadre): string {
-  return [t.produit.retourEtRefusTexte, t.produit.retractationTexte(identiteLegale(cadre).retractationJours), cadre.echanges].filter(Boolean).join(" ");
+  return [t.produit.retourEtRefusTexte, phraseColis(cadre), t.produit.retractationTexte(identiteLegale(cadre).retractationJours), cadre.echanges].filter(Boolean).join(" ");
 }
 
 function FicheEditoriale({ cadre, produit, fil, avis, lots, promoJusquA }: { cadre: Cadre; produit: Produit; fil: Etape[]; avis: Avis | null; lots: Lot[]; promoJusquA: string | null }) {
   const origine = texte(cadre.theme.textes, "origine") || undefined;
   const description = champ(produit, "description");
-  const lignes = rassurances(cadre).filter((r) => r.cle !== "rappel").slice(0, 3);
+  // Trois lignes ; la réponse à « puis-je ouvrir le colis ? », quand la boutique l'a donnée, en est toujours.
+  const toutes = rassurances(cadre).filter((r) => r.cle !== "rappel");
+  const lignes = phraseColis(cadre) ? [...toutes.filter((r) => r.cle !== "refus").slice(0, 2), ...toutes.filter((r) => r.cle === "refus")] : toutes.slice(0, 3);
   // Le module « Demander conseil » : sa carte sur chaque fiche, pas seulement en structure technique.
   const conseil = lienConseil(cadre, champ(produit, "nom"));
 

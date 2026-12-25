@@ -11,22 +11,22 @@
 .compte-page { padding-block: clamp(1.5rem, 4vw, 3.25rem) clamp(3rem, 7vw, 6rem); }
 .compte-page > * { max-inline-size: 44rem; }
 .compte-tete { display: grid; gap: .5rem; margin-block-end: clamp(1.25rem, 3vw, 2.25rem); }
-.compte-tete h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 1.02; }
+.compte-tete h1 { font-size: clamp(calc(2.25 * var(--pas)), 5vw, 3.5rem); line-height: 1.02; }
 .compte-tete p { color: var(--theme-encre-doux); }
 .compte-attente { padding-block: 2rem; color: var(--theme-encre-doux); font-size: .9375rem; }
 
 /* La connexion */
 .compte-connexion {
-  display: grid; gap: .875rem; padding: clamp(1.25rem, 3vw, 1.75rem);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; padding: clamp(calc(1.25 * var(--pas)), 3vw, 1.75rem);
   background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte);
 }
 .compte-connexion h2 { font-size: 1.375rem; }
 .compte-connexion .legende { color: var(--theme-encre-doux); }
-.compte-connexion .champ { display: grid; gap: .5rem; }
+.compte-connexion .champ { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .compte-connexion .champ-erreur:empty { display: none; }
 
 /* Connecté */
-.compte { display: grid; gap: 1.25rem; }
+.compte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .compte-identite {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
   padding: .875rem 1rem; background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-doux);
@@ -91,7 +91,7 @@
 
 .compte-liste { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; margin: 0; padding: 0; list-style: none; }
 .compte-carte {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; padding: clamp(1rem, 2.5vw, 1.375rem);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; padding: clamp(var(--pas), 2.5vw, 1.375rem);
   background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte);
 }
 .compte-carte[data-cloturee] { background: color-mix(in srgb, var(--theme-surface) 70%, var(--theme-fond)); }
@@ -228,6 +228,7 @@ div.compte-retractation > p { margin: 0; }
 .compte-detail-totaux dt { min-inline-size: 0; overflow-wrap: anywhere; }
 .compte-detail-total { font-weight: 700; padding-block-start: .375rem; }
 .compte-detail .compte-dire { margin-block-start: .5rem; }
+.compte-note { margin: 0; line-height: 1.5; color: var(--theme-encre-doux); white-space: pre-line; overflow-wrap: anywhere; }
 .compte-destination { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--theme-filet); color: var(--theme-encre-doux); }
 
 html[data-gabarit="technique"] .compte-tete h1 { text-transform: uppercase; }
@@ -280,9 +281,9 @@ p.compte-suite.legende { font-size: .875rem; }
 .compte-page > .compte-tableau { max-inline-size: none; }
 .compte-page:has(.compte-tableau) .compte-tete { margin-block-end: clamp(1rem, 2.5vw, 1.75rem); }
 .compte-page:has(.compte-tableau) .compte-tete p { display: none; }
-.compte-page:has(.compte-tableau) .compte-tete h1 { font-size: clamp(1.875rem, 3.6vw, 2.75rem); }
+.compte-page:has(.compte-tableau) .compte-tete h1 { font-size: clamp(calc(1.875 * var(--pas)), 3.6vw, 2.75rem); }
 
-.compte-tableau { display: grid; gap: 1.25rem; align-items: start; }
+.compte-tableau { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 @media (min-width: 900px) {
   .compte-tableau { grid-template-columns: 16.5rem minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 2.5rem); }
 }
@@ -446,6 +447,8 @@ p.compte-suite.legende { font-size: .875rem; }
 
 /* --- Pendant le chargement (squelettes), et s'il échoue ---------------------- */
 .compte-tableau.squelette { pointer-events: none; }
+/* Des blocs à taille fixe : un texte agrandi élargissait la page le temps du chargement. */
+.compte-tableau.squelette > div { min-inline-size: 0; overflow: hidden; }
 .sq-menu .compte-moi-texte { gap: .375rem; }
 .sq-nav { display: flex; gap: .5rem; overflow: hidden; }
 .sq-nav .sq { block-size: 2.5rem !important; border-radius: 999px; }

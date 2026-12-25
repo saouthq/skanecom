@@ -76,7 +76,7 @@
   }
 }
 .co-ouverture-contenu { display: grid; justify-items: start; gap: 1rem; padding: 2rem 1.25rem; max-inline-size: 48rem; }
-.co-ouverture h1 { margin: 0; font-size: calc(clamp(2rem, 4.6vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.01em; }
+.co-ouverture h1 { margin: 0; font-size: calc(clamp(calc(2 * var(--pas)), 4.6vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.01em; }
 .co-ouverture-chapo { margin: 0; max-inline-size: 52ch; color: color-mix(in srgb, var(--theme-surface) 84%, transparent); font-size: 1rem; }
 .co-recherche { grid-area: auto; inline-size: 100%; block-size: 56px; margin-block-start: .25rem; box-shadow: 0 12px 32px -12px rgb(0 0 0 / .5); }
 .co-recherche input { font-size: 1.0625rem; }
@@ -101,7 +101,7 @@
      poussaient tout produit sous le pli. Une seule ligne qui défile au doigt,
      jusqu'au bord de l'écran ; un titre et une marge plus serrés. */
   .co-ouverture-contenu { gap: .75rem; padding: 1.5rem 1.25rem 1.25rem; }
-  .co-ouverture h1 { font-size: calc(clamp(1.875rem, 8.5vw, 2.5rem) * var(--echelle-titres, 1)); }
+  .co-ouverture h1 { font-size: calc(clamp(calc(1.875 * var(--pas)), 8.5vw, 2.5rem) * var(--echelle-titres, 1)); }
   .co-raccourcis {
     flex-wrap: nowrap; justify-self: stretch; overflow-x: auto; margin-inline-end: -1.25rem; padding-inline-end: 1.25rem;
     scrollbar-width: none; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
@@ -143,7 +143,7 @@
 .co-rayon:hover { border-color: var(--theme-filet-fort); box-shadow: var(--theme-shadow-carte); }
 .co-rayon-tete { display: grid; gap: .25rem; }
 .co-rayon-tete .cadre-image { margin-block-end: .5rem; border-radius: var(--theme-radius-net); }
-.co-rayon-nom { font-size: 1.0625rem; font-weight: 750; line-height: 1.25; }
+.co-rayon-nom { font-size: 1.0625rem; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
 .co-rayon-tete:hover .co-rayon-nom { text-decoration: underline; text-underline-offset: .15em; }
 .co-rayon-compte { font-size: .8125rem; color: var(--theme-encre-doux); }
 /* Au téléphone (joué le 30/11) : une carte par rayon, photo pleine largeur, faisait 2 600 px
@@ -152,7 +152,7 @@
 @media (max-width: 639px) {
   .co-rayons { grid-template-columns: minmax(0, 1fr); gap: .625rem; }
   .co-rayon { padding: .625rem .75rem; }
-  .co-rayon-tete { grid-template-columns: 5rem minmax(0, 1fr); align-items: center; column-gap: .875rem; row-gap: .125rem; }
+  .co-rayon-tete { grid-template-columns: calc(5 * var(--pas)) minmax(0, 1fr); align-items: center; column-gap: .875rem; row-gap: .125rem; }
   .co-rayon-tete .cadre-image { grid-row: 1 / span 2; margin: 0; aspect-ratio: 1 / 1 !important; }
   .co-rayon-nom { align-self: end; }
   .co-rayon-compte { align-self: start; }
@@ -247,8 +247,8 @@ html:has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(5.5rem +
   background: var(--theme-surface); border-block-start: 1px solid var(--theme-filet); box-shadow: 0 -6px 20px -12px rgb(0 0 0 / .25);
 }
 .bo-onglet {
-  position: relative; display: grid; justify-items: center; align-content: center; gap: .1875rem; min-block-size: 3.5rem; padding: .375rem .25rem;
-  border: 0; background: none; color: var(--theme-encre-doux); font: inherit; font-size: .6875rem; font-weight: 600; text-decoration: none; cursor: pointer;
+  position: relative; display: grid; justify-items: center; align-content: center; gap: .1875rem; min-block-size: calc(3.5 * var(--pas)); padding: .375rem calc(.25 * var(--pas));
+  border: 0; background: none; color: var(--theme-encre-doux); font: inherit; font-size: min(.6875rem, 3.4375vw); font-weight: 600; text-decoration: none; cursor: pointer;
 }
 /* Cinq mots sur 240 px : « Chercher » et « Favoris » se touchaient (alpha, 28/12). */
 @media (max-width: 18.75em) { .bo-onglet { padding-inline: 0; font-size: .5625rem; letter-spacing: -.01em; } }
@@ -263,7 +263,7 @@ html:has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(5.5rem +
 /* La barre prend le bas de l'écran : la page garde de quoi finir au-dessus, et ce qui
    flotte en bas (WhatsApp, le bandeau des pixels, la barre de comparaison) se range dessus. */
 @media (max-width: 899px) {
-  html:has(.barre-onglets) { --bas-onglets: calc(3.5rem + 1px + env(safe-area-inset-bottom)); --sans-onglets: 0; }
+  html:has(.barre-onglets) { --bas-onglets: calc(3.5 * var(--pas) + 1px + env(safe-area-inset-bottom)); --sans-onglets: 0; }
   html:has(.barre-onglets) body { padding-block-end: var(--bas-onglets); }
   html:has(.barre-onglets) .whatsapp-flottant { inset-block-end: calc(var(--bas-onglets) + .75rem); }
   html:has(.barre-onglets) .pub-consentement { inset-block-end: var(--bas-onglets); }

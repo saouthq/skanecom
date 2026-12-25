@@ -17,7 +17,7 @@
 .conseil-surtitre { margin: clamp(1.5rem, 4vw, 2.5rem) 0 0; }
 .conseil-tete h1 {
   margin: .875rem auto 0; max-inline-size: 22ch;
-  font-size: calc(clamp(2.375rem, 6.2vw, 4.75rem) * var(--echelle-titres, 1)); line-height: .96; letter-spacing: -.022em; text-wrap: balance;
+  font-size: calc(clamp(calc(2.375 * var(--pas)), 6.2vw, 4.75rem) * var(--echelle-titres, 1)); line-height: .96; letter-spacing: -.022em; text-wrap: balance;
 }
 .conseil-chapo {
   margin: clamp(1.125rem, 3vw, 1.75rem) auto 0; max-inline-size: 40rem;
@@ -88,7 +88,7 @@
 .conseil-carte-lien:hover .conseil-carte-image img { transform: scale(1.03); }
 .conseil-carte-initiale {
   position: absolute; inset: 0; display: grid; place-items: center;
-  font-family: var(--theme-font-display); font-size: clamp(3rem, 8vw, 5rem); line-height: 1; color: var(--theme-encre-doux);
+  font-family: var(--theme-font-display); font-size: clamp(calc(3 * var(--pas)), 8vw, 5rem); line-height: 1; color: var(--theme-encre-doux);
   background: linear-gradient(135deg, var(--theme-surface-2), color-mix(in srgb, var(--theme-surface-2) 70%, var(--theme-filet)));
 }
 .conseil-carte-corps { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; min-inline-size: 0; }
@@ -110,14 +110,14 @@
 .conseil-carte-lien:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 4px; border-radius: var(--theme-radius-carte); }
 
 /* À la une : la couverture en grand, le texte à côté sur grand écran. */
-.conseil-carte[data-forme="une"] .conseil-carte-titre { font-size: calc(clamp(1.875rem, 4vw, 3.25rem) * var(--echelle-titres, 1)); line-height: 1; }
+.conseil-carte[data-forme="une"] .conseil-carte-titre { font-size: calc(clamp(calc(1.875 * var(--pas)), 4vw, 3.25rem) * var(--echelle-titres, 1)); line-height: 1; }
 .conseil-carte[data-forme="une"] .conseil-carte-chapo { -webkit-line-clamp: 4; line-clamp: 4; font-size: 1.0625rem; color: var(--theme-encre); }
 @media (min-width: 900px) {
   .conseil-carte[data-forme="une"] .conseil-carte-lien { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 4vw, 4rem); }
 }
 
 /* Compacte (une fiche, un rayon) : la couverture à côté du texte. */
-.conseil-carte[data-forme="compacte"] .conseil-carte-lien { grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+.conseil-carte[data-forme="compacte"] .conseil-carte-lien { grid-template-columns: calc(7.5 * var(--pas)) minmax(0, 1fr); gap: var(--pas); align-items: center; }
 .conseil-carte[data-forme="compacte"] .conseil-carte-image { aspect-ratio: 4 / 3; }
 .conseil-carte[data-forme="compacte"] .conseil-carte-initiale { font-size: 2.25rem; }
 .conseil-carte[data-forme="compacte"] .conseil-carte-titre { font-size: calc(1.25rem * var(--echelle-titres, 1)); }
@@ -141,7 +141,7 @@ html[data-gabarit="technique"] .conseil-surtitre {
   background: var(--theme-accent); color: var(--theme-sur-accent); font-size: .75rem;
 }
 html[data-gabarit="technique"] .conseil-tete h1 {
-  margin-inline: 0; max-inline-size: 28ch; font-size: calc(clamp(1.875rem, 4.4vw, 3.25rem) * var(--echelle-titres, 1));
+  margin-inline: 0; max-inline-size: 28ch; font-size: calc(clamp(calc(1.875 * var(--pas)), 4.4vw, 3.25rem) * var(--echelle-titres, 1));
   text-transform: uppercase; font-stretch: 76%; line-height: 1;
 }
 html[data-gabarit="technique"] .conseil-chapo { margin-inline: 0; max-inline-size: 62ch; font-size: clamp(1.0625rem, 1.4vw, 1.1875rem); }

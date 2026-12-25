@@ -7,6 +7,31 @@ import { dateFr } from "@/lib/dates";
    (testeurs du 28/12 : N042, N054).
    ========================================================================== */
 
+const JOUR_TUNIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+/** Le jour qu'il est à Tunis, « 2027-01-31 » : les derniers jours et les périodes se comparent à lui. */
+export const jourTunis = (maintenant: Date = new Date()): string => JOUR_TUNIS.format(maintenant);
+
+/** Le dernier jour d'une promotion, de l'instant où elle finit (minuit, le lendemain à Tunis). */
+export const dernierJourDe = (fin: string): string => jourTunis(new Date(Date.parse(fin) - 1000));
+
+const JOUR_ECRIT = /^20\d{2}-\d{2}-\d{2}$/;
+/** Un jour écrit « AAAA-MM-JJ », et qui existe (la base tient la même règle : private.jour_ecrit). */
+export function estUnJour(v: unknown): v is string {
+  if (typeof v !== "string" || !JOUR_ECRIT.test(v)) return false;
+  // Un 30 février : selon le moteur, une date illisible ou le 2 mars.
+  const t = Date.parse(`${v}T12:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
+}
+
+const JOUR_LU = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR_AN = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/** « 12 octobre » (l'année si ce n'est pas celle de `maintenant`). Le jour vient en AAAA-MM-JJ (heure de Tunis) : lu
+ *  tel quel, en UTC. */
+export function jourLisible(jour: string, maintenant: Date = new Date()): string {
+  const d = new Date(`${jour}T12:00:00Z`);
+  return (d.getUTCFullYear() === maintenant.getUTCFullYear() ? JOUR_LU : JOUR_AN).format(d);
+}
+
 /** Les fêtes à date fixe, « mois-jour ». */
 export const FERIES_FIXES: ReadonlyMap<string, string> = new Map([
   ["01-01", "le Nouvel An"], ["03-20", "la fête de l'Indépendance"], ["04-09", "la journée des Martyrs"], ["05-01", "la fête du Travail"],
@@ -15,6 +40,11 @@ export const FERIES_FIXES: ReadonlyMap<string, string> = new Map([
 
 export type Fermeture = { du: string; au: string; nom: string | null };
 const LIGNE = /^(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?: (.{1,40}))?$/;
+
+/** Le jour d'après : « 2027-01-31 » donne « 2027-02-01 ». */
+export function lendemain(jour: string): string {
+  return new Date(Date.parse(`${jour}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
 
 /** Le réglage, une ligne par jour ou période : « 2027-03-10/2027-03-11 Aïd el-Fitr ». Une ligne illisible ne compte pas. */
 export function lisFermetures(v: unknown): Fermeture[] {

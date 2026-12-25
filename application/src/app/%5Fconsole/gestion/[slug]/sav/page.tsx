@@ -6,7 +6,7 @@ import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { age, lienAppel, telephoneLisible } from "@/lib/gestion/libelles";
-import { ETAPES_SAV, LIBELLES_STATUT_SAV, libelleIssue, type StatutSav } from "@/lib/gestion/sav";
+import { ETAPES_SAV, LIBELLES_STATUT_SAV, SOUHAITS_SAV, libelleIssue, type StatutSav } from "@/lib/gestion/sav";
 
 export const metadata: Metadata = { title: "Service après-vente" };
 
@@ -27,6 +27,7 @@ type Ligne = {
   variante_libelle: string | null;
   numero_serie: string | null;
   description: string;
+  souhait?: string | null;
   commande: string;
   client_nom: string;
   client_telephone: string;
@@ -117,6 +118,7 @@ export default async function ServiceApresVente({
                   <span className="bo-badges ui-etats">
                     {d.sous_garantie === true ? <span className="ui-etat ui-etat-vert"><Icone nom="bouclier" taille={12} /> Sous garantie</span> : null}
                     {d.sous_garantie === false ? <span className="ui-etat ui-etat-ambre">Hors garantie</span> : null}
+                    {d.souhait && !issue ? <span className="ui-etat">Souhaite {(SOUHAITS_SAV[d.souhait] ?? d.souhait).toLowerCase()}</span> : null}
                     {d.numero_serie ? <span className="ui-etat">N° {d.numero_serie}</span> : null}
                   </span>
                   <span className="bo-ligne-fin">

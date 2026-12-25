@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Coche, Fleche, Plus } from "./Icones";
 import { PrixCarte } from "./PrixCarte";
 import { ajouteAuPanier } from "@/lib/panier";
-import { prixApplique, usePrixPro } from "@/lib/prix-pro";
+import { prixApplique, prixAuPanier, usePrixPro } from "@/lib/prix-pro";
 import { t } from "@/lib/i18n";
 import type { ProduitVu, ReponseVus } from "@/lib/suggestions";
 
@@ -59,7 +59,7 @@ export function EnsembleDuPanier({ slugs, onChoix }: { slugs: string[]; onChoix:
         sku: u.sku,
         libelle: u.libelle,
         quantite: u.quantite_min,
-        prixMillimesAjout: prixApplique(pro, { id: u.id, prix_millimes: u.prix_millimes }),
+        ...prixAuPanier(u.prix_millimes, prixApplique(pro, { id: u.id, prix_millimes: u.prix_millimes })),
         ...(u.image ? { image: u.image } : {}),
         ...(u.quantite_min > 1 ? { quantiteMin: u.quantite_min } : {}),
       },

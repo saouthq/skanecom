@@ -15,6 +15,7 @@ import { etatMaintenance } from "@/lib/maintenance";
 import { conseilsDe } from "@/lib/gestion/conseils";
 import { t } from "@/lib/i18n";
 import { nomsEquipe } from "@/lib/gestion/noms";
+import { dernierJourDe } from "@/lib/jours";
 import "../../apparence.css";
 
 import { ouvrirPourEquipe } from "@/components/console/PremiersPas";
@@ -53,14 +54,14 @@ export default async function Apparence({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; panneau?: string; page?: string; conseil?: string; vue?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; panneau?: string; page?: string; conseil?: string; vue?: string; bloc?: string }>;
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   // Les autres rôles (un lien reçu, une ancienne adresse : accueil, pages) : l'avis « réservé », pas « introuvable ».
   if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=apparence`);
   const sb = await clientSession();
-  const [{ data, error }, accueil, cadre, hoteConsole, { data: piece }, { data: numero }, { data: themeImages }, lusConseils] = await Promise.all([
+  const [{ data, error }, accueil, cadre, hoteConsole, { data: piece }, { data: numero }, { data: themeImages }, lusConseils, { data: soldes }, { data: codes }] = await Promise.all([
     sb.rpc("gestion_apparence", { p_boutique_id: boutique.boutique_id }),
     // Ce que l'accueil peut montrer : les rayons, les pages, les avis, les marques.
     sb.rpc("gestion_accueil", { p_boutique_id: boutique.boutique_id }),
@@ -76,6 +77,11 @@ export default async function Apparence({
       .eq("boutique_id", boutique.boutique_id).maybeSingle(),
     // Les conseils (en ligne et leur brouillon), et les produits et rayons qu'ils peuvent lier.
     sb.rpc("gestion_conseils", { p_boutique_id: boutique.boutique_id }),
+    // Les promotions en cours qui ont une fin : leur dernier jour se propose pour l'annonce et les blocs qui en parlent.
+    sb.from("soldes").select("nom, fin").eq("boutique_id", boutique.boutique_id).eq("statut", "en_cours").not("fin", "is", null).order("fin").limit(3),
+    sb.from("codes_promo").select("code, fin").eq("boutique_id", boutique.boutique_id).eq("actif", true).eq("avoir", false)
+      .or("limite_utilisations.is.null,limite_utilisations.gt.1") // le bon d'un seul client (fidélité, geste) ne s'annonce pas
+      .gt("fin", new Date().toISOString()).order("fin").limit(3),
   ]);
   if (error) throw new Error(`Apparence illisible : ${error.message}`);
   if (accueil.error) throw new Error(`Accueil illisible : ${accueil.error.message}`);
@@ -126,6 +132,7 @@ export default async function Apparence({
       nom={boutique.nom}
       fiche={piece ? { chemin: `/produit/${piece.slug}`, nom: piece.nom_fr ?? "Une fiche produit" } : null}
       panneau={panneau}
+      bloc={brouillon ? null : publie.sections?.find((s) => s.cle === q.bloc)?.cle ?? null}
       vue={q.vue === "apercu" ? "apercu" : "reglages"}
       pages={pages}
       pageOuverte={q.page && (q.page === "nouvelle" || pages.some((p) => p.id === q.page)) ? q.page : null}
@@ -136,6 +143,8 @@ export default async function Apparence({
       office={pagesAutomatiques(cadre, slug)}
       affichee={hote}
       infos={{ rayons: infos.rayons, pages: infos.pages, avis: infos.avis, marques: infos.marques, produits: infos.produits, en_avant: infos.en_avant ?? 0, catalogue: infos.catalogue ?? [] }}
+      fins={[...(soldes ?? []), ...(codes ?? []).map((c) => ({ nom: c.code as string, fin: c.fin }))]
+        .map((p) => ({ nom: p.nom as string, jour: dernierJourDe(p.fin as string) })).sort((x, y) => x.jour.localeCompare(y.jour))}
       reglages={reglagesLus(a.reglages, true)}
       whatsapp={String((numero as { valeur?: unknown } | null)?.valeur ?? "").replace(/\D/g, "").length >= 8}
       version={a.version}

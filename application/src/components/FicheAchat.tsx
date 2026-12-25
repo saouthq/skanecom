@@ -16,7 +16,7 @@ import { photoVisible } from "@/lib/envol";
 import { doubleAppui } from "@/lib/double-appui";
 import { PHOTO_DE_DECLINAISON, cheminDeDeclinaison, couleurSansPhoto, urlFichier } from "@/lib/photos";
 import { evenementPub } from "@/lib/pixels";
-import { usePrixPro } from "@/lib/prix-pro";
+import { prixAuPanier, usePrixPro } from "@/lib/prix-pro";
 import { champ, t } from "@/lib/i18n";
 import { useSelection } from "./SelectionVariante";
 import { etatFiche, jourPrevu, minimumVariante, precommandeDe } from "@/lib/catalogue";
@@ -217,7 +217,7 @@ export function FicheAchat({
         sku: variante.sku,
         libelle: libelle(),
         quantite,
-        prixMillimesAjout: prixApplique,
+        ...prixAuPanier(variante.prix_millimes, prixApplique),
         ...(image ? { image } : {}),
         ...(minimum > 1 ? { quantiteMin: minimum } : {}),
         ...(paliers.length ? { paliers } : {}),

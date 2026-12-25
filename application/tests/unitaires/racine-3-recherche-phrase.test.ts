@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comprendre, neDitQueLesSoldes, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+import { coffretAOffrir, comprendre, occasionDe, parleDePrix, porteLeMot, prixIncertain, neDitQueLesSoldes, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
 
 /* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
    la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
@@ -59,7 +59,7 @@ describe("comprendre — une phrase ponctuée", () => {
   });
 
   test("le montant décimal suivi d'un point reste lu", () => {
-    expect(comprendre("valise à moins de 199,5.", boutique)!.prixMax).toBe(200);
+    expect(comprendre("valise à moins de 199,5.", boutique)!.prixMax).toBe(199.5);
   });
 
   test("la virgule après un montant le termine : « moins de 200, 4 roues » ne lit pas 2004", () => {
@@ -286,7 +286,9 @@ describe("comprendre — les prix", () => {
     expect(prix("moins de 200 d")).toEqual([null, 200]);
     expect(prix("moins de 1 200 dinars")).toEqual([null, 1200]);
     expect(prix("moins de 12 500 dt")).toEqual([null, 12500]);
-    expect(prix("moins de 199,5")).toEqual([null, 200]);
+    // Au millime : un article à 200 n'est pas « à moins de 199,5 ».
+    expect(prix("moins de 199,5")).toEqual([null, 199.5]);
+    expect(prix("moins de 49,900 dt")).toEqual([null, 49.9]);
   });
 
   test("le morceau affiché dit la borne : « 200 TND au plus », « 50 TND au moins », « 100 à 300 TND »", () => {
@@ -297,6 +299,39 @@ describe("comprendre — les prix", () => {
 
   test("le montant compris ne reste pas dans le texte cherché", () => {
     expect(comprendre("valise rigide moins de 200 dinars", boutique)!.reste).toBe("rigide");
+  });
+
+  test("les formes voisines que l'on tape : dessous, budget, après le montant, la devise seule (clients N075)", () => {
+    for (const p of ["en dessous de 50", "au-dessous de 50 dt", "moins que 50", "budget 50", "budget de 50 dinars", "50 max", "50 dt maximum", "50 dinars ou moins", "50 dt au plus", "50 dinars", "maxi 50", "- de 50"]) {
+      expect([p, prix(p)]).toEqual([p, [null, 50]]);
+    }
+    for (const p of ["au-dessus de 100", "dès 100", "100 dt minimum", "100 dinars et plus", "100 ou plus", "mini 100"]) {
+      expect([p, prix(p)]).toEqual([p, [100, null]]);
+    }
+    for (const p of ["de 50 à 100 dinars", "50 à 100 dt", "50-100 dt", "de 50 à 100", "50-100", "entre 50 dt et 100 dt"]) {
+      expect([p, prix(p)]).toEqual([p, [50, 100]]);
+    }
+  });
+
+  test("« max » et « mini » sont aussi des noms, « 38-40 » une taille : ce prix-là se vérifie d'abord (lib/recherche.ts)", () => {
+    for (const p of ["air max 90", "iphone 17 pro max 256", "ipad mini 7", "iphone 13 mini", "anker 737 max", "38-40", "1234-56"]) expect([p, prixIncertain(p)]).toEqual([p, true]);
+    for (const p of ["max 90", "50 max", "robe moins de 90", "robe <90", "robe dès 90", "robe max 90 dt", "robe 90 dt max", "robe maximum 90", "robe 50-100 dt", "robe", "de 50 à 100 dinars"]) expect([p, prixIncertain(p)]).toEqual([p, false]);
+  });
+
+  test("un nombre suivi d'une unité n'est pas un prix : kilos, watts, centimètres, ans, pour cent", () => {
+    for (const p of ["valise moins de 10 kg", "perceuse plus de 500 w", "moins de 55 cm", "jouet moins de 3 ans", "plus de 1 200 watts", "disjoncteur moins de 16 a",
+      "entre 50 et 100 cm", "vis de 4 à 5", "tube 32", "perceuse 18 v max", "au moins 20 %", "moins de 50%"]) {
+      expect([p, prix(p)?.slice(0, 2) ?? null]).toEqual([p, null]);
+      expect(parleDePrix(p)).toBe(false);
+    }
+    expect(comprendre("valise moins de 10 kg", boutique)).toMatchObject({ rayon: "valises", prixMax: null });
+    // La virgule sépare deux nombres : 200, puis 125 mm.
+    expect(prix("meuleuse moins de 200, 125 mm")).toEqual([null, 200]);
+  });
+
+  test("le montant se lit comme les prix de la boutique", () => {
+    expect(comprendre("moins de 49,9", boutique)!.morceaux[0].libelle).toBe("49,900 TND au plus");
+    expect(comprendre("moins de 1200", boutique)!.morceaux[0].libelle.replace(/\s/g, " ")).toBe("1 200 TND au plus");
   });
 
   test("« pas cher » n'est pas un prix : ces mots sont simplement vides", () => {
@@ -370,5 +405,34 @@ describe("nomme — une pièce qui porte ce nom", () => {
   test("un mot absent, ou rien de cherché : non", () => {
     expect(nomme("Valise rigide ABS", "valise cabine")).toBe(false);
     expect(nomme("Valise rigide ABS", "")).toBe(false);
+  });
+});
+
+describe("occasionDe — un cadeau, le ramadan, l'aïd (clients N075)", () => {
+  const rayons = [
+    { slug: "robes", nom: "Robes" }, { slug: "fete", nom: "Tenues de fête" }, { slug: "coffrets", nom: "Coffrets" },
+    { slug: "electricite", nom: "Coffrets électriques" }, { slug: "offrir", nom: "Idées à offrir" },
+  ];
+  const noms = (phrase: string) => occasionDe(phrase)!.rayons(rayons).map((r) => r.slug);
+
+  test("« cadeau » mène d'abord aux coffrets, « ramadan » aux tenues de fête ; jamais aux coffrets électriques", () => {
+    expect(noms("cadeau")).toEqual(["coffrets", "offrir"]);
+    expect(noms("Ramadan")).toEqual(["fete", "coffrets", "offrir"]);
+    expect(noms("cadeau aïd")).toEqual(["coffrets", "offrir", "fete"]);
+  });
+
+  test("les mots qui l'entourent tombent, ce qu'elle dit d'autre reste", () => {
+    expect(occasionDe("idée cadeau pour elle")).toMatchObject({ mots: ["cadeau"], reste: "" });
+    expect(occasionDe("cadeau femme")).toMatchObject({ mots: ["cadeau"], reste: "femme" });
+    expect(occasionDe("Aïd el-Kebir")).toMatchObject({ mots: ["aid"], nom: "aïd", reste: "" });
+    expect(occasionDe("robe rouge")).toBeNull();
+  });
+
+  test("un coffret à offrir, pas un coffret d'embouts ; « aïd » entier, pas dans « plaid » ni « aide »", () => {
+    expect(coffretAOffrir("Coffret découverte, trois parfums")).toBe(true);
+    expect(coffretAOffrir("Coffret d'embouts de vissage 32 pièces")).toBe(false);
+    expect(coffretAOffrir("Meuleuse, en coffret")).toBe(false);
+    expect(porteLeMot("Tapis de l'Aïd", ["aid"])).toBe(true);
+    expect(porteLeMot("Plaid en laine", ["aid"])).toBe(false);
   });
 });

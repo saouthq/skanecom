@@ -95,9 +95,18 @@ export type LignePanier = {
    *  vérité : au moindre écart, la base gagne. */
   libelle: string;
   quantite: number;
-  /** Prix vu par le client à l'ajout, en MILLIMES. Sert à détecter un écart,
-   *  jamais à facturer. */
+  /** Le prix PUBLIC montré ici en dernier, en MILLIMES : celui de l'ajout, puis celui du jour (metAuJour). Sert à
+   *  afficher et à dire un écart, jamais à facturer. */
   prixMillimesAjout: number;
+  /** Facultatif : le prix public montré ici AVANT que la boutique le change — la ligne le dit (alpha, clients N076). */
+  prixAvant?: number;
+  /** Facultatifs : le prix montré ici à un pro connecté (le sien, ou le public d'une promotion plus basse encore), et
+   *  celui d'avant. Ils ne s'affichent que si la base vient de redonner ses prix pro à la personne connectée, et
+   *  s'oublient à la déconnexion (lib/prix-pro.ts). */
+  prixPro?: number;
+  prixProAvant?: number;
+  /** Facultatif, « Commander à nouveau » : ce qu'il en avait pris, quand il en reste moins (alpha, clients N073). */
+  dejaPris?: number;
   /** ISO 8601. Sert au tunnel pour périmer un panier trop vieux s'il le veut. */
   ajouteLe: string;
   /** COPIE D'AFFICHAGE, facultative : le chemin de la vignette (fichier de la
@@ -180,6 +189,8 @@ export function nombreArticles(panier: Panier): number {
   return panier.lignes.reduce((n, l) => n + Math.max(0, l.quantite), 0);
 }
 
+const prixSur = (p: unknown): p is number => Number.isInteger(p) && (p as number) > 0;
+
 /** Lecture défensive : un contenu illisible, d'une autre version ou trafiqué
  *  rend un panier VIDE. Jamais une exception — un localStorage abîmé ne doit
  *  pas empêcher d'afficher la boutique. */
@@ -200,7 +211,14 @@ export function litPanier(brut: string | null): Panier {
         Number.isFinite(l?.prixMillimesAjout),
     );
     const propres = lignes.map((l) => {
-      const { image, quantiteMin, paliers, precommande, ...reste } = l;
+      const { image, quantiteMin, paliers, precommande, prixAvant, prixPro, prixProAvant, dejaPris, ...nus } = l;
+      const reste = {
+        ...nus,
+        ...(prixSur(prixAvant) && prixAvant !== l.prixMillimesAjout ? { prixAvant } : {}),
+        ...(prixSur(prixPro) ? { prixPro } : {}),
+        ...(prixSur(prixPro) && prixSur(prixProAvant) && prixProAvant !== prixPro ? { prixProAvant } : {}),
+        ...(Number.isInteger(dejaPris) && dejaPris! > l.quantite && dejaPris! <= 9999 ? { dejaPris } : {}),
+      };
       const avecImage =
         typeof image === "string" && /^[a-z0-9][a-z0-9/_.-]*$/.test(image) && !image.includes("..") ? { ...reste, image } : reste;
       const avecMin = Number.isInteger(quantiteMin) && quantiteMin! > 1 && quantiteMin! <= 999 ? { ...avecImage, quantiteMin } : avecImage;
@@ -240,7 +258,15 @@ export function ajouteLigne(
       ...lignes[index],
       quantite: borne(lignes[index].quantite + ligne.quantite),
       prixMillimesAjout: ligne.prixMillimesAjout,
+      ...(ligne.produitId ? { produitId: ligne.produitId } : {}),
     };
+    // Il vient de voir le prix du jour, et de choisir sa quantité : ce que la ligne disait d'avant n'a plus lieu.
+    delete suivante.prixAvant;
+    delete suivante.prixProAvant;
+    if (ligne.prixPro) suivante.prixPro = ligne.prixPro;
+    else delete suivante.prixPro;
+    if (ligne.dejaPris) suivante.dejaPris = ligne.dejaPris;
+    else delete suivante.dejaPris;
     // Le minimum relu à l'ajout remplace l'ancien (il a pu changer), les prix par quantité aussi.
     if (minimum > 1) suivante.quantiteMin = minimum;
     else delete suivante.quantiteMin;
@@ -268,6 +294,75 @@ export function retireLigne(panier: Panier, varianteId: string): Panier {
   };
 }
 
+/** Il a choisi sa quantité : « vous en aviez pris 40 » a été lu. */
+function sansDejaPris(l: LignePanier): LignePanier {
+  if (l.dejaPris === undefined) return l;
+  const { dejaPris: _pris, ...reste } = l;
+  void _pris;
+  return reste;
+}
+
+/** Une ligne telle que la boutique la vend aujourd'hui (public.panier_du_jour). */
+export type LigneDuJour = { variante_id: string; produit_id: string; prix_millimes: number; quantite_min: number; paliers: { quantite: number; prix_millimes: number }[] };
+
+/** Le panier au prix du jour : le panneau ne promet plus le prix d'une promotion finie, que la commande ne donnait pas.
+ *  Le prix montré jusque-là est gardé, pour le dire ; rien n'est dit de la cause. Pure ; rend le MÊME panier si rien
+ *  n'a bougé (rien à écrire). */
+export function metAuJour(panier: Panier, duJour: LigneDuJour[]): Panier {
+  const parId = new Map(duJour.map((d) => [d.variante_id, d]));
+  let change = false;
+  const lignes = panier.lignes.map((l) => {
+    const d = parId.get(l.varianteId);
+    if (!d || !prixSur(d.prix_millimes)) return l;
+    const { paliers: _p, quantiteMin: _m, ...nue } = l;
+    void _p; void _m;
+    const paliers = paliersDe(d.paliers);
+    const suivante: LignePanier = {
+      ...nue, produitId: d.produit_id,
+      ...(d.quantite_min > 1 ? { quantiteMin: d.quantite_min } : {}),
+      ...(paliers.length ? { paliers } : {}),
+    };
+    if (d.prix_millimes !== l.prixMillimesAjout) {
+      suivante.prixAvant = l.prixMillimesAjout;
+      suivante.prixMillimesAjout = d.prix_millimes;
+      // Une promotion passe sous son prix pro : c'est elle qu'il paie, et elle qu'il faudra dire quand elle finira.
+      if (l.prixPro !== undefined && d.prix_millimes < l.prixPro) {
+        suivante.prixProAvant = l.prixPro;
+        suivante.prixPro = d.prix_millimes;
+      }
+    }
+    const memes = suivante.prixMillimesAjout === l.prixMillimesAjout && l.produitId === d.produit_id && minimumLigne(l) === minimumLigne(suivante)
+      && JSON.stringify(l.paliers ?? []) === JSON.stringify(paliers);
+    if (memes) return l;
+    change = true;
+    return suivante;
+  });
+  return change ? { version: PANIER_VERSION, lignes, majLe: new Date().toISOString() } : panier;
+}
+
+/** Les prix pro que ce pro voit en ce moment, notés sur ses lignes : si la boutique en change un, on lui dira. */
+export function notePrixPro(panier: Panier, pros: Readonly<Record<string, number>>): Panier {
+  let change = false;
+  const lignes = panier.lignes.map((l) => {
+    const p = pros[l.varianteId];
+    if (p === undefined || p >= l.prixMillimesAjout || p === l.prixPro) return l;
+    change = true;
+    return { ...l, prixPro: p, ...(l.prixPro ? { prixProAvant: l.prixPro } : {}) };
+  });
+  return change ? { ...panier, lignes, majLe: new Date().toISOString() } : panier;
+}
+
+/** Personne de connecté : aucun prix pro ne reste dans ce navigateur. */
+export function oubliePrixPro(panier: Panier): Panier {
+  if (!panier.lignes.some((l) => l.prixPro !== undefined || l.prixProAvant !== undefined)) return panier;
+  const lignes = panier.lignes.map((l) => {
+    const { prixPro: _p, prixProAvant: _a, ...reste } = l;
+    void _p; void _a;
+    return reste;
+  });
+  return { ...panier, lignes, majLe: new Date().toISOString() };
+}
+
 /** Change la quantité d'une ligne. Une quantité ≤ 0 retire la ligne : c'est le
  *  geste attendu quand on décrémente jusqu'à zéro. Le minimum n'est pas
  *  imposé ici (le tiroir ne propose pas d'aller dessous ; le tunnel le
@@ -283,7 +378,7 @@ export function changeQuantite(
     version: PANIER_VERSION,
     lignes: panier.lignes.map((l) =>
       l.varianteId === varianteId
-        ? { ...l, quantite: Math.min(quantite, Math.max(1, stockMax)) }
+        ? sansDejaPris({ ...l, quantite: Math.min(quantite, Math.max(1, stockMax)) })
         : l,
     ),
     majLe: new Date().toISOString(),

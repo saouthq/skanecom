@@ -10,6 +10,8 @@ import { jourPrevu } from "@/lib/catalogue";
 import { Prix } from "./Prix";
 import { Connexion, Identification } from "./Connexion";
 import { ouvrePanier, ramenePanier, retireDuPanier, usePanierLu } from "@/lib/panier";
+import { LigneChangee, useManques } from "./ManquesPanier";
+import { usePanierPro } from "@/lib/prix-pro";
 import type { LignePanier } from "@/lib/panier-contrat";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import {
@@ -139,6 +141,7 @@ export function Tunnel({
   verification,
   rappel,
   cod,
+  colis = null,
   konnect = false,
   gouvernorats,
   retractationJours,
@@ -164,6 +167,8 @@ export function Tunnel({
   verification: Verification;
   rappel: boolean;
   cod: boolean;
+  /** Ce que la boutique répond à « puis-je ouvrir le colis avant de payer ? » ; `null` : elle n'a rien dit. */
+  colis?: string | null;
   /** Le paiement en ligne Konnect, si la boutique l'a branché et allumé. */
   konnect?: boolean;
   gouvernorats: Gouvernorat[];
@@ -302,6 +307,16 @@ export function Tunnel({
     return () => window.removeEventListener("pageshow", revenu);
   }, []);
   const lignesPanier = useMemo(() => parties ?? (fige ? lignesLues : (panierLu?.lignes ?? [])), [parties, fige, lignesLues, panierLu]);
+  // Le panier au prix du jour, aux prix de qui commande : une ligne dont le prix a changé depuis qu'il l'a mise le dit,
+  // ici aussi (alpha, clients N076) ; replié au téléphone, le récapitulatif s'ouvre pour qu'on le voie.
+  useManques(lignesPanier, !fige && !parties && lignesPanier.length > 0);
+  const { panier: panierVu } = usePanierPro({ lignes: lignesPanier });
+  const aChange = !fige && !parties && panierVu.lignes.some((l) => l.prixAvant || l.dejaPris);
+  const [changeVu, setChangeVu] = useState(false);
+  if (aChange && !changeVu) {
+    setChangeVu(true);
+    setRecapOuvert(true);
+  }
   const lignes = useMemo(
     () =>
       express
@@ -1259,6 +1274,8 @@ export function Tunnel({
               <span className="tunnel-mode-corps">
                 <strong>{enRetrait ? t.commande.codRetrait : t.commande.cod}</strong>
                 <span className="legende">{devis?.total_millimes === 0 && devis.code?.applique ? t.commande.rienAPayer : enRetrait ? t.commande.codTexteRetrait : t.commande.codTexte}</span>
+                {/* La réponse à « puis-je ouvrir le colis ? », là où l'on décide de payer au livreur (réglage livraison.ouvrir_colis). */}
+                {colis && !enRetrait ? <span className="legende tunnel-colis">{colis}</span> : null}
               </span>
               <Billets taille={22} />
             </label>
@@ -1423,7 +1440,7 @@ export function Tunnel({
       </form>
 
       <Recap
-        panier={lignesPanier}
+        panier={fige ? lignesPanier : panierVu.lignes}
         devis={devis}
         enPanne={devisEnPanne}
         ouvert={recapOuvert}
@@ -1730,6 +1747,7 @@ function Recap({
                   <span className="tunnel-ligne-nom">{d?.produit_nom ?? ligne.libelle}</span>
                   {d?.variante_libelle ? <span className="legende">{d.variante_libelle}</span> : null}
                   <span className="legende">{t.commande.quantite(ligne.quantite)}</span>
+                  {fige ? null : <LigneChangee ligne={ligne} manque={indisponible || reste !== null} />}
                   {d?.precommande && !indisponible ? (
                     <span className="tunnel-ligne-precommande">
                       <Calendrier taille={13} /> {(() => { const j = d.precommande.date_prevue ? jourPrevu(d.precommande.date_prevue) : null; return d.precommande.manque || !j ? t.precommande.aRecevoir(d.precommande.manque ?? ligne.quantite, j) : t.precommande.ligne(j); })()}

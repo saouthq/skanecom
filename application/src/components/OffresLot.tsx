@@ -7,7 +7,7 @@ import { Coche, Plus } from "./Icones";
 import { Prix } from "./Prix";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { doubleAppui } from "@/lib/double-appui";
-import { prixApplique, usePrixPro } from "@/lib/prix-pro";
+import { prixApplique, prixAuPanier, usePrixPro } from "@/lib/prix-pro";
 import { seuleDeclinaison, type Lot } from "@/lib/lots";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
@@ -77,7 +77,7 @@ function CarteLot({ lot, pro }: { lot: Lot; pro: ReturnType<typeof usePrixPro> }
           sku: v.sku,
           libelle: v.libelle ? `${p.nom} · ${v.libelle}` : p.nom,
           quantite: minimum,
-          prixMillimesAjout: prixDe(v),
+          ...prixAuPanier(v.prix_millimes, prixDe(v)),
           ...(image ? { image } : {}),
           ...(minimum > 1 ? { quantiteMin: minimum } : {}),
         },

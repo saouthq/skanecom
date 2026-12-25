@@ -419,6 +419,14 @@ export const fr = {
     compris: "Compris :",
     reste: (mots: string) => `et « ${mots} » dans le texte`,
     ignores: (mots: string) => `Rien ne correspond à « ${mots} » : voici le reste de ce que vous cherchez.`,
+    /** Un prix demandé, et des mots que rien ne porte à ce prix. */
+    ignoresPrix: (mots: string) => `Rien pour « ${mots} » à ce prix : voici ce que la boutique a dans ces prix.`,
+    rienACePrix: "Rien à ce prix en ce moment. Parcourez un rayon, ou rangez le catalogue par prix.",
+    duMoinsCher: "Voir le catalogue, du moins cher au plus cher",
+    /** « cadeau », « ramadan » : ce que la boutique a pour cette occasion, ou ses petits prix. */
+    occasionRayon: (n: number, q: string, rayon: string) => `Pour « ${q} », voyez le rayon « ${rayon} » : ${n > 1 ? `${nb(n)} pièces` : "une pièce"}`,
+    occasionPromo: (n: number, q: string) => `Rien ne porte le nom « ${q} ». ${n > 1 ? `Les ${nb(n)} pièces` : "La pièce"} en promotion en ce moment :`,
+    occasionPetitsPrix: (q: string) => `Rien ne porte le nom « ${q} ». Nos petits prix, du moins cher au plus cher :`,
     motPourMot: (q: string) => `Chercher « ${q} » mot pour mot`,
     /** Les suggestions pendant la frappe (components/ChampRecherche.tsx). */
     suggestionsAria: "Suggestions",
@@ -436,6 +444,21 @@ export const fr = {
     persiste: "Le problème continue ?",
     ecrire: "Écrivez à la boutique",
     reference: (code: string) => `référence ${code}`,
+  },
+
+  /** Ouvrir le colis avant de payer : la réponse de la boutique (réglage livraison.ouvrir_colis, lib/colis.ts). */
+  colis: {
+    question: "Puis-je ouvrir le colis avant de payer ?",
+    ouvrir: "Ouvrir le colis",
+    ouvrirTitre: "Ouvrez le colis avant de payer",
+    ouvrirTexte: "Devant le livreur. Si l'article ne convient pas, refusez-le : rien n'est dû.",
+    ouvrirPhrase: "Vous pouvez ouvrir le colis devant le livreur avant de payer.",
+    ouvrirClause: "Il peut ouvrir le colis devant le livreur avant de payer.",
+    ouvrirReponse: "Oui. Ouvrez-le devant le livreur, vérifiez l'article, puis payez. S'il ne convient pas, refusez-le : rien n'est dû.",
+    fermeTexte: "Vous pouvez refuser le colis sans l'ouvrir : rien n'est dû. Il s'ouvre une fois payé.",
+    fermePhrase: "Le colis s'ouvre une fois payé.",
+    fermeReponse: (jours: number) =>
+      `Non, le colis s'ouvre une fois payé. Vous pouvez le refuser à la remise sans l'ouvrir : rien n'est dû. Une fois reçu, vous avez encore ${jours} jours ouvrables pour changer d'avis et être remboursé.`,
   },
 
   introuvable: {
@@ -665,6 +688,10 @@ export const fr = {
     gratuiteAtteinte: "La livraison vous est offerte.",
     /** Plus que ce qui reste (components/ManquesPanier.tsx). */
     pasAutant: "Il n'en reste pas autant : baissez la quantité.",
+    /** Le prix a changé depuis qu'on l'a vu dans ce panier : les deux prix, et rien sur la cause. */
+    prixChange: (avant: string, maintenant: string) => `Cet article était à ${avant}, il est à ${maintenant}.`,
+    /** « Commander à nouveau » quand le stock ne suit pas. */
+    moinsQuAvant: (avant: number, reste: number) => `Vous en aviez pris ${nb(avant)}, il en reste ${nb(reste)}.`,
     ramenerDe: (libelle: string, n: number) => `Ramener à ${n} : ${libelle}`,
     aAjuster: (n: number) => (n > 1 ? "Des articles dépassent ce qui reste : ajustez-les ci-dessus." : "Un article dépasse ce qui reste : ajustez-le ci-dessus."),
     commander: "Commander",
@@ -847,6 +874,9 @@ export const fr = {
     noteAide: "Horaires, point de repère, code de l'immeuble.",
     noteRetrait: "Une précision pour la boutique",
     noteRetraitAide: "Qui vient la retirer, et quand.",
+    // Page merci et compte : ce qu'il a écrit lui revient (alpha, clients N078). Jamais au suivi par numéro.
+    votrePrecision: "Votre précision",
+    votrePrecisionLue: "La boutique la lit avec votre commande.",
     donnees: "Vos coordonnées servent uniquement à préparer et livrer vos commandes.",
     // La phrase de la case reste sans lien (au doigt, toucher la phrase coche la case) ; les
     // deux textes se lisent juste dessous.
@@ -938,7 +968,7 @@ export const fr = {
     suiteReglement: "Règlement",
     suiteReglementTexte: (montant: string, comment: string) => `Vous réglez ${montant} à la boutique, ${comment}.`,
     suiteLivraison: "Livraison et paiement",
-    suiteLivraisonTexte: (montant: string) => `Vous réglez ${montant} en espèces au livreur. Vous pouvez refuser le colis à la remise.`,
+    suiteLivraisonTexte: (montant: string, colis?: string | null) => `Vous réglez ${montant} en espèces au livreur. ${colis ? `${colis} ` : ""}Vous pouvez refuser le colis à la remise.`,
     livreeA: "Livraison à",
     coordonneesMasquees: "Par discrétion, votre adresse et votre téléphone ne s'affichent plus ici un jour après la commande. Vous les retrouvez dans votre compte.",
     aRetirerA: "À retirer au magasin",
@@ -1562,7 +1592,7 @@ export const fr = {
     commentTitre: "Faire une demande",
     etapes: [
       "Ouvrez « Mes commandes », connecté comme lors de votre commande (numéro ou adresse e-mail) : un code vous est envoyé.",
-      "Sur la commande livrée, choisissez l'article, dites combien sont touchés et ce qui ne va pas — avec une photo, et son numéro de série si vous l'avez.",
+      "Sur la commande livrée, choisissez l'article, dites ce qui ne va pas et ce que vous souhaitez, avec une photo et le numéro de série si vous les avez.",
       "La boutique vous rappelle pour convenir de la suite : dépôt, réparation, échange ou remboursement.",
     ],
     preparerTitre: "À garder sous la main",
@@ -1588,6 +1618,11 @@ export const fr = {
     probleme: "Ce qui ne va pas",
     problemeAide: "Depuis quand, dans quelles circonstances. 10 caractères au moins.",
     problemeInvalide: "Décrivez le problème en quelques mots (10 caractères au moins).",
+    /** Ce que le client attend, s'il le sait (alpha, clients N078) : un souhait, rien n'est décidé. */
+    souhaitTitre: "Ce que vous souhaitez",
+    souhaits: { "": "Je ne sais pas encore", reparation: "Une réparation", echange: "Un échange", remboursement: "Un remboursement" } as Record<string, string>,
+    souhaitAide: "La boutique en tient compte et convient de la suite avec vous.",
+    souhaitDit: (souhait: string) => `vous souhaitez ${souhait.charAt(0).toLowerCase()}${souhait.slice(1)}`,
     envoyer: "Envoyer la demande",
     envoi: "Envoi…",
     annuler: "Annuler",
@@ -1662,6 +1697,9 @@ export const fr = {
     email: "E-mail",
     ecrire: "Écrire un e-mail",
     horaires: "Horaires",
+    /** Quand un magasin a d'autres horaires : ceux-ci sont ceux du téléphone. */
+    serviceClient: (horaires: string) =>
+      `Service client : ${horaires.replace(/^(Du|De|Des|Le|Les|Tous|Toute|Ouvert|Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche)(?![\p{L}])/u, (mot) => mot.toLowerCase())}`,
     adresse: "Adresse",
     magasin: "Le magasin",
     magasins: "Nos magasins",
@@ -2866,6 +2904,7 @@ export const fr = {
       titre: "Un client signale un problème",
       texte: (nom: string, commande: string) => `${nom} vous écrit au sujet d'un article de sa commande ${commande}. Un appel le jour même rassure plus que tout.`,
       article: "L'article",
+      souhait: "Ce que le client souhaite",
       photos: (n: number) => (n > 1 ? `Avec ${n} photos, à voir dans la demande.` : "Avec une photo, à voir dans la demande."),
       bouton: "Voir la demande",
     },

@@ -3,6 +3,8 @@ import { listeProduits } from "@/lib/catalogue";
 import { chercheConseils } from "@/lib/conseils";
 import { urlPhoto } from "@/lib/photos";
 import { motsDIci } from "@/lib/mots-dici";
+import { cherche } from "@/lib/recherche";
+import { occasionDe, parleDePrix } from "@/lib/recherche-phrase";
 import { champ } from "@/lib/i18n";
 import type { ReponseSuggestions, Suggestion } from "@/lib/suggestions";
 
@@ -27,20 +29,24 @@ export async function GET(req: Request, { params }: { params: Promise<{ boutique
   const q = (new URL(req.url).searchParams.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (q.length < 2) return reponse({ total: 0, produits: [], conseils: [] });
 
+  // « moins de 50 », « cadeau » : la même réponse que la page, jamais un article à un autre prix (lib/recherche.ts).
+  const lue = (parleDePrix(q) && !cadre.prixMasques) || occasionDe(q) !== null;
   const [exacte, conseils] = await Promise.all([
-    listeProduits(cadre.boutique.id, { q }, "pertinence", 1, 6),
+    lue
+      ? cherche(q, { ...cadre, recherchePhrase: false }, (criteres, tri, parPage) => listeProduits(cadre.boutique.id, criteres, tri, 1, parPage)).then((r) => r.liste)
+      : listeProduits(cadre.boutique.id, { q }, "pertinence", 1, 6),
     cadre.conseils > 0 ? chercheConseils(cadre.boutique.id, q, 2) : [],
   ]);
   // Rien : le mot des boutiques (« trolley » : « valise »), puis le nom le plus proche (« valize »), comme sur la page.
   let liste = exacte;
-  if (liste.total === 0 && conseils.length === 0) {
+  if (!lue && liste.total === 0 && conseils.length === 0) {
     for (const e of motsDIci(q)) {
       liste = await listeProduits(cadre.boutique.id, { q: e }, "pertinence", 1, 6);
       if (liste.total > 0) break;
     }
     if (liste.total === 0 && q.length >= 5) liste = await listeProduits(cadre.boutique.id, { q, approche: true }, "pertinence", 1, 6);
   }
-  const produits = liste.produits.map((p): Suggestion => {
+  const produits = liste.produits.slice(0, 6).map((p): Suggestion => {
     const prix = p.variantes.map((v) => v.prix_millimes);
     return {
       slug: p.slug,

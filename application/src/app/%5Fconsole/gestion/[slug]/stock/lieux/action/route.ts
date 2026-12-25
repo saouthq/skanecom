@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return vers(`${page}?${new URLSearchParams(ok ? { ok: m } : { erreur: m })}`);
   };
   const refus = (e: { hint?: string; message: string }) =>
-    retour(["nom", "nombre", "plein", "role_lieu", "lieu", "retrait", "adresse", "ville", "gouvernorat", "telephone", "horaires", "delai", "commandes"].includes(e.hint ?? "") ? `${e.message}.` : messageCatalogue(e.hint, e.message));
+    retour(["nom", "nombre", "plein", "role_lieu", "lieu", "retrait", "adresse", "ville", "gouvernorat", "telephone", "horaires", "horaires_periode", "delai", "commandes"].includes(e.hint ?? "") ? `${e.message}.` : messageCatalogue(e.hint, e.message));
   const sb = await clientSession();
   const lieu = /^[0-9a-f-]{36}$/.test(texte("lieu")) ? texte("lieu") : null;
 
@@ -53,6 +53,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { data, error } = await sb.rpc("gestion_regler_retrait_lieu", {
         p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_ouvert: ouvre,
         p_retrait: { ...Object.fromEntries(["adresse", "ville", "gouvernorat", "telephone", "horaires", "delai_heures", "delai_transfert_heures"].map((c) => [c, texte(c)])),
+          ...(f.has("horaires_periode") ? { horaires_periode: texte("horaires_periode") } : {}),
           ...(/^[0-9a-f-]{36}$/.test(garder) ? { garder } : {}) },
       });
       if (error) return refus(error);

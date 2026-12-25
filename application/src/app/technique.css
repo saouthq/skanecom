@@ -127,7 +127,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
   display: inline-block; margin: 0; padding: .25rem .5rem; background: var(--theme-accent); color: var(--theme-sur-accent);
   border-radius: var(--theme-radius-net); font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
 }
-.te-banniere h1 { margin-block: 1rem .75rem; font-size: calc(clamp(2.375rem, 6vw, 4.75rem) * var(--echelle-titres, 1)); font-stretch: 72%; line-height: .94; text-transform: uppercase; letter-spacing: 0; }
+.te-banniere h1 { margin-block: 1rem .75rem; font-size: calc(clamp(calc(2.375 * var(--pas)), 6vw, 4.75rem) * var(--echelle-titres, 1)); font-stretch: 72%; line-height: .94; text-transform: uppercase; letter-spacing: 0; }
 .te-banniere-chapo { max-inline-size: 46ch; color: color-mix(in srgb, var(--theme-surface) 84%, transparent); font-size: 1rem; }
 .te-banniere-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-block-start: 1.5rem; }
 .te-banniere-actions .btn { min-block-size: 52px; padding-inline: 1.5rem; }
@@ -143,9 +143,10 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 /* --- Sections --------------------------------------------------------------- */
 .te-section { margin-block: calc(clamp(2.25rem, 5vw, 3.75rem) * var(--echelle-espace, 1)); }
 .te-section-tete {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem;
   margin-block-end: 1.25rem; padding-block-end: .625rem; border-block-end: 2px solid var(--theme-encre);
 }
+.te-section-tete > :first-child { flex: 1 1 9rem; min-inline-size: 0; }
 .te-section-tete h2 { font-size: calc(clamp(1.375rem, 2.4vw, 1.875rem) * var(--echelle-titres, 1)); text-transform: uppercase; font-stretch: 78%; }
 .te-lien-fleche { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; font-weight: 700; white-space: nowrap; }
 .te-lien-fleche:hover { text-decoration: underline; text-underline-offset: .2em; }
@@ -190,7 +191,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-texte p { max-inline-size: 70ch; color: var(--theme-encre-doux); }
 
 /* --- Grille et carte -------------------------------------------------------- */
-.te-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.te-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(40%, 8.5rem), 1fr)); gap: .5rem; }
 @media (min-width: 700px) { .te-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; } }
 @media (min-width: 1100px) { .te-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); } .te-grille-rang { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
@@ -258,7 +259,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 
 /* --- Listes ----------------------------------------------------------------- */
 .te-entete-liste { padding-block: 1.25rem .75rem; }
-.te-entete-liste h1 { margin-block-start: .875rem; font-size: calc(clamp(1.875rem, 4vw, 2.75rem) * var(--echelle-titres, 1)); text-transform: uppercase; font-stretch: 76%; }
+.te-entete-liste h1 { margin-block-start: .875rem; font-size: calc(clamp(calc(1.875 * var(--pas)), 4vw, 2.75rem) * var(--echelle-titres, 1)); text-transform: uppercase; font-stretch: 76%; }
 .te-entete-liste .chapo { margin-block-start: .5rem; max-inline-size: 70ch; font-size: .9375rem; }
 @media (max-width: 699px) { .te-entete-liste { padding-block: .5rem .25rem; } .te-entete-liste h1 { margin-block-start: .5rem; font-size: calc(1.625rem * var(--echelle-titres, 1)); } .te-entete-liste .chapo { font-size: .875rem; } .te-entete-liste .sous-rayons { margin-block-start: .875rem; } }
 .te-entete-liste .sous-rayons a { border-radius: var(--theme-radius-doux); font-weight: 600; }
@@ -280,7 +281,7 @@ html[data-gabarit="technique"] .fil { padding-block: 1.25rem .25rem; }
 .te-galerie-vignettes button[aria-pressed="true"] { border-color: var(--theme-encre); }
 @media (min-width: 1000px) { .te-galerie { position: sticky; inset-block-start: calc(var(--entete-h) + 1rem); } }
 .te-fiche-marque { margin: 0 0 .375rem; font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--theme-encre-doux); }
-.te-fiche-achat h1 { font-size: calc(clamp(1.75rem, 3vw, 2.5rem) * var(--echelle-titres, 1)); }
+.te-fiche-achat h1 { font-size: calc(clamp(calc(1.75 * var(--pas)), 3vw, 2.5rem) * var(--echelle-titres, 1)); }
 .ref-variante { margin-block: .5rem 1.25rem; font-family: var(--theme-font-mono); font-size: .8125rem; color: var(--theme-encre-doux); }
 .te-fiche-achat .fiche-achat { padding-block-start: 1.25rem; border-block-start: 1px solid var(--theme-filet); }
 html[data-gabarit="technique"] .fiche-prix .prix-fort { font-size: min(2.125rem, 10.7vw); font-weight: 800; letter-spacing: -.01em; }
@@ -416,7 +417,7 @@ html[data-gabarit="technique"] .te-fiche-details h2 { border-block-end-width: 1p
 /* Les services de l'accueil : autant de colonnes que de services (trois
    services ne laissent plus une case vide sur quatre). */
 @media (min-width: 700px) {
-  .te-services { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+  .te-services { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 }
 
 /* ---- L'essentiel de la fiche, sous le titre : ce qui décide l'achat (la
@@ -424,7 +425,7 @@ html[data-gabarit="technique"] .te-fiche-details h2 { border-block-end-width: 1p
    lien mène au tableau complet. ---- */
 .specs-cles { margin-block: .875rem 1.25rem; }
 .specs-cles ul {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none;
   background: var(--theme-filet); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte); overflow: hidden;
 }
 /* Un nom sur deux lignes (« Profondeur de coupe ») ne décale pas sa valeur :
@@ -439,7 +440,8 @@ html[data-gabarit="technique"] .te-fiche-details h2 { border-block-end-width: 1p
 @media (hover: hover) { .specs-cles-tout:hover { text-decoration-color: currentColor; } }
 @media (pointer: coarse) { .specs-cles-tout { min-block-size: 44px; } }
 #caracteristiques { scroll-margin-block-start: 10rem; }
-@media (max-width: 699px) { .specs-cles ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Deux par rangée ; une seule quand le texte est très agrandi (« Filaire 230 V » sortait de sa case). */
+@media (max-width: 699px) { .specs-cles ul { grid-template-columns: repeat(auto-fill, minmax(max(calc(50% - 1px), min(8.5rem, 100%)), 1fr)); } }
 .ref-variante + .specs-cles { margin-block-start: -.375rem; }
 
 /* L'accueil dit déjà les services (paiement à la livraison, délais, refus possible) sous

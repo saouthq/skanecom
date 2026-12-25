@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { headers } from "next/headers";
@@ -18,7 +19,8 @@ import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
 import { journalDuGroupe, phrasesDuJournal, signatureDuJournal, vueJournal, VUES_JOURNAL, type LigneDuJournal, type PageDuJournal } from "@/lib/gestion/journal";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { lisDelai } from "@/lib/delais";
-import { lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
+import { jourLisible, jourTunis, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
+import { autresHoraires, etatDe, horairesDuJour, ouSontLesHoraires, periodeDe, prochainRamadan, type AutreHoraire, type PeriodeHoraires } from "@/lib/horaires";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -280,6 +282,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const avisActif = Boolean(r.get("avis.moderation")?.module_actif);
   // Des lieux de stock ouverts au retrait (…_magasins_retrait) : leurs adresses remplacent celle d'ici.
   const magasins = retraitActif && Boolean(v("stock.lieux")) ? (await lieuxDe(sb, boutique.boutique_id)).filter((l) => l.retrait) : [];
+  const horairesEcrits = Object.fromEntries(["contact.periode_du", "contact.periode_au", "contact.periode_horaires", "retrait.adresse", "retrait.horaires"].map((c) => [c, v(c)]));
   const retraitIncomplet = retraitActif && magasins.length === 0 && (!texteDe("retrait.adresse") || !texteDe("retrait.ville"));
   const maintenant = new Date();
   const prefixe = texteDe("commande.prefixe_numero");
@@ -897,6 +900,16 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         titre="La livraison offerte se juge après le code promo"
                         aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." /> : null}
                     </ul>
+                    {/* La première question de qui n'a jamais acheté en ligne (alpha, clients N077) : la boutique seule sait y répondre. */}
+                    <Alternative
+                      nom="livraison.ouvrir_colis" legende="« Puis-je ouvrir le colis avant de payer ? »" valeur={String(v("livraison.ouvrir_colis") ?? "non_precise")}
+                      options={[
+                        { valeur: "non_precise", titre: "Non précisé", aide: "La vitrine n'en parle pas. Beaucoup de clients se posent la question avant leur première commande." },
+                        { valeur: "oui", titre: "Oui, devant le livreur", aide: "Le client ouvre, vérifie, puis paie. Mettez-vous d'accord avec votre livreur d'abord." },
+                        { valeur: "non", titre: "Non, une fois payé", aide: "Le client peut toujours refuser le colis sans l'ouvrir, et changer d'avis après l'avoir reçu." },
+                      ]}
+                    />
+                    <p className="aide">Votre réponse se lit sur la fiche de chaque article, au moment de commander, dans vos questions fréquentes, votre page Livraison et retours et vos conditions de vente.</p>
                   </fieldset>
                   <Pied modifie={modifie} retour={retourDe("livraison")} />
                 </form>
@@ -1158,7 +1171,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       <div className="champ">
                         <label htmlFor="retrait_horaires">Horaires d&apos;ouverture</label>
                         <input id="retrait_horaires" name="retrait.horaires" defaultValue={texteDe("retrait.horaires")} maxLength={200} placeholder="Du lundi au samedi, de 8 h à 18 h" />
-                        <span className="aide">Affichés à la commande et sur sa page de suivi.</span>
+                        <span className="aide">Affichés à la commande et sur sa page de suivi. Ils changent pour le ramadan ou l&apos;été ? Une seule fois, pour tout : <Link href={lien("contact", "contact")}>Horaires d&apos;une période</Link>.</span>
                       </div>
                       <div className="champ rg-court">
                         <label htmlFor="retrait_delai">Prête en</label>
@@ -1303,6 +1316,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <span className="aide">Une phrase courte, avant les faits de service (paiement à la livraison, délais…). Vide : les faits seuls.</span>
                   </div>
                   <div className="champ">
+                    <label htmlFor="annonce-jusquau">Annonce jusqu&apos;au <span className="discret">(facultatif)</span></label>
+                    <input id="annonce-jusquau" name="vitrine.annonce_jusquau" type="date" defaultValue={texteDe("vitrine.annonce_jusquau")} />
+                    <span className="aide">Pour une promotion, une fête : ce jour-là compris. Le lendemain, l&apos;annonce s&apos;en va toute seule. Vide : elle reste.</span>
+                  </div>
+                  <div className="champ">
                     <label htmlFor="revendeur">Revendeur officiel <span className="discret">(facultatif)</span></label>
                     <input id="revendeur" name="catalogue.revendeur_officiel" defaultValue={texteDe("catalogue.revendeur_officiel")} maxLength={80} placeholder="Ex. Revendeur officiel Atelier Pro" />
                     <span className="aide">En tête de la vitrine et sur les fiches produit, si la marque vous a agréé.</span>
@@ -1351,8 +1369,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <div className="champ">
                     <label htmlFor="horaires">Horaires du service client <span className="discret">(facultatif)</span></label>
                     <input id="horaires" name="contact.horaires" defaultValue={texteDe("contact.horaires")} maxLength={160} placeholder="Ex. Du lundi au samedi, de 9 h à 19 h" />
-                    <span className="aide">Sur la page Contact, sous le téléphone.</span>
+                    <span className="aide">Vos horaires de tous les jours. {ouSontLesHoraires(v("vitrine.site_vitrine") === true).tousLesJours}</span>
                   </div>
+                  <HorairesPeriode siteVitrine={v("vitrine.site_vitrine") === true} periode={periodeDe(horairesEcrits)} ecrits={horairesEcrits} autres={autresHoraires(`/gestion/${slug}`, horairesEcrits, retraitActif, magasins)} />
                   <h3 className="rg-sous-titre">Réseaux sociaux</h3>
                   <div className="grille-champs">
                     <div className="champ">
@@ -1857,6 +1876,43 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Les horaires du ramadan, de l'été : une fois pour toute la vitrine, et qui s'en vont seuls (…_horaires_d_une_periode).
+ *  L'écran dit où les autres horaires sont écrits : on les changeait ici, et le magasin disait le contraire (Mourad N095). */
+function HorairesPeriode({ siteVitrine, periode, ecrits, autres }: { siteVitrine: boolean; periode: PeriodeHoraires | null; ecrits: Record<string, unknown>; autres: AutreHoraire[] }) {
+  const jour = jourTunis();
+  const etat = periode ? etatDe(periode, jour) : null;
+  const ecrit = (cle: string) => (typeof ecrits[cle] === "string" ? (ecrits[cle] as string) : "");
+  const ramadan = etat === null || etat === "finie" ? prochainRamadan(jour) : null;
+  return (
+    <fieldset className="champ rg-jours rg-periode">
+      <legend className="rg-etiquette">Horaires d&apos;une période <span className="facultatif">(facultatif)</span></legend>
+      <span className="aide">Le ramadan, l&apos;été, un inventaire : entre ces deux jours, ces horaires remplacent les autres partout ({ouSontLesHoraires(siteVitrine).periode}). Le lendemain, vos horaires de tous les jours reviennent seuls.</span>
+      <span className="rg-jour rg-jour-deux">
+        <input type="date" name="contact.periode_du" aria-label="Premier jour de ces horaires" defaultValue={ecrit("contact.periode_du")} />
+        <span aria-hidden="true">au</span>
+        <input type="date" name="contact.periode_au" aria-label="Dernier jour de ces horaires" defaultValue={ecrit("contact.periode_au")} />
+      </span>
+      <input type="text" name="contact.periode_horaires" aria-label="Horaires pendant cette période" maxLength={160} defaultValue={ecrit("contact.periode_horaires")} placeholder="Ex. Ramadan : de 8 h à 15 h, puis de 20 h à 22 h" />
+      {ramadan ? <span className="aide">Le ramadan : {periodeClaire(ramadan)}, à un jour près (la lune décide).</span> : null}
+      {periode && etat ? (
+        <span className="aide" role="note">
+          {etat === "en-cours" ? <>En ce moment, vos clients lisent : « {horairesDuJour(ecrits, null, jour)} ».</>
+            : etat === "a-venir" ? `Vos clients les liront à partir du ${jourLisible(periode.du)}.`
+            : `Finie depuis le ${jourLisible(periode.au)} : vos clients lisent vos horaires de tous les jours.`}
+        </span>
+      ) : null}
+      {autres.length ? (
+        <span className="aide">
+          {autres.length > 1 ? "Vos magasins ont leurs propres horaires de tous les jours" : "Le retrait a ses propres horaires de tous les jours"} :{" "}
+          {autres.map((a, i) => (
+            <Fragment key={a.nom}>{i ? " ; " : ""}<Link href={a.lien}>{a.nom}</Link>{a.horaires ? ` (${a.horaires})` : " (aucun horaire écrit)"}</Fragment>
+          ))}. {etat === "en-cours" ? "La période les remplace aussi." : "Une période les remplace aussi."}
+        </span>
+      ) : null}
+    </fieldset>
   );
 }
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FilAriane } from "./FilAriane";
 import { Fleche } from "./Icones";
 import { BlocsRendus, Enrichi, questions } from "@/lib/texte-riche";
+import { avecLeColis } from "@/lib/colis";
 import { champ, t } from "@/lib/i18n";
 import type { Cadre } from "@/lib/boutique";
 import type { Page } from "@/lib/pages";
@@ -17,7 +18,7 @@ const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: 
 
 export function PageContenu({ cadre, page }: { cadre: Cadre; page: Page }) {
   const titre = champ(page, "titre");
-  const corps = champ(page, "corps");
+  const corps = avecLeColis(champ(page, "corps"), page, cadre);
   const aContact = Boolean(cadre.whatsapp || cadre.reglages["contact.telephone"] || cadre.reglages["legal.email"]);
 
   return (

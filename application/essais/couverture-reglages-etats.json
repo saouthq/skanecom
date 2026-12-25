@@ -1032,8 +1032,31 @@
     "legal.raison_sociale": {
       "libelle": "la raison sociale des mentions légales, des reçus et des factures (sans elle, la facture ne se fait pas : test 333)"
     },
+    "livraison.ouvrir_colis": {
+      "effet": "la réponse à « puis-je ouvrir le colis avant de payer ? », dite partout où la vitrine parle du refus (lib/colis.ts)",
+      "etats": {
+        "non_precise": [
+          "application/tests/unitaires/racine-6-ouvrir-colis.test.ts » non précisé : la vitrine dit exactement ce qu'elle disait"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-6-ouvrir-colis.test.ts » oui : devant le livreur, avant de payer"
+        ],
+        "non": [
+          "application/tests/unitaires/racine-6-ouvrir-colis.test.ts » non : on ne dit plus « si l'article ne convient pas, refusez-le », qu'on ne peut pas savoir ; le délai légal est dit"
+        ]
+      }
+    },
     "livraison.transporteur": {
       "libelle": "le nom du transporteur, recopié sur la commande et annoncé à l'acheteur"
+    },
+    "contact.periode_du": {
+      "libelle": "le premier jour des horaires d'une période : avant lui, ceux de tous les jours (racine-6-horaires, 382)"
+    },
+    "contact.periode_au": {
+      "libelle": "leur dernier jour, compris : le lendemain, ceux de tous les jours reviennent seuls (racine-6-horaires, 382)"
+    },
+    "contact.periode_horaires": {
+      "libelle": "les horaires du ramadan ou de l'été, montrés partout entre ces deux jours (racine-6-horaires, 382)"
     },
     "retrait.horaires": {
       "libelle": "les horaires du magasin, annoncés pour un retrait"
@@ -1055,6 +1078,9 @@
     },
     "vitrine.annonce": {
       "libelle": "la phrase du bandeau d'annonce, en tête de la vitrine (vide : pas de bandeau)"
+    },
+    "vitrine.annonce_jusquau": {
+      "libelle": "le dernier jour de l'annonce : le lendemain, la vitrine ne la montre plus (vide : elle reste)"
     },
     "vitrine.lettre_accroche": {
       "libelle": "la phrase d'accroche de l'inscription à la lettre"

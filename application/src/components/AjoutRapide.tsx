@@ -5,7 +5,7 @@ import { Coche, Panier } from "./Icones";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
 import { doubleAppui } from "@/lib/double-appui";
-import { prixApplique, usePrixPro } from "@/lib/prix-pro";
+import { prixApplique, prixAuPanier, usePrixPro } from "@/lib/prix-pro";
 import { t } from "@/lib/i18n";
 import type { LignePanier } from "@/lib/panier-contrat";
 import { useCommandeEnLigne } from "./CommandeEnLigne";
@@ -42,7 +42,7 @@ export function AjoutRapide({ ligne, stock: servi, nom, produitId, repli }: {
       onClick={(e) => {
         if (doubleAppui(ligne.varianteId)) return;
         const prix = prixApplique(pro, { id: ligne.varianteId, prix_millimes: ligne.prixMillimesAjout });
-        ajouteAuPanier({ ...ligne, produitId, prixMillimesAjout: prix }, stock);
+        ajouteAuPanier({ ...ligne, produitId, ...prixAuPanier(ligne.prixMillimesAjout, prix) }, stock);
         setAjoute(true);
         // La photo de la carte part vers le panier.
         const bouton = e.currentTarget;

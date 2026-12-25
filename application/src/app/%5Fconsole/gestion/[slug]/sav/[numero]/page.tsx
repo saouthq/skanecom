@@ -16,6 +16,7 @@ import { age, lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/ges
 import {
   ISSUES_REFUS,
   ISSUES_RESOLUE,
+  SOUHAITS_SAV,
   LIBELLES_STATUT_SAV,
   etapeSavDe,
   direFait,
@@ -57,6 +58,8 @@ type Fiche = {
   sku: string | null;
   numero_serie: string | null;
   description: string;
+  /** Ce que le client souhaite, s'il l'a dit. */
+  souhait?: string | null;
   /** Combien de pièces sont touchées, et les photos que le client a jointes. */
   quantite: number;
   photos: string[];
@@ -485,6 +488,10 @@ export default async function FicheSav({
                     <dd><b>{f.quantite} sur {f.ligne.quantite}</b></dd>
                   </div>
                 ) : null}
+                <div>
+                  <dt>Souhait du client</dt>
+                  <dd>{f.souhait ? <b>{SOUHAITS_SAV[f.souhait] ?? f.souhait}</b> : <span className="discret">non précisé</span>}</dd>
+                </div>
                 <div>
                   <dt>Numéro de série</dt>
                   <dd>{f.numero_serie ?? <span className="discret">non donné</span>}</dd>
