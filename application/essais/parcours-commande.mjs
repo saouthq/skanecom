@@ -2042,14 +2042,23 @@ if (joue("suites")) {
         await sansDebord(gerante, "la fiche");
       } finally { await change(`variantes?id=eq.${v.id}`, { prix_millimes: v.prix_millimes }); }
 
-      await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: n, p_canal: "appel", p_resultat: "confirmee" });
-      await change(`commandes?numero=eq.${n}&boutique_id=eq.${SELMA}`, { note_client: "Appelez-moi avant de livrer, je travaille la nuit." });
+      await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: n, p_canal: "whatsapp", p_resultat: "confirmee" });
+      await change(`commandes?numero=eq.${n}&boutique_id=eq.${SELMA}`, { note_client: "La sonnette ne marche pas, appelez en bas de l'immeuble." });
+      // L'appel du livreur est déjà sur l'étiquette : rappelé sur la fiche, sans insister, et pas répété en lot.
+      await fiche("maison-selma", n);
+      verifie(/C'est dit au livreur/.test(await plat(gerante.locator(".bo-avant").first())) && !(await gerante.getByRole("button", { name: /quand même/ }).count()), "« appelez en bas » est l'appel du livreur : le bouton n'insiste pas");
+      await gerante.goto(`${C}/gestion/maison-selma?etape=a_preparer`, { waitUntil: "networkidle" });
+      await gerante.locator(`input[name=n][value="${n}"]`).first().check();
+      verifie(await gerante.locator(".bo-lot-avant").count() === 0, "et la barre du lot ne le redit pas");
+
+      await change(`commandes?numero=eq.${n}&boutique_id=eq.${SELMA}`, { note_client: "Appelez-moi le matin, je travaille la nuit." });
       await fiche("maison-selma", n);
       verifie(/Yosra a demandé qu'on l'appelle/.test(await plat(gerante.locator(".bo-avant").first())), `au-dessus du bouton qui expédie : « ${await plat(gerante.locator(".bo-avant").first())} »`);
       await capture(gerante, `suites-${vue}-avant-de-partir`);
       await gerante.goto(`${C}/gestion/maison-selma?etape=a_preparer`, { waitUntil: "networkidle" });
       await gerante.locator(`input[name=n][value="${n}"]`).first().check();
       verifie(/Yosra a demandé qu'on l'appelle/.test(await plat(gerante.locator(".bo-lot-avant"))), "et en lot, dans la barre qui remet les colis au livreur");
+      verifie(await gerante.getByRole("button", { name: /Remettre au livreur quand même/ }).count() === 1, "personne ne l'a appelée : le bouton dit « quand même »");
       await capture(gerante, `suites-${vue}-lot-avant`);
       await sansDebord(gerante, "« À préparer »");
 
