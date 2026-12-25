@@ -305,7 +305,7 @@ await etape("« Nouvelle boutique » : une démonstration, l'adresse gratuite, s
   verifie((await etapeVisible()) === "4. L'apparence", "l'étape de l'apparence");
   await continuer();
   verifie((await etapeVisible()) === "5. L'offre", "l'étape de l'offre");
-  const caseSkanFact = page.locator(".nb-module", { hasText: "Facturation SkanFact" });
+  const caseSkanFact = page.locator(".nb-module", { has: page.locator("input[value=skanfact]") });
   await clic(page, caseSkanFact);
   verifie(await caseSkanFact.locator("input[name=module]").isChecked(), "le module Facturation SkanFact est coché, pour l'activer dès la création");
   const recap = (await page.locator("[data-recap]").innerText()).replace(/\s+/g, " ");

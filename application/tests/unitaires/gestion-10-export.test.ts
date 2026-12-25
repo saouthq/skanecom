@@ -112,7 +112,7 @@ describe("versCsv — la forme du fichier", () => {
   test("la première ligne donne les titres des colonnes, séparés par des points-virgules", () => {
     const [tete] = lireCsv(versCsv("commandes", []));
     expect(tete).toEqual(EXPORTS.commandes.colonnes.filter((c) => !c.si_remplie).map((c) => c.titre));
-    expect(versCsv("articles", [])).toBe(`${BOM}Commande;Date;Statut;Produit;Déclinaison;Référence;Quantité;Prix unitaire;Total;Payé, remise déduite;Paiement\r\n`);
+    expect(versCsv("articles", [])).toBe(`${BOM}Commande;Date;Statut;Produit;Version;Référence;Quantité;Prix unitaire;Total;Payé, remise déduite;Paiement\r\n`);
   });
 
   test("sans ligne, il reste les titres seuls", () => {

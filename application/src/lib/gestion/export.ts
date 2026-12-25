@@ -84,7 +84,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     aide: "Une ligne par article commandé, avec son taux de TVA et son hors taxe, pour compter ce qui se vend.",
     colonnes: [
       { cle: "numero", titre: "Commande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", de: statutDe }, ...SOCIETE,
-      { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" },
+      { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Version" }, { cle: "reference", titre: "Référence" },
       { cle: "quantite", titre: "Quantité", format: "nombre" }, { cle: "prix_unitaire", titre: "Prix unitaire", format: "montant" },
       { cle: "total", titre: "Total", format: "montant" }, { cle: "net", titre: "Payé, remise déduite", format: "montant" },
       { cle: "taux", titre: "TVA (%)", format: "nombre", si_remplie: true }, { cle: "ht", titre: "HT", format: "montant", si_remplie: true },
@@ -123,7 +123,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     aide: "Une ligne par version : les pièces de ce soir-là, leur prix d'achat moyen hors taxe et leur valeur.",
     periode: true,
     colonnes: [
-      { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },
+      { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Version" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },
       { cle: "a_vendre", titre: "À vendre", format: "nombre" }, { cle: "promises", titre: "Vendues, pas encore parties", format: "nombre" }, { cle: "en_livraison", titre: "En livraison", format: "nombre" },
       { cle: "pieces", titre: "Pièces", format: "nombre" }, { cle: "achat", titre: "PA HT", format: "montant", si_remplie: true }, { cle: "valeur_achat", titre: "Valeur d'achat HT", format: "montant", si_remplie: true },
       { cle: "vente", titre: "PV TTC", format: "montant" }, { cle: "valeur_vente", titre: "Valeur de vente TTC", format: "montant" },
@@ -135,7 +135,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     aide: "Une ligne par version comptée : attendu, compté, écart, et leur valeur.",
     periode: true,
     colonnes: [
-      { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },
+      { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Version" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },
       { cle: "lieu", titre: "Lieu", si_remplie: true }, { cle: "attendu", titre: "Attendu", format: "nombre" }, { cle: "compte", titre: "Compté", format: "nombre" }, { cle: "ecart", titre: "Écart", format: "nombre" },
       { cle: "achat", titre: "PA HT", format: "montant", si_remplie: true }, { cle: "valeur_achat", titre: "Valeur d'achat HT", format: "montant", si_remplie: true },
       { cle: "vente", titre: "PV TTC", format: "montant" }, { cle: "valeur_vente", titre: "Valeur de vente TTC", format: "montant" }, { cle: "valeur_ecart", titre: "Valeur de l'écart", format: "montant" },
@@ -184,7 +184,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     colonnes: [
       { cle: "numero", titre: "Demande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", mots: LIBELLES_STATUT_SAV },
       { cle: "issue", titre: "Issue" }, { cle: "commande", titre: "Commande" }, { cle: "nom", titre: "Nom" },
-      { cle: "telephone", titre: "Téléphone" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" },
+      { cle: "telephone", titre: "Téléphone" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Version" },
       { cle: "reference", titre: "Référence" }, { cle: "numero_serie", titre: "Numéro de série" },
       { cle: "description", titre: "Description" }, { cle: "souhait", titre: "Souhait du client", mots: SOUHAITS_SAV },
       { cle: "cloturee_le", titre: "Close le", format: "date" },

@@ -107,46 +107,70 @@ delete from plateforme.notifications e using plateforme.boutiques b where b.id =
 -- ---------------------------------------------------------------------
 -- 3. Une ligne sans destinataire ne prend plus la place d'un envoi
 -- ---------------------------------------------------------------------
--- Chaque ligne n'est lue qu'une fois par appel, et celle qu'on rend n'est plus due avant deux minutes.
+-- Une ligne à la fois : chacune sort de la file (classée, ou due dans deux minutes) avant la suivante. Toutes lues
+-- d'un coup, elles seraient toutes retenues, et l'envoyeur d'à côté repartirait les mains vides (outils/concurrence.sql).
 select pg_temp.retouche('public.courriels_commandes_file(uuid, integer)',
-  $a$     order by e.id
+  $a$  for v_e in
+    select * from public.courriels_commandes e
+     where e.etat = 'a_envoyer' and e.prochain_essai <= now()
+       and (p_boutique_id is null or e.boutique_id = p_boutique_id)
+     order by e.id
      limit least(greatest(coalesce(p_limite, 10), 1), 50)
      for update skip locked
   loop
-$a$, $b$     order by e.id
-     limit 10000
-     for update skip locked
-  loop
-    exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 50);
+$a$, $b$  while jsonb_array_length(v_sortie) < least(greatest(coalesce(p_limite, 10), 1), 50) loop
+    select * into v_e from public.courriels_commandes e
+     where e.etat = 'a_envoyer' and e.prochain_essai <= now()
+       and (p_boutique_id is null or e.boutique_id = p_boutique_id)
+     order by e.id limit 1
+     for update skip locked;
+    exit when not found;
 $b$);
 select pg_temp.retouche('public.messages_commandes_file(uuid, integer)',
-  $a$     order by m.id
+  $a$  for v_m in
+    select * from public.messages_commandes m
+     where m.etat = 'a_envoyer' and m.prochain_essai <= now()
+       and (p_boutique_id is null or m.boutique_id = p_boutique_id)
+     order by m.id
      limit least(greatest(coalesce(p_limite, 10), 1), 50)
      for update skip locked
   loop
-$a$, $b$     order by m.id
-     limit 10000
-     for update skip locked
-  loop
-    exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 50);
+$a$, $b$  while jsonb_array_length(v_sortie) < least(greatest(coalesce(p_limite, 10), 1), 50) loop
+    select * into v_m from public.messages_commandes m
+     where m.etat = 'a_envoyer' and m.prochain_essai <= now()
+       and (p_boutique_id is null or m.boutique_id = p_boutique_id)
+     order by m.id limit 1
+     for update skip locked;
+    exit when not found;
 $b$);
 select pg_temp.retouche('public.courriels_equipe_file(uuid, integer)',
-  $a$     order by e.id
+  $a$  for v_e in
+    select * from public.courriels_equipe e
+     where e.etat = 'a_envoyer' and e.prochain_essai <= now()
+       and (p_boutique_id is null or e.boutique_id = p_boutique_id)
+     order by e.id
      limit least(greatest(coalesce(p_limite, 10), 1), 50)
      for update skip locked
   loop
-$a$, $b$     order by e.id
-     limit 10000
-     for update skip locked
-  loop
-    exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 50);
+$a$, $b$  while jsonb_array_length(v_sortie) < least(greatest(coalesce(p_limite, 10), 1), 50) loop
+    select * into v_e from public.courriels_equipe e
+     where e.etat = 'a_envoyer' and e.prochain_essai <= now()
+       and (p_boutique_id is null or e.boutique_id = p_boutique_id)
+     order by e.id limit 1
+     for update skip locked;
+    exit when not found;
 $b$);
 select pg_temp.retouche('public.push_file(uuid, integer)',
-  $a$     order by n.id limit least(greatest(coalesce(p_limite, 10), 1), 20)
+  $a$  for v_n in
+    select * from plateforme.notifications n
+     where n.etat = 'a_envoyer' and n.prochain_essai <= now() and (p_boutique_id is null or n.boutique_id = p_boutique_id)
+     order by n.id limit least(greatest(coalesce(p_limite, 10), 1), 20)
      for update skip locked
   loop
-$a$, $b$     order by n.id limit 10000
-     for update skip locked
-  loop
-    exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 20);
+$a$, $b$  while jsonb_array_length(v_sortie) < least(greatest(coalesce(p_limite, 10), 1), 20) loop
+    select * into v_n from plateforme.notifications n
+     where n.etat = 'a_envoyer' and n.prochain_essai <= now() and (p_boutique_id is null or n.boutique_id = p_boutique_id)
+     order by n.id limit 1
+     for update skip locked;
+    exit when not found;
 $b$);

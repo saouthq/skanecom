@@ -56,6 +56,18 @@ async function previensEquipe(oui) {
   });
 }
 
+/** Toutes ces commandes partent du même poste, en moins d'une heure : la borne par visiteur (dix) s'ôte le temps du parcours,
+ *  puis revient à son défaut. Elle a son test (supabase/tests/220_reglages_deux_etats.sql). */
+async function borneParVisiteur(oui) {
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const headers = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=minimal,resolution=merge-duplicates" };
+  const boutiques = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+  await (oui
+    ? fetch(`${RELAIS}/rest/v1/reglages?cle=eq.commande.max_par_visiteur&boutique_id=in.(${boutiques})`, { method: "DELETE", headers })
+    : fetch(`${RELAIS}/rest/v1/reglages?on_conflict=boutique_id,cle`, { method: "POST", headers, body: JSON.stringify(boutiques.map((b) => ({ boutique_id: b, cle: "commande.max_par_visiteur", valeur: 0 }))) }));
+}
+await borneParVisiteur(false);
+
 /** Le dernier e-mail reçu à cette adresse dont le sujet contient ce mot (dix secondes au plus). */
 async function courrielRecu(adresse, mot) {
   for (let i = 0; i < 40; i++) {
@@ -2584,9 +2596,11 @@ if (joue("texte")) {
       await reglage.send("Page.enable");
       await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
       const tient = async (ou) => {
+        // (redit à chaque page : une navigation qui change de processus rend au navigateur sa taille d'origine)
+        await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
         await pause(350);
         const m = await page.evaluate(mesure);
-        verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
+        verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.racine === "32px" ? "" : `, texte resté à ${m.racine}`}${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
       };
       // Un article qui s'ajoute : le premier de la page Produits qui a un bouton d'ajout.
       await page.goto(`${V}/catalogue`, { waitUntil: "networkidle" });
@@ -2639,9 +2653,10 @@ if (joue("texte")) {
     await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
     for (const [chemin, ou] of [["/", "l'accueil"], ["/catalogue", "les réalisations"], ["/contact", "la page Contact"]]) {
       await page.goto(V + chemin, { waitUntil: "networkidle" });
+      await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
       await pause(350);
       const m = await page.evaluate(mesure);
-      verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
+      verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.racine === "32px" ? "" : `, texte resté à ${m.racine}`}${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
       if (chemin !== "/") continue;
       const caches = await page.locator(".st-domaine").evaluateAll((l) => l.filter((e) => {
         const photo = e.querySelector(".st-domaine-photo")?.getBoundingClientRect(); const portee = document.createRange(); portee.selectNodeContents(e.querySelector(".st-domaine-nom"));
@@ -2654,5 +2669,6 @@ if (joue("texte")) {
   });
 }
 
+await borneParVisiteur(true);
 await navigateur.close();
 process.exit(t.bilan());

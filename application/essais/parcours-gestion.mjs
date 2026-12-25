@@ -1979,7 +1979,7 @@ if (section("2")) {
     const chiffres = await page.locator(".tb-chiffres").innerText();
     verifie(["Chez les livreurs", "Reçu sur 30 jours", "Écart sur 30 jours"].every((x) => chiffres.includes(x)), "l'argent en un coup d'œil : chez les livreurs, reçu, écart");
     const demo = page.locator(".ec-versement", { hasText: "VIR ARAMEX 0915" });
-    verifie((await demo.count()) === 1 && (await demo.innerText()).includes("−6,000 TND"), "le journal garde le versement d'Aramex du jeu de démo, 6 TND retenus");
+    verifie((await demo.count()) === 1 && (await demo.innerText()).includes("6,000 TND retenus, frais non notés"), "le journal garde le versement d'Aramex du jeu de démo : 6 TND retenus, sans dire que ce sont ses frais");
     const groupe = page.locator(".ec-groupe").first();
     const livreur = (await groupe.locator("h2").innerText()).trim();
     const colis = await groupe.locator(".ec-colis-ligne").count();
@@ -1999,7 +1999,7 @@ if (section("2")) {
     await page.waitForURL(/fait=verse/);
     verifie((await page.locator(".message-succes").innerText()).includes("écart de −5,000 TND"), "le versement est enregistré, son écart annoncé");
     const saisi = page.locator(".ec-versement", { hasText: "VIR-PARCOURS" });
-    verifie((await saisi.innerText()).includes("−5,000 TND") && (await saisi.innerText()).includes("gerant@maymar.test"), "il entre au journal, avec son auteur");
+    verifie((await saisi.innerText()).includes("5,000 TND retenus, frais non notés") && (await saisi.innerText()).includes("gerant@maymar.test"), "il entre au journal, avec son auteur");
     await clic(page, saisi.locator("summary"));
     // Un geste lourd : il demande d'abord (la même confirmation que tous les retraits).
     await clic(page, saisi.getByRole("button", { name: "Annuler ce versement" }));
@@ -5284,7 +5284,7 @@ if (section("11")) {
     await poche.close();
   });
 
-  await etape("une commande de Maymar corrigée par sa cliente : l'employé des appels le voit à côté de l'adresse", async () => {
+  await etape("une correction demandée au suivi, sans compte : l'employé des appels la lit, rappelle, puis l'applique (alpha, clients N062)", async () => {
     const MAYMAR = "00000000-0000-4000-8000-000000000001";
     const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const H = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" };
@@ -5294,18 +5294,29 @@ if (section("11")) {
       p_boutique_id: MAYMAR, p_numero: c.numero, p_telephone: c.contact_telephone, p_champs: { nom }, ...suite }) }).then((r) => r.json());
     // Comme la vitrine : elle demande le nouveau total, puis enregistre celui-là et pas un autre.
     const corrige = async (nom) => demande(nom, { p_simuler: false, p_total_attendu: (await demande(nom, { p_simuler: true })).total_millimes });
-    verifie((await corrige("Emna Ben Trabelsi")).enregistree === true, `${c.numero} : la cliente corrige son nom (« ${c.contact_nom} »)`);
+    verifie((await corrige("Emna Ben Trabelsi")).enregistree === true, `${c.numero} : la cliente demande à corriger son nom (« ${c.contact_nom} »)`);
+    const nomEnBase = async () => (await (await fetch(`${rest}/commandes?boutique_id=eq.${MAYMAR}&numero=eq.${c.numero}&select=contact_nom`, { headers: H })).json())[0].contact_nom;
+    verifie(await nomEnBase() === c.contact_nom, "un numéro et un téléphone ne suffisent pas : la commande n'a pas bougé");
     const poste = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
     const a = await poste.newPage();
     t.espion(a, "appels-correction");
     await connexion(a, "appels@maymar.test");
     await entre(a, "maymar");
     await a.goto(`${C}/gestion/maymar/commandes/${c.numero}`, { waitUntil: "networkidle" });
-    const note = await plat(a.locator(".bo-adresse-corrigee"));
-    verifie(note.includes("Corrigée par le client") && note.includes("Emna Ben Trabelsi"), `l'écran de la commande le dit (« ${note} »)`);
-    await capture(a, "gestion-commande-corrigee");
-    await poste.close();
+    const lue = a.locator(".bo-demande", { hasText: "Une correction est demandée au suivi" });
+    verifie((await plat(lue)).includes("Emna Ben Trabelsi") && await lue.getByRole("link", { name: /^Appeler / }).count() === 1, `l'écran de la commande la montre, et de quoi rappeler (« ${(await plat(lue)).slice(0, 150)}… »)`);
+    await capture(a, "gestion-correction-demandee");
+    const applique = async () => {
+      await envoie(a.locator(".bo-demande-appliquer").getByRole("button", { name: "Vérifié : appliquer la correction" }));
+      await a.waitForURL(/fait=demande-corrigee/);
+    };
+    await applique();
+    verifie(await nomEnBase() === "Emna Ben Trabelsi", "vérifiée avec elle, puis appliquée d'un geste");
+    // Son vrai nom revient, comme au jeu de démo.
     await corrige(c.contact_nom);
+    await a.goto(`${C}/gestion/maymar/commandes/${c.numero}`, { waitUntil: "networkidle" });
+    await applique();
+    await poste.close();
   });
   // Les trois réglages reviennent à leur départ (absents), comme au jeu de démo.
   const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
