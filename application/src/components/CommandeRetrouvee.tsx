@@ -22,10 +22,23 @@ import { Coche, Croix } from "./Icones";
 
 const ESSAIS_MS = [0, 4000, 11000];
 
+const useCommandeADire = (boutique: string) => useSyncExternalStore(ecouteCommandePassee, () => commandeADire(boutique), () => null);
+
+/** Le tiroir du panier vide couvre la ligne du haut : il dit lui-même pourquoi il est vide. */
+export function PourquoiVide({ boutique }: { boutique: string }) {
+  const numero = useCommandeADire(boutique);
+  if (!numero) return <p className="legende">{t.panier.videTexte}</p>;
+  return (
+    <p className="legende">
+      {t.commande.retrouveeAvant} <bdi>{numero}</bdi> {t.commande.retrouveeApres}<br /><a className="btn-lien" href="/commande/merci">{t.commande.dejaPasseeRevoir}</a>
+    </p>
+  );
+}
+
 export function CommandeRetrouvee({ boutique }: { boutique: string }) {
   const chemin = usePathname();
   const panier = usePanierLu();
-  const numero = useSyncExternalStore(ecouteCommandePassee, () => commandeADire(boutique), () => null);
+  const numero = useCommandeADire(boutique);
   useEffect(() => {
     if (!envoiSansReponse(boutique)) return;
     let actif = true;

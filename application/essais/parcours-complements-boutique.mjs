@@ -872,6 +872,18 @@ await etape("une cliente demande un compte professionnel sur la vitrine", async 
   await touche(v, espace.getByRole("button", { name: "Envoyer la demande" }));
   await v.locator(".pro-espace[data-statut=demande]").waitFor({ timeout: 10000 });
   verifie((await v.locator(".pro-espace").innerText()).includes("Demande envoyée"), "la demande part, la page le dit");
+  // Deux semaines sans réponse : elle relance d'un geste, une fois par 48 heures (alpha, clients N033).
+  await v.reload({ waitUntil: "networkidle" });
+  await espace.waitFor({ timeout: 15000 });
+  verifie(await espace.getByRole("button", { name: "Relancer la boutique" }).count() === 0, "envoyée à l'instant : rien à relancer");
+  sql(`update public.comptes_pro set demande_le = now() - interval '14 days', prevenue_le = now() - interval '14 days' where boutique_id = '${DAR.id}' and raison_sociale = '${RAISON_PRO.replace(/'/g, "''")}'`);
+  await v.reload({ waitUntil: "networkidle" });
+  await espace.waitFor({ timeout: 15000 });
+  await capture(v, "cb-vitrine-pro-relancer");
+  await touche(v, espace.getByRole("button", { name: "Relancer la boutique" }));
+  await v.getByText("la boutique est prévenue de nouveau").waitFor({ timeout: 10000 });
+  verifie(await espace.getByRole("button", { name: "Relancer la boutique" }).count() === 0, "relancée : une fois suffit pour deux jours");
+  await capture(v, "cb-vitrine-pro-relancee");
   await ctxCliente.close();
 });
 
@@ -884,12 +896,18 @@ await etape("la gérante valide le compte professionnel", async () => {
   const texte = espaces(await ligne.innerText());
   verifie(texte.includes("1234567A/M/000") && texte.includes("Maison d'hôtes") && texte.includes("six chambres") && texte.includes(TEL_PRO.slice(-3)),
     `ce qu'elle a écrit : matricule, métier, son mot, son téléphone (« ${texte.slice(0, 150)} »)`);
-  verifie((await ligne.getAttribute("data-statut")) === "demande", "en attente de décision");
+  verifie((await ligne.getAttribute("data-statut")) === "demande" && /Relancé/.test(texte), "en attente de décision, et la liste dit qu'elle a relancé");
   await capture(dar, "cb-dar-pros-demande", true);
   await t.envoie(dar, ligne.getByRole("button", { name: "Valider" }));
   verifie((await message(dar)).includes("Compte professionnel ouvert : ses prix pro s'affichent dès sa prochaine visite."), `validé (« ${espaces(await message(dar))} »)`);
   // La réponse part au client si la boutique lui écrit ; sinon l'écran dit à l'équipe de le prévenir (testeurs du 23/12, N033).
   verifie(/Le client est prévenu par|Aucun message n'est parti/.test(espaces(await message(dar))), "et l'écran dit si le client l'apprend par un message");
+  // Rien n'a pu partir : le message WhatsApp est là, déjà écrit (alpha, clients N033).
+  if (/Aucun message n'est parti/.test(espaces(await message(dar)))) {
+    const lien = decodeURIComponent(await dar.locator("a.pro-a-dire").getAttribute("href"));
+    verifie(/Votre compte professionnel est ouvert/.test(lien) && lien.includes(TEL_PRO), `à lui envoyer sur WhatsApp : « ${lien.split("text=")[1]?.slice(0, 110)}… »`);
+    await capture(dar, "cb-dar-pro-a-dire", true);
+  } else note("un message est parti tout seul : pas de WhatsApp à proposer");
   verifie(await dar.locator("li.pro-ligne", { hasText: RAISON_PRO }).count() === 0, "il quitte les demandes");
   await clic(dar, dar.locator(".onglets a", { hasText: "Comptes ouverts" }));
   await dar.waitForURL(/filtre=valides/);

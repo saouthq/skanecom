@@ -7,6 +7,7 @@ import { Billets, Bouclier, Calendrier, Camion, Coche, Fleche, Magasin, Panier a
 import { Prix } from "./Prix";
 import { Tiroir } from "./Tiroir";
 import { ConfirmationAjout } from "./ConfirmationAjout";
+import { PourquoiVide } from "./CommandeRetrouvee";
 import { EnsembleDuPanier } from "./EnsembleDuPanier";
 import { CompleterLots, RemiseLot, useLotsDuPanier } from "./LotsDuPanier";
 import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
@@ -45,6 +46,7 @@ const ICONES_ASSURANCE = { billets: Billets, camion: Camion, bouclier: Bouclier,
    ========================================================================== */
 
 export function BoutonPanier({
+  boutique,
   gabarit,
   seuilGratuite,
   assurances = [],
@@ -52,6 +54,8 @@ export function BoutonPanier({
   ensemble = false,
   lots = false,
 }: {
+  /** Son identifiant : la commande passée s'y retrouve (CommandeRetrouvee). */
+  boutique: string;
   gabarit: CodeTheme;
   /** Livraison offerte dès ce montant (réglage de la boutique), ou jamais. */
   seuilGratuite: number | null;
@@ -285,7 +289,7 @@ export function BoutonPanier({
               <IconePanier taille={26} />
             </span>
             <p>{t.panier.vide}</p>
-            <p className="legende">{t.panier.videTexte}</p>
+            <PourquoiVide boutique={boutique} />
           </div>
         ) : (
           <ul className="panier-lignes">
