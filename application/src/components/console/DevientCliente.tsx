@@ -23,7 +23,7 @@ export function DevientCliente({ boutiqueId, slug, hote, avant, sansFormule }: {
         <input type="hidden" name="boutique_id" value={boutiqueId} />
         <input type="hidden" name="demonstration" value="false" />
         <input type="hidden" name="confirme" value="1" />
-        <p><b>Un commerçant l&apos;a prise ?</b> Elle repasse « en préparation » : sa vitrine se ferme au public. « Ouvrir la boutique »
+        <p><b>Un commerçant l&apos;a prise ?</b> Elle repasse «&nbsp;en préparation&nbsp;» : sa vitrine se ferme au public. «&nbsp;Ouvrir la boutique&nbsp;»
           dira ce qui manque (son propriétaire, ses mentions légales, ses conditions), comme pour toute boutique neuve.</p>
         {avant?.prospects.length ? (
           <div className="champ">
@@ -32,20 +32,20 @@ export function DevientCliente({ boutiqueId, slug, hote, avant, sansFormule }: {
               <option value="">Personne de vos prospects</option>
               {avant.prospects.map((p) => <option key={p.id} value={p.id}>{p.nom}{p.ville ? ` · ${p.ville}` : ""}</option>)}
             </Liste>
-            <span className="aide">Il passe « gagné », et ses coordonnées vont sur la fiche du client.</span>
+            <span className="aide">Il passe «&nbsp;gagné&nbsp;», et ses coordonnées vont sur la fiche du client.</span>
           </div>
         ) : null}
         {gabarit ? (
           <div className="champ">
-            <label htmlFor="dc-adresse">Son adresse, sans « demo »</label>
+            <label htmlFor="dc-adresse">Son adresse, sans «&nbsp;demo&nbsp;»</label>
             <span className="dc-adresse">{debut ? <span>{debut}</span> : null}<input id="dc-adresse" name="adresse" className="entree" defaultValue={net!} maxLength={48} pattern="[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?" title="Des lettres sans accent, des chiffres, des tirets." autoCapitalize="none" spellCheck={false} /><span>{fin}</span></span>
-            <span className="aide">L&apos;ancienne y mènera toujours. Vide : elle garde l&apos;ancienne. Son propre domaine s&apos;ajoute dans « Domaines ».</span>
+            <span className="aide">L&apos;ancienne y mènera toujours. Vide : elle garde l&apos;ancienne. Son propre domaine s&apos;ajoute dans «&nbsp;Domaines&nbsp;».</span>
           </div>
         ) : null}
         {activite ? (
           <label className="opt"><input type="checkbox" name="vider" value="1" defaultChecked /> <span>Effacer ce qui a été inventé pour la montrer : {activite}. Son catalogue et sa marque restent.</span></label>
         ) : null}
-        {sansFormule ? <p className="aide">Elle n&apos;a pas de formule : tout lui serait ouvert, sans prix. Choisissez la sienne dans « Formule » avant de l&apos;ouvrir.</p> : null}
+        {sansFormule ? <p className="aide">Elle n&apos;a pas de formule : tout lui serait ouvert, sans prix. Choisissez la sienne dans «&nbsp;Formule&nbsp;» avant de l&apos;ouvrir.</p> : null}
         <button type="submit" className="btn btn-primaire btn-bloc">En faire une boutique cliente</button>
       </form>
     </details>
