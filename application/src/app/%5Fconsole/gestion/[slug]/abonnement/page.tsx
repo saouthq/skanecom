@@ -15,7 +15,7 @@ import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
 import { prochaineFactureDite, ribLisible, timbreDit, toutCompris, type Paiement } from "@/lib/console/payer";
 import { auSoir, demandeArret, SUJET_ARRET } from "@/lib/console/depart";
-import { consigneDite, type Consigne } from "@/lib/console/relance";
+import { consigneDite, payeeDite, type Consigne, type DitePayee } from "@/lib/console/relance";
 import type { EtatArret } from "@/components/console/BandeauSuspension";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
@@ -45,7 +45,7 @@ type Abonnement = {
     dernier_reglement: { date: string; montant: string; devise: string; facture: string | null } | null;
     factures: { numero: string | null; date: string; echeance: string | null; devise: string; net: string; reste: string; objet: string | null;
       /** Ce que SkanEcom a dit d'en faire (« ne la payez pas »), et le nom de son PDF, s'il est là. */
-      consigne?: Consigne | null; pdf?: string | null }[];
+      consigne?: Consigne | null; pdf?: string | null; dite_payee?: DitePayee | null }[];
   } | null;
   envois: { mois: string; email: { envoyes: number; quota: number | null }; sms: SmsDuMois };
 };
@@ -163,7 +163,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                           <span className="ab-facture-echeance">
                             <span className="discret">Échéance le <span className="tabular-nums">{jourLisible(x.echeance)}</span></span>
                             {j === null ? null : j > 0 ? (
-                              <span className="ui-etat ui-etat-point ui-etat-rouge">échue depuis {j} j</span>
+                              <span className={`ui-etat ui-etat-point ${x.dite_payee ? "ui-etat-ambre" : "ui-etat-rouge"}`}>échue depuis {j} j</span>
                             ) : j === 0 ? (
                               <span className="ui-etat ui-etat-point ui-etat-ambre">échoit aujourd&apos;hui</span>
                             ) : (
@@ -171,6 +171,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                             )}
                           </span>
                           {consigne ? <span className="ab-facture-consigne"><Icone nom="message" taille={14} /> <span>{consigne}</span></span> : null}
+                          {x.dite_payee ? <span className="ab-facture-consigne"><Icone nom="coche" taille={14} /> <span>Vous nous avez dit l&apos;avoir {payeeDite(x.dite_payee)}. C&apos;est noté : elle quitte cette liste dès que nous voyons votre paiement.</span></span> : null}
                           {x.pdf && x.numero ? (
                             <a className="btn-lien ab-facture-pdf" href={`/gestion/${slug}/abonnement/facture?${new URLSearchParams({ numero: x.numero })}`} download>
                               <Icone nom="telecharger" taille={14} /> Télécharger la facture en PDF

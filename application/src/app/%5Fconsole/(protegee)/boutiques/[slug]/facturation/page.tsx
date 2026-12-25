@@ -22,10 +22,11 @@ import { ficheARecopier } from "@/lib/console/bon-client";
 import { memeMatricule, noyauMatricule } from "@/lib/matricule";
 import { compareClient, numeroMontre } from "@/lib/console/bon-client";
 import type { Piece } from "@/lib/identite";
-import { ConsigneFacture, Relancer, type AQui, type RelanceGardee } from "@/components/console/Relancer";
+import { Relancer, SuiviFacture, type AQui, type ARelire, type RelanceGardee } from "@/components/console/Relancer";
 import type { FactureSuivie } from "@/lib/console/relance";
 import { paiementSkanEcom } from "@/lib/console/payer-serveur";
 import { jourEntier } from "@/lib/console/depart";
+import { jourValide } from "@/lib/console/journal";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Facturation") };
@@ -85,7 +86,7 @@ async function saFiche(boutiqueId: string, acteur: string, nom: string, matricul
    lecture, avec son heure. */
 export default async function PageFacturation({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; ok?: string; identifiant?: string; sujet?: string; texte?: string } & ValeursAbonnement>;
+  searchParams: Promise<{ erreur?: string; ok?: string; identifiant?: string; sujet?: string; texte?: string; relire?: string; genre?: string; echeance?: string; mot?: string } & ValeursAbonnement>;
 }) {
   const { role, user } = await exigeAdmin();
   // Relier, délier, l'abonnement engagent le client : le super-administrateur seul (la base le redit).
@@ -294,6 +295,10 @@ export default async function PageFacturation({ params, searchParams }: {
   const situation = f.situation;
   const factures = f.factures ?? [];
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+  // Une consigne choisie, son e-mail pas encore parti : il se relit sous sa facture (alpha, console N124).
+  const aRelire: ARelire | null = superAdmin && messages.relire && ["", "ne_pas_payer", "repoussee"].includes(messages.genre ?? "") ? {
+    numero: messages.relire, genre: (messages.genre ?? "") as ARelire["genre"], echeance: jourValide(messages.echeance), mot: (messages.mot ?? "").slice(0, 300), sujet: messages.sujet, texte: messages.texte,
+  } : null;
   const instant = new Date();
   const lueLe = lecture.ok ? instant.toISOString() : f.lue_le;
   const maintenant = instant.getTime();
@@ -334,7 +339,7 @@ export default async function PageFacturation({ params, searchParams }: {
           </section>
 
           <Relancer base={base} slug={slug} nom={boutique.nom} factures={factures} courriels={f.courriels} contact={f.contact} paiement={paiement} relances={f.relances} maintenant={maintenant}
-            repris={{ sujet: messages.sujet, texte: messages.texte }} />
+            repris={aRelire ? undefined : { sujet: messages.sujet, texte: messages.texte }} />
 
           <section className="carte" aria-labelledby="t-fa-factures">
             <div className="carte-tete">
@@ -359,7 +364,7 @@ export default async function PageFacturation({ params, searchParams }: {
                       const j = x.echeance && x.consigne?.genre !== "ne_pas_payer" ? joursDepuis(x.echeance, maintenant) : null;
                       return (
                         <Fragment key={x.id}>
-                        <tr data-suite={superAdmin ? "" : undefined}>
+                        <tr data-suite="">
                           <td>
                             {ecran ? (
                               <a href={ecran} target="_blank" rel="noopener" className="fa-numero"
@@ -374,7 +379,7 @@ export default async function PageFacturation({ params, searchParams }: {
                           <td className="whitespace-nowrap">
                             <span className="tabular-nums">{jourLisible(x.echeance)}</span>
                             {j === null ? null : j > 0 ? (
-                              <span className="fa-detail"><span className="ui-etat ui-etat-point ui-etat-rouge">échue depuis {j} j</span></span>
+                              <span className="fa-detail"><span className={`ui-etat ui-etat-point ${x.dite_payee ? "ui-etat-ambre" : "ui-etat-rouge"}`}>échue depuis {j} j</span></span>
                             ) : j === 0 ? (
                               <span className="fa-detail"><span className="ui-etat ui-etat-point ui-etat-ambre">échoit aujourd&apos;hui</span></span>
                             ) : (
@@ -386,7 +391,8 @@ export default async function PageFacturation({ params, searchParams }: {
                             {x.reste !== x.netAPayer ? <span className="fa-detail discret tabular-nums whitespace-nowrap">sur {montant(x.netAPayer, x.devise)}</span> : null}
                           </td>
                         </tr>
-                        {superAdmin ? <tr className="fa-suite"><td colSpan={3}><ConsigneFacture base={base} facture={x} aujourdhui={aujourdhui} peutEcrire={f.courriels.length > 0} /></td></tr> : null}
+                        <tr className="fa-suite"><td colSpan={3}><SuiviFacture base={base} nom={boutique.nom} contact={f.contact?.nom ?? null} facture={x} aujourdhui={aujourdhui} peutConsigner={superAdmin}
+                          courriels={f.courriels} aRelire={aRelire?.numero === x.numero ? aRelire : null} /></td></tr>
                         </Fragment>
                       );
                     })}

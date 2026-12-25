@@ -2,7 +2,6 @@ import { deNom } from "@/lib/console/libelles";
 import { auSoir, enCoursDit, jourEntier, type EnCours } from "@/lib/console/depart";
 import { phraseJoindre, type ContactSkanEcom } from "@/lib/console/joindre";
 import { lignesPaiement, TIMBRE, type Paiement } from "@/lib/console/payer";
-import { consigneDite, type Consigne } from "@/lib/console/relance";
 import { montant } from "@/lib/console/skanfact";
 import { t } from "@/lib/i18n";
 import { formateMontant } from "@/lib/prix";
@@ -337,28 +336,11 @@ export function courrielFacture(f: FactureEcrite, k: ContactSkanEcom): Courriel 
   });
 }
 
-/** La relance, telle que la console vient de la relire : le message écrit, et le chemin vers ses factures. */
+/** La relance, ou « ne la payez pas », telle que la console vient de la relire : le message écrit, et le chemin vers ses factures. */
 export function courrielRelance(m: { sujet: string; texte: string; lien: string }, k: ContactSkanEcom): Courriel {
   const paragraphes = m.texte.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
   return rendre(MARQUE_PLATEFORME, {
     sujet: m.sujet, apercu: paragraphes[1] ?? paragraphes[0] ?? m.sujet, titre: m.sujet, paragraphes,
-    bouton: { libelle: "Voir mes factures", url: m.lien },
-    notes: [question(k)],
-    raison: RAISON_PROPRIETAIRE,
-  });
-}
-
-/** « Ne la payez pas », « on la repousse », « finalement, elle est à payer » : dit au téléphone, et par écrit (alpha, mourad N066). */
-export function courrielConsigne(m: { nom: string; numero: string; reste: string; devise: string | null; consigne: Consigne | null; echeance: string | null; lien: string }, k: ContactSkanEcom): Courriel {
-  const du = montant(m.reste, m.devise ?? "TND");
-  const g = m.consigne?.genre ?? null;
-  const titre = g === "ne_pas_payer" ? `Ne payez pas la facture ${m.numero}` : g === "repoussee" && m.echeance ? `Facture ${m.numero} : vous avez jusqu'au ${jourEntier(m.echeance)}` : `Facture ${m.numero} : à payer, finalement`;
-  return rendre(MARQUE_PLATEFORME, {
-    sujet: titre, titre, apercu: `${du}, pour votre boutique ${m.nom}.`,
-    paragraphes: [
-      g ? `Facture ${m.numero} de ${du}, pour votre boutique ${m.nom}. ${consigneDite(m.consigne, m.echeance)}`
-        : `Nous vous avions dit d'attendre pour la facture ${m.numero} de votre boutique ${m.nom}. Elle est de nouveau à payer : ${du}.`,
-    ],
     bouton: { libelle: "Voir mes factures", url: m.lien },
     notes: [question(k)],
     raison: RAISON_PROPRIETAIRE,

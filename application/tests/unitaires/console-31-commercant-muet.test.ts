@@ -3,7 +3,7 @@ import { autresDits, compteAlertes, parBoutique, rangeVigilances } from "@/lib/c
 import { arretDeLEquipe, type Attente } from "@/lib/console/attente";
 import { prochaineFactureDite } from "@/lib/console/payer";
 import { parGravite, vigilances, type LignePilotage, type Vigilance } from "@/lib/console/pilotage";
-import { courrielPourEquipe, type DemandeAEcrire } from "@/lib/courriels/equipe";
+import type { DemandeAEcrire } from "@/lib/courriels/equipe";
 import type { Marque } from "@/lib/courriels/modele";
 import { MARQUE_PLATEFORME } from "@/lib/courriels/messages";
 import { enNombre } from "@/lib/gestion/mots";
@@ -12,6 +12,14 @@ import { contenuNotification } from "@/lib/notifications";
 
 /* Le commerçant qui n'appelle pas ses clients (alpha, console N121), et « À surveiller » : une ligne par boutique, les
    deux signaux qui manquaient (N111, N112, N125). */
+
+// L'e-mail à l'équipe charge la base : une adresse d'essai, rendue aussitôt.
+const ENV = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"] as const;
+const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
+process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://base-essai.invalid";
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
+const { courrielPourEquipe } = await import("@/lib/courriels/equipe");
+for (const k of ENV) { if (envAvant[k] === undefined) delete process.env[k]; else process.env[k] = envAvant[k]; }
 
 const LUNDI = Date.parse("2027-03-01T09:00:00Z");
 const B = { id: "b1", slug: "dar-rim", nom: "Dar Rim" };
@@ -93,6 +101,16 @@ describe("« À surveiller » : les deux signaux qui manquaient", () => {
   test("le commerçant le lit aussi, le jour même", () => {
     expect(prochaineFactureDite({ prochaine_le: "2027-03-01", convenue: true, premiere_passee: null }, "2027-03-01")).toBe("Votre première facture est prévue pour aujourd'hui : SkanEcom vous écrit dès qu'elle part.");
     expect(prochaineFactureDite({ prochaine_le: "2027-03-02", convenue: true, premiere_passee: null }, "2027-03-01")).toStartWith("Première facture le");
+  });
+});
+
+describe("il dit avoir payé (alpha, console N123)", () => {
+  const facturation = (le: string) => ({ client: "c", raison_sociale: "Khelil", situation: null, lue_le: null, echeance: null, numero: null, dite_payee: { numero: "FAC-2027-006", reste: "237.810", le, moyen: "virement" as const } });
+  test("deux jours laissés au virement, puis le relevé est à lire : sinon plus rien ne la réclame", () => {
+    expect(vigilances([boutique("khelil", { facturation: facturation("2027-02-27") })], LUNDI)).toEqual([]);
+    expect(vigilances([boutique("khelil", { facturation: facturation("2027-02-08") })], LUNDI)).toMatchObject([{ cle: "khelil:dite-payee", niveau: "attention", argent: 237810, court: "dit avoir payé FAC-2027-006",
+      texte: "dit avoir payé la facture FAC-2027-006, 237,810 TND, le 8 février 2027 : vérifiez votre relevé, puis saisissez le règlement dans SkanFact" }]);
+    expect(vigilances([boutique("demo", { demonstration: true, facturation: facturation("2027-02-08") })], LUNDI)).toEqual([]);
   });
 });
 

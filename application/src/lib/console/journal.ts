@@ -56,6 +56,7 @@ export const ACTIONS: Record<string, string> = {
   "facturation.abonnement_suspendu": "Abonnement suspendu",
   "facturation.abonnement_repris": "Abonnement repris",
   "facturation.consigne": "Facture : ce que le client doit faire",
+  "facturation.dite_payee": "Le client dit avoir payé",
   "facturation.pdf": "Facture en PDF pour le client",
   "facturation.relance": "Client relancé",
   "boutique.fermeture_prevue": "Fermeture notée pour une date",

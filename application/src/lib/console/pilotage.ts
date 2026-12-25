@@ -4,7 +4,7 @@ import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
 import { chuteAnormale, phrasePrixCasses, type ChuteDePrix, type PrixCasses } from "./prix-casses";
 import { arretDeLEquipe, colisQuiDorment, relancesDites, resteAFinir, type Attente } from "./attente";
 import { auSoir, echeance, jourEntier, type DepartLu } from "./depart";
-import { relanceDite, type RelanceLue } from "./relance";
+import { relanceDite, type DitePayee, type RelanceLue } from "./relance";
 import { formateMontant } from "@/lib/prix";
 import { seReference } from "@/lib/seo";
 import { SEUIL_RETARD_JOURS, jourLisible, joursDepuis, type SituationSkanFact } from "./skanfact";
@@ -73,6 +73,8 @@ export type LignePilotage = {
     /** La dernière relance notée, et s'il y a quelqu'un à relancer. */
     relance?: RelanceLue | null;
     joignable?: boolean;
+    /** Une facture que le client dit avoir payée, et que SkanFact réclame encore (alpha, console N123). */
+    dite_payee?: (DitePayee & { numero: string; reste: string }) | null;
   } | null;
 };
 
@@ -285,6 +287,15 @@ export function vigilances(
       out.push({
         cle: `${b.id}:sans-client`, niveau: "info", boutique: b, href: `/boutiques/${b.slug}/facturation`,
         texte: "ouverte sans client SkanFact : ses factures ne se suivent pas ici",
+      });
+    }
+    // Il dit avoir payé : deux jours laissés au virement, puis le relevé est à lire. Sans cela, plus rien ne la réclamerait jamais.
+    const dite = b.demonstration ? null : fa?.dite_payee;
+    if (dite && joursDepuis(dite.le, maintenant) > 2) {
+      out.push({
+        cle: `${b.id}:dite-payee`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation#relancer`, depuis: dite.le, argent: Math.round(Number(dite.reste) * 1000),
+        texte: `dit avoir payé la facture ${dite.numero}, ${formateMontant(Math.round(Number(dite.reste) * 1000))} TND, le ${jourEntier(dite.le)} : vérifiez votre relevé, puis saisissez le règlement dans SkanFact`,
+        court: `dit avoir payé ${dite.numero}`,
       });
     }
     // La date convenue arrive, ou elle est passée, et rien n'est prêt : la boutique doute, et l'argent ne rentre pas (alpha, console N112).

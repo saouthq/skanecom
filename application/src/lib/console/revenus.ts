@@ -1,4 +1,6 @@
 import { attendOuverture } from "@/lib/maintenance";
+import { nomMois } from "./consommation";
+import type { DitePayee } from "./relance";
 import { jourLisible } from "./skanfact";
 
 /* ============================================================================
@@ -42,8 +44,39 @@ export type DonneesRevenus = {
   /** Après combien de jours un retard se signale (…_seuil_de_retard). */
   seuil_retard?: number;
   /** Le mois en cours, d'après le livre des factures (…_vendu_facture_encaisse_relance), en millimes, tout compris. */
-  mois?: { mois: string; facture: number; factures: number; encaisse: number; reglements: number; annulees: number };
+  mois?: MoisRevenus;
+  /** Les factures que SkanFact réclame encore et qu'on ne réclame plus (…_revenus_mois_par_mois) : l'avoir à faire, le relevé à lire. */
+  a_part?: { mis_de_cote: (FactureAPart & { mot?: string; le?: string })[]; dites_payees: (FactureAPart & DitePayee)[] };
 };
+export type FactureAPart = { slug: string; nom: string; numero: string; reste: string; devise: string | null };
+export type MoisRevenus = { mois: string; facture: number; factures: number; encaisse: number; reglements: number; annulees: number };
+
+/** Un mois du livre (public.console_revenus_mois), en millimes, tout compris ; `du` : ce qui restait à encaisser le dernier soir (ce soir
+ *  pour le mois en cours) ; `inconnues` : des factures sorties de SkanFact sans que leur règlement ait été vu, qui ne sont pas dans `du`. */
+export type MoisDuLivre = MoisRevenus & { du: number; dues: number; inconnues: number };
+export type LivreDesMois = {
+  depuis: string; mois: MoisDuLivre[];
+  detail: null | {
+    mois: string;
+    pieces: { slug: string; nom: string; numero: string | null; le: string; net: number; reste: number; annulee: boolean; sortie: boolean }[];
+    reglements: { slug: string; nom: string; le: string; montant: number; facture: string | null }[];
+    dues: { slug: string; nom: string; numero: string | null; le: string; net: number; du: number | null }[];
+  };
+};
+
+/** D'où viennent ces nombres, et ce qu'ils ne savent pas : SkanFact ne montre que les factures à payer et le dernier règlement. */
+export function limitesDuLivre(l: LivreDesMois): string {
+  const inconnues = l.mois[0]?.inconnues ?? 0;
+  return `Tout compris, TVA et timbre. D'après ce que SkanFact a montré à la console depuis ${nomMois(l.depuis)} ; avant, c'est dans SkanFact.${inconnues
+    ? ` ${inconnues > 1 ? `${inconnues} factures sont sorties` : "Une facture est sortie"} de SkanFact sans que la console ait vu ${inconnues > 1 ? "leur" : "son"} règlement : ${inconnues > 1 ? "elles ne comptent" : "elle ne compte"} pas dans le reste dû.` : ""}`;
+}
+
+/** Ce qu'une facture du mois est devenue, en un mot et sa couleur. */
+export function devenue(p: { net: number; reste: number; annulee: boolean; sortie: boolean }): { dit: string; couleur: "vert" | "ambre" | "bleu" } {
+  if (p.annulee) return { dit: p.sortie ? "À ne pas payer" : "À ne pas payer : avoir à faire", couleur: "bleu" };
+  if (p.sortie || p.reste === 0) return { dit: "Soldée", couleur: "vert" };
+  return { dit: p.reste < p.net ? "Payée en partie" : "À payer", couleur: "ambre" };
+}
 
 /** Les boutiques (slug) qui n'attendent que leur ouverture au public. */
 export function slugsPourEquipe(boutiques: { slug: string; message: string | null }[] | null | undefined): Set<string> {

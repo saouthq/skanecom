@@ -8,6 +8,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { accueilSkanFact, configSkanFact, contratsDesClients, jourLisible } from "@/lib/console/skanfact";
 import { facturesDuMois, moisVoisin, partiesDites, type Echeance, type LigneFacture } from "@/lib/console/factures-du-mois";
 import { nomMois } from "@/lib/console/consommation";
+import { devenue, limitesDuLivre, type LivreDesMois } from "@/lib/console/revenus";
 import { formateMontant } from "@/lib/prix";
 import { ribLisible } from "@/lib/console/payer";
 import { paiementSkanEcom } from "@/lib/console/payer-serveur";
@@ -20,8 +21,8 @@ export const metadata: Metadata = { title: "Factures du mois" };
    compris ; et ce qui cloche : une boutique ouverte que rien ne facture, une
    boutique suspendue ou fermée dont le contrat court toujours, un contrat qui
    n'est pas au prix convenu. Ce qui cloche passe devant. Le mois en cours dit
-   aussi ce qui est déjà parti ; un mois passé se lit dans SkanFact, et la page
-   le dit au lieu d'en montrer un autre (alpha, console N093).
+   aussi ce qui est déjà parti ; un mois passé se relit ligne à ligne
+   (public.console_revenus_mois ; alpha, console N093).
    ========================================================================== */
 
 const ETAT: Record<LigneFacture["genre"], string> = {
@@ -32,21 +33,65 @@ const tnd = (n: number) => formateMontant(n);
 const leMois = (nom: string) => `${/^[aeiouéâ]/i.test(nom) ? "d'" : "de "}${nom}`;
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 
-/** La console prévoit : ce qui a été facturé et payé les autres mois, c'est le livre de SkanFact. */
-function MoisPasse({ mois, ceMois }: { mois: string; ceMois: string }) {
-  const nom = `${nomMois(`${mois}-01`)}${mois.slice(0, 4) === ceMois.slice(0, 4) ? "" : ` ${mois.slice(0, 4)}`}`;
-  const config = configSkanFact();
+/** Un mois passé : ce qui a été facturé, ce qui est rentré, ce qui restait dû le dernier soir, ligne à ligne (alpha, console N093).
+ *  `livre` null : une base d'avant ne le sait pas, et la page renvoie à SkanFact. */
+function MoisPasse({ mois, ceMois, livre }: { mois: string; ceMois: string; livre: LivreDesMois | null }) {
+  const nom = nomMois(`${mois}-01`), config = configSkanFact(), d = livre?.detail ?? null;
+  const total = livre?.mois.find((x) => x.mois.slice(0, 7) === mois);
+  const vers = (m: string, icone: "gauche" | "droite") => (
+    <Link href={`/revenus/factures?mois=${m}`} className="btn btn-second btn-petit">{icone === "gauche" ? <Icone nom="gauche" taille={14} /> : null} {nomMois(`${m}-01`)} {icone === "droite" ? <Icone nom="droite" taille={14} /> : null}</Link>
+  );
+  const boutique = (x: { slug: string; nom: string }) => <Link href={`/boutiques/${x.slug}/facturation`}>{x.nom}</Link>;
   return (
     <>
-      <EnTetePage avant={<Link href="/revenus"><Icone nom="retour" taille={14} /> Revenus</Link>} titre={`Factures ${leMois(nom)}`} />
-      <section className="carte pile">
-        <p>Ce mois est passé : ses factures, payées ou non, se lisent dans SkanFact. La console, elle, montre le mois en cours et ceux qui viennent ; ce qui reste à encaisser est dans Revenus.</p>
-        <div className="ce-gestes">
-          <Link href={`/revenus/factures?mois=${ceMois}`} className="btn btn-primaire">Les factures {leMois(nomMois(`${ceMois}-01`))}</Link>
-          {config ? <a href={accueilSkanFact(config)} target="_blank" rel="noopener" className="btn btn-second">Ouvrir SkanFact <Icone nom="externe" taille={14} /></a> : null}
-        </div>
-      </section>
+      <EnTetePage avant={<Link href="/revenus"><Icone nom="retour" taille={14} /> Revenus</Link>} titre={`Factures ${leMois(nom)}`}
+        description={d ? "Ce mois est passé : ce qui a été facturé, ce qui est rentré, et ce qui restait dû le dernier soir." : undefined}
+        actions={<span className="fm-mois">{livre && mois > livre.depuis.slice(0, 7) ? vers(moisVoisin(mois, -1), "gauche") : null}{vers(moisVoisin(mois), "droite")}</span>} />
+      {!livre || !d || !total ? (
+        <section className="carte pile">
+          <p>{livre ? `Les factures ${leMois(nom)} se lisent dans SkanFact : la console les suit depuis ${nomMois(livre.depuis)}.` : "Ce mois est passé : ses factures, payées ou non, se lisent dans SkanFact."}</p>
+          <div className="ce-gestes">
+            <Link href={`/revenus/factures?mois=${ceMois}`} className="btn btn-primaire">Les factures {leMois(nomMois(`${ceMois}-01`))}</Link>
+            {config ? <a href={accueilSkanFact(config)} target="_blank" rel="noopener" className="btn btn-second">Ouvrir SkanFact <Icone nom="externe" taille={14} /></a> : null}
+          </div>
+        </section>
+      ) : (
+        <>
+          <ul className="tbp-chiffres rv-chiffres" role="list">
+            <li className="carte"><span className="tbp-libelle">Facturé</span><b className="tbp-valeur">{total.factures ? <>{tnd(total.facture)} <small>TND</small></> : "—"}</b>
+              <span className="aide">{total.factures ? `${pluriel(total.factures, "facture datée", "factures datées")} de ce mois-là, TVA et timbre compris.` : "Aucune facture datée de ce mois-là."}{total.annulees ? ` ${pluriel(total.annulees, "facture à ne pas payer n'y est pas", "factures à ne pas payer n'y sont pas")}.` : ""}</span></li>
+            <li className="carte"><span className="tbp-libelle">Encaissé</span><b className="tbp-valeur">{total.reglements ? <>{tnd(total.encaisse)} <small>TND</small></> : "—"}</b>
+              <span className="aide">{total.reglements ? `${pluriel(total.reglements, "règlement daté", "règlements datés")} de ce mois-là, quel que soit le mois de la facture.` : "Aucun règlement daté de ce mois-là."}</span></li>
+            <li className="carte"><span className="tbp-libelle">Reste dû le dernier soir</span><b className="tbp-valeur">{total.du ? <>{tnd(total.du)} <small>TND</small></> : "—"}</b>
+              <span className="aide">{total.dues ? `Sur ${pluriel(total.dues, "facture", "factures")} de ce mois-là et d'avant.` : "Rien ne restait à encaisser."}</span></li>
+          </ul>
+          <Livre titre="Ses factures" vide="Aucune facture datée de ce mois-là." tetes={["Facture", "Boutique", "Datée du", "Montant", "Aujourd'hui"]} n={d.pieces.length}>
+            {d.pieces.map((p, i) => { const e = devenue(p); return (
+              <tr key={i}><td className="font-medium">{p.numero ?? "Sans numéro"}</td><td>{boutique(p)}</td><td className="tabular-nums">{jourLisible(p.le)}</td><td className="rv-n">{tnd(p.net)}</td>
+                <td><span className={`ui-etat ui-etat-point ui-etat-${e.couleur}`}>{e.dit}</span>{!p.annulee && p.reste ? <span className="aide rv-propre">reste {tnd(p.reste)}</span> : null}</td></tr>
+            ); })}
+          </Livre>
+          <Livre titre="Ses règlements" vide="Aucun règlement daté de ce mois-là." tetes={["Facture", "Boutique", "Reçu le", "Montant", ""]} n={d.reglements.length}>
+            {d.reglements.map((r, i) => <tr key={i}><td className="font-medium">{r.facture ?? "Sans numéro"}</td><td>{boutique(r)}</td><td className="tabular-nums">{jourLisible(r.le)}</td><td className="rv-n">{tnd(r.montant)}</td><td /></tr>)}
+          </Livre>
+          <Livre titre="Ce qui restait dû le dernier soir" vide="Rien ne restait à encaisser." tetes={["Facture", "Boutique", "Datée du", "Reste dû", ""]} n={d.dues.length}>
+            {d.dues.map((x, i) => <tr key={i}><td className="font-medium">{x.numero ?? "Sans numéro"}</td><td>{boutique(x)}</td><td className="tabular-nums">{jourLisible(x.le)}</td><td className="rv-n">{x.du === null ? <span className="discret">inconnu</span> : tnd(x.du)}</td>
+              <td>{x.du === null ? <span className="aide rv-propre">sortie de SkanFact sans règlement vu ({tnd(x.net)})</span> : x.du < x.net ? <span className="aide rv-propre">sur {tnd(x.net)}</span> : null}</td></tr>)}
+          </Livre>
+          <p className="aide">{limitesDuLivre(livre)}</p>
+        </>
+      )}
     </>
+  );
+}
+
+/** Une petite table du mois : la facture ou le règlement, sa boutique, son jour, son montant. */
+function Livre({ titre, vide, tetes, n, children }: { titre: string; vide: string; tetes: string[]; n: number; children: React.ReactNode }) {
+  return (
+    <section className="carte carte-plate rv-bloc" aria-label={titre}>
+      <header className="rv-tete"><h2>{titre}</h2>{n ? null : <p className="aide">{vide}</p>}</header>
+      {n ? <div className="defile"><table className="tableau rv-tableau"><thead><tr>{tetes.map((x, i) => <th key={i} className={i === 3 ? "rv-n" : undefined}>{x}</th>)}</tr></thead><tbody>{children}</tbody></table></div> : null}
+    </section>
   );
 }
 
@@ -57,7 +102,10 @@ export default async function FacturesDuMois({ searchParams }: { searchParams: P
   const ceMois = jourTunis().slice(0, 7);
   const loin = moisVoisin(ceMois, 12);
   const lisible = /^20\d{2}-(0[1-9]|1[0-2])$/.test(demande);
-  if (lisible && demande < ceMois) return <MoisPasse mois={demande} ceMois={ceMois} />;
+  if (lisible && demande < ceMois) {
+    const { data: livre } = await clientService().rpc("console_revenus_mois", { p_acteur: user.id, p_mois: `${demande}-01` });
+    return <MoisPasse mois={demande} ceMois={ceMois} livre={(livre ?? null) as LivreDesMois | null} />;
+  }
   const mois = lisible ? (demande > loin ? loin : demande) : moisVoisin(ceMois);
   const [{ data, error }, paiement] = await Promise.all([clientService().rpc("console_echeances", { p_acteur: user.id }), paiementSkanEcom()]);
   const peutRegler = role === "super_admin";
@@ -78,7 +126,7 @@ export default async function FacturesDuMois({ searchParams }: { searchParams: P
           : "Ce que SkanFact facturera à chaque boutique cliente ce mois-là, et ce qui manque pour que toutes le soient."}
         actions={(
           <span className="fm-mois">
-            {mois > ceMois ? <Link href={`/revenus/factures?mois=${moisVoisin(mois, -1)}`} className="btn btn-second btn-petit"><Icone nom="gauche" taille={14} /> {nomMois(`${moisVoisin(mois, -1)}-01`)}</Link> : null}
+            {mois >= ceMois ? <Link href={`/revenus/factures?mois=${moisVoisin(mois, -1)}`} className="btn btn-second btn-petit"><Icone nom="gauche" taille={14} /> {nomMois(`${moisVoisin(mois, -1)}-01`)}</Link> : null}
             {mois < loin ? <Link href={`/revenus/factures?mois=${moisVoisin(mois)}`} className="btn btn-second btn-petit">{nomMois(`${moisVoisin(mois)}-01`)} <Icone nom="droite" taille={14} /></Link> : null}
           </span>
         )}

@@ -20,7 +20,9 @@ import { jourLisible, totauxContrat, type ContratSkanFact } from "./skanfact";
 /** Une facture que SkanFact a dite, et qui reste à payer (plateforme.facturation_situations). */
 export type FactureLue = { numero: string | null; date: string; echeance: string | null; devise: string | null; net: string; reste: string;
   /** Ce que SkanEcom a dit au client (…_vendu_facture_encaisse_relance) : « ne_pas_payer », « repoussee ». */
-  consigne?: string | null };
+  consigne?: string | null;
+  /** Le jour où il dit l'avoir payée : elle reste due jusqu'au règlement dans SkanFact. */
+  dite_payee?: string | null };
 
 export type Echeance = {
   id: string; slug: string; nom: string; statut: string; offre: Offre | null;
@@ -107,7 +109,7 @@ export function dejaParties(b: Echeance, contrats: ContratSkanFact[] | null, moi
     const timbre = timbreDe(f);
     return ligneDe(b, {
       genre: "partie", le: f.date, montant: timbre === null ? null : t, timbre: timbre ?? 0, a_payer: net, reste, etat: `Partie${f.numero ? ` : ${f.numero}` : ""}`,
-      detail: `Reste ${formateMontant(reste)} TND à payer${f.echeance ? `, échéance le ${jourLisible(f.echeance)}` : ""}.`,
+      detail: `Reste ${formateMontant(reste)} TND à payer${f.echeance ? `, échéance le ${jourLisible(f.echeance)}` : ""}.${f.dite_payee ? ` Il dit avoir payé le ${jourLisible(f.dite_payee)}.` : ""}`,
     });
   });
   const derniere = k?.derniere?.slice(0, 10) ?? null;

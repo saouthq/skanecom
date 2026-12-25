@@ -8,7 +8,9 @@ import { exigeAdmin } from "@/lib/console/session";
 import { SEUIL_RETARD_JOURS, montant } from "@/lib/console/skanfact";
 import { formateMontant } from "@/lib/prix";
 import { facturesDuMois, moisVoisin, type Echeance } from "@/lib/console/factures-du-mois";
-import { bilanRevenus, phraseVendu, retardDit, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, limitesDuLivre, phraseVendu, retardDit, slugsPourEquipe, type DonneesRevenus, type LivreDesMois } from "@/lib/console/revenus";
+import { payeeDite } from "@/lib/console/relance";
+import { jourEntier } from "@/lib/console/depart";
 import { CANAUX, coutDepassement, niveauQuota, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 
 export const metadata: Metadata = { title: "Revenus" };
@@ -28,16 +30,18 @@ const tnd = (millimes: number) => `${formateMontant(millimes)} TND`;
 const dt = (texte: string | null) => montant(texte ?? "0", "TND", "TND");
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 const enMois = (nom: string) => `en ${nom}`;
+const jourDit = (instant: string) => jourEntier(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date(instant)));
 const nul = (texte: string | null) => !texte || /^0+(\.0+)?$/.test(texte);
 
 export default async function Revenus({ searchParams }: { searchParams: Promise<{ carte?: string; ok?: string; erreur?: string }> }) {
   const { user, role } = await exigeAdmin();
   const messages = await searchParams;
-  const [{ data, error }, { data: dc }, { data: dm }, { data: de }] = await Promise.all([
+  const [{ data, error }, { data: dc }, { data: dm }, { data: de }, { data: dl }] = await Promise.all([
     clientService().rpc("console_revenus", { p_acteur: user.id }),
     clientService().rpc("console_consommation", { p_acteur: user.id }),
     clientService().rpc("console_maintenance", { p_acteur: user.id }),
     clientService().rpc("console_echeances", { p_acteur: user.id }),
+    clientService().rpc("console_revenus_mois", { p_acteur: user.id }),
   ]);
   if (error) throw new Error(`Revenus illisibles : ${error.message}`);
   const r = data as DonneesRevenus;
@@ -55,6 +59,9 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
   const v = bilanRevenus(r, slugsPourEquipe((dm as { boutiques: { slug: string; message: string | null }[] } | null)?.boutiques), jourTunis());
   const m = r.mois ?? { mois: `${jourTunis().slice(0, 7)}-01`, facture: 0, factures: 0, encaisse: 0, reglements: 0, annulees: 0 };
   const ceMois = nomMois(m.mois);
+  // (une base d'avant ne les dit pas : la page se passe d'eux)
+  const livre = (dl ?? null) as LivreDesMois | null;
+  const aPart = r.a_part ?? { mis_de_cote: [], dites_payees: [] };
 
   // Le mois prochain, d'après ce que la console sait déjà (sans attendre SkanFact) : qui sera facturé, qui ne le sera pas.
   const mois = moisVoisin(jourTunis().slice(0, 7));
@@ -116,6 +123,30 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
           </span>
         </li>
       </ul>
+
+      {aPart.mis_de_cote.length || aPart.dites_payees.length ? (
+        <section className="carte rv-a-part" aria-labelledby="t-a-part">
+          <h2 id="t-a-part">À finir dans SkanFact</h2>
+          <ul role="list">
+            {aPart.mis_de_cote.map((f) => (
+              <li key={`c-${f.numero}`}>
+                <span className="ui-etat ui-etat-point ui-etat-bleu">Mis de côté</span>
+                <b className="tabular-nums">{montant(f.reste, f.devise ?? "TND")}</b>
+                <span><Link href={`/boutiques/${f.slug}/facturation`}>{f.numero}, {f.nom}</Link> : vous avez dit de ne pas la payer{f.le ? `, le ${jourDit(f.le)}` : ""}. L&apos;avoir reste à faire : sans lui, SkanFact la réclame encore.</span>
+              </li>
+            ))}
+            {aPart.dites_payees.map((f) => (
+              <li key={`p-${f.numero}`}>
+                <span className="ui-etat ui-etat-point ui-etat-ambre">Dite payée</span>
+                <b className="tabular-nums">{montant(f.reste, f.devise ?? "TND")}</b>
+                <span><Link href={`/boutiques/${f.slug}/facturation`}>{f.numero}, {f.nom}</Link> : il dit l&apos;avoir {payeeDite(f)}. Vérifiez votre relevé, puis saisissez le règlement. Elle reste comptée dans « Reste à encaisser ».</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {livre ? <MoisParMois livre={livre} deCote={aPart.mis_de_cote.length > 0} /> : null}
 
       <Link href="/revenus/factures" className="carte rv-prochain" data-niveau={fm.soucis ? "attention" : undefined}>
         <Icone nom={fm.soucis ? "alerte" : "billet"} taille={18} />
@@ -224,5 +255,33 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
         ) : null}
       </section>
     </>
+  );
+}
+
+/** « Combien m'a rapporté janvier ? » (alpha, console N093) : le plus récent en haut, un an d'un coup d'œil, le reste replié. */
+function MoisParMois({ livre, deCote }: { livre: LivreDesMois; deCote: boolean }) {
+  const lignes = (l: LivreDesMois["mois"], enCours: boolean) => l.map((x, i) => (
+    <tr key={x.mois}>
+      <td className="font-medium"><Link href={`/revenus/factures?mois=${x.mois.slice(0, 7)}`}>{nomMois(x.mois)}</Link>{enCours && i === 0 ? <span className="aide rv-propre">en cours</span> : null}</td>
+      <td className="rv-n">{x.facture ? tnd(x.facture) : <span className="discret">—</span>}{x.annulees ? <span className="aide rv-propre">sans {pluriel(x.annulees, "facture à ne pas payer", "factures à ne pas payer")}</span> : null}</td>
+      <td className="rv-n">{x.encaisse ? tnd(x.encaisse) : <span className="discret">—</span>}</td>
+      <td className="rv-n">{x.du ? tnd(x.du) : <span className="discret">—</span>}</td>
+    </tr>
+  ));
+  const tete = <thead><tr><th>Mois</th><th className="rv-n">Facturé</th><th className="rv-n">Encaissé</th><th className="rv-n">Reste dû le dernier soir</th></tr></thead>;
+  return (
+    <section className="carte carte-plate rv-bloc" aria-labelledby="t-mois">
+      <header className="rv-tete">
+        <h2 id="t-mois">Mois par mois</h2>
+        <p className="aide">{limitesDuLivre(livre)}{deCote ? " Ce que vous avez mis de côté n'y est pas." : ""}</p>
+      </header>
+      <div className="defile"><table className="tableau rv-tableau">{tete}<tbody>{lignes(livre.mois.slice(0, 12), true)}</tbody></table></div>
+      {livre.mois.length > 12 ? (
+        <details className="rv-avant">
+          <summary>Les mois d&apos;avant</summary>
+          <div className="defile"><table className="tableau rv-tableau">{tete}<tbody>{lignes(livre.mois.slice(12), false)}</tbody></table></div>
+        </details>
+      ) : null}
+    </section>
   );
 }

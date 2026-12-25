@@ -1406,6 +1406,14 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .mt-gabarit { d
 .fa-consigne > .fa-pli > summary { margin-inline-start: -.625rem; }
 .fa-pli > summary { inline-size: fit-content; }
 .fa-pli > form, .fa-consigne-forms { padding: 1rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r); }
+/* « Il dit avoir payé » et « ne pas payer » côte à côte ; ouvert, chacun prend toute la ligne. */
+.fa-suites { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-inline-start: -.625rem; }
+.fa-suites > .fa-pli { margin: 0; min-inline-size: 0; }
+.fa-suites > .fa-pli[open] { flex: 1 1 100%; margin-inline-start: .625rem; }
+.fa-suites > .fa-pli[open] > summary { margin-inline-start: -.625rem; }
+.fa-dite { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+.fa-dite > p { flex: 1 1 18rem; }
+.fa-a-relire { padding: 1rem; border: 1px solid var(--ui-bord); border-inline-start: 3px solid var(--ui-ambre); border-radius: var(--ui-r); }
 .fa-consigne-forms { display: grid; gap: 1.25rem; margin-block-end: .5rem; }
 .fa-consigne-forms > form + form { padding-block-start: 1.25rem; border-block-start: 1px solid var(--ui-bord-leger); }
 .fa-relances { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
