@@ -3046,7 +3046,8 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .ab-jauge > span { display: block; block-size: 100%; border-radius: inherit; background: var(--ui-accent); }
 .ab-envoi[data-plein] .ab-jauge > span { background: var(--ui-ambre); }
 .ab-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ab-chiffres dd { font-size: 1.1875rem; }
+.ab-chiffres > .chiffre-cle { padding-inline: .875rem; }
+.ab-chiffres dd { font-size: clamp(1rem, 14.5cqi, 1.1875rem); }
 .ab-factures { display: grid; margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--ui-bord-leger); }
 .ab-facture { display: grid; gap: .25rem; padding-block: .75rem; border-block-end: 1px solid var(--ui-bord-leger); }
 .ab-facture-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; }
