@@ -2102,7 +2102,8 @@ if (joue("suites")) {
 
     await etape("il paie avant que ça parte ; une remise, colis en route ; et le bordereau du livreur (alpha, Nadia N097 N099 N113 N115, Mourad N102)", async () => {
       const avant = await mene(SELMA, "SEL01-TER-S", 6);
-      const karim = { nom: "Karim Ayadi", telephone: `24 ${rang}${String(neuf).slice(0, 2)} ${String(neuf).slice(2)}` };
+      const cinq = String(neuf).padStart(5, "0");
+      const karim = { nom: "Karim Ayadi", telephone: `24 ${rang}${cinq.slice(0, 2)} ${cinq.slice(2)}` };
       const n = await saisir(selma, SELMA, "SEL01-TER-S", domicile, 1, karim);
       await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: n, p_canal: "appel", p_resultat: "confirmee" });
       await entreBackoffice("gerant@selma.test");
