@@ -12,6 +12,7 @@
 import { chiffresLatins } from "@/lib/chiffres";
 import type { Reglement, ReglementConvenu } from "@/lib/reglement";
 import type { CommandeEnEtat } from "@/lib/suites";
+import type { LivraisonPrevue } from "@/lib/livraison";
 
 export type LigneDevis = {
   variante_id: string;
@@ -227,6 +228,8 @@ export type CommandeSuivie = {
   arrivage_prevu?: string | null;
   /** Des pièces sont à recevoir (`arrivage_prevu` : quand, si c'est annoncé). */
   attend_pieces?: boolean;
+  /** Le délai annoncé, compté depuis la confirmation (private.livraison_prevue, …_page_de_fin_en_retard). */
+  prevue?: LivraisonPrevue | null;
   /** Partie, livrée, revenue ou annulée : ce qu'en dit le suivi sans compte (…_ce_que_lit_le_client). */
   etat?: CommandeEnEtat | null;
   lignes: LigneSuivie[];
@@ -573,6 +576,9 @@ export function gouvernoratDeVille(ville: string, gouvernorats: { code: string; 
   }
   return null;
 }
+
+/** Ce qu'on a demandé sur une ville et son gouvernorat : la même question ne se repose pas (components/VilleAilleurs.tsx). */
+export const cleVille = (ville: string, gouvernorat: string): string => `${plie(ville)}|${gouvernorat}`;
 
 /** Une ville connue dans un autre gouvernorat que celui choisi (« Kairouan, Tunis », clients N055) : le frais
  *  et le livreur se tromperaient. Rend celui de la ville ; `null` si tout va, si la ville n'est pas connue, ou

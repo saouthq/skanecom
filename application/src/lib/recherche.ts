@@ -3,7 +3,7 @@ import { champ } from "./i18n";
 import { motsDIci } from "./mots-dici";
 import { dinarsVersMillimes } from "./prix";
 import {
-  coffretAOffrir, comprendre, motsUtiles, neDitQueLesSoldes, neNommeRien, nomme, occasionDe, parleDePrix, porteLeMot, prixIncertain, type Comprise, type Occasion,
+  budgetSeul, coffretAOffrir, comprendre, motsUtiles, neDitQueLesSoldes, neNommeRien, nomme, occasionDe, parleDePrix, porteLeMot, prixIncertain, type Comprise, type Occasion,
 } from "./recherche-phrase";
 
 /* ============================================================================
@@ -199,6 +199,14 @@ export async function cherche(requete: string, boutique: BoutiqueCherchee, deman
 
   const pour = occasion ? await pourLOccasion(occasion, {}) : null;
   if (pour) return pour;
+
+  // « 50 » tout court, et rien ne porte ce nombre : c'est un budget, dit comme tel (« 50 TND au plus »).
+  const budget = mot || boutique.prixMasques ? null : budgetSeul(requete);
+  if (budget) {
+    const comprise = comprendre(budget, { rayons: [], axes: [] })!;
+    const l = await pose({ prix_max: dinarsVersMillimes(comprise.prixMax!) });
+    if (l.total > 0) return { ...RIEN, comprise, liste: l };
+  }
 
   // Plusieurs mots, rien trouvé (« robe bretelles terracotta », une pièce retirée depuis le partage du lien) : ce que
   // la question nomme (« comment choisir une valise cabine » : « valise cabine »), puis moins de mots — les derniers

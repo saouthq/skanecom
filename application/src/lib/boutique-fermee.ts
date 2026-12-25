@@ -1,4 +1,6 @@
 import { t } from "./i18n";
+import { jourAnnonce } from "./livraison";
+import { jourTunis } from "./jours";
 import { formatePrix } from "./prix";
 import { typographie } from "./typographie";
 
@@ -37,6 +39,20 @@ export function phraseFermee(etat: EtatFermee, nom: string | null, commande: boo
   const x = t.fermee;
   const qui = nom?.trim() || x.laBoutique;
   return typographie(commande ? `${x.plusDeCommande[etat](qui)} ${etat === "fermee" ? x.rienCommande : x.panierGarde}` : `${x.titre[etat](qui)}. ${x.gesteImpossible}`);
+}
+
+/** « Chez Nadia ferme le 15 mars au soir. » : les sept derniers jours, sur la vitrine et avant de commander (alpha, console N128).
+ *  `le` : son dernier jour servi (public.boutique_publique), absent quand elle ne ferme pas, ou ne le dit pas. */
+export function fermeBientot(nom: string, le: string | null | undefined, maintenant = new Date()): string | null {
+  if (!le || le < jourTunis(maintenant)) return null;
+  const x = t.fermee.bientot;
+  return typographie(x.titre(nom, le === jourTunis(maintenant) ? x.ceSoir : x.auSoir(jourAnnonce(le, maintenant))));
+}
+
+/** La même, avant de confirmer sa commande : à qui parler, et jusqu'à quand. */
+export function fermetureAvantDeCommander(nom: string, le: string | null | undefined, telephone: string | null, maintenant = new Date()): string | null {
+  const dit = fermeBientot(nom, le, maintenant);
+  return dit && typographie(`${dit} ${t.fermee.bientot.commander(telephone)}`);
 }
 
 /** Où en est une commande quand la vitrine est fermée : « la boutique vous appelle » promettait pour elle. null : la phrase

@@ -752,7 +752,7 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
   });
   test("la note qu'il a laissée lui est redite, à la réception et à la confirmation seulement (alpha, clients N068)", () => {
     const lit = (ev: CourrielDu["evenement"]) => courrielCommande(maymar, du(ev, { note_client: "Je suis chez moi après 16 h.\n\nSonnez deux fois" }), liens).texte;
-    for (const ev of ["recue", "confirmee"] as const) expect(lit(ev)).toContain("Votre note :\nJe suis chez moi après 16 h.\nSonnez deux fois");
+    for (const ev of ["recue", "confirmee"] as const) expect(lit(ev)).toContain("Votre précision :\nJe suis chez moi après 16 h.\nSonnez deux fois");
     for (const ev of ["expediee", "livree", "annulee"] as const) expect(lit(ev)).not.toContain("après 16 h");
   });
   test("la date finit par un point, pas deux : « ven. 22 janv. » (alpha, clients N068)", () => {

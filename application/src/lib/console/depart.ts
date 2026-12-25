@@ -13,7 +13,7 @@ import type { Colis } from "./attente";
 export type EnCours = { a_confirmer: number; a_preparer: number; en_route: number; total: number; plus_ancienne: string | null; sav: number; devis: number } & Colis;
 
 /** La fermeture notée d'avance (…_fermer_a_une_date) : `le`, son dernier jour servi. */
-export type FermeturePrevue = { le: string; message: string | null; prevenir: boolean; par: string | null; notee_le: string };
+export type FermeturePrevue = { le: string; message: string | null; prevenir: boolean; /** Ses clients le lisent sur la vitrine, les sept derniers jours. */ annoncer?: boolean; par: string | null; notee_le: string };
 
 export type Contenu = { commandes: number; clients: number; produits: number; photos: number; equipe: number; tickets: number; comptes: number; ventes: number; domaines: string[] };
 
@@ -82,8 +82,8 @@ export const demandeArret = (slug: string, nom: string): string => `/gestion/${s
 })}`;
 
 /** Après avoir noté la date : ce qui va se passer, et ce qui reste en route. */
-export function prevueDite(le: string, enCours: string[]): string {
-  return `C'est noté : elle ferme ${auSoir(le)}. Son équipe le lit en tête de son backoffice ; d'ici là, elle vend comme d'habitude, et vous pouvez annuler.${enCours.length ? ` En ce moment : ${enumere(enCours)}.` : ""}`;
+export function prevueDite(le: string, enCours: string[], annoncer = false): string {
+  return `C'est noté : elle ferme ${auSoir(le)}. Son équipe le lit en tête de son backoffice${annoncer ? ", et ses clients sur la vitrine, les sept derniers jours" : ""} ; d'ici là, elle vend comme d'habitude, et vous pouvez annuler.${enCours.length ? ` En ce moment : ${enumere(enCours)}.` : ""}`;
 }
 
 /** « dans 12 jours », « demain », « aujourd'hui », « dépassé de 3 jours ». */

@@ -8,7 +8,7 @@ import type { GouvernoratListe } from "@/lib/gouvernorats";
 import { aLaLivraison, direReglement, jourLong, type Reglement } from "@/lib/reglement";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
 import { t } from "@/lib/i18n";
-import VilleAilleurs from "@/components/VilleAilleurs";
+import VilleAilleurs, { useVilleAilleurs } from "@/components/VilleAilleurs";
 
 /* ============================================================================
    RÉPONDRE À UN DEVIS, SANS COMPTE — sous la feuille du devis : accepter (son
@@ -84,8 +84,11 @@ export function RepondreDevis({ jeton, aVenir, total, frais, fraisPrevus, reglem
     }
   };
 
+  const villeDemandee = useVilleAilleurs(champs.ville, champs.gouvernorat, gouvernorats);
+  const refAccepter = useRef<HTMLButtonElement>(null);
   async function accepter(e: React.FormEvent) {
     e.preventDefault();
+    if (!enRetrait && villeDemandee.arrete()) return;
     if (!accepte) { setErreur(tc.conditionsManquantes); return; }
     if (enRetrait && magasins.length > 1 && !magasin) { setErreur(tc.choisirMagasin); return; }
     setErreur(null);
@@ -203,7 +206,7 @@ export function RepondreDevis({ jeton, aVenir, total, frais, fraisPrevus, reglem
               {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
             </select>
             <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat} gouvernorats={gouvernorats}
-              onChoisir={(code) => setChamps({ ...champs, gouvernorat: code })} />
+              onChoisir={(code) => setChamps({ ...champs, gouvernorat: code })} question={villeDemandee} onGarder={() => refAccepter.current?.focus()} />
           </div>
           <div className="champ">
             <label htmlFor={`${id}-l2`}>{tc.complement} <span className="facultatif">({tc.facultatif})</span></label>
@@ -236,7 +239,7 @@ export function RepondreDevis({ jeton, aVenir, total, frais, fraisPrevus, reglem
       {erreur ? <p className="champ-erreur" role="alert">{erreur}</p> : null}
       <div ref={zoneRobot} className="controle-robot" />
       <div className="dl-gestes">
-        <button className="btn btn-primaire" disabled={etat === "envoi"}>{etat === "envoi" ? x.envoi : x.valider}</button>
+        <button ref={refAccepter} className="btn btn-primaire" disabled={etat === "envoi"}>{etat === "envoi" ? x.envoi : x.valider}</button>
         <button type="button" className="btn-lien" onClick={() => { setErreur(null); setEtat("lecture"); }}>{x.changeAvis}</button>
       </div>
     </form>

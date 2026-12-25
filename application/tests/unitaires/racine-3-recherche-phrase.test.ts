@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { coffretAOffrir, comprendre, occasionDe, parleDePrix, porteLeMot, prixIncertain, neDitQueLesSoldes, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+import { budgetSeul, coffretAOffrir, comprendre, occasionDe, parleDePrix, porteLeMot, prixIncertain, neDitQueLesSoldes, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
 
 /* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
    la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
@@ -311,6 +311,20 @@ describe("comprendre — les prix", () => {
     for (const p of ["de 50 à 100 dinars", "50 à 100 dt", "50-100 dt", "de 50 à 100", "50-100", "entre 50 dt et 100 dt"]) {
       expect([p, prix(p)]).toEqual([p, [50, 100]]);
     }
+  });
+
+  test("un montant écrit en lettres, là où un prix se dit (clients N082)", () => {
+    for (const [p, attendu] of [
+      ["moins de cinquante", [null, 50]], ["Moins de cinquante dinars", [null, 50]], ["cent vingt dinars", [null, 120]], ["jusqu'à mille deux cents", [null, 1200]],
+      ["pas plus de quatre-vingts", [null, 80]], ["moins de quatre-vingt-dix-neuf", [null, 99]], ["moins de vingt et un", [null, 21]], ["à partir de deux cents", [200, null]],
+      ["entre trente et soixante", [30, 60]], ["entre 30 et cent vingt dt", [30, 120]], ["moins de deux mille", [null, 2000]],
+    ] as const) expect([p, prix(p)]).toEqual([p, [...attendu]]);
+    // Dans un nom, ou devant une unité, les mêmes mots ne sont pas un prix.
+    for (const p of ["quatre roues", "Mille et une nuits", "jouet moins de deux ans", "valise neuf"]) expect([p, parleDePrix(p)]).toEqual([p, false]);
+  });
+
+  test("« 50 », « cinquante » tout court : un budget, sauf trop petit ou accompagné", () => {
+    for (const [p, lu] of [["50", "moins de 50"], [" cinquante ", "moins de 50"], ["120", "moins de 120"], ["5", null], ["neuf", null], ["50 cm", null], ["robe 50", null], ["2026-12", null], ["", null]] as const) expect([p, budgetSeul(p)]).toEqual([p, lu]);
   });
 
   test("« max » et « mini » sont aussi des noms, « 38-40 » une taille : ce prix-là se vérifie d'abord (lib/recherche.ts)", () => {

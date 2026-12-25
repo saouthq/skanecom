@@ -4,7 +4,7 @@ import { chercheConseils } from "@/lib/conseils";
 import { urlPhoto } from "@/lib/photos";
 import { motsDIci } from "@/lib/mots-dici";
 import { cherche } from "@/lib/recherche";
-import { occasionDe, parleDePrix } from "@/lib/recherche-phrase";
+import { budgetSeul, occasionDe, parleDePrix } from "@/lib/recherche-phrase";
 import { champ } from "@/lib/i18n";
 import type { ReponseSuggestions, Suggestion } from "@/lib/suggestions";
 
@@ -31,9 +31,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ boutique
 
   // « moins de 50 », « cadeau » : la même réponse que la page, jamais un article à un autre prix (lib/recherche.ts).
   const lue = (parleDePrix(q) && !cadre.prixMasques) || occasionDe(q) !== null;
+  const commeLaPage = () => cherche(q, { ...cadre, recherchePhrase: false }, (criteres, tri, parPage) => listeProduits(cadre.boutique.id, criteres, tri, 1, parPage)).then((r) => r.liste);
   const [exacte, conseils] = await Promise.all([
     lue
-      ? cherche(q, { ...cadre, recherchePhrase: false }, (criteres, tri, parPage) => listeProduits(cadre.boutique.id, criteres, tri, 1, parPage)).then((r) => r.liste)
+      ? commeLaPage()
       : listeProduits(cadre.boutique.id, { q }, "pertinence", 1, 6),
     cadre.conseils > 0 ? chercheConseils(cadre.boutique.id, q, 2) : [],
   ]);
@@ -44,6 +45,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ boutique
       liste = await listeProduits(cadre.boutique.id, { q: e }, "pertinence", 1, 6);
       if (liste.total > 0) break;
     }
+    // « 50 » : rien ne porte ce nombre, la page le lira comme un budget.
+    if (liste.total === 0 && budgetSeul(q)) liste = await commeLaPage();
     if (liste.total === 0 && q.length >= 5) liste = await listeProduits(cadre.boutique.id, { q, approche: true }, "pertinence", 1, 6);
   }
   const produits = liste.produits.slice(0, 6).map((p): Suggestion => {

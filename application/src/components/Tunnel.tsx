@@ -48,7 +48,7 @@ import { poidsLisible } from "@/lib/caracteristiques";
 import { matriculeValide } from "@/lib/matricule";
 import { pretDans, villesApresA } from "@/lib/magasins";
 import { t } from "@/lib/i18n";
-import VilleAilleurs from "@/components/VilleAilleurs";
+import VilleAilleurs, { useVilleAilleurs } from "@/components/VilleAilleurs";
 import { aLaLivraison, direReglement, type Reglement } from "@/lib/reglement";
 import type { CodeTheme } from "@/lib/theme";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
@@ -144,6 +144,7 @@ export function Tunnel({
   compteObligatoire: compteReglage,
   verification,
   rappel,
+  fermeture,
   cod,
   colis = null,
   konnect = false,
@@ -171,6 +172,8 @@ export function Tunnel({
   /** Le code de connexion : par SMS, par e-mail, ou au choix (compte.verification). */
   verification: Verification;
   rappel: boolean;
+  /** Elle ferme dans la semaine, et le dit : la phrase, juste avant de confirmer (alpha, console N128). */
+  fermeture: string | null;
   cod: boolean;
   /** Ce que la boutique répond à « puis-je ouvrir le colis avant de payer ? » ; `null` : elle n'a rien dit. */
   colis?: string | null;
@@ -559,6 +562,7 @@ export function Tunnel({
   const [gardes, setGardes] = useState<string[]>([]);
   const [question, setQuestion] = useState<"nom" | "ligne1" | null>(null);
   const refQuestion = useRef<HTMLButtonElement>(null);
+  const villeDemandee = useVilleAilleurs(champs.ville, champs.gouvernorat, gouvernorats);
   const cleDoute = (quoi: "nom" | "ligne1") => (quoi === "nom" ? `nom:${champs.nom.trim()}` : `ligne1:${[champs.ligne1, champs.ligne2, champs.ville].map((x) => x.trim()).join("|")}`);
   const doute = (sauf: string[] = gardes): "nom" | "ligne1" | null => {
     if (nomDouteux(champs.nom) && !sauf.includes(cleDoute("nom"))) return "nom";
@@ -700,6 +704,11 @@ export function Tunnel({
         window.setTimeout(() => amene(refQuestion.current), 0);
         return;
       }
+    }
+    // « Kairouan, Tunis » : dit sous le gouvernorat, et demandé une fois avant de partir (clients N055, N082).
+    if (!enRetrait && villeDemandee.arrete()) {
+      setAlerte(null);
+      return;
     }
     // L'accord explicite aux conditions de vente : la base le revérifie.
     if (!accepte) {
@@ -1217,7 +1226,8 @@ export function Tunnel({
               </select>
               <p id={`${id}-gouvernorat-erreur`} className="champ-erreur">{montre("gouvernorat")}</p>
               <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat} gouvernorats={gouvernorats}
-                onChoisir={(code) => { gouvernoratDevine.current = code; change("gouvernorat")(code); refs.current.gouvernorat?.focus(); }} />
+                onChoisir={(code) => { gouvernoratDevine.current = code; change("gouvernorat")(code); refs.current.gouvernorat?.focus(); }}
+                question={villeDemandee} onGarder={() => amene(refConfirmer.current)} />
             </div>
             <Champ
               id={`${id}-cp`}
@@ -1493,6 +1503,7 @@ export function Tunnel({
           {/* La vérification anti-robots (Turnstile) : vide pour un acheteur ordinaire, sa case s'il le faut.
               L'acceptation d'un devis, rédigé par l'équipe pour ce client, n'en a pas besoin. */}
           {devisNumero ? null : <ControleRobot demandeRef={jetonRobot} />}
+          {fermeture ? <p className="tunnel-fermeture">{fermeture}</p> : null}
           <button ref={refConfirmer} type="submit" className="btn btn-primaire btn-bloc tunnel-bouton" disabled={envoi || !peutPayer} aria-busy={envoi || undefined}>
             <span>{envoi ? (enLigne ? t.commande.konnectVers : t.commande.envoi) : enLigne ? t.commande.confirmerEtPayer : t.commande.confirmer}</span>
             {devis?.total_millimes != null && !envoi ? <Prix millimes={devis.total_millimes} /> : null}
@@ -1608,7 +1619,7 @@ function raisonDuCode(info: CodeDevis): string {
     case "coupe": return r.coupe;
     case "expire": return r.expire;
     case "devis": return r.devis;
-    case "epuise": return r.epuise;
+    case "epuise": return info.avoir ? r.avoirEpuise(info.valeur ? formatePrix(info.valeur) : null) : r.epuise;
     case "deja": return r.deja;
     case "retrait": return r.retrait;
     case "offerte": return r.offerte;

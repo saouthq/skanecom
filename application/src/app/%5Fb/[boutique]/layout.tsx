@@ -30,6 +30,7 @@ import { MessagesChamps } from "@/components/console/MessagesChamps";
 import { ApercuApparence } from "@/components/ApercuApparence";
 import { cleSiteTurnstile } from "@/lib/turnstile";
 import { descriptionBoutique, indexable, titreBoutique, validations } from "@/lib/seo";
+import { fermeBientot } from "@/lib/boutique-fermee";
 
 /* ============================================================================
    LE LAYOUT RACINE D'UNE BOUTIQUE
@@ -93,6 +94,7 @@ export default async function RacineBoutique({ children, params }: Props) {
   // La structure Commerce : la comparaison, la barre d'onglets du téléphone.
   const commerce = cadre.theme.structure === "commerce";
   const skanecom = cadre.fermee?.fraude ? await contactSkanEcom() : null;
+  const bientot = cadre.fermee ? null : fermeBientot(cadre.boutique.nom, cadre.fermeLe);
   return (
     <html
       lang={langue}
@@ -121,6 +123,8 @@ export default async function RacineBoutique({ children, params }: Props) {
         {cadre.pixels && !cadre.apercu ? <PixelsPub boutique={cadre.boutique.slug} nom={cadre.boutique.nom} pixels={cadre.pixels} /> : null}
         {/* Une boutique de démonstration le dit, et propose la même au commerçant qui la visite. */}
         {cadre.demonstration ? <RubanDemonstration /> : null}
+        {/* Elle ferme dans la semaine et le dit à ses clients : la date, tant qu'ils peuvent encore commander (console N128). */}
+        {bientot ? <p className="ruban-fermeture"><b>{bientot}</b> <span>{cadre.siteVitrine ? t.fermee.bientot.siteVitrine : t.fermee.bientot.vitrine}</span></p> : null}
         {/* L'aperçu d'un brouillon d'apparence, ouvert hors du backoffice (un téléphone) : il le dit, et s'en sort. */}
         {cadre.apercu ? (
           <p className="bandeau-apercu" role="status">

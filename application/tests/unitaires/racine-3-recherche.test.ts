@@ -95,6 +95,20 @@ describe("un prix demandé (clients N075)", () => {
     }
   });
 
+  test("« 50 » tout court : d'abord ce qui porte ce nombre ; rien : un budget, dit comme tel (clients N082)", async () => {
+    // Ici deux fiches portent un 50 : c'est elles qu'il a peut-être tapées.
+    expect((await joue("50")).ids).toEqual(["robe50", "manteau"]);
+    const sans = { catalogue: CATALOGUE.filter((p) => !["robe50", "manteau"].includes(p.id)) };
+    for (const p of ["50", "cinquante"]) {
+      const r = await joue(p, sans);
+      expect([r.ids, r.comprise?.morceaux]).toEqual([["echarpe", "ceinture", "bonnet"], [{ genre: "prix", libelle: "50 TND au plus" }]]);
+    }
+    expect((await joue("20", sans)).ids).toEqual([]); // rien à ce prix : pas de budget inventé
+    expect((await joue("50", { ...sans, prixMasques: true })).comprise).toBeNull();
+    expect((await joue("50", sans, { mot: true })).comprise).toBeNull();
+    expect((await joue("moins de cinquante")).ids).toEqual(["echarpe", "ceinture", "bonnet"]);
+  });
+
   test("rien à ce prix est la réponse", async () => {
     const r = await joue("moins de 10");
     expect([r.ids, r.comprise!.prixMax, r.elargie]).toEqual([[], 10, null]);

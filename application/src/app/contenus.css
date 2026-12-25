@@ -333,6 +333,13 @@ html:has(.recherche-suggestions[data-ouvert]) .whatsapp-flottant {
   opacity: 0; pointer-events: none; transform: translateY(.5rem) scale(.9);
 }
 
+/* --- La boutique ferme dans la semaine (app/_b/[boutique]/layout.tsx) : dans le flux, sobre, aux couleurs de la vitrine. --- */
+.ruban-fermeture {
+  margin: 0; padding: .625rem var(--theme-marge, 1rem); border-block-end: 1px solid var(--theme-filet);
+  background: color-mix(in srgb, var(--theme-accent) 12%, var(--theme-fond)); color: var(--theme-encre);
+  font-size: .875rem; line-height: 1.45; text-align: center; text-wrap: balance;
+}
+
 /* --- Le ruban des boutiques de démonstration (components/RubanDemonstration.tsx) ---
    En tête de page, dans le flux : il part avec le défilement, l'en-tête
    collant garde sa place. Sombre et neutre, quel que soit le thème. */

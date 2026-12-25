@@ -106,7 +106,7 @@ export default async function PageDepart({ params, searchParams }: {
         </span>
         <div className="dp-etat-texte">
           <h2 id="t-prevue">Elle ferme {auSoir(p.le)}</h2>
-          <p>Notée le {quand(p.notee_le)}{p.par ? `, par ${p.par}` : ""}. D&apos;ici là, elle vend comme d&apos;habitude, et son équipe lit la date en tête de son backoffice. La nuit venue, elle ferme toute seule{p.prevenir && !demo ? " et ses propriétaires reçoivent l'e-mail de fermeture" : ""}.</p>
+          <p>Notée le {quand(p.notee_le)}{p.par ? `, par ${p.par}` : ""}. D&apos;ici là, elle vend comme d&apos;habitude, et son équipe lit la date en tête de son backoffice. La nuit venue, elle ferme toute seule{p.prevenir && !demo ? " et ses propriétaires reçoivent l'e-mail de fermeture" : ""}.{p.annoncer ? " Ses clients le lisent sur la vitrine et avant de commander, les sept derniers jours." : ""}</p>
           {enCours.length ? <p className="message message-attention dp-message">En ce moment : {enumere(enCours)}. Ce qui ne sera pas fini ce soir-là restera à finir dans son backoffice, vitrine fermée.</p> : null}
           {contrat ? <p className="aide">Son abonnement SkanFact, lui, ne s&apos;arrête pas tout seul ce soir-là : pensez à l&apos;arrêter dans <Link href={`${base}/facturation`} className="btn-lien">Facturation</Link>.</p> : null}
           {p.message ? <blockquote className="dp-mot">{p.message}</blockquote> : null}
@@ -145,6 +145,7 @@ export default async function PageDepart({ params, searchParams }: {
           {demo ? null : (
             <label className="opt"><input type="checkbox" name="prevenir" value="1" defaultChecked={e.prevue?.prevenir ?? true} /> <span>Prévenir {e.courriels.length ? enumere(e.courriels) : "ses propriétaires"} par e-mail : maintenant, puis le soir où elle ferme</span></label>
           )}
+          <label className="opt"><input type="checkbox" name="annoncer" value="1" defaultChecked={e.prevue?.annoncer ?? !e.prevue} /> <span>Le dire à ses clients, sur la vitrine et avant de commander, les sept derniers jours</span></label>
           <div className="dp-geste"><button type="submit" className="btn btn-primaire">{e.prevue ? "Changer la date" : "Noter la date"}</button></div>
         </form>
       </section>

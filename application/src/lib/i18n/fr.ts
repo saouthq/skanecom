@@ -922,6 +922,9 @@ export const fr = {
     /** « Kairouan » avec le gouvernorat de Tunis (clients N055). */
     villeAilleurs: (ville: string, choisi: string) => `« ${ville} » n'est pas dans le gouvernorat ${choisi.startsWith("Le ") ? `du ${choisi.slice(3)}` : deNom(choisi)}.`,
     villeChoisir: (bon: string) => `Choisir ${bon}`,
+    /** Envoyée quand même : la question se pose une fois (clients N082). */
+    villeAilleursAide: "Les frais et le livreur en dépendent.",
+    villeGarder: (choisi: string) => `Garder ${choisi}`,
     douteCorriger: "Corriger",
     douteGarder: "Oui, c'est bien ça",
     aCorriger: "Quelques informations manquent : elles sont signalées ci-dessous.",
@@ -1062,6 +1065,8 @@ export const fr = {
       expire: "Ce code a expiré.",
       devis: "Un code promo ne s'applique pas à un devis : son prix est déjà négocié.",
       epuise: "Ce code a déjà servi autant de fois que prévu.",
+      /** Un avoir ne « sert » pas un nombre de fois : il se dépense (alpha, clients N082). */
+      avoirEpuise: (montant: string | null) => (montant ? `Votre avoir de ${montant} est entièrement utilisé.` : "Cet avoir est entièrement utilisé."),
       deja: "Vous avez déjà utilisé ce code : il vaut une fois par client.",
       minimum: (minimum: string, manque: string) => `Ce code vaut dès ${minimum} d'achat : il vous manque ${manque}.`,
       retrait: "Le retrait en magasin est déjà gratuit : ce code n'a rien à offrir ici.",
@@ -2235,6 +2240,8 @@ export const fr = {
     faite: "C'est corrigé : la boutique le voit.",
     nouveauxFrais: (apres: string, avant: string) => `Livraison à cette adresse : ${apres} (avant : ${avant}).`,
     nouveauTotal: (total: string) => `Vous paierez ${total}.`,
+    /** Au suivi, ou depuis le carnet d'adresses : on ne sait pas qui paie à la porte, on ne le dit pas (clients N082). */
+    totalPasse: (total: string) => `Le total passe à ${total}.`,
     accepter: "D'accord, corriger",
     revenir: "Garder l'ancienne",
     proposition: (numero: string) => `Votre commande ${numero} garde l'ancienne adresse : l'envoyer à celle-ci ?`,
@@ -2347,6 +2354,15 @@ export const fr = {
     rienCommande: "Rien n'a été commandé, et rien ne vous sera demandé.",
     gesteImpossible: "Votre demande n'est pas partie.",
     reste: "Vos commandes déjà passées restent ici : vous les suivez, vous lui écrivez, et vous annulez ce qui peut encore l'être.",
+    /** Les sept derniers jours d'une boutique qui ferme à une date (alpha, console N128). */
+    bientot: {
+      titre: (nom: string, quand: string) => `${nom} ferme ${quand}.`,
+      ceSoir: "ce soir",
+      auSoir: (jour: string) => `le ${jour} au soir`,
+      vitrine: "Vous pouvez commander jusque-là, et vos commandes restent suivies ici après.",
+      siteVitrine: "Une question, une demande ? C'est le moment.",
+      commander: (numero: string | null) => `Votre commande restera suivie ici après. Pour un échange ou une question, joignez-la avant${numero ? ` : ${numero}` : ""}.`,
+    },
     /** Suspendue pour fraude : un fait, une prudence, et à qui parler. */
     fraude: "SkanEcom, qui héberge cette boutique, l'a fermée le temps d'une vérification. N'envoyez pas d'argent d'avance pour une commande qui n'est pas arrivée.",
     joindre: (nom: string) => `Joindre ${nom}`,
@@ -2847,7 +2863,8 @@ export const fr = {
       encartFacture: "Votre facture",
       encartNote: "La note du client",
       /** Au client : ce qu'il a écrit en commandant, redit tel quel. */
-      encartVotreNote: "Votre note",
+      /** Le même mot qu'au compte et sur la page de fin (t.commande.votrePrecision) : la case avait trois noms (clients N082). */
+      encartVotreNote: "Votre précision",
       equipeCorrigee: {
         sujet: (numero: string) => `Commande ${numero} : adresse corrigée par le client`,
         apercu: (qui: string) => `${qui} a corrigé son nom ou son adresse avant votre appel.`,
@@ -3126,6 +3143,7 @@ export const fr = {
       enCours: "Envoi…",
       annuler: "Fermer",
       refus: {
+        fermee: "La boutique a fermé : elle ne se relance plus. Écrivez-lui un message, son équipe le lit encore.",
         etape: "Votre commande a changé entre-temps : rechargez la page.",
         delai: "Le délai est passé : écrivez à la boutique ou appelez-la.",
         tot: "C'est trop tôt pour le dire : laissez encore un peu de temps au livreur.",

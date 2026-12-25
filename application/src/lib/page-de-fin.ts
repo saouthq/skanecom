@@ -1,6 +1,7 @@
 import { jourPrevu } from "./catalogue";
 import { prenomDe, type CommandeSuivie } from "./commande";
 import { t } from "./i18n";
+import { retardDe } from "./livraison";
 import { formatePrix } from "./prix";
 import { direReglement, ouEnEstSaCommande, resteDe } from "./reglement";
 import { jourDit, phraseEtat, statutDit } from "./suites";
@@ -65,6 +66,9 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
   const enAttente = enLigne && !payee && !remboursee && p.paiement?.statut === "en_attente";
   // Le paiement, relu chez Konnect à l'instant, passe devant ce que la base en savait. Une base d'avant n'envoie pas `etat`.
   const etat = c.etat ? phraseEtat(p ? { ...c.etat, payee_en_ligne: payee } : c.etat) : null;
+  // « En route » quand le compte et le suivi disaient « il est en retard » (alpha, clients N082) : la même phrase qu'eux.
+  const jourPasse = retardDe(c.prevue);
+  const enRetard = jourPasse ? t.compte.enRetard[c.statut]?.(jourPasse) ?? null : null;
 
   const paiementRate = enAttente ? t.commande.paiementAttente : enCours ? t.commande.paiementEchoue : t.commande.paiementNonAbouti;
   const ailleurs = autre ? { indisponible: t.recoit.paiementIndisponible, note: t.recoit.paieNote }
@@ -104,10 +108,11 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
           texte: c.total_millimes === 0 ? (autre ? t.recoit.suiteRien : t.commande.suiteLivraisonRien) : autre ? t.recoit.suitePaie(total) : t.commande.suiteLivraisonTexte(total, x.colis) };
     // Partie, ou prête au magasin : c'est fait, et la phrase est celle du suivi.
     const preparation: Etape = !enCours
-      ? { titre: statutDit(c), texte: etat ?? (retrait ? t.compte.etatRetrait : t.compte.etat)[c.statut] ?? "", fait: true }
+      ? { titre: statutDit(c), texte: [enRetard, etat ?? (retrait ? t.compte.etatRetrait : t.compte.etat)[c.statut] ?? ""].filter(Boolean).join(" "), fait: true }
       : retrait
         ? { titre: t.commande.suitePreparation, texte: (c.attend_pieces ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(x.pret), fait: false }
         // Confirmée d'office (réglage) : elle n'attend plus de confirmation.
+        : enRetard ? { titre: t.commande.suiteExpedition, texte: enRetard, fait: false }
         : { titre: t.commande.suiteExpedition, texte: (c.attend_pieces ? t.commande.suiteExpeditionTexteArrivage : aConfirmer ? t.commande.suiteExpeditionTexte : t.commande.suiteExpeditionTexteConfirmee)(x.delai), fait: false };
     const r = c.reglement;
     return [

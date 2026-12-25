@@ -245,6 +245,8 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
 
 .tunnel-envoi { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--theme-filet); }
 /* « Confirmer la commande 77,500 TND » passe sur deux lignes plutôt que hors du bouton ; le prix, lui, ne se coupe pas. */
+/* La boutique ferme dans la semaine : dit juste au-dessus du bouton. */
+.tunnel-fermeture { margin: 0; padding: .625rem .875rem; border-inline-start: 3px solid var(--theme-accent); background: var(--theme-surface); font-size: .9375rem; line-height: 1.45; }
 .tunnel-envoi > .tunnel-bouton { flex-wrap: wrap; white-space: normal; }
 .tunnel-bouton .prix { white-space: nowrap; }
 /* L'anti-robots au-dessus du bouton : invisible, il ne creuse pas d'écart. */

@@ -16,6 +16,8 @@ import { identiteLegale } from "@/lib/legal";
 import { photosDeLaFiche } from "@/lib/photos";
 import { texte, type Section } from "@/lib/theme";
 import { champ, t } from "@/lib/i18n";
+import { fermetureAvantDeCommander } from "@/lib/boutique-fermee";
+import { telephoneLisible } from "@/lib/commande";
 
 /* ============================================================================
    L'ACCUEIL MONOPRODUIT — la boutique qui vend surtout une pièce, par la
@@ -149,6 +151,7 @@ function PageVente({ rang, section, produit, cadre, donnees, premiere, entre }: 
             compteObligatoire: cadre.reglages["compte.obligatoire"] !== false,
             verification: verificationDe(cadre.reglages),
             rappel: cadre.livraison.rappel,
+            fermeture: fermetureAvantDeCommander(cadre.boutique.nom, cadre.fermeLe, cadre.telephone && telephoneLisible(cadre.telephone)),
             cod: cadre.livraison.cod,
             konnect: cadre.konnectActif,
             factureSociete: cadre.factureSociete,

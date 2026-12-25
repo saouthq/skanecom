@@ -220,6 +220,19 @@ describe("la page de fin, rouverte trente jours (constats 6, 7, 14)", () => {
     const relire = (compte: boolean | undefined, auCompte: boolean) => pageDeFin(suivie({ statut: "livree", etat: commande("livree", { compte } as Partial<CommandeEnEtat>) }), null, { ...x, auCompte }).relire;
     expect([relire(true, false), relire(false, true), relire(undefined, true), relire(undefined, false)]).toEqual(["/compte#commandes", "/suivi", "/compte#commandes", "/suivi"]);
   });
+  test("en retard : elle le dit comme le compte et le suivi, plus seulement « En route » (clients N082)", () => {
+    const prevue = { min: 2, max: 4, depuis: "2026-12-01T09:00:00Z", feries: false, fermes: null };
+    const texte = (f: ReturnType<typeof pageDeFin>, titre: string) => clair(f.suite.find((e) => e.titre === titre)!.texte);
+    const partie = pageDeFin(suivie({ statut: "expediee", prevue, etat: commande("expediee") }), null, x);
+    expect(texte(partie, fr.commande.statut.expediee!)).toBe(clair(`Ce colis devait arriver le 7 décembre : il est en retard. ${fr.compte.etat.expediee}`));
+    expect(texte(pageDeFin(suivie({ statut: "confirmee", prevue }), null, x), "Expédition")).toBe("Cette commande devait arriver le 7 décembre : elle est en retard, et pas encore partie.");
+    // Dans les temps, ou une base d'avant : rien de plus.
+    for (const p of [{ ...prevue, depuis: "2099-01-01T09:00:00Z" }, null, undefined]) {
+      expect(texte(pageDeFin(suivie({ statut: "expediee", prevue: p, etat: commande("expediee") }), null, x), fr.commande.statut.expediee!)).toBe(clair(fr.compte.etat.expediee!));
+    }
+    // Livrée en retard : c'est fini, on n'y revient pas.
+    expect(mots(pageDeFin(suivie({ statut: "livree", prevue, etat: commande("livree") }), null, x))).not.toContain("retard");
+  });
   test("une base d'avant n'envoie pas l'état : ni erreur, ni phrase inventée", () => {
     const f = pageDeFin(suivie({ statut: "annulee" }), null, x);
     expect([f.etiquette, f.etat, f.suite]).toEqual(["Annulée", null, []]);
