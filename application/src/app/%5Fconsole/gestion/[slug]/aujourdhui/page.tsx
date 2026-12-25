@@ -66,6 +66,8 @@ type Prochaine = {
   /** Rien à payer à la remise : payée en ligne, ou réglée plus tard. */
   payee_en_ligne?: boolean;
   a_echeance?: boolean;
+  /** Elle se payait à la remise, et il a déjà payé (…_il_a_deja_paye). */
+  payee_avance?: boolean;
   /** À échéance : ce qui reste à régler, un acompte déjà ôté. */
   reste_millimes?: number | null;
   articles: number;
@@ -115,7 +117,7 @@ type Tache = {
 };
 
 /** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
-type CleSuite = "relance" | "non_recue" | "retard" | "plus_voulue" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "facture";
+type CleSuite = "relance" | "non_recue" | "retard" | "plus_voulue" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "avance_a_rendre" | "facture";
 const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, string]; detail: string; alerte?: boolean; ancre?: string }][] = [
   ["relance", { icone: "telephone", roles: PEUT_REPONDRE, alerte: true, titres: ["Client qui vous relance", "Clients qui vous relancent"], detail: "Il attend de vos nouvelles depuis des jours : appelez-le, ou répondez-lui. Sans réponse d'ici un jour, il peut annuler." }],
   ["non_recue", { icone: "camion", roles: PEUT_REPONDRE, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
@@ -130,6 +132,7 @@ const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, stri
   ["piece_attendue", { icone: "echange", roles: LIVRER, titres: ["Pièce échangée à récupérer", "Pièces échangées à récupérer"], detail: "Le client a la nouvelle : l'ancienne doit encore vous revenir." }],
   ["reprise", { icone: "camion", roles: LIVRER, ancre: "#reprise", titres: ["Pièce à reprendre chez un client", "Pièces à reprendre chez des clients"], detail: "Le livreur doit y passer : donnez-lui le bordereau, puis enregistrez le retour quand la pièce arrive." }],
   ["echange_a_regler", { icone: "echange", roles: PEUT_SAISIR, titres: ["Échange arrêté à régler", "Échanges arrêtés à régler"], detail: "La nouvelle pièce n'a pas été remise, l'ancienne est chez vous : rendez-la, ou remboursez." }],
+  ["avance_a_rendre", { icone: "billet", roles: FACTURER, alerte: true, ancre: "#deja-paye", titres: ["Client à rembourser", "Clients à rembourser"], detail: "Il avait payé d'avance, et la commande est annulée, refusée ou moins chère : rendez-lui la somme, puis « C'est rendu »." }],
   ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
 ];
 
@@ -642,7 +645,7 @@ function ProchainAppel({ commande: c, appel, base, boutique, maintenant }: { com
     messageConfirmation({
       prenom, boutique, numero: c.numero, totalMillimes: c.total_millimes, articles: c.articles, ville: c.ville,
       retraitA: c.mode_livraison === "retrait" ? boutique : null,
-      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.reste_millimes ?? c.total_millimes, comment: "comme convenu" } : null,
+      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.reste_millimes ?? c.total_millimes, comment: c.payee_avance ? "à la boutique" : "comme convenu" } : null,
     }),
   );
   const faits = [

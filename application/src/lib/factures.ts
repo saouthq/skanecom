@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 import { formatePrix } from "./prix";
-import { ditPayePar, jourLong, ouEnEstLeReglement, parMoyen, resteDe, type ReglementConvenu } from "./reglement";
+import { ditPayePar, jourLong, ouEnEstLeReglement, commentReglee, resteDe, type ReglementConvenu } from "./reglement";
 import { deduitDe, sortiDe } from "./rendu";
 
 /* ============================================================================
@@ -83,8 +83,9 @@ function phraseConvenu(r: ReglementConvenu, paye: boolean, total: number): strin
   const recu = r.regle_millimes ?? 0;
   const reste = resteDe(r, total);
   const deduit = Math.max(total - recu - reste, 0);
-  if (paye && deduit <= 0) return x.regle(parMoyen(r.moyen));
-  if (reste <= 0) return recu <= 0 ? x.rienNeReste : deduit > 0 ? x.regleEtDeduit(formatePrix(recu), parMoyen(r.moyen)) : x.regle(parMoyen(r.moyen));
+  const comment = commentReglee(r, true);
+  if (paye && deduit <= 0) return x.regle(comment);
+  if (reste <= 0) return recu <= 0 ? x.rienNeReste : deduit > 0 ? x.regleEtDeduit(formatePrix(recu), comment) : x.regle(comment);
   const { texte } = ouEnEstLeReglement(deduit > 0 ? { ...r, regle_millimes: 0 } : r, deduit > 0 ? reste : total, formatePrix);
   return deduit > 0 ? x.resteUneFoisDeduit(formatePrix(reste), texte, formatePrix(deduit)) : `${majuscule(texte)}.`;
 }

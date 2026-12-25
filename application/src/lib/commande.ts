@@ -213,6 +213,8 @@ export type CommandeSuivie = {
   /** Un cadeau, et le mot à joindre (…_cadeau). */
   cadeau?: boolean;
   cadeau_mot?: string | null;
+  /** Il veut le payer lui-même avant l'envoi, et ne l'a pas encore fait (…_c_est_moi_qui_paie). */
+  cadeau_je_paie?: boolean;
   sous_total_millimes: number;
   frais_livraison_millimes: number;
   remise_millimes: number;

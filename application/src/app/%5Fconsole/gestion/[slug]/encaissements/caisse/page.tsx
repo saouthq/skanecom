@@ -103,9 +103,9 @@ export default async function CaisseDuMois({ params, searchParams }: {
             <summary>Comment c&apos;est compté</summary>
             <ul className="tva-regles">
               <li>Les espèces sont celles qui devaient être dans la caisse ce soir-là, en plus du fond de caisse : reçues, moins rendues. Un jour où l&apos;on a rendu plus que reçu est en moins.</li>
-              <li>Une vente compte le jour où le client est reparti avec ses articles, un remboursement le jour où l&apos;argent est sorti, même sur une vente plus vieille.</li>
+              <li>Une vente compte le jour où le client est reparti avec ses articles, un paiement noté « Il a déjà payé » le jour où il est entré, un remboursement le jour où l&apos;argent est sorti, même sur une vente plus vieille.</li>
               <li>Un jour sans rien n&apos;est pas écrit.</li>
-              <li>L&apos;argent des livreurs n&apos;est pas ici : il est dans leurs versements. Les chèques, virements et traites des professionnels non plus : ils sont dans « Règlements reçus ».</li>
+              <li>L&apos;argent des livreurs n&apos;est pas ici : il est dans leurs versements. Les chèques, les virements et les traites reçus avant ou après la remise non plus : ils sont dans « Règlements reçus ».</li>
             </ul>
           </details>
         )}

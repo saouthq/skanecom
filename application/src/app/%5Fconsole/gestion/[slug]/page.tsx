@@ -12,6 +12,7 @@ import { RaccourciRecherche } from "@/components/console/Raccourcis";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { EXPEDIER, LIVRER, ecranFerme } from "@/lib/gestion/roles";
 import { lieu } from "@/lib/commande";
+import { formatePrix } from "@/lib/prix";
 import {
   ETAPES,
   LIBELLES_RESULTAT,
@@ -57,6 +58,9 @@ type Ligne = {
   payee_en_ligne?: boolean;
   /** Le client règle la boutique par chèque ou virement : le livreur n'encaisse rien non plus (…_paiement_a_echeance). */
   a_echeance?: boolean;
+  /** Elle se payait à la remise, et il a déjà payé (…_il_a_deja_paye) ; reste_millimes : ce qui manque, si elle vaut plus depuis. */
+  payee_avance?: boolean;
+  reste_millimes?: number | null;
   origine: string;
   articles: number;
   premier_article: string | null;
@@ -365,7 +369,8 @@ export default async function Commandes({
                     {c.lieu ? <span className={!c.attend && c.prises && c.prises.length > 1 ? "ui-etat ui-etat-ambre" : "ui-etat"}><Icone nom="lieu" taille={12} /> {c.attend ? c.lieu : (ouPrendre(c.prises) ?? c.lieu)}</span> : null}
                     {/* Le livreur n'encaisse rien pour elle : la liste le dit, la barre du point ne la compte pas. */}
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}
-                    {c.a_echeance ? <span className="ui-etat"><Icone nom="billet" taille={12} /> Se règle à échéance</span> : null}
+                    {c.payee_avance ? (c.reste_millimes ? <span className="ui-etat ui-etat-ambre"><Icone nom="billet" taille={12} /> Reste {formatePrix(c.reste_millimes)} à payer</span> : <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée d&apos;avance</span>)
+                      : c.a_echeance ? <span className="ui-etat"><Icone nom="billet" taille={12} /> Se règle à échéance</span> : null}
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}
                     {c.a_moi ? <span className="ui-etat ui-etat-violet"><Icone nom="personne" taille={12} /> À moi</span>
                       : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {nomDe(c.pris_par).split("@")[0]}</span> : null}

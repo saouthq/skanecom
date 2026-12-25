@@ -58,7 +58,8 @@ export default async function EncaissementsPage({
   ]);
   if (error || erreurDus) throw new Error(`Encaissements illisibles : ${(error ?? erreurDus)!.message}`);
   const dus = duBrut as Dus;
-  const pros = dus.actif || dus.clients.length > 0 || dus.reglements.length > 0;
+  // (« Il a déjà payé », noté sur une commande ordinaire, ne fait pas une boutique qui vend à des professionnels.)
+  const pros = dus.actif || dus.clients.length > 0 || dus.reglements.some((r) => !r.avance);
   const e = data as Encaissements;
   const saisit = TRESORERIE.includes(boutique.role);
   const action = `/gestion/${slug}/encaissements/action${ici ? `?lieu=${ici}` : ""}`;
@@ -102,7 +103,7 @@ export default async function EncaissementsPage({
       <EnTetePage
         titre="Encaissements"
         description={pros
-          ? "L'argent des colis livrés : ce que les livreurs doivent vous reverser, et ce que vos clients professionnels ont à vous régler."
+          ? `L'argent des colis livrés : ce que les livreurs doivent vous reverser, et ce que vos clients ${dus.actif ? "professionnels " : ""}ont à vous régler.`
           : "L'argent des colis livrés : ce que les livreurs ont encaissé pour vous, et ce qu'ils vous ont reversé."}
         // La direction exporte depuis Réglages → Données, que la comptabilité n'ouvre pas : ses tableaux sont ici.
         actions={<>
@@ -111,7 +112,7 @@ export default async function EncaissementsPage({
           <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/factures`}><Icone nom="fichier" taille={16} /> Factures</Link>
           {REGLER.includes(boutique.role) ? <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/stock`}><Icone nom="calendrier" taille={16} /> Stock à une date</Link> : null}
           {boutique.role === "comptable" ? (
-            ([["versements", "Exporter les versements"], ...(pros ? [["reglements", "Les règlements"]] : []), ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as [string, string][]).map(([quoi, libelle]) => (
+            ([["versements", "Exporter les versements"], ...(pros || dus.reglements.length ? [["reglements", "Les règlements"]] : []), ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as [string, string][]).map(([quoi, libelle]) => (
               <a key={quoi} className="btn btn-second" href={`/gestion/${slug}/export/${quoi}`} download title="Dans un tableur">
                 <Icone nom="fichier" taille={16} /> {libelle}
               </a>
@@ -181,7 +182,7 @@ export default async function EncaissementsPage({
           </article>
           {pros ? (
             <article className="carte tb-chiffre">
-              <p className="tb-libelle"><a href="#t-dus">Dû par les professionnels</a></p>
+              <p className="tb-libelle"><a href="#t-dus">{dus.actif ? "Dû par les professionnels" : "Dû par vos clients"}</a></p>
               <p className="tb-valeur"><Compteur valeur={dus.du_millimes} format="montant" /> <span>TND</span></p>
               <p className="tb-detail">
                 {dus.retard_millimes ? <b className="ec-retard">{formateMontant(dus.retard_millimes)} en retard</b> : dus.du_millimes ? "rien en retard" : "tout est réglé"}

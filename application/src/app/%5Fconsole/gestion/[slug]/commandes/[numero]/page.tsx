@@ -30,10 +30,11 @@ import { typographie } from "@/lib/typographie";
 import { enNombre } from "@/lib/gestion/mots";
 import { FactureSkanFact, type EtatFactureSkanFact } from "@/components/console/FactureSkanFact";
 import { PanneauReglement } from "@/components/console/PanneauReglement";
+import { PanneauDejaPaye, PliDejaPaye } from "@/components/console/DejaPaye";
 import { dateJournal, deNom, jourTunis } from "@/lib/console/libelles";
 import { phraseLignePrix, phraseSuitePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
-import { direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { commentReglee, direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
 import { CorrigerLivreeLe, LivreeLe } from "@/components/console/JourLivraison";
 import { jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
@@ -146,6 +147,8 @@ type Fiche = {
   /** Un cadeau, son mot à joindre, et si la note du client va au livreur (…_cadeau). */
   cadeau?: boolean;
   cadeau_mot?: string | null;
+  /** « C'est moi qui paie », coché en commandant, et rien n'est encore reçu (…_c_est_moi_qui_paie). */
+  cadeau_je_paie?: boolean;
   note_au_livreur?: boolean;
   note_interne: string | null;
   /** Une précommande attend son arrivage (migration 88) : la date prévue du dernier. */
@@ -290,6 +293,13 @@ const FAIT: Record<string, string> = {
   "contact-parti": "Contact corrigé. Le colis est déjà parti : donnez-le aussi au livreur, son bordereau porte l'ancien.",
   "contact-colis": "Contact corrigé. Le colis est déjà créé chez le transporteur, avec l'ancien : corrigez-le aussi chez lui.",
   "a-la-livraison": "Noté : le client paiera à la livraison.",
+  "deja-paye": "C'est noté : la commande est payée, rien ne sera demandé à la remise.",
+  "deja-paye-parti": "C'est noté : la commande est payée. Le colis est déjà parti : appelez le livreur, son bordereau demande encore l'argent.",
+  "deja-paye-defait": "Paiement défait.",
+  "deja-paye-a-la-remise": "Paiement défait : elle se paie de nouveau à la remise.",
+  "deja-paye-defait-parti": "Paiement défait. Le colis est déjà parti : appelez le livreur, il doit encaisser à la livraison.",
+  "rendre-avance": "C'est noté : l'argent est rendu au client.",
+  "deja-rendu": "C'était déjà noté : l'argent est rendu.",
   facturation: "C'est noté : la facture sera au nom de la société.",
   reglement: "Règlement enregistré : c'est ce que votre client lira.",
   "facturation-retirer": "C'est noté : la facture sera au nom de la personne qui commande.",
@@ -437,7 +447,7 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   switch (e.apres) {
     case "confirmee": return "Confirmée";
     case "expediee": return retrait ? "Prête au retrait" : "Expédiée";
-    case "livree": return f.reglement ? (retrait ? "Retirée, à régler plus tard" : "Livrée, à régler plus tard") : f.rien ? (retrait ? "Retirée, rien à payer" : "Livrée, rien à encaisser") : retrait ? "Retirée et payée au comptoir" : "Livrée, le livreur a encaissé";
+    case "livree": return f.reglement?.avance && f.reglement.regle_millimes ? (retrait ? "Retirée, déjà payée" : "Livrée, déjà payée") : f.reglement ? (retrait ? "Retirée, à régler plus tard" : "Livrée, à régler plus tard") : f.rien ? (retrait ? "Retirée, rien à payer" : "Livrée, rien à encaisser") : retrait ? "Retirée et payée au comptoir" : "Livrée, le livreur a encaissé";
     case "refusee":
       return retrait
         ? `Non retirée — ${(LIBELLES_ORIGINE_NON_RETRAIT[e.origine_refus ?? ""] ?? "").toLowerCase()}`
@@ -641,7 +651,7 @@ export default async function FicheCommande({
   // Le bordereau n'imprime qu'une chose, la consigne, sinon la note du client (alpha, Mourad N075) : la première consigne part donc d'elle.
   const consigneDepart = consigneDeDepart({ consigne: f.consigne_livreur, note_client: f.note_client, note_au_livreur: f.note_au_livreur });
   const adresseModifiable = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee"].includes(f.statut)
-    && !f.sur_place && (f.mode_livraison === "domicile" || !estEchange) && (f.mode_paiement === "cod" || (f.mode_paiement === "echeance" && !f.reglement?.regle_millimes));
+    && !f.sur_place && (f.mode_livraison === "domicile" || !estEchange) && (f.mode_paiement === "cod" || (f.mode_paiement === "echeance" && (f.reglement?.avance || !f.reglement?.regle_millimes)));
   const { data: gv } = adresseModifiable ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
   const gouvernoratsListe = ((gv ?? []) as { code: string; nom_fr: string }[]).map((g) => ({ code: g.code, nom: g.nom_fr }));
   const codeGouvernorat = gouvernoratsListe.find((g) => g.nom === f.livraison.gouvernorat || g.code === f.livraison.gouvernorat)?.code ?? "";
@@ -674,7 +684,7 @@ export default async function FicheCommande({
   // Ce qu'il doit encore : les pièces rapportées, l'écart d'un échange, déjà déduits.
   const resteDu = plusTard ? resteDe(plusTard, f.total_millimes) : 0;
   const regleEnPartie = plusTard && resteDu <= 0 && (plusTard.regle_millimes ?? 0) > 0 && plusTard.regle_millimes! < f.total_millimes;
-  const ditDu = plusTard ? (regleEnPartie ? `dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : resteDu <= 0 ? (plusTard.regle_millimes ? "réglés" : "déduits, rien à régler") : resteDu < f.total_millimes ? `dont ${formatePrix(resteDu)} encore à régler ${direReglement(plusTard)}` : `à régler ${direReglement(plusTard)}`) : "";
+  const ditDu = plusTard ? (regleEnPartie ? `dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : resteDu <= 0 ? (plusTard.avance ? `déjà payés ${commentReglee(plusTard)}` : plusTard.regle_millimes ? "réglés" : "déduits, rien à régler") : resteDu < f.total_millimes ? `dont ${formatePrix(resteDu)} encore à régler ${direReglement(plusTard)}` : `à régler ${direReglement(plusTard)}`) : "";
   const payeeEnLigne = enLigne && f.statut_paiement === "paye";
   const statut = libelleStatut(f.statut, f.mode_livraison);
   const saisie = f.origine === "manuelle" ? canalDe(f.canal) ?? canalDe("autre") : undefined;
@@ -685,6 +695,7 @@ export default async function FicheCommande({
     : messages.fait === "livrer" && payeeEnLigne ? (retrait ? "Retrait enregistré (payée en ligne)." : "Livraison enregistrée (payée en ligne).")
     : messages.fait === "regle" ? `Règlement noté : ${formatePrix(Number(messages.montant) || 0)}.${Number(messages.reste) > 0 ? ` Il reste ${formatePrix(Number(messages.reste))}.` : " Tout est réglé."}`
     : messages.fait === "regle_annule" ? `Règlement annulé : ${formatePrix(Number(messages.montant) || 0)} redeviennent dus.${messages.skanfact ? " Il était déjà parti dans SkanFact : corrigez-le aussi là-bas." : ""}`
+    : messages.fait === "livrer" && plusTard?.avance && resteDu <= 0 ? `${retrait ? "Retrait enregistré" : "Livraison enregistrée"} (déjà payée).`
     : messages.fait === "livrer" && plusTard ? `${retrait ? "Retrait enregistré" : "Livraison enregistrée"}. Son règlement se suit ci-dessous et dans Encaissements.`
     : messages.fait === "comptoir" && plusTard ? "Vente enregistrée : le client est reparti avec ses articles. Son règlement se suit ci-dessous et dans Encaissements."
     : messages.fait === "refuser" && colisEnRetour ? "Refus enregistré. Le colis revient : son stock sera rendu quand vous cliquerez « Colis revenu »."
@@ -772,8 +783,11 @@ export default async function FicheCommande({
   const reponseDite = [...demandes].filter((d) => d.reponse).sort((a, b) => (b.traitee_le ?? "").localeCompare(a.traitee_le ?? ""))[0]?.reponse ?? retractation?.retractation_reponse ?? "";
   const autrui = autruiDe(f.contact, f.livraison, retrait);
   const dejaRegle = plusTard?.regle_millimes ?? 0;
+  // Dit avant d'annuler ou de noter un refus : l'argent déjà reçu, et par où il repart.
+  const seraRendu = payeeEnLigne ? REMBOURSER : !dejaRegle ? null
+    : plusTard?.avance ? `Il a déjà payé ${formatePrix(dejaRegle)} : ce sera à lui rendre, la fiche vous le demandera.` : `Vous avez déjà reçu ${formatePrix(dejaRegle)} : ce sera à lui rendre, Encaissements vous le rappelle.`;
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
-    ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comptant: plusTard.delai === 0, par: parMoyen(plusTard.moyen) } : null, magasin: f.retrait })
+    ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comptant: plusTard.delai === 0, par: plusTard.avance ? "" : parMoyen(plusTard.moyen) } : null, magasin: f.retrait })
     : s === "reponse" ? messageReponse({ prenom, boutique: boutique.nom, numero: f.numero, reponse: reponseDite })
     : s === "partie" ? messagePartie({ prenom, boutique: boutique.nom, numero: f.numero, transporteur: f.transporteur, suivi: f.numero_suivi, jour: prevenir?.arrivee ? jourAnnonce(prevenir.arrivee, maintenant) : null,
         aPayerMillimes: f.mode_paiement === "cod" ? f.total_millimes : 0, aRendre: Boolean(estEchange?.rendues.some((x) => x.attendue)), autrui })
@@ -797,10 +811,11 @@ export default async function FicheCommande({
     : demandeEchange ? { ligne_id: demandeEchange.ligne_id!, variante_id: demandeEchange.variante_id, quantite: demandeEchange.quantite ?? 1 } : null;
   const echangeable = Boolean(echange?.peut_echanger && retoursClient?.lignes.some((l) => l.quantite > l.retournees));
 
+  const avance = reglement ? { r: reglement, statut: f.statut, retrait, prenom, jour: jourTunis(), action, cle: crypto.randomUUID() } : null;
   // Partie, elle s'annule encore, et ce n'est pas un refus (alpha, Nadia N108).
   const annulerPartie = f.statut === "expediee" && !f.sur_place && peut(role, CONFIRMER) ? (
     <AnnulerPartie action={action} statut={f.statut} retrait={retrait} prenom={prenom} lues={lectures({ payee: payeeEnLigne, regle_millimes: dejaRegle, retrait, avoir_millimes: f.par_avoir_millimes, avoir_arrete: f.avoir_arrete, code: f.code_promo, autre_recoit: Boolean(autrui?.recoit) })}
-      aRendre={payeeEnLigne ? REMBOURSER : plusTard?.regle_millimes ? `Vous avez déjà reçu ${formatePrix(plusTard.regle_millimes)} : ce sera à lui rendre, Encaissements vous le rappelle.` : f.par_avoir_millimes > 0 ? `Les ${formatePrix(f.par_avoir_millimes)} de son avoir reviennent sur son avoir${f.avoir_arrete ? ", mais il n'est plus valable" : ""}.` : null}
+      aRendre={seraRendu ? seraRendu : f.par_avoir_millimes > 0 ? `Les ${formatePrix(f.par_avoir_millimes)} de son avoir reviennent sur son avoir${f.avoir_arrete ? ", mais il n'est plus valable" : ""}.` : null}
       facture={factureSimple?.en_cours ?? null} transporteur={colisCree} />
   ) : null;
 
@@ -836,7 +851,7 @@ export default async function FicheCommande({
               // Un échange remis sur place puis annulé : il avait payé, on le lui a rendu (alpha, Mourad N080).
               : f.sur_place ? (f.statut === "refusee" || f.statut === "annulee" ? "annulés, rien n'est gardé" : "payés au comptoir") : payeeEnLigne ? "payés en ligne"
               // Refusée ou annulée : rien ne sera encaissé (l'en-tête disait encore « à la livraison »).
-              : f.statut === "refusee" || f.statut === "annulee" ? "non encaissés"
+              : f.statut === "refusee" || f.statut === "annulee" ? (dejaRegle ? "déjà payés, à rendre" : "non encaissés")
               : f.statut === "livree" ? (retrait ? "encaissés au retrait" : "encaissés par le livreur")
               : enLigne ? "à payer en ligne" : retrait ? "au retrait" : "à la livraison"}</>}
           </>
@@ -1221,7 +1236,7 @@ export default async function FicheCommande({
                   </div>
                 </div>
                 <p className="bo-action-aide">
-                  Prête {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : rien à régler.` : payeeEnLigne ? "Déjà payée en ligne : rien à encaisser." : plusTard ? (resteDu > 0 ? `Rien à encaisser : ${formatePrix(resteDu)} à régler ${direReglement(plusTard)}.` : "Rien à encaisser : tout est déjà réglé.") : <>{prenom} règle {formatePrix(f.total_millimes)} en la retirant.</>}
+                  Prête {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : rien à régler.` : payeeEnLigne ? "Déjà payée en ligne : rien à encaisser." : plusTard ? (resteDu > 0 ? plusTard.avance ? `Il reste ${formatePrix(resteDu)} à payer : notez-les dans « Déjà payée », ci-dessous, avant de la remettre.` : `Rien à encaisser : ${formatePrix(resteDu)} à régler ${direReglement(plusTard)}.` : plusTard.avance ? "Déjà payée : rien à encaisser." : "Rien à encaisser : tout est déjà réglé.") : <>{prenom} règle {formatePrix(f.total_millimes)} en la retirant.</>}
                 </p>
                 {aPrevenir(["prete"])}
                 {peut(role, LIVRER) ? (
@@ -1257,6 +1272,7 @@ export default async function FicheCommande({
                           <input id="commentaire" name="commentaire" maxLength={500} placeholder="Appelé trois fois, jamais venu" />
                         </div>
                         <p className="aide">Le stock revient automatiquement. Une commande abandonnée compte sur la fiche du client.</p>
+                        {seraRendu ? <p className="aide">{seraRendu}</p> : null}
                         <div className="bo-boutons">
                           <button type="submit" className="btn btn-danger bo-danger">Enregistrer : non retirée</button>
                         </div>
@@ -1357,7 +1373,7 @@ export default async function FicheCommande({
                 <p className="bo-action-aide">
                   Expédiée {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}
                   {f.transporteur ? ` avec ${f.transporteur}` : ""}
-                  {f.numero_suivi ? ` · suivi ${f.numero_suivi}` : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : le livreur n'encaisse rien.` : plusTard ? "Le livreur n'encaisse rien : elle se règle plus tard." : payeeEnLigne ? "Déjà payée : le livreur n'encaisse rien." : `Le livreur encaisse ${formatePrix(f.total_millimes)}.`}
+                  {f.numero_suivi ? ` · suivi ${f.numero_suivi}` : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : le livreur n'encaisse rien.` : plusTard ? (plusTard.avance ? "Déjà payée : le livreur n'encaisse rien." : "Le livreur n'encaisse rien : elle se règle plus tard.") : payeeEnLigne ? "Déjà payée : le livreur n'encaisse rien." : `Le livreur encaisse ${formatePrix(f.total_millimes)}.`}
                 </p>
                 {aPrevenir(["partie", "retard"])}
                 {peut(role, LIVRER) ? (
@@ -1392,7 +1408,7 @@ export default async function FicheCommande({
                           <input id="commentaire" name="commentaire" maxLength={500} placeholder="Absent deux fois, colis revenu" />
                         </div>
                         <p className="aide">{retourAuColis ? "Le stock reviendra quand le colis sera de retour (« Colis revenu »)." : "Le stock revient automatiquement."} Un refus du client ou un client injoignable compte sur sa fiche.</p>
-                        {payeeEnLigne ? <p className="aide">{REMBOURSER}</p> : null}
+                        {seraRendu ? <p className="aide">{seraRendu}</p> : null}
                         <div className="bo-boutons">
                           <button type="submit" className="btn btn-danger bo-danger">Enregistrer le refus</button>
                         </div>
@@ -1505,7 +1521,11 @@ export default async function FicheCommande({
               </section>
             )}
 
-            {reglement ? (
+            {/* Elle se payait à la remise, et il a déjà payé (…_il_a_deja_paye). Livrée avec un reste dû, elle se suit comme les autres règlements. */}
+            {reglement ? <PliDejaPaye {...avance!} ouvert={Boolean(f.cadeau_je_paie)} facture={factureSimple?.en_cours ? factureGarde(factureSimple.en_cours, `« à payer ${retrait ? "au retrait" : "à la livraison"} »`, peut(role, REGLER)) : null} /> : null}
+            {reglement?.avance && !(f.statut === "livree" && (reglement.reste_millimes ?? 0) > 0) ? (
+              <PanneauDejaPaye {...avance!} direction={peut(role, REGLER)} peutNoter={peut(role, FACTURER)} nomDe={nomDe} />
+            ) : reglement ? (
               <PanneauReglement r={reglement} numero={f.numero} statut={f.statut} jour={jourTunis()} action={action} cle={crypto.randomUUID()} nomDe={nomDe}
                 caisse={`/gestion/${slug}/encaissements/action?depuis=${encodeURIComponent(f.numero)}`} commandes={`/gestion/${slug}/commandes`}
                 accorde={peut(role, PEUT_ACCORDER)} saisit={peut(role, REGLER)} factureIci={factureSimple?.en_cours} />
@@ -1529,7 +1549,7 @@ export default async function FicheCommande({
                     <input id="motif" name="motif" required minLength={3} maxLength={500} placeholder="Doublon, rupture, demande du client…" aria-describedby="motif-aide" />
                     <p className="aide" id="motif-aide">{MOTIF_LU}</p>
                   </div>
-                  {payeeEnLigne ? <p className="aide">{REMBOURSER}</p> : null}
+                  {seraRendu ? <p className="aide">{seraRendu}</p> : null}
                   <div className="bo-boutons">
                     <button type="submit" className="btn btn-danger bo-danger">Annuler la commande</button>
                   </div>
@@ -1641,12 +1661,12 @@ export default async function FicheCommande({
                 {parts.offert > 0 ? <div className="bo-remise"><dt>Écart offert</dt><dd>−<Prix millimes={parts.offert} /></dd></div> : null}
                 <div className="bo-total">
                   <dt>
-                    {rienAEncaisser ? "À encaisser" : plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? (resteDu >= f.total_millimes ? "À régler plus tard" : resteDu > 0 ? `Total, dont ${formatePrix(resteDu)} à régler plus tard` : regleEnPartie ? `Total, dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : plusTard.regle_millimes ? "Réglé" : "Total, déduit depuis")
+                    {rienAEncaisser ? "À encaisser" : plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? (resteDu >= f.total_millimes ? "À régler plus tard" : resteDu > 0 ? `Total, dont ${formatePrix(resteDu)} ${plusTard.avance ? "encore à payer" : "à régler plus tard"}` : regleEnPartie ? `Total, dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : plusTard.avance ? "Déjà payé" : plusTard.regle_millimes ? "Réglé" : "Total, déduit depuis")
                       : f.sur_place ? (f.statut === "refusee" || f.statut === "annulee" ? "Annulé, rien n'est gardé" : `Payé au comptoir, ${ditPayePar(f.paye_par)}`)
                       : payeeEnLigne ? "Payé en ligne"
                       : enLigne && !["refusee", "annulee"].includes(f.statut) ? "À payer en ligne"
                       : f.statut === "livree" ? (retrait ? `Payé au retrait, ${ditPayePar(f.paye_par)}` : "Encaissé par le livreur")
-                      : f.statut === "refusee" || f.statut === "annulee" ? "Non encaissé"
+                      : f.statut === "refusee" || f.statut === "annulee" ? (dejaRegle ? "Déjà payé, à rendre" : "Non encaissé")
                       : retrait ? "À encaisser au retrait" : "À encaisser à la livraison"}
                   </dt>
                   <dd><Prix millimes={f.total_millimes} fort /></dd>
@@ -1872,7 +1892,7 @@ export default async function FicheCommande({
               ) : null}
               {!f.sur_place && !["annulee", "refusee"].includes(f.statut) ? (
                 <Cadeau action={action} cadeau={Boolean(f.cadeau)} mot={f.cadeau_mot ?? null} recu={`/gestion/${slug}/commandes/${f.numero}/recu`}
-                  parLivreur={!retrait} parti={colisParti && !retrait} peutChanger={peut(role, CONSIGNER) && f.statut !== "livree"} />
+                  jePaie={f.cadeau_je_paie ? prenom : null} parLivreur={!retrait} parti={colisParti && !retrait} peutChanger={peut(role, CONSIGNER) && f.statut !== "livree"} />
               ) : null}
             </section>
 

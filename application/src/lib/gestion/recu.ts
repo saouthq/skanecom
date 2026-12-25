@@ -1,6 +1,6 @@
 import { aRemettre, RENDU_PAR, type EchangeLu } from "@/lib/gestion/echange";
 import { formatePrix } from "@/lib/prix";
-import { direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, ditPayePar, commentReglee, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { deduitDe, sortiDe, type Rendu } from "@/lib/rendu";
 
 /* ============================================================================
@@ -44,7 +44,7 @@ export function phraseRecu(f: PayeRecu, echange: Echange | null, payeLe: string)
   if (r) {
     const recu = r.regle_millimes ?? 0, reste = resteDe(r, f.total_millimes);
     if (f.total_millimes === 0) return parAvoir > 0 ? "Réglé avec un avoir." : "Rien à régler.";
-    if (reste <= 0) return recu >= f.total_millimes ? `Réglé ${parMoyen(r.moyen)}.` : recu > 0 ? `${formatePrix(recu)} reçus ${parMoyen(r.moyen)}, rien ne reste à régler.` : "Rien ne reste à régler.";
+    if (reste <= 0) return recu >= f.total_millimes ? `Réglé ${commentReglee(r, true)}.` : recu > 0 ? `${formatePrix(recu)} reçus ${commentReglee(r)}, rien ne reste à régler.` : "Rien ne reste à régler.";
     return `À régler ${direReglement(r)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(reste)} restent dus` : reste < f.total_millimes + parAvoir ? ` : ${formatePrix(reste)}` : ""}.`;
   }
   if (f.sur_place) return parAvoir > 0 && f.total_millimes === 0 ? `Réglé au comptoir avec un avoir le ${payeLe}.` : `Payé au comptoir ${ditPayePar(f.paye_par, f.paye_reference)} le ${payeLe}.`;

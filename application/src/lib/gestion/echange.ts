@@ -1,7 +1,7 @@
 import type { DepartPropose, LieuDuPanier } from "@/lib/gestion/lieux";
 import { deduitDe, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
 import { formatePrix } from "@/lib/prix";
-import { ouEnEstSaCommande, parMoyen, resteDe, type Reglement, type ReglementConvenu } from "@/lib/reglement";
+import { ouEnEstSaCommande, commentReglee, resteDe, type Reglement, type ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
    L'ÉCHANGE D'UNE PIÈCE — ce que rendent public.gestion_echanger (chiffré ou
@@ -74,7 +74,7 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
     if (e.reglement) {
       const reste = resteDe(e.reglement, e.a_encaisser_millimes);
       return `${quoi}${dont}, ${annule ? "qu'il n'a plus à régler" : reste > 0 ? ouEnEstSaCommande(e.reglement, e.a_encaisser_millimes, formatePrix)
-        : (e.reglement.regle_millimes ?? 0) > 0 ? `réglés ${parMoyen(e.reglement.moyen)}` : "qu'il ne doit plus"}.`;
+        : (e.reglement.regle_millimes ?? 0) > 0 ? `réglés ${commentReglee(e.reglement)}` : "qu'il ne doit plus"}.`;
     }
     // Remis sur place, il avait payé : l'annulation le lui a rendu.
     if (annule) return e.sur_place ? `${quoi}${dont}, annulés : rien n'est gardé.` : `${quoi}${dont}, non encaissés.`;

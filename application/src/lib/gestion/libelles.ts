@@ -202,7 +202,7 @@ export function messagePrete(c: {
     `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est prête : elle vous attend au magasin, ` +
     `${c.magasin.nom ? `${c.magasin.nom}, ` : ""}${c.magasin.adresse}, ${c.magasin.ville}${c.magasin.horaires ? ` (${c.magasin.horaires.charAt(0).toLowerCase()}${c.magasin.horaires.slice(1)})` : ""}. ` +
     // Un échange au même prix, une commande payée en ligne : ne pas réclamer d'argent.
-    `${du <= 0 ? "Rien à régler en la retirant" : `À régler en la retirant${c.plusTard ? `, ${c.plusTard.par}` : ""} : ${formatePrix(du)}`}. À bientôt !`
+    `${du <= 0 ? "Rien à régler en la retirant" : `À régler en la retirant${c.plusTard?.par ? `, ${c.plusTard.par}` : ""} : ${formatePrix(du)}`}. À bientôt !`
   );
 }
 

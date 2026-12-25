@@ -27,7 +27,7 @@ export function detailDuJour(j: Omit<Sommes, "dans_la_caisse">): string | null {
   if (!(j.especes || j.reglements || j.rendu || j.carte || j.carte_rendue || j.cheque || j.virement)) return "remis sans rien encaisser : déjà payé, ou à régler plus tard";
   const recus = `${formateMontant(j.especes + j.reglements)} reçus`;
   const dits = [
-    j.reglements ? `${recus} en espèces, dont ${formateMontant(j.reglements)} réglés par des professionnels${j.rendu ? ` ; ${formateMontant(j.rendu)} rendus` : ""}`
+    j.reglements ? `${recus} en espèces, dont ${formateMontant(j.reglements)} payés avant ou après la remise${j.rendu ? ` ; ${formateMontant(j.rendu)} rendus` : ""}`
       : j.rendu ? `${recus} et ${formateMontant(j.rendu)} rendus en espèces` : "",
     j.carte_rendue ? `${formateMontant(j.carte_rendue)} rendus sur des cartes` : "",
   ].filter(Boolean);

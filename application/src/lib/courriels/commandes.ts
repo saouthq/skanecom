@@ -8,7 +8,7 @@ import { numeroLisible } from "@/lib/legal";
 import { lienFacture } from "@/lib/factures";
 import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
-import { direReglement, ouEnEstLeReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, ouEnEstLeReglement, commentReglee, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { partsEchange, sortiDe } from "@/lib/rendu";
 import type { Magasin } from "@/lib/commande";
 import { jourAnnonce, livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
@@ -126,7 +126,7 @@ function recapitulatif(e: CourrielDu): Contenu["recapitulatif"] {
 /** Une commande réglée plus tard : ce qui en reste dû, jamais ce qu'il a déjà réglé (relecture de la facture simple). */
 function paiementPlusTard(c: CourrielDu["commande"], r: ReglementConvenu): string {
   const reste = resteDe(r, c.total_millimes);
-  const dit = reste <= 0 ? ((r.regle_millimes ?? 0) >= c.total_millimes && c.total_millimes > 0 ? tc().paiementRegle(parMoyen(r.moyen)) : tc().paiementRienDu)
+  const dit = reste <= 0 ? ((r.regle_millimes ?? 0) >= c.total_millimes && c.total_millimes > 0 ? tc().paiementRegle(commentReglee(r)) : tc().paiementRienDu)
     : (reste < c.total_millimes ? tc().paiementEcheanceReste : tc().paiementEcheance)(formatePrix(reste), direReglement(r));
   return `${dit} ${tc().paiementRienIci(c.mode_livraison === "retrait")}`;
 }

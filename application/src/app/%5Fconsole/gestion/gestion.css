@@ -415,6 +415,7 @@
 .bo-cadeau { display: grid; gap: .375rem; background: var(--ui-survol); color: var(--ui-texte); overflow-wrap: anywhere; }
 .bo-cadeau > * { margin: 0 !important; }
 .bo-cadeau-mot { white-space: pre-line; }
+.bo-cadeau-paie a { text-decoration: underline; text-underline-offset: 2px; }
 .bo-cadeau > .lien { display: inline-flex; align-items: center; gap: .375rem; justify-self: start; min-block-size: 1.75rem; }
 /* Avant de partir : ce que le client a écrit, au-dessus du bouton qui expédie (clients N072). Calme quand un appel est déjà noté. */
 .bo-avant { display: grid; gap: .625rem; margin: .875rem 0; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; list-style: none; }
@@ -4470,6 +4471,21 @@ p.bo-retour-annuler { font-size: .8125rem; }
 .rg-faits dt { font-size: .8125rem; color: var(--ui-texte-2); }
 .rg-faits dd { margin: 0; font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .rg-faits { grid-template-columns: minmax(0, 1fr); gap: .375rem; } .rg-faits > div { grid-template-columns: 1fr auto; align-items: baseline; } }
+
+/* « Il a déjà payé » : le geste replié, puis ce qui est reçu, ce qui manque ou ce qui est à rendre (…_il_a_deja_paye). */
+.dp-jour, .dp-caisse { max-inline-size: 22rem; }
+.pp-choix:not(:has(:is(input[value="especes"], input[value="carte"]):checked)) ~ .dp-caisse { display: none; }
+.dp-rendre:has(option:is([value="virement"], [value="cheque"]):checked) .dp-caisse + .dp-caisse { display: none; }
+.dp-rendre { display: grid; gap: .75rem; }
+.dp-rendre > * { margin: 0 !important; min-inline-size: 0; }
+.dp-recus { display: grid; margin: 0; padding: 0; list-style: none; }
+.dp-recus > li { display: grid; gap: .625rem; padding-block: .75rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.dp-recus > li:last-child { padding-block-end: 0; }
+.dp-recus > li > span > .discret { display: block; font-size: .8125rem; }
+.dp-rendre + .dp-recus { margin-block-start: 1rem; }
+.dp-defaire:not(:has(input[value="rendu"]:checked)) .dp-si-rendu { display: none; }
+.dp-si-rendu { display: grid; gap: .75rem; }
+.dp-si-rendu:has(option:is([value="virement"], [value="cheque"]):checked) .dp-caisse + .dp-caisse { display: none; }
 
 /* ---- Deux magasins (alpha, Mourad) ----
    Le comptoir : ce qui est ici, ce qui est ailleurs. */

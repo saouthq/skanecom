@@ -16,12 +16,12 @@ export type ColisARecevoir = {
   livree_le: string | null;
   suivi: string | null;
   /** Porté sans rien à encaisser (…_frais_par_colis) : pourquoi. */
-  motif?: "refuse" | "annule" | "en_ligne" | "echeance" | "echange";
+  motif?: "refuse" | "annule" | "en_ligne" | "echeance" | "echange" | "avance";
 };
 
 /** Pourquoi un colis porté ne rapporte rien : il se coche dans le versement si le livreur en compte la course. */
 export const SANS_ENCAISSER: Record<NonNullable<ColisARecevoir["motif"]>, string> = {
-  refuse: "refusé, rapporté", annule: "annulé en route", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
+  refuse: "refusé, rapporté", annule: "annulé en route", en_ligne: "déjà payée en ligne", avance: "déjà payée à la boutique", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
 };
 
 export type GroupeARecevoir = {
@@ -85,7 +85,7 @@ export type Encaissements = {
 /** Un jour dans une caisse (private.caisse_du_jour) : ce qui est entré par moyen, les espèces rendues, ce qui doit rester. */
 export type JourDeCaisse = {
   especes: number; carte: number; cheque: number; virement: number;
-  /** Les espèces d'un client professionnel qui règle plus tard. */
+  /** Les espèces d'un client qui a payé avant la remise, ou d'un professionnel qui règle plus tard. */
   reglements: number;
   rendu: number; dans_la_caisse: number;
   /** Rendu sur des cartes ce jour-là : le total du terminal baisse d'autant, pas le tiroir (…_carte_dans_les_deux_sens). */

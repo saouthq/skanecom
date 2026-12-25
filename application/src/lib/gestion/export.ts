@@ -44,9 +44,9 @@ const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "
 const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", retrait: "Payée au retrait", comptoir: "Payée au comptoir",
   especes: "Rendu en espèces", carte: "Rendu sur la carte", virement: "Rendu par virement", avoir: "Rendu en avoir",
   // Il réglait plus tard : tout, ou une part, s'est déduite de ce qu'il devait.
-  deduit: "Déduit de ce qu'il devait", deduit_especes: "Déduit, le reste rendu en espèces", deduit_carte: "Déduit, le reste rendu sur la carte", deduit_virement: "Déduit, le reste rendu par virement", deduit_avoir: "Déduit, le reste rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "À échéance" };
+  deduit: "Déduit de ce qu'il devait", deduit_especes: "Déduit, le reste rendu en espèces", deduit_carte: "Déduit, le reste rendu sur la carte", deduit_virement: "Déduit, le reste rendu par virement", deduit_avoir: "Déduit, le reste rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "À échéance", avance: "Payée d'avance" };
 const PAYEES_PAR = Object.fromEntries(PAYE_PAR.map((m) => [m.cle, m.libelle]));
-const MOYENS_REGLEMENT = Object.fromEntries(MOYENS.map((m) => [m.cle, m.libelle]));
+const MOYENS_REGLEMENT = { ...Object.fromEntries(MOYENS.map((m) => [m.cle, m.libelle])), carte: "Carte" };
 const STATUTS_PAIEMENT: Record<string, string> = { en_attente: "En attente", paye: "Payé", echoue: "Échoué", rembourse: "Remboursé" };
 const CONFIANCES: Record<string, string> = { normal: "Normale", surveille: "À surveiller", bloque: "Bloqué" };
 
@@ -136,7 +136,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     periode: true,
     colonnes: [
       { cle: "jour", titre: "Jour", format: "jour" }, { cle: "lieu", titre: "Magasin", si_remplie: true }, { cle: "especes", titre: "Espèces reçues", format: "montant" },
-      { cle: "reglements", titre: "Réglé en espèces par des professionnels", format: "montant", si_remplie: true }, { cle: "rendu", titre: "Rendu en espèces à des clients", format: "montant" },
+      { cle: "reglements", titre: "Payé en espèces avant ou après la remise", format: "montant", si_remplie: true }, { cle: "rendu", titre: "Rendu en espèces à des clients", format: "montant" },
       { cle: "dans_la_caisse", titre: "Espèces dans la caisse", format: "montant" }, { cle: "carte", titre: "Par carte", format: "montant" }, { cle: "carte_rendue", titre: "Rendu sur des cartes", format: "montant", si_remplie: true },
       { cle: "cheque", titre: "Par chèque", format: "montant", si_remplie: true }, { cle: "virement", titre: "Par virement", format: "montant", si_remplie: true },
     ],
@@ -239,9 +239,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     ],
   },
   reglements: {
-    titre: "Règlements des professionnels",
-    aide: "Chèques, virements et traites reçus : une ligne par commande payée, avec la référence.",
-    reglage: "paiement.echeance",
+    titre: "Règlements reçus",
+    aide: "Ce qui est payé avant ou après la remise, sans le livreur ni le comptoir : une ligne par commande payée, avec la référence.",
     colonnes: [
       { cle: "recu_le", titre: "Reçu le", format: "jour" }, { cle: "client", titre: "Client" }, { cle: "raison_sociale", titre: "Raison sociale" },
       { cle: "moyen", titre: "Par", mots: MOYENS_REGLEMENT }, { cle: "reference", titre: "Référence" },

@@ -93,7 +93,7 @@ export function messageFacture(d: DocumentFacture & Pick<DocumentGere, "reglemen
   // À échéance : pour quand, ou que c'est réglé. Un total tout seul a l'air réclamé (alpha, Mourad N089).
   const r = d.genre === "avoir" || d.annulee_par ? null : d.reglement;
   const reste = r ? resteDe(r, d.total_millimes) : 0;
-  const du = !r ? "" : reste <= 0 ? ", déjà réglée"
+  const du = !r ? "" : reste <= 0 ? `, déjà ${r.avance ? "payée" : "réglée"}`
     : `, ${reste < d.total_millimes ? `reste ${formatePrix(reste)} ` : ""}à régler ${r.echeance_le ? `pour le ${jourLong(r.echeance_le)}` : direReglement(r)}`;
   return `Bonjour, voici ${quoi} ${d.numero} ${deNom(boutique)}, pour la commande ${d.commande} (${formatePrix(d.total_millimes)}${du}) :\n${lien}\nVous pouvez l'imprimer ou l'enregistrer en PDF.`;
 }
