@@ -41,7 +41,7 @@ describe("dans les premiers pas", () => {
   test("« non » y répond, comme un taux, ou des articles qui portent le leur", async () => {
     expect((await etape([{ cle: "catalogue.tva_defaut", valeur: "" }])).tva).toMatchObject({ fait: true, detail: "Sans TVA." });
     expect(lit((await etape([{ cle: "catalogue.tva_defaut", valeur: "19" }])).tva!.detail)).toBe("TVA à 19 %.");
-    expect((await etape([], 3)).tva).toMatchObject({ fait: true, detail: "TVA au taux de chaque article." });
+    expect((await etape([], 3)).tva).toMatchObject({ fait: true, detail: "TVA au taux posé sur vos articles." });
   });
 });
 
@@ -59,7 +59,9 @@ describe("dans les réglages", () => {
     expect(valeursDe("tva", f, () => true)).toEqual({ "catalogue.tva_defaut": "" });
   });
   test("où en est la réponse", () => {
-    expect([etatTva(null, 0), etatTva("", 0), lit(etatTva("0", 0)), etatTva("", 2)]).toEqual(["TVA à dire", "Sans TVA", "TVA à 0 % (exonéré)", "TVA au taux de chaque article"]);
+    expect([etatTva(null, 0), etatTva("", 0), lit(etatTva("0", 0)), etatTva("", 2)]).toEqual(["TVA à dire", "Sans TVA", "TVA à 0 % (exonéré)", "TVA au taux posé sur vos articles"]);
+    // Un article sur quatre : les autres partent sans TVA, on ne dit pas « chaque article ».
+    expect([etatTva(null, 1, 4), etatTva("", 3, 4), etatTva(null, 4, 4), lit(etatTva("19", 1, 4))]).toEqual(["TVA sur 1 article sur 4", "TVA sur 3 articles sur 4", "TVA au taux posé sur vos articles", "TVA à 19 %"]);
   });
 });
 

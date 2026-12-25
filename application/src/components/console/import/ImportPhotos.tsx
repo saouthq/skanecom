@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { unzip } from "fflate";
 import { Icone } from "@/components/console/Icone";
+import { typographie } from "@/lib/typographie";
 import { nomPour, reduireEnDeux } from "@/lib/reduire-photo";
 import { aIgnorer, ecartesDits, rapprocher, resteAEnvoyer, type ProduitReference } from "@/lib/console/photos-import";
 
@@ -197,12 +198,12 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
             <h2 id="t-pi-fin" className="carte-titre-icone">
               <Icone nom={etat.ajoutees ? "succes" : "alerte"} /> {etat.ajoutees ? `${pluriel(etat.ajoutees, "photo ajoutée", "photos ajoutées")} à ${pluriel(etat.produits, "article", "articles")}` : "Aucune photo ajoutée"}
             </h2>
-            {etat.ajoutees ? <p>La vitrine les montre dans les cinq minutes. Une erreur ? « Retirer ces photos », ci-dessous, annule l&apos;envoi entier.</p> : null}
+            {etat.ajoutees ? <p>La vitrine {etat.ajoutees > 1 ? "les" : "la"} montre dans les cinq minutes. Une erreur ? « Retirer ces photos », ci-dessous, annule l&apos;envoi entier.</p> : null}
           </div>
         </div>
         {etat.erreurs.length ? (
           <ul className="pi-erreurs" role="list">
-            {etat.erreurs.map((e) => <li key={e}>{e}</li>)}
+            {etat.erreurs.map((e) => <li key={e}>{typographie(e)}</li>)}
           </ul>
         ) : null}
         <div className="carte-pied">
@@ -251,8 +252,8 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
           {...{ webkitdirectory: "" }} onChange={(e) => void lire(Array.from(e.currentTarget.files ?? []))} />
         <label htmlFor="pi-dossier" className="btn-lien">Choisir un dossier entier</label>
       </div>
-      {note ? <p className="message message-erreur" role="alert">{note}</p> : null}
-      {laisses ? <p className="message message-attention" role="status">{laisses}</p> : null}
+      {note ? <p className="message message-erreur mt-3" role="alert">{note}</p> : null}
+      {laisses ? <p className="message message-attention mt-3" role="status">{typographie(laisses)}</p> : null}
 
       {fichiers.length > 0 && etat.phase !== "lecture" ? (
         <div className="pi-rapport">

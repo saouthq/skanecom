@@ -23,11 +23,12 @@ export const libelleTva = (t: number) => (t === 0 ? "0 % (exonéré)" : `${t} %`
 /** La question « Facturez-vous la TVA ? » attend encore : le choix montré, et refusé, tant que rien n'est choisi. */
 export const TVA_A_DIRE = "?";
 
-/** Où en est la question : « TVA à 19 % », « Sans TVA » (un « non » enregistré : ""), « TVA au taux de chaque
- *  article » quand la boutique n'a pas répondu mais que ses articles portent le leur, sinon « TVA à dire ». */
-export function etatTva(reponse: string | null, articlesAvecTaux: number): string {
+/** Où en est la question : « TVA à 19 % », « Sans TVA » (un « non » enregistré : ""), « TVA au taux posé
+ *  sur vos articles » quand elle n'a pas de taux à elle mais que ses articles portent le leur, sinon « TVA à dire ».
+ *  `articles` : tous, pour dire « TVA sur 1 article sur 4 » : les autres partent sans TVA sur une facture. */
+export function etatTva(reponse: string | null, articlesAvecTaux: number, articles = articlesAvecTaux): string {
   if (reponse) return `TVA à ${libelleTva(Number(reponse))}`;
-  if (articlesAvecTaux > 0) return "TVA au taux de chaque article";
+  if (articlesAvecTaux > 0) return articlesAvecTaux < articles ? `TVA sur ${articlesAvecTaux.toLocaleString("fr-FR")} article${articlesAvecTaux > 1 ? "s" : ""} sur ${articles.toLocaleString("fr-FR")}` : "TVA au taux posé sur vos articles";
   return reponse === null ? "TVA à dire" : "Sans TVA";
 }
 

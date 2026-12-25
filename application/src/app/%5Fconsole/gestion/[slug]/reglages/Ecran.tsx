@@ -303,7 +303,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   // Une réponse, même « non » (une ligne à ""), ou des articles qui portent déjà leur taux (private.tva_dite).
   const reponseTva = r.get("catalogue.tva_defaut")?.personnalise ? texteDe("catalogue.tva_defaut") : null;
   const tvaConnue = reponseTva !== null || Boolean(tva?.avec_taux);
-  const tvaDite = etatTva(reponseTva, tva?.avec_taux ?? 0);
+  const tvaDite = etatTva(reponseTva, tva?.avec_taux ?? 0, tva?.articles);
+  // Pas de taux d'office, et des articles sans le leur à côté d'autres qui l'ont : à regarder (une facture sans TVA).
+  const tvaEnPartie = !reponseTva && Boolean(tva?.avec_taux) && tva!.avec_taux < tva!.articles;
 
   // Les thèmes de cette boutique : le service client n'existe qu'avec l'un de ses modules.
   const groupes = GROUPES.filter((g) => (g.cle !== "service" || savActif || avisActif) && (g.cle !== "donnees" || modifie));
@@ -1657,7 +1659,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           {/* ---------------- « Facturez-vous la TVA ? » (…_facturez_vous_la_tva) : posée avec l'identité, avant de faire une facture ---------------- */}
           {groupe === "legal" ? (
             <Section id="tva" titre="Facturez-vous la TVA ?"
-              etat={<span className={`ui-etat${!tvaConnue ? " ui-etat-point ui-etat-ambre" : reponseTva || tva?.avec_taux ? " ui-etat-point ui-etat-vert" : ""}`}>{tvaDite}</span>}
+              etat={<span className={`ui-etat${!tvaConnue || tvaEnPartie ? " ui-etat-point ui-etat-ambre" : reponseTva || tva?.avec_taux ? " ui-etat-point ui-etat-vert" : ""}`}>{tvaDite}</span>}
               description="Répondez avant votre prochaine facture : une facture faite ne se corrige plus. Vous ne savez pas ? Votre comptable vous le dira.">
               <form action={action} method="post">
                 <input type="hidden" name="section" value="tva" />
