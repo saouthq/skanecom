@@ -11,9 +11,11 @@ import { typographie } from "@/lib/typographie";
    aujourd'hui (l'accueil, l'annonce) et on dit ce qui a fait son temps :
 
    · une date passée (« jusqu'au 31 janvier », « au 31/01 ») ;
-   · le nom ou le code d'une promotion finie ;
-   · son pourcentage, si rien d'autre en cours ne le donne, et si le texte
-     parle bien d'une remise (« 30 % lin » n'en est pas une).
+   · le nom ou le code d'une promotion finie, si le texte parle bien d'une
+     remise : un code LIVRAISON ou un solde « Robes » sont aussi des mots de
+     tous les jours ;
+   · son pourcentage, si rien d'autre en cours ne le donne, et là encore si le
+     texte parle d'une remise (« 30 % lin » n'en est pas une).
 
    On le dit au commerçant ; on ne touche jamais à ses textes.
    ========================================================================== */
@@ -40,7 +42,9 @@ const plat = (t: string) => Array.from(t, (c) => { const p = c.normalize("NFD")[
 const echappe = (t: string) => t.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 
 const DATE_ECRITE = new RegExp(`(?:jusqu'au|jusqu'a|au|avant le)\\s+(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\\s+)?(\\d{1,2})(?:er)?(?:\\s+(${MOIS.join("|")})(?:\\s+(20\\d{2}))?|/(\\d{1,2})(?:/(20\\d{2}|\\d{2}))?)(?![\\d/])`, "g");
-const PARLE_DE_REMISE = /solde|promo|remise|reduction|rabais|offre|demarque|braderie|liquidation|black friday/;
+/** Une remise, dans un texte à plat. « Payez à la remise du colis » et « offrez un foulard » n'en parlent pas. */
+const PARLE_DE_REMISE = /solde|promo|(?<!\ba la )\bremises?\b(?! (?:en main|du colis))|reduction|rabais|\boffres?\b|demarque|braderie|liquidation|destockage|black friday|ventes? (?:privees?|flash)|\bcodes?\b/;
+const MOINS_TANT = /[-−–]\s*\d{1,2}\s*%/;
 
 const deux = (n: number) => String(n).padStart(2, "0");
 
@@ -52,6 +56,8 @@ function datePassee(texte: string, jour: string): { mots: string; jour: string }
   for (const m of p.matchAll(DATE_ECRITE)) {
     const mois = m[2] ? MOIS.indexOf(m[2]) + 1 : Number(m[4]);
     const j = Number(m[1]);
+    // « Raccords du 1/2 au 3/4 » : des pouces. Un mois d'un seul chiffre ne se croit qu'après « jusqu'au », ou avec l'année.
+    if (m[4]?.length === 1 && !m[5] && !m[0].startsWith("jusqu")) continue;
     if (mois < 1 || mois > 12 || j < 1 || j > 31) continue;
     const ecrite = m[3] ?? m[5];
     const cetteAnnee = Number(jour.slice(0, 4));
@@ -68,15 +74,18 @@ function datePassee(texte: string, jour: string): { mots: string; jour: string }
 /** Les mots d'un texte qui parlent d'une promotion finie : son nom, son code, ou son pourcentage. */
 function promotionDite(texte: string, finies: PromotionFinie[], enCours: Promotion[]): { mots: string; promotion: PromotionFinie } | null {
   const p = plat(texte);
+  const parle = PARLE_DE_REMISE.test(p);
   for (const f of finies) {
     if (enCours.some((e) => plat(e.nom) === plat(f.nom))) continue;
+    // « HIVER10 » ne peut être qu'un code ; « LIVRAISON » ou « Robes », lus sans remise autour, non.
+    if (!parle && !MOINS_TANT.test(p) && !(f.code && /\d/.test(f.nom))) continue;
     const m = f.nom.trim().length >= 4 ? new RegExp(`(?<![a-z0-9])${echappe(plat(f.nom.trim()))}(?![a-z0-9])`).exec(p) : null;
     if (m) return { mots: texte.slice(m.index, m.index + m[0].length), promotion: f };
   }
   for (const f of finies) {
     if (f.pourcentage === null || enCours.some((e) => e.pourcentage === f.pourcentage)) continue;
     const m = new RegExp(`([-−–]\\s*)?(?<!\\d)${f.pourcentage}\\s*%`).exec(p);
-    if (m && (m[1] || PARLE_DE_REMISE.test(p))) return { mots: texte.slice(m.index, m.index + m[0].length), promotion: f };
+    if (m && (m[1] || parle)) return { mots: texte.slice(m.index, m.index + m[0].length), promotion: f };
   }
   return null;
 }

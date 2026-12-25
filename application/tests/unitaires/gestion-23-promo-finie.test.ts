@@ -78,6 +78,23 @@ describe("textesDepasses — ce que la vitrine annonce encore et qui est fini", 
     expect(relit({ annonce: "Un été chez nous", finies: [{ nom: "Été", pourcentage: null, finieLe: "2027-01-31" }] })).toEqual([]);
   });
 
+  test("un code ou un solde qui porte un mot de tous les jours : relevé si le texte parle d'une remise, pas sinon", () => {
+    const LIVRAISON: PromotionFinie = { nom: "LIVRAISON", code: true, pourcentage: null, finieLe: "2027-01-31" };
+    const ROBES: PromotionFinie = { nom: "Robes", pourcentage: 20, finieLe: "2027-01-31" };
+    for (const annonce of ["Livraison partout en Tunisie", "Livraison à domicile, payez à la remise du colis", "Les robes du soir sont arrivées", "Robes : offrez un foulard", "Les robes, 20 % lin"]) {
+      expect([annonce, relit({ annonce, finies: [LIVRAISON, ROBES] })]).toEqual([annonce, []]);
+    }
+    expect(relit({ annonce: "Livraison offerte avec le code LIVRAISON", finies: [LIVRAISON] })).toHaveLength(1);
+    expect(relit({ annonce: "Robes à −30 %", finies: [ROBES] })).toHaveLength(1);
+    expect(relit({ annonce: "HIVER10 au panier", finies: [{ nom: "HIVER10", code: true, pourcentage: 10, finieLe: "2027-01-31" }] })[0]?.mots).toBe("HIVER10");
+  });
+
+  test("« du 1/2 au 3/4 » : des pouces, pas le 3 avril", () => {
+    expect(relit({ annonce: "Raccords laiton, du 1/2 au 3/4", le: new Date("2027-05-08T09:00:00Z") })).toEqual([]);
+    expect(relit({ annonce: "Jusqu'au 5/2" })[0]?.finieLe).toBe("2027-02-05");
+    expect(relit({ annonce: "Du 1/2/2027 au 5/2/2027" })[0]?.finieLe).toBe("2027-02-05");
+  });
+
   test("ce qui ne s'affiche plus n'est plus dit : annonce, bloc et bannière datés ; une ouverture finie dit sa suite", () => {
     const vieux = { titre_fr: "Promotion d'hiver" };
     expect(relit({ annonce: "Promotion d'hiver", annonceJusquau: "2027-01-31", finies: [HIVER] })).toEqual([]);
