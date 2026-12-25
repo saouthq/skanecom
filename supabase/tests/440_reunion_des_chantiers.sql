@@ -28,7 +28,7 @@ create function pg_temp.colis(p_nom text, p_total bigint, p_statut text, p_clien
   values (tests.nouvel_id(p_nom), tests.id('A'), tests.id(p_client), 'Client A', '+21620000001', '1 rue de Rome', 'Tunis', 'tunis', p_statut::public.statut_commande, 'cod', 'domicile', 'Slah', p_total,
           now() - interval '20 days', now() - interval '19 days', now() - interval '18 days', case when p_statut = 'livree' then now() end, case when p_statut = 'livree' then now() end)
 $$;
-select pg_temp.colis('livree', 100000, 'livree'), pg_temp.colis('revenue', 60000, 'expediee'), pg_temp.colis('perdue', 60000, 'expediee'), pg_temp.colis('voulue', 60000, 'expediee'), pg_temp.colis('mots', 60000, 'expediee');
+select pg_temp.colis('livree', 100000, 'livree'), pg_temp.colis('livree2', 50000, 'livree'), pg_temp.colis('revenue', 60000, 'expediee'), pg_temp.colis('perdue', 60000, 'expediee'), pg_temp.colis('voulue', 60000, 'expediee'), pg_temp.colis('mots', 60000, 'expediee');
 create function tests.num(p_nom text) returns text language sql stable security definer as $$ select numero from public.commandes where id = tests.id(p_nom) $$;
 create function tests.dite(p_nom text) returns jsonb language sql stable security definer as $$ select private.annulation_dite(c) from public.commandes c where c.id = tests.id(p_nom) $$;
 grant execute on function tests.num(text), tests.dite(text) to authenticated;
@@ -36,7 +36,7 @@ create function pg_temp.annule(p_nom text, p_cause text, p_colis text, p_motif t
   select public.gestion_annuler_partie(tests.id('A'), tests.num(p_nom), 'expediee', p_cause, p_colis, p_motif) $$;
 create function pg_temp.e() returns jsonb language sql as $$ select public.gestion_encaissements(tests.id('A')) $$;
 create function pg_temp.sans_encaisser() returns text[] language sql as $$
-  select array_agg((x ->> 'numero') || ' ' || (x ->> 'motif') order by x ->> 'numero') from jsonb_path_query(pg_temp.e(), '$.**.sans_encaisser[*]') x $$;
+  select array_agg(distinct (x ->> 'numero') || ' ' || (x ->> 'motif')) from jsonb_path_query(pg_temp.e(), '$.**.sans_encaisser[*]') x $$;
 
 -- ---------------------------------------------------------------------
 -- 1. Ce qu'il lit
