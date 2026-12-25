@@ -2188,6 +2188,24 @@ export const fr = {
     pour: (nom: string) => `Pour ${nom}`,
     nomManque: "Écrivez le nom de la personne qui reçoit.",
     telephoneManque: "Huit chiffres, par exemple 20 123 456.",
+    /** Payer à la remise, c'est faire payer qui ouvre la porte : toujours dit (alpha, clients N074). */
+    paie: (montant: string | null) => (montant ? `La personne qui reçoit paiera ${montant} au livreur.` : "La personne qui reçoit paiera le livreur."),
+    paieEnLigne: "Pour qu'elle n'ait rien à payer, réglez en ligne, à l'étape 3.",
+    rienAPayer: "Vous payez en ligne : elle n'aura rien à régler au livreur.",
+    /** La page de fin : ce n'est pas « vous réglez ». */
+    suitePaie: (montant: string) => `La personne qui reçoit le colis règle ${montant} en espèces au livreur. Elle peut refuser le colis à la remise.`,
+  },
+
+  /** Commander pour offrir (réglage commande.cadeau, …_cadeau) : ni prix sur le colis, ni prix dedans. */
+  cadeau: {
+    case: "C'est un cadeau",
+    aide: "Le prix n'est écrit ni sur le colis, ni dedans.",
+    aideRetrait: "La boutique vous remet un papier sans prix, à joindre au cadeau.",
+    mot: "Votre mot à joindre",
+    motAide: "La boutique l'imprime et le joint à votre cadeau. Pensez à signer.",
+    motExemple: "Joyeux anniversaire Rim. Karim",
+    merci: "C'est un cadeau : le prix n'est écrit ni sur le colis, ni dedans.",
+    merciMot: (mot: string) => `Votre mot : « ${mot} »`,
   },
 
   suivi: {

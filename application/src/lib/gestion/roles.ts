@@ -24,6 +24,8 @@ export const REGLER: Role[] = ["proprietaire", "admin", "comptable"];
 /** Qui remet un colis au livreur ; qui le dit livré, remis, refusé ou revenu. */
 export const EXPEDIER: Role[] = ["proprietaire", "admin", "preparateur", "vendeur"];
 export const LIVRER: Role[] = ["proprietaire", "admin", "confirmateur", "preparateur", "vendeur"];
+/** Qui décide de ce que lisent le livreur et l'étiquette : la consigne, la note du client, le cadeau (gestion_consigne, gestion_note_livreur, gestion_cadeau). */
+export const CONSIGNER: Role[] = LIVRER;
 /** Qui envoie une vente à SkanFact ; qui écrit au nom de quelle société la facturer. */
 export const FACTURER: Role[] = [...LIVRER, "comptable"];
 export const NOMMER_FACTURE: Role[] = ["proprietaire", "admin", "confirmateur", "vendeur", "comptable"];

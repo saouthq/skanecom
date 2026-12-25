@@ -30,7 +30,7 @@ export function phraseAvant(x: AvantDePartir, maintenant: Date): string {
     case "appel": return typographie(`${p} a demandé qu'on l'appelle. ${
       x.appele_le ? `Appel noté ${quand(x.appele_le, maintenant)}.`
         : x.repondu_le ? `Vous lui avez répondu par écrit ${quand(x.repondu_le, maintenant)}.`
-          : x.au_livreur ? "C'est dit au livreur, sur l'étiquette." : "Aucun appel n'est noté depuis."}`);
+          : x.au_livreur ? "C'est dit au livreur." : "Aucun appel n'est noté depuis."}`);
     case "a_annuler": return typographie(`${p} demande d'annuler cette commande.`);
     case "a_corriger": return typographie(`${p} demande de corriger cette commande : rien n'est encore changé.`);
     case "correction": return typographie(`${p} a corrigé sa commande : vérifiez l'étiquette du colis.`);

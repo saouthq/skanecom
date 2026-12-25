@@ -151,7 +151,7 @@ export default async function Merci({ params, searchParams }: {
           payee || commande.reglement
             ? { titre: t.commande.suiteRemise, texte: t.commande.suitePayeeTexte, fait: false }
             : enLigne ? null
-            : { titre: t.commande.suiteLivraison, texte: commande.total_millimes === 0 ? t.commande.suiteLivraisonRien : t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes), phraseColis(cadre)), fait: false },
+            : { titre: t.commande.suiteLivraison, texte: commande.total_millimes === 0 ? t.commande.suiteLivraisonRien : commande.livraison.nom ? t.recoit.suitePaie(formatePrix(commande.total_millimes)) : t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes), phraseColis(cadre)), fait: false },
         ] as (Etape | null)[]).filter((x): x is Etape => x !== null)),
   ];
   // Convenu avec un client professionnel : ni le livreur ni le comptoir n'encaisse, le règlement a son étape.
@@ -306,6 +306,13 @@ export default async function Merci({ params, searchParams }: {
                 <dd><Prix millimes={commande.total_millimes} fort /></dd>
               </div>
             </dl>
+            {/* Un cadeau : ce que la boutique en fera, et son mot tel qu'il sera imprimé (…_cadeau). */}
+            {commande.cadeau ? (
+              <p className="legende merci-cadeau">
+                {retrait ? t.cadeau.aideRetrait : t.cadeau.merci}
+                {commande.cadeau_mot && !discret ? <><br />{t.cadeau.merciMot(commande.cadeau_mot)}</> : null}
+              </p>
+            ) : null}
             {retrait ? (
               <>
                 <h3>{t.commande.aRetirerA}</h3>

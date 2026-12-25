@@ -27,6 +27,9 @@ import { typographie } from "@/lib/typographie";
    matricule fiscal s'ils sont renseignés), à qui, quoi, à quel prix, et ce
    qui est payé ou reste à payer.
 
+   Sans les prix (?prix=non, et d'office pour un cadeau) : le même papier, à
+   glisser dans le colis de quelqu'un d'autre, avec le mot de qui l'offre.
+
    Ce n'est pas une facture : le reçu le dit, et l'écran
    dit où elle se fait (lib/gestion/facture-ou.ts). Format A5,
    fluide : sur une feuille A4 il se découpe, sur un rouleau de 80 mm il
@@ -51,7 +54,11 @@ type Fiche = {
   /** D'où elle est partie, avec son adresse (…_recu_du_magasin) ; null à un seul lieu. */
   lieu?: { nom: string; adresse: string | null; telephone: string | null } | null;
   contact: { nom: string; telephone: string };
-  livraison: { ligne1: string | null; ville: string | null; gouvernorat: string | null };
+  /** Un cadeau (…_cadeau) : le papier du colis n'a pas de prix. */
+  cadeau?: boolean;
+  cadeau_mot?: string | null;
+  /** Avec le nom de qui reçoit, quand ce n'est pas qui commande (…_a_qui_on_livre). */
+  livraison: { nom?: string | null; ligne1: string | null; ville: string | null; gouvernorat: string | null };
   sous_total_millimes: number;
   frais_livraison_millimes: number;
   remise_millimes: number;
@@ -96,8 +103,8 @@ export async function generateMetadata({ params }: { params: Promise<{ numero: s
   return { title: `Reçu ${(await params).numero}` };
 }
 
-export default async function Recu({ params }: { params: Promise<{ slug: string; numero: string }> }) {
-  const { slug, numero } = await params;
+export default async function Recu({ params, searchParams }: { params: Promise<{ slug: string; numero: string }>; searchParams: Promise<{ prix?: string }> }) {
+  const [{ slug, numero }, { prix }] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }, { data: sf }, { data: fs }, horsTva] = await Promise.all([
@@ -173,6 +180,13 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const siege = r.get("legal.adresse") ?? "";
   const adresse = siege || (vendeur ? "" : f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
 
+  const sansPrix = prix === "non" || (Boolean(f.cadeau) && prix !== "oui");
+  const telephoneBoutique = r.get("contact.telephone");
+  // Offert par qui : son mot le dit, ou à défaut son nom.
+  const mot = f.cadeau ? f.cadeau_mot?.trim() || null : null;
+  const recoit = f.livraison.nom ?? null;
+  const offertPar = f.cadeau && !mot && recoit ? f.contact.nom : null;
+
   const facture = ouFaireLaFacture({
     slug, numero: f.numero, sf: sf as EtatFacture, simple: fs as EtatFactureSimple,
     peutFaire: FACTURER.includes(boutique.role), peutRelier: ["proprietaire", "admin"].includes(boutique.role),
@@ -183,16 +197,27 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
       <div className="rcu-ecran">
         <EnTetePage
           avant={<Link href={fiche}><Icone nom="retour" taille={14} /> {f.numero}</Link>}
-          titre="Reçu"
-          description="À remettre au client. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier à lui envoyer."
-          actions={<BoutonImprimer libelle="Imprimer le reçu" />}
+          titre={sansPrix ? "Papier sans prix" : "Reçu"}
+          description={sansPrix
+            ? `À mettre dans le colis${f.cadeau ? " : c'est un cadeau" : " quand quelqu'un d'autre le reçoit"}. Il dit ce qu'il y a dedans, et à qui parler pour l'échanger.`
+            : "À remettre au client. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier à lui envoyer."}
+          actions={
+            <>
+              <nav className="segments bdx-vues" aria-label="Avec ou sans les prix">
+                <Link href={`${fiche}/recu?prix=oui`} aria-current={sansPrix ? undefined : "page"}>Avec les prix</Link>
+                <Link href={`${fiche}/recu?prix=non`} aria-current={sansPrix ? "page" : undefined}>Sans les prix</Link>
+              </nav>
+              <BoutonImprimer libelle={sansPrix ? "Imprimer le papier" : "Imprimer le reçu"} />
+            </>
+          }
         />
-        <p className="message rcu-facture" role="note">
+        {f.cadeau && !sansPrix ? <p className="message rcu-facture" role="note"><span><b>C&apos;est un cadeau.</b> Ce reçu dit les prix : il est pour {recoit ? f.contact.nom : "la personne qui offre"}, pas pour le colis.</span></p> : null}
+        {sansPrix ? null : <p className="message rcu-facture" role="note">
           <span><b>Le client veut une facture ?</b> {typographie(facture.phrase)}{facture.lien ? <> <Link href={facture.lien.href}>{facture.lien.texte}</Link></> : null}</span>
-        </p>
+        </p>}
       </div>
 
-      <article className="rcu" aria-label={`Reçu de la commande ${f.numero}`}>
+      <article className="rcu" aria-label={sansPrix ? `Papier sans prix de la commande ${f.numero}` : `Reçu de la commande ${f.numero}`}>
         <header className="rcu-tete">
           <div className="rcu-vendeur">
             {logo ? (
@@ -207,15 +232,44 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
             {adresse && adresse !== vendeur?.adresse ? <p>{adresse}</p> : null}
             {vendeur ? <p>{vendeur.nom} : {vendeur.adresse}{vendeur.telephone && vendeur.telephone !== r.get("contact.telephone") ? `, ${telephoneLisible(vendeur.telephone)}` : ""}</p> : null}
             {r.get("contact.telephone") ? <p>{telephoneLisible(r.get("contact.telephone")!)}</p> : null}
-            {r.get("legal.matricule_fiscal") ? <p>Matricule fiscal : {r.get("legal.matricule_fiscal")}</p> : null}
+            {r.get("legal.matricule_fiscal") && !sansPrix ? <p>Matricule fiscal : {r.get("legal.matricule_fiscal")}</p> : null}
           </div>
           <div className="rcu-ref">
-            <p className="rcu-titre">Reçu</p>
+            <p className="rcu-titre">{sansPrix ? "Commande" : "Reçu"}</p>
             <p className="rcu-num">{f.numero}</p>
-            <p>{DATE_HEURE.format(new Date(f.cree_le))}</p>
+            <p>{(sansPrix ? DATE : DATE_HEURE).format(new Date(f.cree_le))}</p>
           </div>
         </header>
 
+        {sansPrix ? (
+          <>
+            {recoit ? (
+              <section className="rcu-client" aria-label="Pour qui">
+                <p><span className="rcu-etiquette">Pour</span> {recoit}</p>
+                {offertPar ? <p><span className="rcu-etiquette">De la part de</span> {offertPar}</p> : null}
+              </section>
+            ) : null}
+            {mot ? <p className="rcu-mot">{mot}</p> : null}
+            <table className="rcu-lignes rcu-sans-prix">
+              <thead><tr><th scope="col">Article</th><th scope="col">Qté</th></tr></thead>
+              <tbody>
+                {f.lignes.map((l, i) => (
+                  <tr key={i}>
+                    <td>
+                      {l.produit_nom}
+                      {l.variante_libelle || l.sku ? <span className="rcu-detail">{l.variante_libelle}{l.variante_libelle && l.sku ? " · " : ""}{l.sku ? <span className="rcu-sku">{l.sku}</span> : null}</span> : null}
+                    </td>
+                    <td>{l.quantite}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <footer className="rcu-pied">
+              <p>{typographie(`Une question, un échange ? ${telephoneBoutique ? `Appelez le ${telephoneLisible(telephoneBoutique)}` : `Écrivez à ${boutique.nom}`} et donnez le numéro ${f.numero}.`)}</p>
+            </footer>
+          </>
+        ) : (
+        <>
         <section className="rcu-client" aria-label="Client">
           <p><span className="rcu-etiquette">Client</span> {f.contact.nom}{f.contact.telephone ? ` · ${telephoneLisible(f.contact.telephone)}` : ""}</p>
           {societe ? (
@@ -297,6 +351,8 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           <p>Merci{f.sur_place ? " de votre visite" : " pour votre commande"}.</p>
           <p>Ce reçu ne vaut pas facture.</p>
         </footer>
+        </>
+        )}
       </article>
     </>
   );

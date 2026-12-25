@@ -1,5 +1,6 @@
 import { formatePrix } from "@/lib/prix";
 import { telephoneLisible } from "./libelles";
+import { noteLue } from "./cadeau";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -39,6 +40,10 @@ export type ColisTournee = {
   a_rendre?: number;
   /** Quelqu'un d'autre a commandé (un cadeau) : à appeler si la personne qui reçoit ne répond pas (…_a_qui_on_livre). */
   commande_par?: { nom: string; telephone: string } | null;
+  /** Un cadeau : l'étiquette tait le montant, le livreur le lit ici (…_cadeau). */
+  cadeau?: boolean;
+  /** Faux : l'équipe a gardé la note du client pour elle. */
+  note_au_livreur?: boolean;
 };
 
 /** Ce qui retient un colis à la boutique, comme le dit la liste des commandes (…_tournee_des_colis_prets). */
@@ -89,14 +94,17 @@ function colisEnTexte(c: ColisTournee, rang: number): string {
   // « Kairouan, Kairouan » : la ville qui porte le nom de son gouvernorat ne le répète pas.
   const lieu = c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville) ? `${ville} (${c.gouvernorat})` : ville;
   const somme = aEncaisser(c);
+  const note = noteLue(c);
   return [
     `${rang}. ${c.nom}${c.reprise ? " (à reprendre, rien à livrer)" : ""}`,
     telephoneLisible(c.telephone),
     c.commande_par ? `Commandé par ${c.commande_par.nom}, ${telephoneLisible(c.commande_par.telephone)}` : null,
     [c.ligne1, c.ligne2, lieu].filter(Boolean).join(", "),
     // Une seule consigne, comme sur le bordereau : celle de la boutique remplace la note du client.
-    c.consigne ? `À savoir : ${c.consigne}` : c.note_client?.trim() ? `Note : ${c.note_client.trim().replace(/\s+/g, " ")}` : null,
+    c.consigne ? `À savoir : ${c.consigne}` : note ? `Note : ${note}` : null,
     c.a_rendre ? `À RENDRE AU CLIENT : ${formatePrix(c.a_rendre)}, en espèces. Rien à encaisser.` : somme > 0 ? `À encaisser : ${formatePrix(somme)}` : rienAEncaisser(c),
+    // Qui reçoit paie parfois : la somme se demande, elle ne s'explique pas.
+    c.cadeau ? `Cadeau : ne pas parler du prix${somme > 0 && !c.a_rendre ? ", demander seulement cette somme" : ""}.` : null,
     c.a_reprendre ? `À reprendre au client : ${c.a_reprendre}.${c.reprise ? (c.a_rendre ? " Sans elle, ne pas rendre l'argent." : "") : " Sans elle, ne pas remettre le colis."}` : null,
     `Commande ${c.numero}`,
   ].filter(Boolean).join("\n");

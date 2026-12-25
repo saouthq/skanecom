@@ -1,0 +1,65 @@
+import { describe, expect, test } from "bun:test";
+import { notesARelire, noteLue, surLEtiquette, versBordereaux } from "@/lib/gestion/cadeau";
+import { messagesTournee, type ColisTournee } from "@/lib/gestion/tournee";
+
+/* Un cadeau : ce que lit la personne qui reçoit, et ce que lit le livreur (alpha, Nadia N106). */
+
+const colis = (x: Partial<ColisTournee>): ColisTournee => ({
+  numero: "CHE-2027-00032", nom: "Rim Ayadi", telephone: "+21655100200", ligne1: "4 rue des Orangers", ligne2: null, code_postal: "2070", ville: "La Marsa",
+  gouvernorat: "Tunis", note_client: null, statut_paiement: "en_attente", total: 30_500, ...x,
+});
+const lu = (t: string) => t.replace(/[\u00a0\u202f]/g, " ");
+const LE = new Date("2027-02-08T08:00:00Z");
+
+describe("ce qui se lit sur le colis", () => {
+  const karim = { note_client: "C'est un cadeau pour ma soeur,\n ne lui dites pas le prix" };
+
+  test("la note du client s'imprime, sauf si l'équipe l'ôte ou dit autre chose au livreur", () => {
+    expect(noteLue(karim)).toBe("C'est un cadeau pour ma soeur, ne lui dites pas le prix");
+    expect(noteLue({ ...karim, note_au_livreur: false })).toBeNull();
+    expect(noteLue({ ...karim, consigne: "Sonner deux fois." })).toBeNull();
+    expect(noteLue({ note_client: "   " })).toBeNull();
+    expect(noteLue({})).toBeNull();
+  });
+
+  test("l'étiquette d'un cadeau ne porte ni la note, ni la consigne", () => {
+    expect(surLEtiquette({ ...karim, cadeau: true })).toEqual({ consigne: null, note: null });
+    expect(surLEtiquette({ ...karim, consigne: "Ne dites pas le prix.", cadeau: true })).toEqual({ consigne: null, note: null });
+    expect(surLEtiquette({ ...karim, consigne: "Sonner." })).toEqual({ consigne: "Sonner.", note: null });
+    expect(surLEtiquette({ note_client: "2e étage" })).toEqual({ consigne: null, note: "2e étage" });
+  });
+
+  test("avant d'imprimer, on relit les notes : pas celles des cadeaux, ni celles qu'une consigne remplace", () => {
+    const toutes = [{ n: 1, ...karim }, { n: 2, ...karim, note_au_livreur: false }, { n: 3, ...karim, cadeau: true }, { n: 4, ...karim, consigne: "x" }, { n: 5 }];
+    expect(notesARelire(toutes).map((x) => x.n)).toEqual([1, 2]);
+  });
+});
+
+describe("ce que lit le livreur", () => {
+  test("le montant est sur sa tournée, avec « ne pas parler du prix »", () => {
+    const m = lu(messagesTournee("Chez Nadia", [colis({ cadeau: true, commande_par: { nom: "Karim Ayadi", telephone: "+21698100200" } })], LE)[0]);
+    expect(m).toContain("À encaisser : 30,500 TND\nCadeau : ne pas parler du prix, demander seulement cette somme.");
+    expect(m).toContain("Commandé par Karim Ayadi");
+  });
+
+  test("payé d'avance : rien à demander, rien à dire", () => {
+    const m = lu(messagesTournee("Chez Nadia", [colis({ cadeau: true, statut_paiement: "paye" })], LE)[0]);
+    expect(m).toContain("Déjà payé : rien à encaisser\nCadeau : ne pas parler du prix.");
+  });
+
+  test("sans cadeau, pas un mot ; et une note ôtée ne lui arrive pas", () => {
+    const [m] = messagesTournee("Chez Nadia", [colis({ note_client: "Merci pour l'autre jour", note_au_livreur: false })], LE);
+    expect(m).not.toContain("Cadeau");
+    expect(m).not.toContain("Merci pour l'autre jour");
+  });
+});
+
+describe("revenir où l'on était", () => {
+  test("la page des bordereaux garde ses réglages, et rien d'autre", () => {
+    expect(versBordereaux("chez-nadia", null)).toBeNull();
+    expect(versBordereaux("chez-nadia", "")).toBe("/gestion/chez-nadia/bordereaux");
+    expect(versBordereaux("chez-nadia", "etape=a_preparer&vue=autre&x=//ailleurs.tn")).toBe("/gestion/chez-nadia/bordereaux?etape=a_preparer");
+    expect(versBordereaux("chez-nadia", "n=CHE-2027-00032&n=<b>&lieu=3f0c1c1e-0000-4000-8000-000000000001")).toBe("/gestion/chez-nadia/bordereaux?n=CHE-2027-00032&lieu=3f0c1c1e-0000-4000-8000-000000000001");
+    expect(versBordereaux("chez-nadia", "etape=autre&lieu=la-marsa")).toBe("/gestion/chez-nadia/bordereaux");
+  });
+});

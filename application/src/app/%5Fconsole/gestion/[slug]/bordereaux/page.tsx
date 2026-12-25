@@ -17,6 +17,8 @@ import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { enNombre } from "@/lib/gestion/mots";
 import { aEncaisser as sommeDue, ceQuiManque, lienTournee, messagesTournee, pourquoiRien, pretsAPartir, type Attente } from "@/lib/gestion/tournee";
 import { repriseEnTournee, type Reprise } from "@/lib/gestion/reprise";
+import { notesARelire, surLEtiquette } from "@/lib/gestion/cadeau";
+import { CONSIGNER } from "@/lib/gestion/roles";
 import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Bordereaux" };
@@ -36,6 +38,10 @@ type Bordereau = {
   note_client: string | null;
   /** Ce que la boutique dit au livreur de cette commande (…_ecrire_a_la_boutique). */
   consigne?: string | null;
+  /** Un cadeau : l'étiquette ne dit ni le prix, ni le contenu, ni la phrase du client (…_cadeau). */
+  cadeau?: boolean;
+  /** Faux : l'équipe a gardé la note du client pour elle. */
+  note_au_livreur?: boolean;
   /** Qui a commandé, quand ce n'est pas qui reçoit (…_a_qui_on_livre). */
   commande_par?: { nom: string; telephone: string } | null;
   transporteur: string | null;
@@ -64,7 +70,7 @@ type Donnees = {
 
 const DATE = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
-type Chez = Pick<Bordereau, "nom" | "telephone" | "ligne1" | "ligne2" | "ville" | "code_postal" | "consigne" | "commande_par"> & { gouvernorat: string | null; note_client?: string | null };
+type Chez = Pick<Bordereau, "nom" | "telephone" | "ligne1" | "ligne2" | "ville" | "code_postal" | "consigne" | "commande_par" | "cadeau" | "note_au_livreur"> & { gouvernorat: string | null; note_client?: string | null };
 
 // « Ben Arous » et « ben-arous » sont le même lieu : sans accents, tirets ni majuscules.
 const pareil = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-\s]+/g, " ").trim().toLowerCase();
@@ -98,6 +104,7 @@ function Entete({ exp, titre = "Expéditeur", lieu, quoi, numero, le }: { exp: D
 
 /** Chez qui, à quel numéro, où. */
 function Adresse({ c, titre }: { c: Chez; titre: string }) {
+  const { consigne, note } = surLEtiquette(c);
   return (
     <section className="bdx-destinataire">
       <p className="bdx-etiquette">{titre}</p>
@@ -112,8 +119,8 @@ function Adresse({ c, titre }: { c: Chez; titre: string }) {
         {c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville ?? "") ? <> — {c.gouvernorat}</> : null}
       </p>
       {/* Une seule consigne (alpha, Mourad N075) : celle de la boutique remplace la note du client, dont elle est partie. */}
-      {c.consigne ? <p className="bdx-note bdx-consigne"><b>Pour le livreur :</b> {c.consigne}</p>
-        : c.note_client ? <p className="bdx-note">« {c.note_client} »</p> : null}
+      {consigne ? <p className="bdx-note bdx-consigne"><b>Pour le livreur :</b> {consigne}</p>
+        : note ? <p className="bdx-note">« {note} »</p> : null}
     </section>
   );
 }
@@ -175,6 +182,11 @@ export default async function Bordereaux({
   const liste = q.vue === "liste";
   // La tournée en message : les mêmes colis, pour qui n'a pas d'imprimante (lib/gestion/tournee.ts).
   const tournee = q.vue === "tournee";
+  // Avant d'imprimer : ce que les clients ont écrit, et les cadeaux dont l'étiquette ne dit rien (alpha, Nadia N106).
+  const aRelire = liste || tournee ? [] : notesARelire(d.commandes);
+  const cadeaux = liste || tournee ? [] : d.commandes.filter((c) => c.cadeau);
+  const peutOter = CONSIGNER.includes(boutique.role);
+  const suite = new URLSearchParams([...(numeros ?? []).map((x) => ["n", x]), ...(etape ? [["etape", etape]] : []), ...(ici ? [["lieu", ici]] : [])]).toString();
   const vueLue = liste ? "liste" : tournee ? "tournee" : "bordereaux";
   const messages = tournee ? messagesTournee(exp.nom, [...d.commandes.map((c) => {
     const aReprendre = (echanges[c.numero]?.rendues ?? []).filter((p) => p.attendue);
@@ -233,7 +245,7 @@ export default async function Bordereaux({
                 : liste
                   ? `Tout ce qu'il faut sortir des étagères${nomIci ? ` de ${nomIci}` : ""} pour ${nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}, dont ${nRetraits} à retirer au magasin` : `${n} colis`}, article par article. Cochez au fur et à mesure, ou imprimez-la.`
                   : tournee
-                    ? "Qui, où, à quel numéro et combien encaisser : le message part sur WhatsApp, sans rien imprimer."
+                    ? "Qui, où, à quel numéro et combien encaisser : le message part sur WhatsApp, ou s'imprime."
                     : "Deux par feuille A4, à découper et coller sur le colis. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier."}
               {d.retraits > 0 && !nRetraits
                 ? ` ${d.retraits} commande${d.retraits > 1 ? "s" : ""} à retirer en magasin : pas de bordereau, elle${d.retraits > 1 ? "s" : ""} attend${d.retraits > 1 ? "ent" : ""} au comptoir.`
@@ -247,7 +259,7 @@ export default async function Bordereaux({
                 {choisies.length > 1 || d.a_retirer?.length ? <Link href={adresse("liste")} aria-current={liste ? "page" : undefined}>Liste de préparation</Link> : null}
                 {choisies.length + nR > 0 ? <Link href={adresse("tournee")} aria-current={tournee ? "page" : undefined}>Pour le livreur</Link> : null}
               </nav>
-              {tournee || (!liste && n + nR === 0) ? null : <BoutonImprimer libelle={liste ? "Imprimer la liste" : n + nR === 1 ? "Imprimer le bordereau" : `Imprimer les ${n + nR} bordereaux`} />}
+              {n + nR === 0 && !liste ? null : <BoutonImprimer libelle={liste ? "Imprimer la liste" : tournee ? "Imprimer la tournée" : n + nR === 1 ? "Imprimer le bordereau" : `Imprimer les ${n + nR} bordereaux`} />}
             </>
           ) : null}
         />
@@ -290,6 +302,52 @@ export default async function Bordereaux({
             {tournee ? `Le message et le total à rapporter ne ${attendent.length > 1 ? "les" : "le"} comptent pas.`
               : attendent.length > 1 ? "Leur bordereau est plus bas : à coller quand tout est là." : "Son bordereau est plus bas : à coller quand tout est là."}
           </p>
+        </section>
+      ) : null}
+
+      {cadeaux.length ? (
+        <section className="carte bdx-relire bdx-ecran" aria-labelledby="t-cadeaux">
+          <h2 id="t-cadeaux" className="carte-titre-icone"><Icone nom="cadeau" /> {cadeaux.length === 1 ? "1 cadeau" : `${enNombre(cadeaux.length)} cadeaux`}</h2>
+          <p className="discret">
+            {cadeaux.length === 1 ? "Son étiquette ne dit" : "Leur étiquette ne dit"} ni le prix, ni ce qu&apos;il y a dans le colis.{" "}
+            {cadeaux.some((c) => pourquoiRien(c) === null) ? <>Le livreur lit le montant dans <Link className="lien" href={adresse("tournee")}>sa tournée</Link> : envoyez-la-lui, ou donnez-la-lui imprimée.</> : null}
+          </p>
+          <ul role="list">
+            {cadeaux.map((c) => (
+              <li key={c.numero}>
+                <span><Link className="lien" href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {c.nom}</span>
+                <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/commandes/${c.numero}/recu?prix=non`}><Icone nom="fichier" taille={14} /> Papier sans prix</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {aRelire.length ? (
+        <section className="carte bdx-relire bdx-ecran" aria-labelledby="t-notes">
+          <h2 id="t-notes" className="carte-titre-icone"><Icone nom="message" /> {aRelire.length === 1 ? "Un client vous a écrit" : `${enNombre(aRelire.length)} clients vous ont écrit`}</h2>
+          <p className="discret">Leur note s&apos;imprime sur l&apos;étiquette, et qui reçoit le colis la lit. Gardez pour vous celle qui n&apos;est pas pour le livreur.</p>
+          <ul role="list">
+            {aRelire.map((c) => {
+              const imprimee = c.note_au_livreur !== false;
+              return (
+                <li key={c.numero}>
+                  <span>
+                    <Link className="lien" href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {c.nom} : « {c.note_client} »
+                    {imprimee ? null : <b> Pas imprimée.</b>}
+                  </span>
+                  {peutOter ? (
+                    <form action={`/gestion/${slug}/commandes/${c.numero}/action`} method="post">
+                      <input type="hidden" name="action" value="note-livreur" />
+                      <input type="hidden" name="au_livreur" value={imprimee ? "non" : "oui"} />
+                      <input type="hidden" name="bordereaux" value={suite} />
+                      <button type="submit" className="btn btn-second btn-petit">{imprimee ? "Ne pas l'imprimer" : "L'imprimer"}<span className="sr-only"> : {c.numero}</span></button>
+                    </form>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
 
@@ -343,6 +401,8 @@ export default async function Bordereaux({
           const rien = pourquoi === "echange";
           const aEncaisser = pourquoi === null;
           const rendre = aRemettre(echange);
+          // Un cadeau : qui le reçoit lit l'étiquette. La somme et le contenu sont sur la tournée du livreur.
+          const taire = Boolean(c.cadeau);
           return (
             <article key={c.numero} className="bdx" aria-label={`Bordereau ${c.numero}`}>
               <Entete exp={exp} lieu={c.lieu} quoi={echange ? "Échange" : "Commande"} numero={c.numero} le={c.cree_le} />
@@ -351,8 +411,9 @@ export default async function Bordereaux({
               <div className="bdx-bas">
                 <section className="bdx-contenu">
                   <p className="bdx-etiquette">Contenu · {pieces} pièce{pieces > 1 ? "s" : ""}</p>
+                  {taire ? <p>Cadeau</p> : null}
                   <ul>
-                    {c.lignes.map((l, i) => (
+                    {(taire ? [] : c.lignes).map((l, i) => (
                       <li key={i}>
                         <b>{l.quantite} ×</b> {l.produit}{l.declinaison ? ` — ${l.declinaison}` : ""}
                         {l.reference ? <span className="bdx-ref"> {l.reference}</span> : null}
@@ -361,12 +422,20 @@ export default async function Bordereaux({
                   </ul>
                   {aReprendre.length ? <p className="bdx-reprendre"><b>À reprendre au client :</b> {piecesEnClair(aReprendre)}. Sans elle, ne pas remettre le colis.</p> : null}
                 </section>
+                {taire && (rendre || aEncaisser) ? (
+                  <section className="bdx-montant bdx-paye">
+                    <p className="bdx-etiquette">Pour le livreur</p>
+                    <p className="bdx-somme">Voir la tournée</p>
+                    <p>Ce qu&apos;il y a à demander est sur votre feuille, à la commande {c.numero}.</p>
+                  </section>
+                ) : (
                 <section className={rendre || aEncaisser ? "bdx-montant" : "bdx-montant bdx-paye"}>
                   <p className="bdx-etiquette">{rendre ? "À rendre au client" : rien ? "Échange" : aEncaisser ? "À encaisser" : pourquoi === "plus_tard" ? "Réglé plus tard" : "Déjà payé"}</p>
                   <p className="bdx-somme">{rendre ? <Prix millimes={rendre} /> : aEncaisser ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
                   <p>{rendre ? "Échange contre moins cher\u00a0: lui remettre cette somme, en espèces. Ne rien encaisser."
-                    : rien ? (echange?.rendu && !sortiDe(echange.rendu) ? `Ne rien demander au client : l'écart, ${formatePrix(echange.rendu.montant_millimes)}, est déduit de ce qu'il devait à la boutique.` : echange?.rendu ? `Ne rien demander au client : la boutique lui rend ${formatePrix(sortiDe(echange.rendu))} ${RENDU_PAR[echange.rendu.mode] ?? ""}.` : "Ne rien demander au client.") : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
+                    : rien ? (taire ? "Ne rien demander au client." : echange?.rendu && !sortiDe(echange.rendu) ? `Ne rien demander au client : l'écart, ${formatePrix(echange.rendu.montant_millimes)}, est déduit de ce qu'il devait à la boutique.` : echange?.rendu ? `Ne rien demander au client : la boutique lui rend ${formatePrix(sortiDe(echange.rendu))} ${RENDU_PAR[echange.rendu.mode] ?? ""}.` : "Ne rien demander au client.") : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
                 </section>
+                )}
               </div>
 
               {c.transporteur || c.suivi || c.zone ? (

@@ -24,7 +24,7 @@ describe("phraseAvant — qui, et ce qui attend", () => {
     expect(lit(karim())).toBe("Karim a demandé qu'on l'appelle. Aucun appel n'est noté depuis.");
     expect(lit(karim({ appele_le: "2027-02-08T08:17:00Z" }))).toBe("Karim a demandé qu'on l'appelle. Appel noté aujourd'hui à 09:17.");
     expect(lit(karim({ repondu_le: "2027-02-07T08:17:00Z" }))).toBe("Karim a demandé qu'on l'appelle. Vous lui avez répondu par écrit hier à 09:17.");
-    expect(lit(karim({ au_livreur: true }))).toBe("Karim a demandé qu'on l'appelle. C'est dit au livreur, sur l'étiquette.");
+    expect(lit(karim({ au_livreur: true }))).toBe("Karim a demandé qu'on l'appelle. C'est dit au livreur.");
   });
 });
 

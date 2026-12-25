@@ -95,8 +95,10 @@ export const messageAvoir = (c: { prenom: string; boutique: string; numero: stri
   `Tapez ce code au moment de commander sur le site, ou donnez-le-nous au magasin ou au téléphone.${c.jusquau ? ` Il est valable jusqu'au ${c.jusquau}.` : ""}`;
 
 /** Ce que la liste des commandes dit d'une commande déjà partie ou livrée (public.gestion_signes). */
-export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" | "message" | "crayon" | "croix" }> = {
+export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" | "message" | "crayon" | "croix" | "cadeau" }> = {
   echange: { texte: "Échange", classe: "ui-etat ui-etat-bleu", icone: "echange" },
+  // Qui prépare le colis doit le voir dès la liste : ni prix sur l'étiquette, ni reçu dedans (…_cadeau).
+  cadeau: { texte: "Cadeau", classe: "ui-etat ui-etat-bleu", icone: "cadeau" },
   demande_relance: { texte: "Le client vous relance", classe: "ui-etat ui-etat-rouge", icone: "telephone" },
   demande_non_recue: { texte: "Pas reçue, dit le client", classe: "ui-etat ui-etat-rouge", icone: "camion" },
   demande_retard: { texte: "Le client attend son colis", classe: "ui-etat ui-etat-ambre", icone: "camion" },

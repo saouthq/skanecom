@@ -61,7 +61,7 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'annuler_retour', 'annuler_echange', 'annuler_reprise', 'envoyer_reprendre', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'echanger', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
     'noter_colis', 'noter_prevenu', 'piece_echange', 'repondre_demande', 'ecrire_au_client', 'demande_vue', 'prendre_commande', 'refuser', 'retour_client',
     -- envoyer à l'autre magasin, recevoir
-    'envois', 'envois_etat', 'envoyer_pieces', 'recevoir_pieces', 'pieces_arrivees', 'defaire_envoi', 'consigne',
+    'envois', 'envois_etat', 'envoyer_pieces', 'recevoir_pieces', 'pieces_arrivees', 'defaire_envoi', 'consigne', 'note_livreur', 'cadeau',
     -- bouger le stock
     'annuler_arrivage', 'enregistrer_arrivage', 'enregistrer_code_barres', 'inventaire', 'inventaire_lieu', 'mouvement_stock', 'mouvement_stock_lieu',
     'reception', 'reception_catalogue', 'reception_lieu', 'recevoir_arrivage', 'recevoir_arrivage_lieu', 'transferer_lot', 'transferer_stock'])) l(f)),

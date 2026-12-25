@@ -87,6 +87,8 @@ export type Cadre = {
   konnectActif: boolean;
   /** Réglage `commande.facture_societe` : l'acheteur peut demander une facture au nom de sa société. */
   factureSociete: boolean;
+  /** Réglage `commande.cadeau` : la case « C'est un cadeau » à la commande, et le mot à joindre (…_cadeau). */
+  cadeau: boolean;
   /** Réglage `catalogue.recherche_phrase` : la recherche comprend rayon, déclinaisons et prix dans une phrase. */
   recherchePhrase: boolean;
   prixBarres: boolean;
@@ -358,6 +360,7 @@ export function cadreDe(brut: CadreBrut, apercu = false, jour = jourTunis()): Ca
       : texte(theme.textes, "politique_retour")) || null,
     konnectActif: reglage(reglages, "paiement.konnect_actif", false),
     factureSociete: reglage(reglages, "commande.facture_societe", false),
+    cadeau: reglage(reglages, "commande.cadeau", false),
     recherchePhrase: reglage<boolean>(reglages, "catalogue.recherche_phrase", false) === true,
     prixBarres: reglage(reglages, "catalogue.afficher_prix_barres", false),
     whatsapp: whatsapp.length >= 8 ? whatsapp : null,
