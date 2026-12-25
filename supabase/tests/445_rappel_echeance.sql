@@ -8,7 +8,7 @@
 begin;
 \ir outils.psql
 
-select plan(27);
+select plan(39);
 
 create function tests.jour(p_jours integer) returns date language sql stable as $$ select (now() at time zone 'Africa/Tunis')::date - p_jours $$;
 create function tests.num(p_nom text) returns text language sql stable security definer as $$ select numero from public.commandes where id = tests.id(p_nom) $$;
@@ -73,7 +73,7 @@ select is((select count(*)::integer from jsonb_array_elements(public.courriels_c
 select is(tests.passage(), 0, '… et ne revient pas');
 
 -- ---------------------------------------------------------------------
--- 3. L'échéance change : la nouvelle date se rappelle, une fois
+-- 3. L'échéance change : chaque date se rappelle, une fois
 -- ---------------------------------------------------------------------
 update public.courriels_commandes set etat = 'fait', fait_le = now() where boutique_id = tests.id('A');
 select tests.connecte('proprio_a');
@@ -82,6 +82,48 @@ reset role;
 select is(tests.passage(), 1, 'la date avance d''un jour : elle se rappelle');
 select is((select detail -> -1 ->> 'echeance' from public.courriels_commandes where commande_id = tests.id('dans3') and evenement = 'echeance_bientot'), tests.jour(-4)::text, '… avec la nouvelle');
 select is(tests.passage('12:00'), 0, '… une seule fois');
+-- Partie, puis la date revient à la première : elle a déjà été rappelée.
+update public.courriels_commandes set etat = 'fait', fait_le = now() where boutique_id = tests.id('A');
+select tests.connecte('proprio_a');
+select public.gestion_corriger_livraison(tests.id('A'), tests.num('dans3'), tests.jour(27));
+reset role;
+select is(tests.passage(), 0, 'la première date revient : elle a déjà été rappelée, rien ne part');
+select tests.connecte('proprio_a');
+select is((select string_agg(x ->> 'echeance', ' ' order by x ->> 'echeance') from jsonb_array_elements(public.gestion_reglement_commande(tests.id('A'), tests.num('dans3')) -> 'rappels') x),
+  tests.jour(-3) || ' ' || tests.jour(-4), 'la fiche dit les deux rappels partis');
+-- Une troisième date, rappelée ; et de nouveau la première avant que l'e-mail parte.
+select public.gestion_corriger_livraison(tests.id('A'), tests.num('dans3'), tests.jour(25));
+reset role;
+select is(tests.passage(), 1, 'une troisième date se rappelle');
+select tests.connecte('proprio_a');
+select is(jsonb_array_length(public.gestion_reglement_commande(tests.id('A'), tests.num('dans3')) -> 'rappels'), 2, '… et n''est pas dite partie tant qu''elle attend');
+select public.gestion_corriger_livraison(tests.id('A'), tests.num('dans3'), tests.jour(27));
+reset role;
+select is((select count(*)::integer from jsonb_array_elements(public.courriels_commandes_file(tests.id('A'), 50))), 0, 'la date a changé pendant que l''e-mail attendait : il ne part pas');
+select is((select etat || ' ' || jsonb_array_length(detail) || ' ' || (fait_le is not null) from public.courriels_commandes where commande_id = tests.id('dans3') and evenement = 'echeance_bientot'), 'fait 2 true',
+  '… et les rappels déjà partis restent notés');
+select is(tests.passage(), 0, '… ils ne repartent pas');
+
+-- La date posée est déjà passée : le client ne l'a jamais lue, on ne la lui réclame pas.
+select pg_temp.livree('recule', 9), pg_temp.livree('avertie', 9);
+delete from public.courriels_commandes where commande_id in (tests.id('recule'), tests.id('avertie'));
+update public.commandes set created_at = created_at - interval '30 days' where id in (tests.id('recule'), tests.id('avertie'));
+select tests.connecte('proprio_a');
+select public.gestion_corriger_livraison(tests.id('A'), tests.num('recule'), tests.jour(31));
+select public.gestion_corriger_livraison(tests.id('A'), tests.num('avertie'), tests.jour(30));
+reset role;
+select is((select tests.jour(0) - echeance_le from public.commandes where id = tests.id('recule')), 1, 'le jour corrigé met l''échéance à hier');
+select is(tests.passage(), 0, '… aucune relance ne part toute seule : c''est à la boutique de le dire au client');
+select tests.passage('10:00', 1);
+select is((select count(*)::integer from public.courriels_commandes where commande_id = tests.id('avertie') and evenement = 'echeance_passee'), 1, 'posée pour aujourd''hui, pas réglée : demain, elle se rappelle');
+delete from public.courriels_commandes where commande_id in (tests.id('avertie'), tests.id('jourj'));
+update public.commandes set regle_millimes = total_millimes where id = tests.id('avertie');
+-- Notée « Livrée » aujourd'hui, pour un jour d'il y a longtemps : l'e-mail « livrée » vient de dire la date.
+select pg_temp.livree('tard', 3), pg_temp.livree('tardpassee', -1);
+insert into public.commande_evenements (boutique_id, commande_id, statut_avant, statut_apres) values
+  (tests.id('A'), tests.id('tard'), 'expediee', 'livree'), (tests.id('A'), tests.id('tardpassee'), 'expediee', 'livree');
+delete from public.courriels_commandes where commande_id in (tests.id('tard'), tests.id('tardpassee'));
+select is(tests.passage(), 0, 'livraison notée en retard : ni « bientôt » ni « passée » l''heure d''après');
 
 -- ---------------------------------------------------------------------
 -- 4. Sans adresse, sans e-mails, boutique fermée
@@ -104,6 +146,7 @@ select is(tests.passage(), 1, 'tout est allumé : elle part');
 -- ---------------------------------------------------------------------
 select ok(not has_function_privilege('anon', 'public.commandes_echeances_rappeler(integer, timestamptz)', 'execute') and not has_function_privilege('authenticated', 'public.commandes_echeances_rappeler(integer, timestamptz)', 'execute'), 'ni un visiteur ni l''équipe ne la lancent');
 select ok(has_function_privilege('service_role', 'public.commandes_echeances_rappeler(integer, timestamptz)', 'execute'), 'la tâche, oui');
+select ok(not has_function_privilege('authenticated', 'private.echeance_rappel_ecrire(public.commandes, text)', 'execute') and not has_function_privilege('anon', 'private.echeance_posee(public.commandes)', 'execute'), 'ce qui écrit la file et lit l''historique : personne');
 select is((select public from plateforme.reglages_catalogue where cle = 'paiement.rappel_echeance_jours'), false, 'la vitrine ne lit pas ce réglage');
 
 select * from finish();

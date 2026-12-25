@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(24);
+select plan(26);
 
 create function tests.jour(p_jours integer) returns date language sql stable as $$ select (now() at time zone 'Africa/Tunis')::date - p_jours $$;
 create function tests.cmd(p_nom text) returns public.commandes language sql stable security definer as $$ select * from public.commandes where id = tests.id(p_nom) $$;
@@ -35,6 +35,13 @@ select tests.connecte('proprio_a');
 select public.mouvement_stock(tests.id('A'), tests.id('variante_a'), 100, 'reception', 'Pour le jeu d''essai');
 reset role;
 select pg_temp.partie('fevrier', 10), pg_temp.partie('jour', 10), pg_temp.partie('tot', 3), pg_temp.partie('suivi', 10);
+-- Les clics de « tot », à leur heure.
+delete from public.commande_evenements where commande_id = tests.id('tot');
+insert into public.commande_evenements (boutique_id, commande_id, statut_avant, statut_apres, created_at)
+select tests.id('A'), tests.id('tot'), 'recue'::public.statut_commande, 'confirmee'::public.statut_commande, c.confirmee_at from public.commandes c where c.id = tests.id('tot')
+union all select tests.id('A'), tests.id('tot'), 'confirmee', 'expediee', c.expediee_at from public.commandes c where c.id = tests.id('tot');
+create function tests.depart(p_nom text) returns timestamptz language sql stable security definer as $$
+  select created_at from public.commande_evenements where commande_id = tests.id(p_nom) and statut_avant = 'confirmee' and statut_apres = 'expediee' $$;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------
@@ -65,6 +72,8 @@ select is(tests.mot('tot'), 'Refusée le ' || tests.dit(4) || ', notée le ' || 
 select public.gestion_defaire_geste(tests.id('A'), tests.num('tot'), 'refusee');
 select is((tests.cmd('tot')).statut::text, 'expediee', 'le refus se défait');
 select is((tests.cmd('tot')).cloturee_at, null, 'son jour s''en va avec lui');
+select is((tests.cmd('tot')).expediee_at, tests.depart('tot'), '… et son départ retrouve l''heure de son clic');
+select is((tests.cmd('tot')).confirmee_at, tests.depart('tot') - interval '1 day', 'sa confirmation n''avait pas bougé');
 select public.gestion_refuser(tests.id('A'), tests.num('tot'), 'expediee', 'client', null, tests.jour(1));
 select is(((tests.cmd('tot')).cloturee_at at time zone 'Africa/Tunis')::date, tests.jour(1), 'et se note à un autre jour');
 
