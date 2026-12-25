@@ -1112,7 +1112,7 @@ await etape("Maison Selma ferme dans trois jours : la vitrine le dit, et le tunn
   const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR", timezoneId: "Africa/Tunis" });
   const q = await ctx.newPage();
   // Une commande refusée répond 404 ou 409 : c'est ce qu'on éprouve.
-  t.espion(q, "ferme-en-route", (_url, texte) => /status of (404|409|503)/.test(texte) || /^(404|409|503)$/.test(texte));
+  t.espion(q, "ferme-en-route", (_url, texte) => /status of (404|409|503)|ERR_CONNECTION_RESET/.test(texte) || /^(404|409|503)$/.test(texte));
   try {
     sql(`insert into plateforme.fermetures_prevues (boutique_id, le, annoncer) values ('${SELMA}', (now() at time zone 'Africa/Tunis')::date + 3, true)`);
     await renouvelle();
@@ -1151,6 +1151,32 @@ await etape("Maison Selma ferme dans trois jours : la vitrine le dit, et le tunn
     statut("active");
     const passe = await attend(async () => { await q.goto(`${S}/panier`, { waitUntil: "networkidle" }); return (await q.locator(".panier-page-compte").innerText()).trim() === "Panier (1)"; }, 25_000);
     verifie(passe, "elle rouvre : le panier est toujours là");
+    // Rouverte : la commande passe, la réponse se perd, et la boutique ferme pour de bon avant que la cliente réessaie.
+    await q.goto(`${S}/commande`, { waitUntil: "networkidle" });
+    await remplitAdresse(q, { nom: "Rim Gharbi", adresse: "14 rue de Marseille", ville: "Tunis", gouvernorat: "Tunis" });
+    if (!(await q.locator(".tunnel-conditions input[type=checkbox]").isChecked())) await touche(q, q.locator(".tunnel-conditions input[type=checkbox]"));
+    // Par node:http, vers 127.0.0.1 : « route.fetch » ne connaît pas *.localhost.
+    await q.route("**/commande/passer", async (route) => {
+      const u = new URL(route.request().url());
+      const entetes = Object.fromEntries(Object.entries(await route.request().allHeaders()).filter(([k]) => !k.startsWith(":")));
+      await new Promise((ok, non) => {
+        const envoi = http.request({ host: "127.0.0.1", port: u.port, path: u.pathname, method: "POST", headers: { ...entetes, host: u.host } }, (rep) => { rep.resume(); rep.on("end", ok); });
+        envoi.on("error", non);
+        envoi.end(route.request().postDataBuffer());
+      });
+      await route.abort("connectionreset");
+    }, { times: 1 });
+    await q.route("**/commande/retrouver", (route) => route.abort("connectionreset"), { times: 1 });
+    await touche(q, q.locator(".tunnel-bouton"));
+    await q.locator("[role=alert]", { hasText: "La connexion a été coupée" }).first().waitFor({ timeout: 10000 });
+    const numero = sql(`select string_agg(numero, ' ') from public.commandes where boutique_id = '${SELMA}' and contact_telephone like '%27${horloge}'`);
+    verifie(/^SEL-\d{4}-\d{5}$/.test(numero), `réponse perdue : la commande est passée (${numero}), la page n'en sait rien`);
+    statut("fermee");
+    await touche(q, q.locator(".tunnel-bouton"));
+    const enregistree = q.getByRole("heading", { name: `Votre commande ${numero} est bien enregistrée` });
+    verifie(await enregistree.waitFor({ timeout: 15000 }).then(() => true, () => false), "elle ferme, la cliente réessaie : sa commande est enregistrée, jamais « Rien n'a été commandé »");
+    verifie(await q.getByRole("link", { name: "Suivre ma commande" }).count() === 1, "et le suivi, à un geste");
+    await capture(q, "cv-ferme-deja-passee");
   } finally {
     statut("active");
     sql(`delete from plateforme.fermetures_prevues where boutique_id = '${SELMA}'`);

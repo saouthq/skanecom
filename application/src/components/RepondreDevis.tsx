@@ -75,12 +75,13 @@ export function RepondreDevis({ jeton, aVenir, total, frais, fraisPrevus, reglem
   }, [frais, enRetrait, champs.gouvernorat, etat, base, mode, x.erreur]);
 
   const change = (c: keyof typeof champs) => (e: { target: { value: string } }) => setChamps({ ...champs, [c]: e.target.value });
-  const envoie = async (chemin: string, corps: object): Promise<{ ok: boolean; payer?: string; message?: string }> => {
+  /** `perdue` : aucune réponse lisible, la demande est peut-être arrivée. */
+  const envoie = async (chemin: string, corps: object): Promise<{ ok: boolean; payer?: string; message?: string; perdue?: true }> => {
     try {
       const r = await fetch(`${base}/${chemin}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
-      return ((await r.json().catch(() => null)) as { ok: boolean; message?: string } | null) ?? { ok: false, message: x.erreur };
+      return ((await r.json().catch(() => null)) as { ok: boolean; message?: string } | null) ?? { ok: false, message: x.erreur, perdue: true };
     } catch {
-      return { ok: false, message: x.erreur };
+      return { ok: false, message: x.erreur, perdue: true };
     }
   };
 
@@ -101,7 +102,8 @@ export function RepondreDevis({ jeton, aVenir, total, frais, fraisPrevus, reglem
       livraison: enRetrait ? { mode: "retrait", ...(magasin ? { magasin } : {}) }
         : { mode: "domicile", ligne1: champs.ligne1.trim(), ligne2: champs.ligne2.trim() || null, ville: champs.ville.trim(), gouvernorat: champs.gouvernorat, code_postal: champs.code_postal.trim() || null },
     });
-    if (!r.ok) { cle.current = ""; setErreur(r.message ?? x.erreur); setEtat("accepter"); return; }
+    // Réponse perdue : la même clé au renvoi, elle retrouve la commande si elle était passée (même si la boutique ferme entre-temps).
+    if (!r.ok) { if (!r.perdue) cle.current = ""; setErreur(r.message ?? x.erreur); setEtat("accepter"); return; }
     window.location.assign(r.payer ?? "/commande/merci");
   }
   async function refuser(e: React.FormEvent) {

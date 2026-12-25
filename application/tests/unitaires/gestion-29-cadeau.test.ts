@@ -109,7 +109,7 @@ describe("un cadeau que l'acheteur paie lui-même", () => {
   });
 
   test("la fiche ne suppose pas que c'est un homme", () => {
-    expect(carte({ jePaie: "Sonia" })).toContain("Sonia l'a coché et veut payer avant l'envoi");
+    expect(carte({ jePaie: "Sonia" })).toContain("Sonia veut payer avant l'envoi");
   });
 
   test("« Mes commandes » et le suivi lui rappellent qu'il paie avant l'envoi, comme la page de fin et l'e-mail", () => {

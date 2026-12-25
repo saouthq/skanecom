@@ -1,5 +1,6 @@
 import { formatePrix } from "@/lib/prix";
 import type { Role } from "@/lib/console/session";
+import type { MessageDu } from "@/lib/messages/commandes";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -171,11 +172,14 @@ export function messageConfirmation(c: {
   /** Rien à payer à la remise : réglée en ligne, ou plus tard ; ce qu'il doit alors, et comment (« par virement, 30 jours… »). */
   payee?: boolean;
   plusTard?: { reste_millimes: number; comment: string } | null;
+  /** « C'est moi qui paie » : un cadeau que le client règle avant l'envoi, jamais à la livraison. */
+  jePaie?: boolean;
 }): string {
   const articles = `${c.articles} article${c.articles > 1 ? "s" : ""}`;
   const paiement = c.totalMillimes === 0 || (c.plusTard && c.plusTard.reste_millimes <= 0) ? "rien à régler"
     : c.payee ? "déjà payée en ligne"
     : c.plusTard ? `${formatePrix(c.plusTard.reste_millimes)} à régler ${c.plusTard.comment}`
+    : c.jePaie ? `${formatePrix(c.totalMillimes)} à nous régler avant l'envoi`
     : `${formatePrix(c.totalMillimes)} à régler ${c.retraitA ? "au retrait" : "à la livraison"}`;
   if (c.retraitA) {
     return (
@@ -232,3 +236,17 @@ export function messageRefus(indice: string | undefined, message: string): strin
       return message;
   }
 }
+
+/** Les SMS et WhatsApp d'une commande, dans son historique. Chaque message a son libellé, sinon rien ne compile : l'équipe
+ *  lisait « demande_suivi » pour celui qui prévient d'une demande faite sans se connecter. */
+const LIBELLES_MESSAGE: Record<MessageDu["evenement"], string> = {
+  recue: "commande reçue", confirmee: "confirmée", expediee: "remise au livreur", livree: "livrée", annulee: "annulée",
+  modifiee: "modifiée", appel_manque: "appelé, sans vous joindre", retard: "en retard", refusee: "pas livrée", reponse: "votre réponse",
+  demande_suivi: "demande faite au suivi",
+};
+/** Retirée au magasin, une commande n'est ni remise au livreur, ni livrée. */
+const LIBELLES_MESSAGE_RETRAIT: Partial<typeof LIBELLES_MESSAGE> = { expediee: "prête au magasin", livree: "retirée", refusee: "pas retirée" };
+export const libelleMessage = (evenement: string, retrait = false): string => {
+  const e = evenement as MessageDu["evenement"];
+  return (retrait ? LIBELLES_MESSAGE_RETRAIT[e] : undefined) ?? LIBELLES_MESSAGE[e] ?? evenement;
+};

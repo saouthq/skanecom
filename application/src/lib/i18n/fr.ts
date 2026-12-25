@@ -1205,6 +1205,8 @@ export const fr = {
   },
   compte: {
     payeeEnLigne: "payée en ligne",
+    /** Payée à la remise : qui règle, et quand (les mots du SMS et de l'e-mail). */
+    regleAuLivreur: "à régler au livreur", regleQuiRecoit: "à régler par la personne qui reçoit", regleAuRetrait: "à régler au retrait",
     payeePuisRemboursee: "payée en ligne, remboursée",
     recommander: "Commander à nouveau",
     recommanderEnCours: "Préparation du panier…",
@@ -2212,6 +2214,8 @@ export const fr = {
     copie: "Copié",
     aide: "Avec votre téléphone, il retrouve la commande à tout moment :",
     parEmail: (email: string | null) => (email ? `La confirmation part à ${email}.` : "La confirmation part à votre adresse e-mail."),
+    /** Plus tard, elle est partie : la page se relit confirmée, ou en route. */
+    parEmailEnsuite: (email: string | null) => `Les nouvelles de cette commande vont à ${email ?? "votre adresse e-mail"}.`,
     parSms: "Un SMS vous arrive à chaque étape.",
     parWhatsapp: "Un message WhatsApp vous arrive à chaque étape.",
     email: "Recevoir la confirmation par e-mail",
@@ -2335,6 +2339,9 @@ export const fr = {
     ellePaieRien: "Vous payez avant l'envoi : une fois votre paiement reçu, le livreur ne lui demande rien.",
     suiteJePaieTitre: "Votre paiement",
     suiteJePaie: (montant: string) => `Vous payez ${montant} avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen.`,
+    /** Confirmée, par un appel ou d'office : plus d'appel à attendre. Et ce qui arrive si le colis part sans ce paiement. */
+    suiteJePaieConfirmee: (montant: string) => `Vous payez ${montant} avant l'envoi : à la boutique, ou comme convenu avec elle. Rien de convenu ? Appelez-la.`,
+    sansSonPaiement: (autre: boolean) => (autre ? "Sans votre paiement, le livreur le demande à la personne qui reçoit." : "Sinon, vous réglez au livreur."),
     suiteJePaieRemise: "Une fois votre paiement reçu, le livreur remet le colis sans rien demander.",
     merci: "C'est un cadeau : le prix n'est écrit ni sur le colis, ni dedans.",
     merciMot: (mot: string) => `Votre mot : « ${mot} »`,
@@ -2383,6 +2390,14 @@ export const fr = {
     rienCommande: "Rien n'a été commandé, et rien ne vous sera demandé.",
     /** Suspendue pour fraude : les liens qui suivent mènent à SkanEcom, pas à la boutique. */
     skanecomRepond: "Une question ? SkanEcom, qui héberge cette boutique, vous répond :",
+    /** Elle réessaie après une réponse perdue, et l'on ne peut pas encore savoir si le premier envoi est passé. */
+    peutEtrePassee: "La boutique ne prend pas de commandes en ce moment. Votre premier envoi est peut-être arrivé, et nous ne pouvons pas encore le vérifier. Revenez ici un peu plus tard : s'il est passé, cette page vous le dira.",
+    /** La page de fin d'une commande passée juste avant la fermeture. */
+    passee: (numero: string) => `Votre commande ${numero} est bien enregistrée`,
+    passeeTexte: {
+      suspendue: (nom: string) => `Il n'y a rien à renvoyer. ${nom} est fermée en ce moment : vous suivez votre commande ici, et vous lui écrivez.`,
+      fermee: (nom: string) => `Il n'y a rien à renvoyer. ${nom} a fermé depuis : vous suivez votre commande ici, et vous pouvez encore l'annuler tant qu'elle n'est pas partie.`,
+    },
     gesteImpossible: "Votre demande n'est pas partie.",
     reste: "Vos commandes déjà passées restent ici : vous les suivez, vous lui écrivez, et vous annulez ce qui peut encore l'être.",
     /** Les sept derniers jours d'une boutique qui ferme à une date (alpha, console N128). */
@@ -2935,6 +2950,8 @@ export const fr = {
       encartLivraison: "Livraison",
       encartRetrait: "Au nom de",
       encartMagasin: "Où la retirer",
+      /** Elle l'a été : ni itinéraire, ni horaires. */
+      encartRetiree: "Retirée au magasin",
       itineraire: "Itinéraire",
       encartPaiement: "Paiement",
       encartColis: "Le colis",
@@ -3159,6 +3176,8 @@ export const fr = {
     dire: {
       relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
       non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "Dites-le à la boutique : elle verra avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
+      /** La même, notée retirée au magasin : ni colis, ni livreur. */
+      non_retiree: { bouton: "Je ne l'ai pas retirée", titre: "Vous n'avez pas retiré cette commande ?", texte: "Dites-le à la boutique : elle vérifie au magasin.", exemple: "Je comptais passer samedi, elle est notée retirée…" },
       retard: { bouton: "Mon colis tarde, ou je l'ai manqué", titre: "Votre colis tarde, ou vous étiez absent ?", texte: "Dites-le à la boutique : elle relancera le livreur, ou lui demandera de repasser.", mot: "Ce qu'il faut savoir", exemple: "Il est passé pendant mon absence ; je suis chez moi mardi après 14 h 30…", envoyer: "Prévenir la boutique" },
       /** Une demande, pas une annulation : le colis est dehors, la boutique le rappelle (alpha, clients N071). */
       plus_voulue: { bouton: "Je n'en veux plus", titre: "Vous n'en voulez plus ?", texte: "Votre demande part à la boutique : c'est elle qui arrête la livraison et qui annule. En attendant, si le colis arrive, vous pouvez le refuser.", mot: "Un mot pour la boutique", exemple: "J'ai trop attendu, je l'ai achetée ailleurs…", envoyer: "Le dire à la boutique" },

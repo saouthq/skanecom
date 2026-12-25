@@ -1,11 +1,14 @@
 import { typographie } from "@/lib/typographie";
+import { formatePrix } from "@/lib/prix";
 import { quand } from "./libelles";
 
 /* ============================================================================
    AVANT DE PARTIR (public.gestion_avant_de_partir ; alpha, clients N072) — ce
    que le client a écrit et que personne n'a lu, ou l'appel qu'il a demandé,
-   dit au-dessus du bouton qui expédie, sur la fiche et en lot. Jamais un
-   blocage : le bouton reste, il dit seulement « quand même ».
+   dit au-dessus du bouton qui expédie, sur la fiche et en lot. Et le cadeau
+   que l'acheteur voulait payer lui-même, pas encore payé : c'est la porte qui
+   paierait. Jamais un blocage : le bouton reste, il dit seulement « quand
+   même ».
    ========================================================================== */
 
 export type AvantDePartir = {
@@ -18,6 +21,8 @@ export type AvantDePartir = {
   message: string | null; le: string;
   /** Un appel demandé : ce qui a été noté depuis. */
   appele_le: string | null; repondu_le: string | null; au_livreur: boolean;
+  /** Un cadeau à payer avant l'envoi : combien, et si quelqu'un d'autre ouvre la porte. */
+  montant_millimes?: number; autre_recoit?: boolean;
 };
 
 const prenomDe = (nom: string) => nom.trim().split(/\s+/)[0] || nom;
@@ -48,7 +53,8 @@ export function phraseAvant(x: AvantDePartir, maintenant: Date): string {
           : x.au_livreur ? "C'est dit au livreur." : "Aucun appel n'est noté depuis."}`);
     case "a_annuler": return typographie(`${p} demande d'annuler cette commande.`);
     case "a_corriger": return typographie(`${p} demande de corriger cette commande : rien n'est encore changé.`);
-    case "cadeau": return typographie(`${p} veut payer ce cadeau avant l'envoi, et rien n'est encore reçu. Sinon, le livreur fera payer la personne qui reçoit le colis.`);
+    case "cadeau": return typographie(`${p} veut payer ce cadeau avant l'envoi, et aucun paiement n'est noté. ${
+      x.autre_recoit ? `Le livreur demandera ${formatePrix(x.montant_millimes ?? 0)} à la personne qui reçoit.` : `Ce sera au livreur : ${formatePrix(x.montant_millimes ?? 0)}.`}`);
     case "correction": return typographie(`${p} a corrigé sa commande : vérifiez l'étiquette du colis.`);
     default: return typographie(`${p} vous a écrit, et personne ne lui a répondu.`);
   }

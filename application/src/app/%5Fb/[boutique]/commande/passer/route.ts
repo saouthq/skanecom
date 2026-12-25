@@ -3,6 +3,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { refusFermee } from "@/lib/boutique-non-servie";
 import { clientAcheteur } from "@/lib/supabase-acheteur";
 import { memeOrigine } from "@/lib/origine";
+import { cookieDeCommande, origineDeLEnvoi, renvoiFerme } from "@/lib/commande-envoyee";
 import { COOKIE_COMMANDE, NUMERO_DEVIS, SAISIE_CODE, raisonDe, type Raison, type ReponsePasser } from "@/lib/commande";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
@@ -70,9 +71,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   if (!memeOrigine(req)) return reponse({ ok: false, raison: "inconnue", message: "Origine refusée" }, 403);
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
-  if (!cadre) return reponse(await refusFermee(boutique, true), 409);
-
   const corps = (await req.json().catch(() => null)) as Corps | null;
+  // Elle ne prend plus de commandes. Celle-ci est peut-être déjà passée (réponse perdue, la même clé revient) : on le dit alors,
+  // jamais « rien n'a été commandé ». 503 quand on ne sait pas : la page garde sa clé et redemande.
+  const ferme = async () => {
+    const passee = await renvoiFerme(boutique, corps);
+    if (!passee || passee === "panne") return reponse(await refusFermee(boutique, true), passee ? 503 : 409);
+    (await cookies()).set(cookieDeCommande(req, passee, origineDeLEnvoi(corps, true)));
+    return reponse({ ok: true, numero: passee.numero });
+  };
+  if (!cadre) return ferme();
+
   if (!corps || typeof corps.cle !== "string" || typeof corps.total !== "number") {
     return reponse({ ok: false, raison: "panier", message: "Commande illisible" }, 400);
   }
@@ -98,7 +107,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     const { data: p, error: refus } = await clientService().rpc("commande_passage", {
       p_boutique_id: cadre.boutique.id, p_empreinte: await empreinteVisiteur(req, "commande"),
     });
-    if (refus?.hint === "boutique") return reponse(await refusFermee(boutique, true), 409);
+    if (refus?.hint === "boutique") return ferme();
     if (refus || typeof p !== "string") {
       console.error(`commande_passage (${boutique}) : ${refus?.code ?? ""} ${refus?.message ?? "passage absent"}`);
       return reponse({ ok: false, raison: "inconnue", message: "Erreur du serveur" }, 500);
@@ -127,7 +136,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   if (error) {
     const raison = raisonDe(error.hint);
     // Suspendue ou fermée pendant qu'elle commandait : la page le dit, et qui joindre (alpha, console N126).
-    if (raison === "boutique") return reponse(await refusFermee(boutique, true), 409);
+    if (raison === "boutique") return ferme();
     // Un refus prévu porte un message écrit pour l'acheteur (la base le
     // rédige) ; une erreur imprévue reste dans le journal du serveur.
     if (raison === "inconnue") {

@@ -108,7 +108,21 @@ export type FaitsDits = {
   autre_appele?: boolean;
   /** Un cadeau qu'il paie lui-même, avant l'envoi : pas encore payé, pas encore parti (…_je_paie_dans_les_courriels). */
   je_paie?: boolean;
+  /** Elle se paie à la remise, et ne l'est pas encore. */
+  a_la_remise?: boolean;
 };
+
+/** « C'est moi qui paie », et ce n'est pas encore fait : combien, quand et comment. Les mêmes mots sur sa page de fin, au suivi,
+ *  dans son compte et ses e-mails. Une fois confirmée, on ne lui dit plus d'attendre l'appel de la boutique : il a eu lieu. */
+export const phraseJePaie = (c: { statut?: string; total_millimes: number }): string =>
+  (c.statut === "confirmee" ? t.cadeau.suiteJePaieConfirmee : t.cadeau.suiteJePaie)(formatePrix(c.total_millimes));
+/** La même, là où rien d'autre ne dit ce que le livreur fera : un rappel complet. null : rien à lui rappeler. */
+export const rappelJePaie = (c: { statut?: string; total_millimes: number } & FaitsDits): string | null =>
+  !c.je_paie ? null : c.statut === "confirmee" ? `${phraseJePaie(c)} ${t.cadeau.sansSonPaiement(Boolean(c.autre_recoit))}` : phraseJePaie(c);
+
+/** Qui la règle à la remise, à côté de son montant (suivi, compte) : ses e-mails et ses SMS le disaient déjà. */
+export const quiRegle = (c: { mode_livraison: string } & FaitsDits): string | null =>
+  !c.a_la_remise ? null : c.mode_livraison === "retrait" ? t.compte.regleAuRetrait : c.autre_recoit ? t.compte.regleQuiRecoit : t.compte.regleAuLivreur;
 
 type SonArgent = Pick<FaitsDits, "remboursee" | "avance_rendue_millimes"> & {
   payee_en_ligne?: boolean; /** Un règlement noté sans son montant : on ne sait pas. */ reglement?: { regle_millimes?: number } | null; remboursements?: unknown[];

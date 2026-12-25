@@ -7,7 +7,7 @@ import { AnnulerPartie } from "./AnnulerPartie";
 import { lectures } from "@/lib/gestion/annuler-partie-lu";
 import { Cadeau } from "./Cadeau";
 import { AvantDePartir, Vus } from "../AvantDePartir";
-import { attendEncore, type AvantDePartir as Avant } from "@/lib/gestion/avant-de-partir";
+import { attendEncore, type AvantDePartir as Attente } from "@/lib/gestion/avant-de-partir";
 import { consigneDeDepart } from "@/lib/gestion/cadeau";
 import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
@@ -53,6 +53,7 @@ import {
   age,
   dePassage,
   enTete,
+  libelleMessage,
   libelleStatut,
   lienAppel,
   lienWhatsApp,
@@ -495,11 +496,6 @@ export async function generateMetadata({ params }: { params: Promise<{ numero: s
   return { title: (await params).numero };
 }
 
-const LIBELLES_EVENEMENT_MESSAGE: Record<string, string> = {
-  recue: "commande reçue", confirmee: "confirmée", expediee: "remise au livreur", livree: "livrée", annulee: "annulée",
-  modifiee: "modifiée", appel_manque: "appelé, sans vous joindre", retard: "en retard", refusee: "pas livrée", reponse: "votre réponse",
-};
-
 export default async function FicheCommande({
   params,
   searchParams,
@@ -558,10 +554,8 @@ export default async function FicheCommande({
     ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "livraison.transporteur").maybeSingle()
     : { data: null };
   // Avant de partir : un message que personne n'a lu, l'appel qu'il a demandé (…_avant_de_partir ; clients N072).
-  const { data: ap } = f.statut === "confirmee" && EXPEDIER.includes(boutique.role)
-    ? await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: [f.numero] })
-    : { data: null };
-  const avantDePartir = (ap ?? []) as Avant[];
+  const avantDePartir = f.statut === "confirmee" && EXPEDIER.includes(boutique.role) 
+    ? ((await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: [f.numero] })).data ?? []) as Attente[] : [];
   const quandMeme = avantDePartir.some(attendEncore);
   const transporteurParDefaut = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
   // Le transporteur connecté (migration 125700) : « Créer le colis » chez lui.
@@ -765,7 +759,7 @@ export default async function FicheCommande({
     messageConfirmation({
       prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, articles, ville: f.livraison.ville,
       retraitA: retrait ? (f.retrait?.ville ?? boutique.nom) : null,
-      payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comment: direReglement(plusTard) } : null,
+      payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comment: direReglement(plusTard) } : null, jePaie: f.cadeau_je_paie,
     }),
   );
   // Trois appels de suite sans réponse, et rien de sa part depuis : un dernier message, puis libérer les articles (nadia N091).
@@ -1768,7 +1762,7 @@ export default async function FicheCommande({
                   {messagesClient.map((m) => (
                     <li key={`${m.evenement}-${m.le}`} data-etat={m.etat}>
                       <Icone nom={m.canal === "whatsapp" ? "telephone" : "courriel"} taille={14} />
-                      {m.canal === "whatsapp" ? "WhatsApp" : "SMS"} « {LIBELLES_EVENEMENT_MESSAGE[m.evenement] ?? m.evenement} »
+                      {m.canal === "whatsapp" ? "WhatsApp" : "SMS"} « {libelleMessage(m.evenement, retrait)} »
                       {" "}<span className="discret">
                         {m.etat === "fait" ? `envoyé ${quand(m.le, maintenant)}` : m.etat === "a_envoyer" ? "en cours d'envoi" : m.etat === "sans_numero" ? "pas de numéro valable" : `non parti${m.erreur ? ` (${m.erreur})` : ""}`}
                       </span>

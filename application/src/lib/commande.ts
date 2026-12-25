@@ -244,6 +244,9 @@ export const COOKIE_COMMANDE = "skanecom_commande";
 /** Un code promo tel que l'acheteur le tape (la base le range en capitales). */
 export const SAISIE_CODE = /^[A-Za-z0-9 _-]{1,40}$/;
 
+/** Un numéro de commande (MAY-2026-00012). */
+export const NUMERO_COMMANDE = /^[A-Z0-9]{1,6}-\d{4}-\d{5,}$/;
+
 /** Un numéro de devis (DEV-00012). */
 export const NUMERO_DEVIS = /^DEV-\d{5,}$/;
 

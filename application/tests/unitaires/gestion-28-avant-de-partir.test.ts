@@ -35,6 +35,15 @@ describe("attendEncore — le bouton dit « quand même »", () => {
   });
 });
 
+describe("un cadeau que l'acheteur voulait payer lui-même, et rien n'est payé", () => {
+  const cadeau = (autre_recoit: boolean) => x({ numero: "CHE-2027-00050", nom: "Karim Ayadi", cle: "cadeau:CHE-2027-00050", genre: "cadeau", message: "C'est moi qui paie", montant_millimes: 40_000, autre_recoit });
+  test("qui paierait à la porte, et combien ; le bouton dit « quand même »", () => {
+    expect(lit(cadeau(true))).toBe("Karim veut payer ce cadeau avant l'envoi, et aucun paiement n'est noté. Le livreur demandera 40,000 TND à la personne qui reçoit.");
+    expect(lit(cadeau(false))).toBe("Karim veut payer ce cadeau avant l'envoi, et aucun paiement n'est noté. Ce sera au livreur : 40,000 TND.");
+    expect(attendEncore(cadeau(true))).toBe(true);
+  });
+});
+
 describe("arriveDepuis — un message arrivé pendant que l'écran était ouvert", () => {
   test("montré, ou déjà fait : rien à dire", () => {
     expect(arriveDepuis([], [])).toBeNull();

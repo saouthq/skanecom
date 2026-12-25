@@ -3,8 +3,8 @@ import { prenomDe, type CommandeSuivie } from "./commande";
 import { t } from "./i18n";
 import { retardDe } from "./livraison";
 import { formatePrix } from "./prix";
-import { direReglement, ouEnEstSaCommande, resteDe } from "./reglement";
-import { jourDit, phraseEtat, statutDit } from "./suites";
+import { direAuClient, ouEnEstSaCommande, resteDe, resteEtDate } from "./reglement";
+import { jourDit, phraseEtat, phraseJePaie, statutDit } from "./suites";
 
 /* ============================================================================
    CE QUE DIT LA PAGE DE FIN DE COMMANDE — son étiquette, son titre, le
@@ -91,7 +91,7 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
     titre: c.statut === "annulee" ? t.commande.finAnnulee : c.statut === "refusee" ? (retrait ? t.commande.finNonRetiree : t.commande.finNonLivree) : t.commande.merciTitre(prenomDe(c.contact.nom)),
     chapo: finie ? t.commande.finNumero(c.numero, jourDit(c.cree_le)) : t.commande.merciNumero(c.numero),
     finie,
-    etat: etat ?? (remboursee ? t.compte.argent.rembourse : null),
+    etat: [etat ?? (remboursee ? t.compte.argent.rembourse : null), c.statut === "livree" ? resteEtDate(c.reglement, c.total_millimes, formatePrix) : null].filter(Boolean).join(" ") || null,
     relire: c.etat?.compte ?? x.auCompte ? "/compte#commandes" : "/suivi",
     paiement,
     suite: finie ? [] : etapes(),
@@ -125,13 +125,13 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
       c.attend_pieces && enCours ? { titre: t.precommande.suiteTitre, texte: t.precommande.merci(c.arrivage_prevu ? jourPrevu(c.arrivage_prevu) : null, enLigne), fait: false } : null,
       // Pas encore payée en ligne : le paiement attend, ou a échoué.
       enLigne && !payee && !remboursee ? { titre: t.commande.suitePaiement, texte: paiementRate, fait: false } : null,
-      luiPaie ? { titre: t.cadeau.suiteJePaieTitre, texte: t.cadeau.suiteJePaie(total), fait: false } : null,
+      luiPaie ? { titre: t.cadeau.suiteJePaieTitre, texte: phraseJePaie(c), fait: false } : null,
       preparation,
       aLaRemise,
       // Un acompte noté depuis : ce qui reste, comme dans son compte.
       !r ? null : (r.regle_millimes ?? 0) > 0 || resteDe(r, c.total_millimes) < c.total_millimes
         ? { titre: t.commande.suiteReglement, texte: `${majuscule(ouEnEstSaCommande(r, c.total_millimes, formatePrix))}.`, fait: resteDe(r, c.total_millimes) <= 0 }
-        : { titre: t.commande.suiteReglement, texte: t.commande.suiteReglementTexte(total, direReglement(r)), fait: false },
+        : { titre: t.commande.suiteReglement, texte: t.commande.suiteReglementTexte(total, direAuClient(r)), fait: false },
     ].filter((e): e is Etape => e !== null);
   }
 }

@@ -85,8 +85,8 @@ describe("une demande close : le titre et la ligne disent la même chose", () =>
 });
 
 test("« C'est moi qui paie », rien de reçu : dit avant de remettre au livreur, seul ou en lot, sans être un message neuf", () => {
-  const x: AvantDePartir = { numero: "A-3", nom: "Mongi Ferchichi", cle: "cadeau:A-3", genre: "cadeau", message: "C'est moi qui paie", le: ilYaJ(1), appele_le: null, repondu_le: null, au_livreur: false };
-  expect(n(phraseAvant(x, LE))).toBe("Mongi veut payer ce cadeau avant l'envoi, et rien n'est encore reçu. Sinon, le livreur fera payer la personne qui reçoit le colis.");
+  const x: AvantDePartir = { numero: "A-3", nom: "Mongi Ferchichi", cle: "cadeau:A-3", genre: "cadeau", message: "C'est moi qui paie", le: ilYaJ(1), appele_le: null, repondu_le: null, au_livreur: false, montant_millimes: 40_000, autre_recoit: true };
+  expect(n(phraseAvant(x, LE))).toBe("Mongi veut payer ce cadeau avant l'envoi, et aucun paiement n'est noté. Le livreur demandera 40,000 TND à la personne qui reçoit.");
   expect(attendEncore(x)).toBe(true);
   expect(dansLeLot([x], LE).map((d) => [d.numero, d.attend])).toEqual([["A-3", true]]);
   expect(arriveDepuis([x], [])).toBeNull();

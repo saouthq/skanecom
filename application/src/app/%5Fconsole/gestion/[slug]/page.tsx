@@ -189,10 +189,8 @@ export default async function Commandes({
         .order("expediee_at", { ascending: false }).limit(300)
     : { data: null };
   // Ce que les clients de ces colis ont écrit, et que personne n'a lu : la barre le dit avant qu'ils partent (clients N072).
-  const { data: ap } = geste === "expedier" && liste.commandes.length
-    ? await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: liste.commandes.map((c) => c.numero) })
-    : { data: null };
-  const avantDePartir = dansLeLot((ap ?? []) as AvantDePartir[], maintenant);
+  const avantDePartir = geste === "expedier" && liste.commandes.length
+    ? dansLeLot(((await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: liste.commandes.map((c) => c.numero) })).data ?? []) as AvantDePartir[], maintenant) : [];
   const transporteurHabituel = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
   const transporteursConnus = [...new Set([transporteurHabituel, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   // Entre magasins : ce que ce lieu doit envoyer à un autre, et ce qui arrive (…_envois_entre_magasins).

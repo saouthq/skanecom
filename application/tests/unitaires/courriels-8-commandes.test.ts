@@ -325,6 +325,10 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
     const prete = courrielCommande(maymar, du("expediee", { mode_livraison: "retrait", statut: "expediee", magasin: { ...magasin, telephone: null } }), liens).texte;
     expect(prete).toContain("elle vous attend à : Magasin Gabès, Avenue Farhat Hached, Gabès.");
     expect(prete).not.toContain("prête sous");
+    // Retirée : on ne lui dit plus où aller la chercher.
+    const retiree = courrielCommande(maymar, du("livree", { mode_livraison: "retrait", statut: "livree", magasin }), liens).texte;
+    expect(retiree).toContain("Retirée au magasin :\nMagasin Gabès\nAvenue Farhat Hached, Gabès\n");
+    expect(retiree).not.toMatch(/Où la retirer|Itinéraire|De 8 h/);
   });
   test("le paiement à la livraison dit le montant : « À la livraison, en espèces : 274,000 TND. »", () => {
     expect(courrielCommande(maymar, du("recue"), liens).texte).toContain("Paiement :\nÀ la livraison, en espèces : 274,000 TND.\n");
@@ -334,11 +338,14 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
   });
   test("un cadeau qu'il paie lui-même : sa page de fin et son e-mail disent la même chose, jamais « à régler par la personne qui reçoit » (clients N074)", () => {
     const livraison = { ...du("recue").commande.livraison, nom: "Zohra Mzali", telephone: "+21655310882" };
-    for (const quand of ["recue", "confirmee"] as const) {
-      const lu = courrielCommande(maymar, du(quand, { livraison, je_paie: true }), liens).texte;
-      expect(lu).toContain("Paiement :\nVous payez 274,000 TND avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen.\n");
-      expect(lu).not.toContain("la personne qui reçoit le colis");
-    }
+    const lu = courrielCommande(maymar, du("recue", { livraison, je_paie: true, statut: "recue" }), liens).texte;
+    expect(lu).toContain("Paiement :\nVous payez 274,000 TND avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen.\n");
+    expect(lu).not.toContain("la personne qui reçoit le colis");
+    // Confirmée, l'appel a eu lieu : on ne dit plus de l'attendre, et ce qui arrive sans son paiement est écrit.
+    const apres = (faits: object) => courrielCommande(maymar, du("confirmee", { livraison, je_paie: true, statut: "confirmee", ...faits } as never), liens).texte.replace(/\s+/g, " ");
+    expect(apres({ autre_recoit: true })).toContain("Vous payez 274,000 TND avant l'envoi : à la boutique, ou comme convenu avec elle. Rien de convenu ? Appelez-la. Sans votre paiement, le livreur le demande à la personne qui reçoit.");
+    expect(apres({ autre_recoit: true })).not.toContain("attendez son appel");
+    expect(apres({ autre_recoit: false })).toContain("Sinon, vous réglez au livreur.");
     expect(courrielCommande(maymar, du("equipe", { livraison, je_paie: true }), liens).texte).toContain("C'est un cadeau que le client veut payer lui-même : 274,000 TND avant l'envoi");
     // Partie sans être payée (la base ne le dit plus) : c'est la porte.
     expect(courrielCommande(maymar, du("expediee", { livraison, je_paie: false }), liens).texte).toContain("à régler par la personne qui reçoit le colis.");
@@ -558,6 +565,19 @@ describe("corrigée par le client (…_corriger_commande)", () => {
     expect(c.texte).toContain("a corrigé le nom ou l'adresse de sa commande");
     expect(c.texte).toContain("/gestion/maymar/commandes/CMD-2026-00042");
   });
+  test("à régler à une date convenue : « avant le », comme son suivi et son compte, jamais « le »", () => {
+    const paie = (reglement: object) => /Paiement :\n(.*)/.exec(courrielCommande(maymar, du("confirmee", { statut: "confirmee", reglement } as never), liens).texte)?.[1]?.replace(/\s+/g, " ");
+    expect(paie({ moyen: "virement", delai: null, echeance_le: "2026-12-31" })).toBe("274,000 TND, par virement, avant le 31 décembre 2026. Rien à payer au livreur.");
+    expect(paie({ moyen: "cheque", delai: 30, echeance_le: null })).toBe("274,000 TND, par chèque, 30 jours après la livraison. Rien à payer au livreur.");
+  });
+  test("livrée à qui règle plus tard : la somme et la date, enfin connue ; réglée, ou payée à la remise : rien de plus", () => {
+    const paie = (reglement: object | null) => /Paiement :\n(.*)/.exec(courrielCommande(maymar, du("livree", { statut: "livree", reglement } as never), liens).texte)?.[1]?.replace(/\s+/g, " ") ?? null;
+    expect(paie({ moyen: "cheque", delai: 30, echeance_le: "2027-01-24" })).toBe("274,000 TND à régler par chèque, avant le 24 janvier 2027.");
+    expect(paie({ moyen: "cheque", delai: 30, echeance_le: "2027-01-24", regle_millimes: 100_000, reste_millimes: 174_000 })).toBe("174,000 TND à régler par chèque, avant le 24 janvier 2027.");
+    expect(paie({ moyen: "cheque", delai: 30, echeance_le: "2027-01-24", regle_millimes: 274_000, reste_millimes: 0 })).toBeNull();
+    expect(paie({ moyen: "especes", delai: 0, echeance_le: null })).toBeNull();
+    expect(paie(null)).toBeNull();
+  });
 });
 
 describe("tourCourriels — un tour de la file", () => {
@@ -627,9 +647,21 @@ describe("tourCourriels — un tour de la file", () => {
     const r = await tourCourriels();
     expect(r).toEqual({ partis: 1, essayes: 2, raison: "Resend : HTTP 422", erreur: null });
     expect(rpcs.filter((x) => x.nom === "courriels_commandes_noter").map((x) => x.args)).toEqual([
-      { p_id: 21, p_ok: false, p_erreur: "Resend : HTTP 422" },
+      // … avec qui l'a reçu : le nouvel essai ne lui écrit plus.
+      { p_id: 21, p_ok: false, p_erreur: "Resend : HTTP 422", p_partis: ["amel@exemple.tn"] },
       { p_id: 22, p_ok: true, p_erreur: null },
     ]);
+  });
+  test("une seconde demande arrivée pendant l'envoi : un tour de plus, aussitôt ; un échec, lui, attend son heure", async () => {
+    let tours = 0;
+    repondRpc = (nom) => (nom === "courriels_commandes_file" ? { data: tours++ < 2 ? [du("recue", {}, { id: 40 + tours })] : [], error: null }
+      : { data: nom === "courriels_commandes_noter" ? tours === 1 : null, error: null });
+    expect(await tourCourriels()).toEqual({ partis: 2, essayes: 2, raison: null, erreur: null });
+    expect(tours).toBe(2);
+    tours = 0;
+    reponseEnvoi = async () => ({ ok: false, raison: "panne" });
+    expect(await tourCourriels()).toEqual({ partis: 0, essayes: 1, raison: "panne", erreur: null });
+    expect(tours).toBe(1);
   });
   test("une boutique introuvable ne lève pas : l'e-mail est noté manqué, la raison coupée à 300 caractères", async () => {
     cadreRendu = async () => { throw new Error(`Boutique maymar introuvable ou inactive ${"x".repeat(400)}`); };
@@ -642,6 +674,18 @@ describe("tourCourriels — un tour de la file", () => {
     expect(envoyes).toHaveLength(0);
     const note = rpcs.find((x) => x.nom === "courriels_commandes_noter");
     expect(note?.args).toEqual({ p_id: 31, p_ok: false, p_erreur: r.raison });
+  });
+  test("suspendue ou fermée, l'équipe finit ses commandes : l'e-mail part, sans inviter à donner un avis", async () => {
+    cadreRendu = async (slug) => {
+      if (!slug.endsWith("~ferme")) throw new Error(`Boutique ${slug} introuvable ou inactive`);
+      return { ...cadreDe("maymar"), fermee: { etat: "suspendue", fraude: false } };
+    };
+    repondRpc = (nom) => (nom === "courriels_commandes_file" ? { data: [du("livree")], error: null } : { data: nom === "avis_invitation" ? true : null, error: null });
+    expect((await tourCourriels()).partis).toBe(1);
+    expect(cadresLus).toEqual(["maymar", "maymar~ferme"]);
+    expect(envoyes[0].sujet).toContain("Maymar");
+    expect(envoyes[0].texte).toContain("https://maymar.tn/compte");
+    expect(envoyes[0].texte).not.toContain("Donner mon avis");
   });
   test("envoyerCourrielsCommandes rend le nombre d'e-mails partis", async () => {
     repondRpc = (nom) => (nom === "courriels_commandes_file" ? { data: [du("recue"), du("livree", {}, { id: 2 })], error: null } : { data: null, error: null });

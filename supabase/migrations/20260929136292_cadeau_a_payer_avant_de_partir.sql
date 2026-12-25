@@ -34,7 +34,8 @@ select pg_temp.retouche('public.gestion_avant_de_partir(uuid,text[])',
 $a$      select x.id, x.numero, x.contact_nom, x.created_at, x.note_client, x.consigne_livreur, x.note_au_livreur, x.mode_livraison
 $a$,
 $b$      select x.id, x.numero, x.contact_nom, x.created_at, x.note_client, x.consigne_livreur, x.note_au_livreur, x.mode_livraison,
-             x.cadeau_je_paie and x.mode_paiement = 'cod' and x.total_millimes > 0 and x.mode_livraison = 'domicile' as cadeau_a_payer
+             x.cadeau_je_paie and x.mode_paiement = 'cod' and x.total_millimes > 0 and x.mode_livraison = 'domicile' as cadeau_a_payer,
+             x.total_millimes, nullif(btrim(x.livraison_nom), '') is not null as autre_recoit
 $b$,
 $a$        from appels a)
 $a$,
@@ -43,4 +44,10 @@ $b$        from appels a
       -- (ses mots : l'ancienne application les montre tels quels, sans connaître ce genre)
       select c.numero, c.contact_nom, 'cadeau:' || c.numero, 'cadeau', 'C''est moi qui paie', c.created_at, null, null, null, false
         from c where c.cadeau_a_payer)
+$b$,
+$a$'au_livreur', t.au_livreur)
+$a$,
+$b$'au_livreur', t.au_livreur)
+                       -- Un cadeau : combien le livreur demandera, et si c'est à quelqu'un d'autre.
+                       || coalesce((select jsonb_build_object('montant_millimes', c.total_millimes, 'autre_recoit', c.autre_recoit) from c where t.genre = 'cadeau' and c.numero = t.numero), '{}')
 $b$);

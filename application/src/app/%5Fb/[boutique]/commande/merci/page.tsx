@@ -190,7 +190,7 @@ export default async function Merci({ params, searchParams }: {
               {auCompte || suiviInvite ? <a className="btn-lien" href="/compte#commandes">{t.compte.suivre}</a> : null}
             </p>
             {!commande.confirmation ? null : (
-              <GarderCommande numero={commande.numero} retrait={retrait} confirmation={commande.confirmation} email={discret ? null : commande.contact.email}
+              <GarderCommande numero={commande.numero} recente={["recue", "a_arbitrer"].includes(commande.statut)} retrait={retrait} confirmation={commande.confirmation} email={discret ? null : commande.contact.email}
                 whatsapp={cadre.whatsapp ? `https://wa.me/${cadre.whatsapp}?text=${encodeURIComponent(t.garder.messageWhatsapp(commande.numero, formatePrix(commande.total_millimes)))}` : null} />
             )}
             {/* Commandée sans compte : elle se retrouve dans « Mes commandes » en s'y

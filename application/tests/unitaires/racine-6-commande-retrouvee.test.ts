@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { cleDeCommande, codeGarde, commandeADire, commandePasseeRecente, envoiSansReponse, gardeCode, noteEnvoi } from "@/lib/commande";
-import { rangeCommandePassee, retrouveCommande } from "@/lib/commande-retrouvee";
+import { rangeCommandePassee, retrouveAvantDeDire, retrouveCommande } from "@/lib/commande-retrouvee";
 import { ajouteAuPanier } from "@/lib/panier";
 
 /* La page fermée juste après « Confirmer » : le panier restait plein, rien ne disait que la commande était passée,
@@ -81,5 +81,19 @@ describe("la réponse s'est perdue : la clé de l'envoi retrouve la commande", (
     g.fetch = async () => { throw new Error("coupé"); };
     expect(await retrouveCommande("maison")).toBe("injoignable");
     expect([articles(), envoiSansReponse("maison") !== null]).toEqual([1, true]);
+  });
+  test("la boutique a fermé avant qu'elle réessaie : jamais « Rien n'a été commandé » sans l'avoir vérifié", async () => {
+    const phrase = "Maison ne prend plus de commandes. Rien n'a été commandé.";
+    // Aucun envoi resté sans réponse : la phrase est vraie, on ne demande rien.
+    expect(await retrouveAvantDeDire("maison", phrase)).toEqual({ phrase });
+    envoie();
+    repond(200, { ok: false });
+    expect(await retrouveAvantDeDire("maison", phrase)).toEqual({ phrase });
+    repond(503, {});
+    const doute = await retrouveAvantDeDire("maison", phrase);
+    expect("phrase" in doute && doute.phrase).toContain("Votre premier envoi est peut-être arrivé");
+    expect(JSON.stringify(doute)).not.toContain("Rien n'a été commandé");
+    repond(200, { ok: true, numero: "CHE-2027-00032" });
+    expect(await retrouveAvantDeDire("maison", phrase)).toEqual({ numero: "CHE-2027-00032" });
   });
 });

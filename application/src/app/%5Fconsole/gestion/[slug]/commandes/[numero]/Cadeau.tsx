@@ -29,7 +29,7 @@ export function Cadeau({ action, cadeau, mot, jePaie, aEncaisser, recu, parLivre
           <strong>C&apos;est un cadeau</strong>
           <p>{parLivreur ? `L'étiquette ne dit ni le prix, ni ce qu'il y a dans le colis. ${aEncaisser ? "Le livreur lit le montant sur sa tournée." : "Le livreur n'a rien à demander."}` : "Remettez-le avec le papier sans prix."}</p>
           {jePaie ? (
-            <p className="bo-cadeau-paie"><b>« C&apos;est moi qui paie »</b> : {jePaie} l&apos;a coché et veut payer avant l&apos;envoi, à la boutique ou comme vous en conviendrez au téléphone. Rien n&apos;est encore reçu{peutChanger && !parti ? <> : <a className="lien" href="#deja-paye">notez-le quand il a payé</a></> : ""}. Sinon le livreur fera payer la personne qui reçoit.</p>
+            <p className="bo-cadeau-paie"><b>« C&apos;est moi qui paie »</b> : {jePaie} veut payer avant l&apos;envoi, à la boutique ou comme vous en conviendrez au téléphone. Rien n&apos;est encore reçu{peutChanger && !parti ? <> : <a className="lien" href="#deja-paye">notez-le dès que c&apos;est payé</a></> : ""}. Sinon le livreur fera payer la personne qui reçoit.</p>
           ) : null}
           {mot ? <p className="bo-cadeau-mot">{`Mot à joindre : «\u00a0${mot}\u00a0»`}</p> : null}
           <Link href={`${recu}?prix=non`} className="lien"><Icone nom="fichier" taille={14} /> Imprimer le papier sans prix</Link>

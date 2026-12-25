@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { evenementPub, lignesPub } from "@/lib/pixels";
 import { signaleEtape } from "@/lib/etapes-visite";
 import { useRouter } from "next/navigation";
@@ -39,7 +39,7 @@ import {
   type ReponseDevis,
   type ReponsePasser,
 } from "@/lib/commande";
-import { rangeCommandePassee, retrouveCommande } from "@/lib/commande-retrouvee";
+import { rangeCommandePassee, retrouveAvantDeDire, retrouveCommande } from "@/lib/commande-retrouvee";
 import { livraisonDe, remplirDuCarnet, retireDuCompte, telephoneCourt, type AdresseCarnet, type Moi } from "@/lib/carnet";
 import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
 import { urlFichier } from "@/lib/photos";
@@ -271,6 +271,16 @@ export function Tunnel({
   const [devisEnPanne, setDevisEnPanne] = useState(false);
   const [messagePanne, setMessagePanne] = useState<{ raison: Raison; texte: string } | null>(null);
   const [rafraichir, setRafraichir] = useState(0);
+  // Un envoi d'avant est resté sans réponse, et la boutique ne prend plus de commandes : s'il était passé, sa page de fin,
+  // jamais « Rien n'a été commandé ». Rien d'arrivé : le panier reste ; la phrase, et par où la joindre (lib/boutique-non-servie.ts).
+  const elleAFerme = useCallback(async ({ message, joindre: parOu }: RefusCommande) => {
+    const dit = await retrouveAvantDeDire(boutique, message);
+    if ("numero" in dit) return router.push("/commande/merci");
+    ditFermee.current = dit.phrase;
+    setMessagePanne({ raison: "fermee", texte: dit.phrase });
+    setJoindre(parOu ?? []);
+    setAlerte(dit.phrase);
+  }, [boutique, router]);
 
   // Le compte de l'acheteur (connexion par un code SMS ou e-mail).
   const [session, setSession] = useState<SessionAcheteur | null>(null);
@@ -394,13 +404,9 @@ export function Tunnel({
           setDevisEnPanne(true);
           // Le récapitulatif d'avant ne vaut plus (une quantité refusée…) : on ne le montre plus comme bon.
           setDevis(null);
-          setMessagePanne({ raison: rep.raison, texte: rep.message });
           // Fermée entre-temps : dit au récapitulatif, et tout de suite au-dessus du formulaire, avec par où la joindre.
-          if (rep.raison === "fermee") {
-            ditFermee.current = rep.message;
-            setJoindre(rep.joindre ?? []);
-            setAlerte(rep.message);
-          }
+          if (rep.raison === "fermee") return elleAFerme(rep);
+          setMessagePanne({ raison: rep.raison, texte: rep.message });
         }
       })
       .catch((e: unknown) => {
@@ -409,7 +415,7 @@ export function Tunnel({
     return () => arret.abort();
     // Relu aussi à la connexion : le devis d'un client, le prix d'un pro ;
     // et au code promo tapé.
-  }, [cleDevis, champs.gouvernorat, enRetrait, rafraichir, connecte, avecCodes, code, integre, gouvernoratParDefaut]);
+  }, [cleDevis, champs.gouvernorat, enRetrait, rafraichir, connecte, avecCodes, code, integre, gouvernoratParDefaut, elleAFerme]);
 
   // Sur la page de vente, la commande s'ouvre au premier champ touché.
   const commence = () => {
@@ -606,7 +612,8 @@ export function Tunnel({
     window.setTimeout(() => amene(refs.current.telephone), 0);
   }
 
-  function refus({ raison, message, joindre: parOu }: RefusCommande) {
+  function refus(rep: RefusCommande) {
+    const { raison, message } = rep;
     focusAlerte.current = true;
     setAlerteStock(raison === "stock");
     switch (raison) {
@@ -657,10 +664,7 @@ export function Tunnel({
         setRecapOuvert(true);
         return setAlerte(message);
       case "fermee":
-        // Rien n'est parti, le panier reste : sa phrase, et par où la joindre (lib/boutique-non-servie.ts).
-        ditFermee.current = message;
-        setJoindre(parOu ?? []);
-        return setAlerte(message);
+        return elleAFerme(rep);
       case "essais":
       case "passage":
       case "robot":
@@ -744,10 +748,18 @@ export function Tunnel({
     const cle = cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? ["retrait", magasinId].filter(Boolean).join(":") : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim(), ...(champs.recoit ? [champs.recoitNom.trim(), champs.recoitTelephone.trim()] : [])].join("|") + (offert ? `|cadeau|${champs.mot.trim()}` : ""), enLigne ? "konnect" : "cod", code ?? ""].join("§"));
     // Un envoi d'avant est resté sans réponse (page fermée, et le panier ou l'adresse ont changé depuis) : était-il
     // passé ? L'écran le dit alors, au lieu d'une seconde commande (alpha, clients N058).
-    const avant = fige ? null : envoiSansReponse(boutique);
-    if (avant && !avant.express && avant.cle !== cle && typeof (await retrouveCommande(boutique)) === "object") {
-      setEnvoi(false);
-      return;
+    // Impossible à vérifier : on n'envoie pas la nouvelle, sa clé remplacerait celle qui retrouve l'ancienne.
+    const avant = envoiSansReponse(boutique);
+    if (!fige && avant && !avant.express && avant.cle !== cle) {
+      const passee = await retrouveCommande(boutique);
+      if (passee !== "rien") {
+        if (passee === "injoignable") {
+          focusAlerte.current = true;
+          setAlerte(t.commande.horsLigne);
+        }
+        setEnvoi(false);
+        return;
+      }
     }
     try {
       // Le jeton de Turnstile (null sans les clés de la plateforme), demandé au moment d'envoyer.
@@ -795,7 +807,8 @@ export function Tunnel({
         }),
       });
       const rep = (await r.json()) as ReponsePasser;
-      if (r.status < 500) oublieEnvoi(boutique);
+      // Fermée au premier envoi : rien n'est jamais parti, il n'y a rien à retrouver.
+      if (r.status < 500 || (!rep.ok && rep.raison === "fermee" && !avant)) oublieEnvoi(boutique);
       if (rep.ok) {
         // Rangée tout de suite : la page peut se fermer avant d'ouvrir celle de fin.
         setParties(lignesPanier);
@@ -808,7 +821,7 @@ export function Tunnel({
         router.push(rep.paiement === "indisponible" ? "/commande/merci?paiement=indisponible" : "/commande/merci");
         return; // le bouton reste en « envoi » jusqu'à la page suivante
       }
-      refus(rep);
+      await refus(rep);
     } catch {
       // La réponse s'est perdue ; la commande, peut-être pas.
       if (typeof (await retrouveCommande(boutique)) === "object") {
