@@ -17,8 +17,8 @@ import { creeTesteur } from "./testeur.mjs";
       accepte les conditions au nom de son entreprise ; une demande écrite
       sur la vitrine est prise, notée, traitée, rouverte, puis effacée.
    3. Au bureau : les anciennes adresses des pages mènent à l'éditeur de la
-      vitrine ; le logo posé, affiché en couleurs, vu sur la vitrine, puis
-      retiré ; une invitée dans l'équipe, une nouvelle invitation (l'ancien
+      vitrine ; le logo posé avec ses couleurs, vu sur la vitrine, mis en
+      monochrome, puis retiré ; une invitée dans l'équipe, une nouvelle invitation (l'ancien
       lien ne vaut plus), puis l'accès retiré.
    4. La gérante de Dar Alia : un pack composé, changé, coupé, remis en
       vente, retiré ; une cliente demande un compte pro sur la vitrine, la
@@ -600,23 +600,22 @@ await etape("le logo de l'atelier, posé dans l'éditeur, vu sur la vitrine, pui
   const m = await gesteImage("logo", (l) => l.locator('input[type="file"]').setInputFiles({ name: "logo-atelier-ocre.svg", mimeType: "image/svg+xml", buffer: Buffer.from(LOGO_SVG) }));
   verifie(m === "Logo enregistré.", `l'éditeur répond « ${m} »`);
   const [chemin, mode] = theme();
-  verifie(new RegExp(`^${OCRE.slug}/marque/logo-[0-9a-f]{12}\\.png$`).test(chemin) && mode === "masque", `en base : le logo du thème, en PNG, monochrome (${chemin}, ${mode})`);
+  verifie(new RegExp(`^${OCRE.slug}/marque/logo-[0-9a-f]{12}\\.png$`).test(chemin) && mode === "image", `en base : le logo du thème, en PNG, avec ses couleurs puisqu'il en a (${chemin}, ${mode})`);
   const fichier = await fetch(`${FICHIERS}/${chemin}`);
   verifie(fichier.ok && (fichier.headers.get("content-type") ?? "").startsWith("image/png"), `le fichier est déposé et servi (HTTP ${fichier.status})`);
   verifie((await ligneImage("logo").locator(".ui-etat", { hasText: "Aucun" }).count()) === 0 && await ligneImage("logo").getByRole("button", { name: "Retirer : logo" }).isVisible(),
     "la ligne du logo le montre, avec « Retirer »");
   // La vraie vitrine, dans le cadre de l'éditeur, suit le geste.
   const cadre = () => bureau.frames().find((f) => f.url().startsWith(STUDIO));
-  verifie(await attend(async () => (await cadre()?.locator(".marque[role=img]").count()) >= 1, 10000), "la vitrine dans le cadre de l'éditeur montre le logo");
+  verifie(await attend(async () => (await cadre()?.locator("img.marque-image").count()) >= 1, 10000), "la vitrine dans le cadre de l'éditeur montre le logo");
   await capture(bureau, "cb-ocre-logo-pose");
-  const vu = await vitrineSuit(chemin, (x) => x.html && x.masque >= 1);
-  verifie(vu.html && vu.masque >= 1 && vu.texte === 0, `la vitrine le montre en tête et au pied, à la place du nom écrit (${JSON.stringify(vu)})`);
+  const vu = await vitrineSuit(chemin, (x) => x.html && x.image >= 1);
+  verifie(vu.html && vu.image >= 1 && vu.masque === 0 && vu.texte === 0, `la vitrine le montre en tête et au pied, à la place du nom écrit (${JSON.stringify(vu)})`);
 
-  const couleurs = await gesteImage("logo", (l) => clic(bureau, l.getByLabel("Avec ses propres couleurs")));
-  verifie(couleurs === "Logo affiché avec ses couleurs.", `« Avec ses propres couleurs » : « ${couleurs} »`);
-  verifie(theme()[1] === "image", "en base : le logo s'affiche en image");
-  const vuImage = await vitrineSuit(chemin, (x) => x.image >= 1);
-  verifie(vuImage.image >= 1 && vuImage.masque === 0, `la vitrine le montre avec ses couleurs, en image (${JSON.stringify(vuImage)})`);
+  const mono = await gesteImage("logo", (l) => clic(bureau, l.getByLabel(/^Monochrome/)));
+  verifie(mono === "Logo affiché en monochrome." && theme()[1] === "masque", `« Monochrome » : « ${mono} », en base « masque »`);
+  const vuMono = await vitrineSuit(chemin, (x) => x.masque >= 1);
+  verifie(vuMono.masque >= 1 && vuMono.image === 0, `la vitrine le montre d'une seule teinte (${JSON.stringify(vuMono)})`);
 
   // Ce que la route refuse d'elle-même (l'éditeur ne l'enverrait pas).
   const versionLue = theme()[2];
@@ -630,15 +629,15 @@ await etape("le logo de l'atelier, posé dans l'éditeur, vu sur la vitrine, pui
   verifie(refus.perime.startsWith("L'apparence a changé entre-temps"), `un écran périmé : refusé (« ${refus.perime} »)`);
   verifie(refus.inconnu === "Emplacement d'image inconnu.", `un emplacement inconnu : refusé (« ${refus.inconnu} »)`);
 
-  // Le mode revient à celui d'avant l'essai : sans logo au départ, « masque », la valeur par défaut
-  // (l'éditeur dépose de toute façon en monochrome un logo sans couleurs propres).
+  // Le mode revient à celui d'avant l'essai : sans logo au départ, « masque », la valeur par défaut.
   const modeFinal = cheminAvant ? modeAvant : "masque";
   if (modeFinal === "masque") {
-    const mono = await gesteImage("logo", (l) => clic(bureau, l.getByLabel(/^Monochrome/)));
-    verifie(mono === "Logo affiché en monochrome." && theme()[1] === "masque", `« Monochrome » : « ${mono} », et en base le mode revient à « masque »`);
     // Le cadre se recharge après chaque geste : retirer le logo pendant qu'il le charge encore donnait un 404 au hasard.
     verifie(await attend(async () => (await cadre()?.locator(".marque[role=img]").count()) >= 1, 10000), "le cadre de l'éditeur le montre en monochrome");
     await cadre()?.waitForLoadState("networkidle");
+  } else {
+    const couleurs = await gesteImage("logo", (l) => clic(bureau, l.getByLabel("Avec ses propres couleurs")));
+    verifie(couleurs === "Logo affiché avec ses couleurs." && theme()[1] === "image", `« Avec ses propres couleurs » : « ${couleurs} »`);
   }
 
   const retire = await gesteImage("logo", (l) => clic(bureau, l.getByRole("button", { name: "Retirer : logo" })));

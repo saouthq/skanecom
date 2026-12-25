@@ -796,7 +796,7 @@ await etape("le logo et les images de la marque, téléversés", async () => {
   verifie(m === "Logo enregistré." && /\/marque\/logo-[a-z0-9]+\.png$/.test(logo) && f.status === 200 && f.octets[0] === 0x89,
     `« ${m} » — le SVG est déposé converti en PNG (${logo})`);
   verifie(Math.abs(l / h - 5.25) < 0.02, `ses marges vides rognées : ${l} × ${h} px, proportion ${(l / h).toFixed(2)} (le dessin fait 315 × 60)`);
-  verifie((await page.locator('input[name="logo_mode"][value="masque"]').isChecked()), "un logo à fond transparent s'affiche en monochrome");
+  verifie((await page.locator('input[name="logo_mode"][value="masque"]').isChecked()), "un logo noir à fond transparent s'affiche en monochrome");
   verifie((await page.locator("[data-apercu] .apercu-marque").count()) === 2, "l'aperçu le montre en tête et dans le pied");
   m = await geste("logo", (l) => l.getByLabel("Avec ses propres couleurs").check());
   verifie(m === "Logo affiché avec ses couleurs." && (await page.locator("[data-apercu] img[alt='Outillage Pro Démo']").count()) === 2,
