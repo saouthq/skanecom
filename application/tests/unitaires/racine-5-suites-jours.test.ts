@@ -172,7 +172,7 @@ describe("ce que le client lit sous sa commande", () => {
     expect(phraseAnnulee({ annulee_le: le, payee_en_ligne: true }, { par: "appel" })).toStartWith("Annulée le 22 janvier, comme convenu au téléphone");
     const partie = (cause: string | null, plus = {}, a = {}) => phraseAnnulee({ annulee_le: le, ...plus }, { par: "boutique", partie: true, cause, ...a });
     expect(partie("jamais_arrivee")).toBe("Annulée le 22 janvier : le colis n'est jamais arrivé. Vous ne devez rien. Si le colis arrive quand même, refusez-le.");
-    expect(partie("perdue")).toBe("Annulée le 22 janvier : le livreur a perdu le colis. Vous ne devez rien.");
+    expect(partie("perdue")).toBe("Annulée le 22 janvier : le colis s'est perdu ou abîmé en route. Vous ne devez rien.");
     expect(partie("plus_voulue")).toStartWith("Annulée le 22 janvier, comme vous l'avez demandé.");
     // La phrase dit déjà pourquoi : le motif de la boutique ne le répète pas.
     expect(partie("jamais_arrivee", {}, { motif: "Le colis n'est jamais arrivé" })).toBe(partie("jamais_arrivee"));
@@ -180,8 +180,14 @@ describe("ce que le client lit sous sa commande", () => {
     expect(partie(null, {}, { motif: "Client injoignable." })).toBe("La boutique l'a annulée le 22 janvier, après son départ. Vous ne devez rien. Si le colis arrive quand même, refusez-le. Motif : Client injoignable.");
     expect(partie("un mot de demain", { annulee_le: null })).toStartWith("La boutique l'a annulée, après son départ.");
     expect(partie("perdue", { payee_en_ligne: true })).toEndWith("Elle est déjà payée : la boutique vous rembourse.");
-    expect(partie("perdue", { payee_en_ligne: true, remboursements: [{}] })).toBe("Annulée le 22 janvier : le livreur a perdu le colis.");
-    expect(partie("perdue", { reglement: {} })).toBe("Annulée le 22 janvier : le livreur a perdu le colis.");
+    expect(partie("perdue", { payee_en_ligne: true, remboursements: [{}] })).toBe("Annulée le 22 janvier : le colis s'est perdu ou abîmé en route.");
+    expect(partie("perdue", { reglement: {} })).toBe("Annulée le 22 janvier : le colis s'est perdu ou abîmé en route.");
+    // Une avance déjà réglée lui revient, qu'elle soit partie ou non ; revenue à la boutique, rien n'arrivera plus.
+    expect(partie("plus_voulue", { reglement: { regle_millimes: 20_000 } }, { par: "demande", revenu: true }).replace(/[\u00a0\u202f]/g, " ")).toBe("Annulée le 22 janvier, comme vous l'avez demandé. Vous aviez déjà réglé 20,000 TND : la boutique vous rend cet argent.");
+    expect(partie("plus_voulue", { reglement: { regle_millimes: 0 } })).toContain("Vous ne devez rien.");
+    expect(partie("perdue", {}, { motif: "Aramex ne le retrouve pas" })).toEndWith("Motif : Aramex ne le retrouve pas.");
+    expect(partie("perdue", {}, { motif: "Le colis s'est perdu ou abîmé en route" })).toBe(partie("perdue"));
+    expect(phraseAnnulee({ annulee_le: le, reglement: { regle_millimes: 20_000 } }, { par: "demande" }).replace(/[\u00a0\u202f]/g, " ")).toBe("Annulée le 22 janvier, à votre demande : elle ne vous sera pas livrée. Vous aviez déjà réglé 20,000 TND : la boutique vous rend cet argent.");
   });
   test("avant de demander un échange, ce que coûte l'autre version (bêta, Hajer H024)", () => {
     const e = (ecart: number | undefined, quantite = 1) => { const x = phraseEcartVersion(ecart, quantite); return x && clair(x); };

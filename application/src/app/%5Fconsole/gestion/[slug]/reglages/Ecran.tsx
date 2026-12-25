@@ -358,6 +358,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
         v("commande.mode_confirmation") === "automatique" ? "confirmées d'office" : "confirmées par téléphone",
         v("commande.achat_express") ? "achat express" : null,
         v("commande.facture_societe") ? "facture société" : null,
+        v("commande.cadeau") ? "cadeaux" : null,
         v("commande.annulation_client") ? "annulation par le client" : null,
         v("commande.correction_client") === false ? "corrections au téléphone" : null,
         Number(v("commande.echange_client_jours") ?? 0) > 0 ? "échange demandé en ligne" : null,
@@ -632,6 +633,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           { valeur: "1", titre: "Au nom d'une société, sur demande", aide: "En commandant, l'acheteur peut demander une facture au nom de sa société : raison sociale, matricule fiscal, adresse de facturation. La facture les porte tels quels, ici comme dans SkanFact." },
                         ]}
                       />}
+                      <Alternative
+                        nom="commande.cadeau" legende="Commander pour offrir" valeur={v("commande.cadeau") ? "1" : "0"}
+                        options={[
+                          { valeur: "0", titre: "Rien de proposé", aide: "L'acheteur l'écrit dans sa note. Vous pouvez marquer une commande « cadeau » vous-même, sur sa fiche." },
+                          { valeur: "1", titre: "« C'est un cadeau », et un mot à joindre", aide: "À la commande, une case. L'étiquette ne dit alors ni le prix ni le contenu, le papier du colis porte son mot sans aucun prix, et la tournée dit au livreur ce qu'il encaisse sans en parler." },
+                        ]}
+                      />
                       {ferme("commande.relance_paniers") !== undefined ? (
                         <Verrou element="div" titre="Relance des paniers abandonnés" formule={ferme("commande.relance_paniers")!}
                           aide="Le panier d'un acheteur connecté, relancé une fois par l'équipe, message prêt." />

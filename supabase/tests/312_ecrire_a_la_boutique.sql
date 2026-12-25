@@ -101,8 +101,7 @@ insert into public.commande_demandes (boutique_id, commande_id, genre, message) 
 insert into public.confirmations (boutique_id, commande_id, canal, resultat, auteur_id) values (tests.id('A'), tests.id('commande_a'), 'appel', 'injoignable', tests.id('proprio_a'));
 select is((select string_agg(genre, ',') from public.commande_demandes where commande_id = tests.id('commande_a') and traitee_le is null), 'message', 'un appel manqué sert la correction, pas le message');
 update public.commandes set statut = 'confirmee' where id = tests.id('commande_a');
-select is((select count(*)::int from public.commande_demandes where commande_id = tests.id('commande_a') and traitee_le is null), 0, 'confirmée : on s''est parlé');
-insert into public.commande_demandes (boutique_id, commande_id, genre, message) values (tests.id('A'), tests.id('commande_a'), 'message', 'z');
+select is((select count(*)::int from public.commande_demandes where commande_id = tests.id('commande_a') and traitee_le is null), 1, 'confirmée : le message attend toujours d''être lu (nadia N107, test 411)');
 update public.commandes set statut = 'expediee', expediee_at = now() where id = tests.id('commande_a');
 select is((select count(*)::int from public.commande_demandes where commande_id = tests.id('commande_a') and traitee_le is null), 1, 'partie : un message reste à lire');
 select tests.connecte('client_a');

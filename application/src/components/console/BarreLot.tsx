@@ -17,8 +17,13 @@ import { formateMontant } from "@/lib/prix";
 
 /** `transporteur` : le transporteur habituel de la boutique (Réglages → Livraison), déjà écrit — comme sur la fiche. */
 /** `connus` : les transporteurs déjà utilisés par la boutique, proposés au lieu de retaper (et de mal orthographier). */
-export function BarreLot({ formulaire, geste, transporteur = "", connus = [] }: { formulaire: string; geste: "expedier" | "livrer"; transporteur?: string; connus?: string[] }) {
+/** `avant` : ce que les clients ont écrit, ou l'appel qu'ils attendent (…_avant_de_partir ; clients N072) : la barre
+ *  montre ceux des colis cochés, et le bouton dit « quand même ». `phrase` est composée par la page. */
+export type AvantLot = { numero: string; cle: string; phrase: string; message: string | null; attend: boolean };
+
+export function BarreLot({ formulaire, geste, transporteur = "", connus = [], avant = [] }: { formulaire: string; geste: "expedier" | "livrer"; transporteur?: string; connus?: string[]; avant?: AvantLot[] }) {
   const [n, setN] = useState(0);
+  const [coches, setCoches] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
   // Le point du livreur : ce qu'il doit pour les colis cochés (data-encaisser,
   // en millimes ; rien pour une commande déjà payée en ligne).
@@ -30,6 +35,10 @@ export function BarreLot({ formulaire, geste, transporteur = "", connus = [] }: 
       const toutes = cases();
       setTotal(toutes.length);
       setN(toutes.filter((c) => c.checked).length);
+      setCoches((avant_) => {
+        const apres = toutes.filter((c) => c.checked).map((c) => c.value);
+        return avant_.join() === apres.join() ? avant_ : apres;
+      });
       setDu(toutes.filter((c) => c.checked).reduce((somme, c) => somme + (Number(c.dataset.encaisser) || 0), 0));
     };
     compte();
@@ -48,15 +57,29 @@ export function BarreLot({ formulaire, geste, transporteur = "", connus = [] }: 
     const toutes = [...document.querySelectorAll<HTMLInputElement>(`input[form="${formulaire}"][name="n"]`)];
     for (const c of toutes) c.checked = coche;
     setN(coche ? total : 0);
+    setCoches(coche ? toutes.map((c) => c.value) : []);
     setDu(coche ? toutes.reduce((somme, c) => somme + (Number(c.dataset.encaisser) || 0), 0) : 0);
   };
   // Rien à encaisser sur ce qui est coché (payé en ligne, réglé à échéance) : on ne dit pas « payées ».
+  const aDire = avant.filter((x) => coches.includes(x.numero));
+  const attend = aDire.some((x) => x.attend);
   const libelle = geste === "expedier"
-    ? `Remettre au livreur${n ? ` (${n})` : ""}`
+    ? `Remettre au livreur${attend ? " quand même" : ""}${n ? ` (${n})` : ""}`
     : `Marquer livrées${n && !du ? "" : ", payées"}${n ? ` (${n})` : ""}`;
 
   return (
     <div className="bo-lot" data-vide={n === 0 ? "" : undefined} role="group" aria-label={geste === "expedier" ? "Remettre plusieurs colis au livreur" : "Le point du livreur"}>
+      {aDire.length ? (
+        <ul className="bo-avant bo-lot-avant" data-calme={attend ? undefined : ""} aria-label="Avant de partir" aria-live="polite">
+          {aDire.map((x) => (
+            <li key={x.cle}>
+              <b>{x.phrase}</b> <span className="bo-numero">{x.numero}</span>
+              {x.message ? <q>{x.message}</q> : null}
+              <input type="hidden" form={formulaire} name="vu" value={x.cle} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <label className="opt bo-lot-tout">
         <input type="checkbox" checked={n === total} ref={(c) => { if (c) c.indeterminate = n > 0 && n < total; }}
                onChange={(e) => tout(e.target.checked)} aria-label="Tout cocher" />

@@ -9,6 +9,7 @@ import { OptionFermee } from "@/components/console/OptionFermee";
 import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
+import { CeQuiSeCompte, VentesDites } from "../VentesDites";
 import { urlFichier } from "@/lib/photos";
 import { PEUT_PROMOUVOIR } from "@/lib/gestion/promotions";
 import { pourcentage, valeurDu, type EcranLots, type LotGestion } from "@/lib/gestion/lots";
@@ -77,6 +78,7 @@ export default async function Lots({
             {enVente.map((l) => <CarteLot key={l.id} lot={l} {...commun} />)}
           </ul>
         )}
+        {enVente.some((l) => l.commandes > 0) ? <CeQuiSeCompte /> : null}
       </section>
 
       {regle ? (
@@ -149,7 +151,7 @@ function CarteLot({ lot, regle, action, produits }: {
         {lot.commandes > 0 ? (
           <p>
             <span className="ligne-points">
-              <span><b className="tabular-nums">{lot.commandes}</b> commande{lot.commandes > 1 ? "s" : ""}</span>
+              <VentesDites quoi={`commande${lot.commandes > 1 ? "s" : ""}`} commandees={lot.commandes} montant={lot.ventes_millimes} livrees={lot.livrees} livre={lot.livrees_millimes} />
               <span><b className="tabular-nums">{formateMontant(lot.remises_millimes)}</b> TND offerts aux clients</span>
             </span>
           </p>

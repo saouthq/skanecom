@@ -88,6 +88,7 @@ export default async function Commande({
         colis={phraseColis(cadre)}
         konnect={cadre.konnectActif}
         factureSociete={cadre.factureSociete}
+        offrir={cadre.cadeau}
         comptesPro={cadre.comptesPro}
         gouvernorats={gouvernoratsOuSecours(gouvernorats)}
         retractationJours={identiteLegale(cadre).retractationJours}

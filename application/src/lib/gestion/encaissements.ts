@@ -16,12 +16,12 @@ export type ColisARecevoir = {
   livree_le: string | null;
   suivi: string | null;
   /** Porté sans rien à encaisser (…_frais_par_colis) : pourquoi. */
-  motif?: "refuse" | "en_ligne" | "echeance" | "echange";
+  motif?: "refuse" | "annule" | "en_ligne" | "echeance" | "echange";
 };
 
 /** Pourquoi un colis porté ne rapporte rien : il se coche dans le versement si le livreur en compte la course. */
 export const SANS_ENCAISSER: Record<NonNullable<ColisARecevoir["motif"]>, string> = {
-  refuse: "refusé, rapporté", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
+  refuse: "refusé, rapporté", annule: "annulé en route", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
 };
 
 export type GroupeARecevoir = {

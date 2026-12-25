@@ -12,6 +12,8 @@ import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
+import { enNombre } from "@/lib/gestion/mots";
+import { CeQuiSeCompte, VentesDites } from "./VentesDites";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { ETATS_CODE, PEUT_PROMOUVOIR, conditionsDe, messagePartage, offreDe, type CodePromo, type ListeCodes } from "@/lib/gestion/promotions";
@@ -82,11 +84,11 @@ export default async function Promotions({
           {/* Sans marge intérieure : les points d'une ligne repliée tombent hors champ. */}
           <p className="pm-synthese-ligne">
             <span className="ligne-points">
-              <span><b className="tabular-nums">{c.utilisations}</b> commande{c.utilisations > 1 ? "s" : ""} avec un code</span>
-              <span><b className="tabular-nums">{formateMontant(c.ventes_millimes)}</b> TND de ventes</span>
+              <VentesDites quoi={`commande${c.commandees > 1 ? "s" : ""} avec un code`} commandees={c.commandees} montant={c.ventes_millimes} livrees={c.livrees} livre={c.encaisse_millimes} />
               <span><b className="tabular-nums">{formateMontant(c.remises_millimes)}</b> TND de remises accordées</span>
             </span>
           </p>
+          <CeQuiSeCompte />
         </section>
       ) : null}
 
@@ -188,14 +190,19 @@ function CarteCode({ x, boutique, vitrine, maintenant, regle, action }: {
         {x.utilisations > 0 ? (
           <p>
             <span className="ligne-points">
-              <span><b className="tabular-nums">{x.utilisations}</b> commande{x.utilisations > 1 ? "s" : ""}</span>
-              <span><b className="tabular-nums">{formateMontant(x.ventes_millimes)}</b> TND de ventes</span>
-              <span><b className="tabular-nums">{formateMontant(x.remises_millimes)}</b> TND de remise</span>
+              {x.commandees > 0 ? (
+                <>
+                  <VentesDites quoi={`commande${x.commandees > 1 ? "s" : ""}`} commandees={x.commandees} montant={x.ventes_millimes} livrees={x.livrees} livre={x.encaisse_millimes} />
+                  <span><b className="tabular-nums">{formateMontant(x.remises_millimes)}</b> TND de remise</span>
+                </>
+              ) : <span>Rien de vendu</span>}
             </span>
           </p>
         ) : (
           <p className="discret">Pas encore utilisé.</p>
         )}
+        {/* Un colis refusé a quand même consommé le code : sa limite le compte. */}
+        {x.utilisations > x.commandees ? <p className="discret">Utilisé {enNombre(x.utilisations)} fois, avec les colis refusés et les commandes rendues.</p> : null}
         {part !== null && x.utilisations > 0 ? (
           <span className="pm-jauge" role="img" aria-label={`${x.utilisations} utilisations sur ${x.limite_utilisations}`}>
             <span style={{ inlineSize: `${part}%` }} />

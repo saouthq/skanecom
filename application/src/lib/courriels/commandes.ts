@@ -12,7 +12,7 @@ import { direReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/r
 import { partsEchange, sortiDe } from "@/lib/rendu";
 import type { Magasin } from "@/lib/commande";
 import { jourAnnonce, livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
-import { phraseFacture, phraseNonLivree, phraseRendu, type AnnulationDite, type FactureDite, type RenduDit } from "@/lib/suites";
+import { peutEncoreArriver, phraseFacture, phraseNonLivree, phraseRendu, type AnnulationDite, type FactureDite, type RenduDit } from "@/lib/suites";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
@@ -265,9 +265,11 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
   }
   if (e.evenement === "reponse") {
     const x = tc().reponse;
+    // Que des messages écrits la première : elle ne « répond » à rien.
+    const dit = detail.length && detail.every((d) => d.genre === "boutique") ? x.ecrit : x;
     return rendre(m, {
-      sujet: x.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: x.titre, paragraphes: [x.texte(n)], ...commun, recapitulatif: undefined,
-      encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: x.nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
+      sujet: dit.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: dit.titre, paragraphes: [x.texte(n)], ...commun, recapitulatif: undefined,
+      encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: (d.genre === "boutique" ? x.ecrit : x).nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
     });
   }
   if (e.evenement === "retard") {
@@ -364,18 +366,30 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
         ...commun, recapitulatif: undefined,
         ...(liens.avis && avecCompte && liens.site ? { bouton: { libelle: tc().livree.boutonAvis, url: `${liens.site}/compte` } } : {}),
       });
-    case "annulee":
+    case "annulee": {
+      const demandee = c.annulation?.par === "appel" || c.annulation?.par === "demande" ? c.annulation.par : null;
       return rendre(m, {
         sujet: tc().annulee.sujet(n, marque), apercu: tc().annulee.apercu, titre: tc().annulee.titre,
-        paragraphes: c.payee_en_ligne ? [tc().annulee.payee(n, c.annulation?.par === "appel"), tc().annulee.rembourse, ...(c.annulation?.partie && c.annulation.cause !== "perdue" ? [t.compte.annuleePartie.siIlArrive] : []), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
-          : c.annulation?.partie ? [tc().annulee.texte(n), ...(c.annulation.cause === "perdue" ? [] : [t.compte.annuleePartie.siIlArrive]), ...(c.annulation.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
+        paragraphes: c.annulation?.partie ? [
+            ...(c.payee_en_ligne ? [tc().annulee.payee(n, demandee), tc().annulee.rembourse]
+              : c.reglement?.regle_millimes ? [tc().annulee.payee(n, demandee), tc().annulee.regle(formatePrix(c.reglement.regle_millimes))]
+              : [demandee ? tc().annulee.demande(n) : tc().annulee.texte(n)]),
+            ...(peutEncoreArriver(c.annulation) ? [t.compte.annuleePartie.siIlArrive] : []),
+            // « À votre demande » : le motif le redirait.
+            ...(c.annulation.motif && c.annulation.cause !== "plus_voulue" ? [tc().annulee.motif(c.annulation.motif)] : []),
+          ]
+          : c.payee_en_ligne ? [tc().annulee.payee(n, demandee), tc().annulee.rembourse, ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
+          // Une avance déjà réglée, puis annulée : ce qu'elle devient, et pas « rien à payer ».
+          : c.reglement?.regle_millimes ? [tc().annulee.payee(n, demandee), tc().annulee.regle(formatePrix(c.reglement.regle_millimes)), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
           : c.annulation?.par === "client" ? [tc().annulee.parVous(n)]
+          : c.annulation?.par === "demande" ? [tc().annulee.demande(n)]
           : c.annulation?.par === "appel" ? [tc().annulee.auTelephone(n)]
             : c.annulation?.par === "delai" ? [tc().annulee.delai(n)]
               : [tc().annulee.texte(n), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])],
         // Plus rien à recevoir : ni adresse, ni magasin où venir pour rien.
         ...commun, encarts: undefined, bouton: undefined,
       });
+    }
   }
 }
 

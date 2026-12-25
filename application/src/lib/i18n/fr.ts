@@ -1507,21 +1507,25 @@ export const fr = {
     annuleePartie: {
       cause: {
         jamais_arrivee: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : le colis n'est jamais arrivé.`,
-        perdue: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : le livreur a perdu le colis.`,
+        perdue: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : le colis s'est perdu ou abîmé en route.`,
         plus_voulue: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme vous l'avez demandé.`,
         autre: (le: string | null) => `La boutique l'a annulée${le ? ` le ${le}` : ""}, après son départ.`,
       } as Record<string, (le: string | null) => string>,
       payee: "Elle est déjà payée : la boutique vous rembourse.",
+      regle: (montant: string) => `Vous aviez déjà réglé ${montant} : la boutique vous rend cet argent.`,
       siIlArrive: "Si le colis arrive quand même, refusez-le.",
       motif: (motif: string) => `Motif : ${motif.replace(/[.\s]+$/, "")}.`,
     },
     etatAnnulee: {
       client: (le: string | null) => `Annulée par vous${le ? ` le ${le}` : ""} : rien ne vous sera livré ni demandé.`,
       appel: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme convenu au téléphone : rien ne vous sera livré ni demandé.`,
+      demande: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, à votre demande : rien ne vous sera livré ni demandé.`,
+      /** Une avance déjà réglée : jamais « rien à payer » tout court à qui a payé une part. */
+      regle: (le: string | null, montant: string, motif: string | null, demande: boolean) => `Annulée${demande ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${demande ? ", à votre demande" : ""} : elle ne vous sera pas livrée. Vous aviez déjà réglé ${montant} : la boutique vous rend cet argent.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
       delai: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : la boutique ne l'a pas confirmée à temps. Vous n'avez rien à payer.`,
       boutique: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée, et vous n'avez rien à payer.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
       /** Payée en ligne : on ne dit pas « rien à payer » à qui a déjà payé. */
-      payee: (le: string | null, motif: string | null, auTelephone: boolean) => `Annulée${auTelephone ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${auTelephone ? ", comme convenu au téléphone" : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
+      payee: (le: string | null, motif: string | null, par: "appel" | "demande" | null) => `Annulée${par ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${par === "appel" ? ", comme convenu au téléphone" : par ? ", à votre demande" : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
     },
     /** La date que la fiche annonçait, redite tant que le colis est attendu (bêta, Hajer H011). */
     prevue: (fenetre: string) => `Livraison prévue ${fenetre}`,
@@ -2219,6 +2223,24 @@ export const fr = {
     pour: (nom: string) => `Pour ${nom}`,
     nomManque: "Écrivez le nom de la personne qui reçoit.",
     telephoneManque: "Huit chiffres, par exemple 20 123 456.",
+    /** Payer à la remise, c'est faire payer qui ouvre la porte : toujours dit (alpha, clients N074). */
+    paie: (montant: string | null) => (montant ? `La personne qui reçoit paiera ${montant} au livreur.` : "La personne qui reçoit paiera le livreur."),
+    paieEnLigne: "Pour qu'elle n'ait rien à payer, réglez en ligne, à l'étape 3.",
+    rienAPayer: "Vous payez en ligne : elle n'aura rien à régler au livreur.",
+    /** La page de fin : ce n'est pas « vous réglez ». */
+    suitePaie: (montant: string) => `La personne qui reçoit le colis règle ${montant} en espèces au livreur. Elle peut refuser le colis à la remise.`,
+  },
+
+  /** Commander pour offrir (réglage commande.cadeau, …_cadeau) : ni prix sur le colis, ni prix dedans. */
+  cadeau: {
+    case: "C'est un cadeau",
+    aide: "Le prix n'est écrit ni sur le colis, ni dedans.",
+    aideRetrait: "La boutique vous remet un papier sans prix, à joindre au cadeau.",
+    mot: "Votre mot à joindre",
+    motAide: "La boutique l'imprime et le joint à votre cadeau. Pensez à signer.",
+    motExemple: "Joyeux anniversaire Rim. Karim",
+    merci: "C'est un cadeau : le prix n'est écrit ni sur le colis, ni dedans.",
+    merciMot: (mot: string) => `Votre mot : « ${mot} »`,
   },
 
   suivi: {
@@ -2515,8 +2537,12 @@ export const fr = {
         auTelephone: (numero: string) => `Comme convenu au téléphone, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
         delai: (numero: string) => `Nous n'avons pas confirmé votre commande ${numero} à temps : elle est annulée, et vous n'avez rien à payer.`,
         /** Payée en ligne : jamais « rien à payer » à qui a déjà payé. */
-        payee: (numero: string, auTelephone: boolean) => `${auTelephone ? "Comme convenu au téléphone, votre" : "Votre"} commande ${numero} est annulée : elle ne vous sera pas livrée.`,
+        payee: (numero: string, par: "appel" | "demande" | null) => `${par === "appel" ? "Comme convenu au téléphone, votre" : par ? "À votre demande, votre" : "Votre"} commande ${numero} est annulée : elle ne vous sera pas livrée.`,
         rembourse: "Vous l'aviez payée en ligne : nous vous remboursons.",
+        /** En route, et il n'en voulait plus : sa demande, pas notre décision (…_annuler_apres_le_depart). */
+        demande: (numero: string) => `À votre demande, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
+        /** Une avance déjà reçue : elle lui revient. */
+        regle: (montant: string) => `Vous aviez déjà réglé ${montant} : nous vous rendons cet argent.`,
       },
       equipe: {
         sujet: (numero: string, total: string) => `Nouvelle commande ${numero} — ${total}`,
@@ -2571,6 +2597,12 @@ export const fr = {
         texte: (numero: string) => `À propos de votre commande ${numero} :`,
         vousDisiez: "Vous nous disiez",
         nous: (marque: string) => `La réponse ${deNom(marque)}`,
+        /** Elle écrit la première (…_ecrire_la_premiere). */
+        ecrit: {
+          sujet: (numero: string, marque: string) => `${marque} vous écrit — commande ${numero}`,
+          titre: "La boutique vous écrit",
+          nous: (marque: string) => `Le message ${deNom(marque)}`,
+        },
       },
       /** Le lendemain du dernier jour annoncé, le colis toujours en route (réglage commande.prevenir_retard ; alpha, clients N071). */
       retard: {
@@ -2866,6 +2898,16 @@ export const fr = {
       // Demandé au suivi : par lui, ou par qui a son numéro et son téléphone. Sans dire « vous ».
       a_corriger: (le: string) => `Le ${le}, une correction a été demandée.`,
       a_annuler: (le: string) => `Le ${le}, l'annulation a été demandée.`,
+      // Elle a écrit la première, sans attendre qu'il le fasse.
+      boutique: (le: string) => `Le ${le}, la boutique vous a écrit.`,
+      messageDe: (boutique: string) => `Message ${deNom(boutique)}`,
+      /** Écrit, au suivi : où lire ses mots, qui ne s'y lisent pas. */
+      ecrit: {
+        compte: "Connectez-vous pour lire son message.",
+        courriel: "Son message est dans vos e-mails.",
+        telephone: "Son message est arrivé sur votre téléphone.",
+        boutique: "Appelez-la pour l'entendre.",
+      },
       verifie: "La boutique vous appelle au numéro de la commande avant de changer quoi que ce soit.",
       faite: "C'est fait.",
       /** Répondue, au suivi : la réponse ne s'y lit pas, où la lire. */

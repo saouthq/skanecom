@@ -426,6 +426,14 @@ describe("courrielCommande — au client, étape par étape", () => {
     expect(lit(null)).toContain("vous n'avez rien à payer.\n\nSi le colis arrive quand même, refusez-le.\n\nMotif : Client injoignable\n");
     expect(lit("perdue")).not.toContain("arrive quand même");
   });
+  test("annulée en route : à sa demande, ou une avance déjà réglée qui lui revient (nadia N108)", () => {
+    const lit = (x: object) => courrielCommande(maymar, du("annulee", x), liens).texte.replace(/[\u00a0\u202f]/g, " ");
+    expect(lit({ annulation: { par: "demande" } })).toContain("À votre demande, votre commande CMD-2026-00042 est annulée : rien ne vous sera livré ni demandé.");
+    const avance = lit({ annulation: { par: "boutique", motif: "Le colis n'est jamais arrivé" }, reglement: { moyen: "virement", regle_millimes: 20000, reste_millimes: 40000 } });
+    expect(avance).toContain("Vous aviez déjà réglé 20,000 TND : nous vous rendons cet argent.\n\nMotif : Le colis n'est jamais arrivé\n");
+    expect(avance).not.toContain("rien à payer");
+    expect(lit({ payee_en_ligne: true, annulation: { par: "demande" } })).toContain("À votre demande, votre commande CMD-2026-00042 est annulée : elle ne vous sera pas livrée.");
+  });
   test("annulée sans motif : pas de ligne « Motif »", () => {
     expect(courrielCommande(maymar, du("annulee"), liens).texte).not.toContain("Motif");
   });
@@ -693,6 +701,18 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(texte).toContain("Il passe demain.");
     expect(texte).not.toContain("Sous-total");
     expect(courrielCommande(maymar, du("reponse"), liens).texte).toContain("CMD-2026-00042");
+  });
+  test("la boutique écrit la première : elle ne « répond » à rien (alpha, idée de Nadia)", () => {
+    const { sujet, texte } = courrielCommande(maymar, du("reponse", {}, { detail: [{ genre: "boutique", message: null, reponse: "L'avez-vous bien reçu ?" }] }), liens);
+    expect(sujet).toBe("Maymar vous écrit — commande CMD-2026-00042");
+    expect(texte).toContain("Le message de Maymar");
+    expect(texte).toContain("L'avez-vous bien reçu ?");
+    expect(texte).not.toMatch(/répond|réponse|Vous nous disiez/);
+    // Une réponse et un message dans le même e-mail : chacun son titre.
+    const deux = courrielCommande(maymar, du("reponse", {}, { detail: [{ genre: "message", message: "Après 17 h ?", reponse: "Oui." }, { genre: "boutique", message: null, reponse: "Il passe jeudi." }] }), liens);
+    expect(deux.sujet).toContain("vous répond");
+    expect(deux.texte).toContain("La réponse de Maymar");
+    expect(deux.texte).toContain("Le message de Maymar");
   });
   test("un client attend une réponse : l'équipe lit quoi, et ouvre la commande", () => {
     const m = courrielCommande(maymar, du("equipe_demande", {}, { detail: [{ genre: "echange", piece: "Valise · Noir", voulue: "Bleu", message: "Trop sombre" }] }), liens);

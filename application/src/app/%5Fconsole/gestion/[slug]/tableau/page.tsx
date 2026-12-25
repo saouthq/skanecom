@@ -9,6 +9,7 @@ import { AxeJours, BulleJour, bordDe } from "@/components/console/JourParJour";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
+import { colisAnnules } from "@/lib/gestion/annuler-partie";
 import { calculConfirmation, colisRefuses, sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
@@ -377,7 +378,7 @@ export default async function TableauDeBord({
                   <div><dt>Livré</dt><dd className="tabular-nums">{formateMontant(periode.remis.montant_millimes)} <span>TND</span></dd><dd className="discret">{periode.remis.nombre} commande{periode.remis.nombre > 1 ? "s" : ""} livrée{periode.remis.nombre > 1 ? "s" : ""} ces jours-là</dd>{ventilation(periode.argent).length > 1 ? <dd className="discret">{ventilation(periode.argent).map(([l, m]) => `${l.toLowerCase()} ${formateMontant(m)}`).join(" · ")}</dd> : null}</div>
                   <div><dt>Commandes passées</dt><dd className="tabular-nums">{periode.recues.toLocaleString("fr-FR")}</dd><dd className="discret">panier moyen {formateMontant(periode.panier_moyen_millimes)} TND</dd></div>
                   <div><dt>Encore en cours</dt><dd className="tabular-nums">{periode.en_cours}</dd><dd className="discret">{periode.en_cours ? `${formateMontant(periode.en_cours_millimes)} TND à venir` : "tout est arrivé au bout"}</dd></div>
-                  <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison${periode.colis_perdus ? `, dont ${periode.colis_perdus} colis perdu${periode.colis_perdus > 1 ? "s" : ""}` : ""}` : "aucun refus"}</dd></div>
+                  <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison${periode.colis_perdus ? `, dont ${periode.colis_perdus} colis perdu${periode.colis_perdus > 1 ? "s" : ""}` : ""}` : "aucun refus"}{periode.annulees_parties ? ` · ${colisAnnules(periode.annulees_parties)}` : ""}</dd></div>
                 </dl>
                 {REGLER.includes(boutique.role) ? (
                   <a className="btn btn-second btn-petit" href={`/gestion/${slug}/export/commandes?${new URLSearchParams({ du: periode.du, au: periode.au })}`} download>

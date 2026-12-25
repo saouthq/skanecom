@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { effetDit, ouLaReponse, phraseAnnulation, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
+import { effetDit, messageParti, ouLaReponse, phraseAnnulation, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
 import { t } from "@/lib/i18n";
 import { contenuNotification } from "@/lib/notifications";
 import { phraseDemande, type DemandeDite } from "@/lib/suites";
@@ -47,8 +47,19 @@ describe("ce que l'équipe en lit", () => {
     expect(ouLaReponse({ compte: true, courriel: false })).toStartWith("Il la lit sur sa commande. Il n'a pas donné");
     expect(ouLaReponse({ compte: false, courriel: true })).toBe("Il la reçoit par e-mail.");
     expect(ouLaReponse({ compte: false, courriel: false })).toContain("Appelez-le plutôt");
+    // Le réglage « Votre réponse » est allumé : elle part sur son téléphone, seulement s'il n'a pas d'e-mail.
+    expect(ouLaReponse({ compte: false, courriel: false, telephone: "sms" })).toBe("Il la reçoit par SMS.");
+    expect(ouLaReponse({ compte: true, courriel: false, telephone: "whatsapp" }, true)).toBe("Il le lit sur sa commande, et le reçoit sur WhatsApp.");
+    expect(ouLaReponse({ compte: false, courriel: true, telephone: "sms" })).toBe("Il la reçoit par e-mail.");
+    expect([reponseFaite({ compte: false, telephone: "sms" }), messageParti({ compte: false, telephone: "sms" }), reponseFaite({ compte: false, courriel: true, telephone: "sms" })]).toEqual(["repondu-telephone", "ecrit-telephone", "repondu-par-courriel"]);
     expect([reponseFaite({ compte: true, courriel: true }), reponseFaite({ compte: true }), reponseFaite({ compte: false, courriel: true }), reponseFaite({ compte: false }), reponseFaite({})])
       .toEqual(["repondu-courriel", "repondu", "repondu-par-courriel", "repondu-a-appeler", "repondu"]);
+  });
+  test("la boutique écrit la première : où il la lit, et ce qui est parti", () => {
+    expect(ouLaReponse({ compte: true, courriel: true }, true)).toBe("Il le lit sur sa commande, et le reçoit par e-mail.");
+    expect(ouLaReponse({ compte: false, courriel: true }, true)).toBe("Il le reçoit par e-mail.");
+    expect([messageParti({ compte: true, courriel: true }), messageParti({ compte: true, courriel: false }), messageParti({ compte: false, courriel: true })]).toEqual(["ecrit-courriel", "ecrit", "ecrit-par-courriel"]);
+    expect(phraseDemande({ ...demande, genre: "boutique", message: null, reponse: "L'avez-vous reçu ?" })).toBe("Le 28 janvier, la boutique vous a écrit.");
   });
   test("la notification dit d'appeler avant", () => {
     const n = contenuNotification({ genre: "demande", boutique: { nom: "Chez Amira", slug: "amira" }, faits: { numero: "AMI-7", sujet: "a_corriger" } } as Parameters<typeof contenuNotification>[0]);

@@ -1,3 +1,4 @@
+import { colisAnnules } from "./annuler-partie";
 import { colisRefuses } from "./tableau";
 import { duMois } from "./tva-mois";
 
@@ -34,6 +35,10 @@ export type BilanMois = {
   refusees_comptees?: number;
   /** Parmi eux, perdus par le livreur : ce qu'ils valaient n'est écrit nulle part. */
   colis_perdus?: number;
+  /** Annulées alors que le colis était parti, et celles dont le colis s'est perdu. */
+  annulees_parties?: number; annulees_perdues?: number;
+  /** Parmi elles, celles dont un versement compte déjà la course. */
+  annulees_comptees?: number;
   reste_millimes: number;
 };
 
@@ -64,14 +69,16 @@ export function lignesDuMois(b: BilanMois): LigneBilan[] {
 export function reservesDuMois(b: BilanMois, montant: (m: number) => string, achats: { actif: boolean; lisible: boolean; ouvrables?: boolean }): string[] {
   const l = b.livreurs;
   const couvert = b.ventes_couvertes_millimes;
-  const refusees = b.refusees - (b.refusees_comptees ?? 0);
+  // Déjà dans un versement : leur course est comptée.
+  const refusees = b.refusees - (b.refusees_comptees ?? 0), annulees = (b.annulees_parties ?? 0) - (b.annulees_comptees ?? 0);
+  const perdus = (b.colis_perdus ?? 0) + (b.annulees_perdues ?? 0);
   return [
     ...(l.versements || l.a_verser ? ["Les frais des livreurs comptent le jour où ils vous versent l'argent, pas le jour de la livraison : un mois fini ne bouge pas quand vous notez un versement."] : []),
     ...(l.a_verser ? [`${l.a_verser} colis livré${s(l.a_verser)} ce mois-là, pas encore reversé${s(l.a_verser)} : ${l.a_verser > 1 ? "leurs frais" : "ses frais"}${l.a_venir_millimes ? ` (environ ${montant(l.a_venir_millimes)}${l.sans_tarif ? `, sans compter ${l.sans_tarif} colis dont le tarif n'est pas connu` : ""})` : ""} compteront le mois de ${l.a_verser > 1 ? "leur" : "son"} versement.`] : []),
     ...(l.manque_millimes ? [`Un livreur doit encore ${montant(l.manque_millimes)} sur les versements de ce mois : c'est compté comme s'il allait les rendre.`] : []),
     ...(l.sans_frais ? [`${l.sans_frais > 1 ? `${l.sans_frais} versements où les frais du livreur n'étaient pas notés` : "Un versement où les frais du livreur n'étaient pas notés"} : tout ce qu'il a retenu compte ici comme ses frais.`] : []),
     ...(l.sans_encaisser ? [`${l.sans_encaisser} colis livré${s(l.sans_encaisser)} sans rien à encaisser (déjà payé${s(l.sans_encaisser)}, à régler plus tard, échange) : si le livreur vous compte ${l.sans_encaisser > 1 ? "leurs courses, cochez-les" : "sa course, cochez-le"} dans son versement, sinon ce n'est pas déduit.`] : []),
-    ...(refusees > 0 ? [`Ce mois-là, ${colisRefuses(refusees, b.colis_perdus)} : si le livreur vous fait payer le retour, cochez ${refusees > 1 ? "ces colis" : "ce colis"} dans son versement ou notez-le en « Autres frais », sinon ce n'est pas déduit${b.colis_perdus ? `, ni ce que valai${b.colis_perdus > 1 ? "ent les colis perdus" : "t le colis perdu"}` : ""}.`] : []),
+    ...(refusees > 0 || annulees > 0 ? [`Ce mois-là, ${[refusees > 0 ? colisRefuses(refusees, b.colis_perdus) : null, annulees > 0 ? colisAnnules(annulees, b.annulees_perdues) : null].filter(Boolean).join(" et ")} : si le livreur vous fait payer le retour, cochez ${refusees + annulees > 1 ? "ces colis" : "ce colis"} dans son versement ou notez-le en « Autres frais », sinon ce n'est pas déduit${perdus ? `, ni ce que valai${perdus > 1 ? "ent les colis perdus" : "t le colis perdu"}` : ""}.`] : []),
     ...(couvert !== null && b.ventes_millimes > 0 && couvert < b.ventes_millimes ? [`${montant(b.ventes_millimes - couvert)} de ventes sans prix d'achat connu : rien n'en est déduit.`] : []),
     ...(b.achats_millimes === null ? [achats.actif && !achats.lisible ? `Les prix d'achat sont réservés à la direction${achats.ouvrables ? ", qui peut vous les ouvrir dans Réglages" : ""} : ils ne sont pas déduits.` : "Les prix d'achat ne sont pas suivis : ils ne sont pas déduits."] : []),
     "Le loyer, les salaires, la publicité et l'emballage n'y sont pas.",

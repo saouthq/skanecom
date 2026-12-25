@@ -124,7 +124,7 @@ declare
 begin
   select * into c from public.commandes where id = tests.id('ecrit');
   c.statut := 'annulee'; c.motif_annulation := p_motif; c.colis_perdu_le := case when p_perdu then now() end;
-  return private.annulation_dite(c) - 'par' - 'partie';
+  return private.annulation_dite(c) - 'par' - 'partie' - 'revenu';
 end $$;
 select is(pg_temp.dite('Le colis n''est jamais arrivé'), '{"cause": "jamais_arrivee", "motif": "Le colis n''est jamais arrivé"}'::jsonb, 'jamais arrivé');
 select is(pg_temp.dite('Annulée à la demande du client, avant la livraison') ->> 'cause', 'plus_voulue', 'à sa demande : ce n''est pas la boutique qui annule');

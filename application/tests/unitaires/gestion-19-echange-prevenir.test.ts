@@ -132,7 +132,7 @@ describe("prévenir le client", () => {
   });
   test("parti tout seul, ou en route", () => {
     expect(dejaPrevenu(s({ courriel: { etat: "fait", le } }), nom, maintenant)).toBe("Commande prête : e-mail envoyé aujourd'hui à 10:12.");
-    expect(dejaPrevenu(s({ sujet: "reponse", courriel: { etat: "a_envoyer", le } }), nom, maintenant)).toBe("Votre réponse : e-mail en cours d'envoi.");
+    expect(dejaPrevenu(s({ sujet: "reponse", courriel: { etat: "a_envoyer", le } }), nom, maintenant)).toBe("Votre message : e-mail en cours d'envoi.");
     expect(dejaPrevenu(s({ message: { etat: "fait", canal: "sms", le } }), nom, maintenant)).toContain("SMS envoyé");
     expect(dejaPrevenu(s({ message: { etat: "fait", canal: "whatsapp", le } }), nom, maintenant)).toContain("WhatsApp envoyé");
   });
@@ -147,7 +147,7 @@ describe("prévenir le client", () => {
   test("chaque sujet a son titre, chaque signe de la liste son mot", () => {
     expect(TITRE_SUJET.prete("Ines")).toBe("Prévenir Ines : sa commande est prête");
     expect(TITRE_SUJET.modifiee("Ines")).toContain("a changé");
-    expect(TITRE_SUJET.reponse("Ines")).toContain("répondu");
+    expect(TITRE_SUJET.reponse("Ines")).toContain("vous lui avez écrit");
     expect([TITRE_SUJET.partie("Ines"), TITRE_SUJET.appel("Ines"), TITRE_SUJET.retard("Ines"), TITRE_SUJET.refusee("Ines")])
       .toEqual(["Prévenir Ines : son colis est parti", "Écrire à Ines : vous l'avez appelé sans le joindre", "Prévenir Ines : son colis est en retard", "Prévenir Ines : son colis n'a pas été livré"]);
     expect(Object.values(SIGNES).every((x) => x.texte && x.classe && x.icone)).toBe(true);

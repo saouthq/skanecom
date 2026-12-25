@@ -17,8 +17,9 @@ export type DocumentDit = { numero: string; genre: "facture" | "avoir"; le: stri
 export type FactureDite = { societe: string | null; numero: string | null; remise_le: string | null; documents?: DocumentDit[] };
 export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
 /** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu.
- *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte). */
-export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "plus_voulue";
+ *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte).
+ *  `boutique` : elle a écrit la première, dans `reponse` (…_ecrire_la_premiere). */
+export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "plus_voulue" | "boutique";
 export type DemandeDite = {
   genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
   /** Au suivi sans compte : on lui a répondu, sans que les mots s'y lisent. */
@@ -98,21 +99,34 @@ export function phraseNonLivree(c: NonLivree): string {
 }
 
 export type AnnulationDite = {
-  par: "client" | "appel" | "delai" | "boutique"; motif?: string | null;
+  par: "client" | "appel" | "delai" | "demande" | "boutique"; motif?: string | null;
   /** Annulée après son départ : le colis est dehors. `cause` : pourquoi, quand on le sait (t.compte.annuleePartie). */
   partie?: boolean; cause?: string | null;
+  /** Le colis est de retour à la boutique : il n'arrivera plus chez lui. */
+  revenu?: boolean;
 };
+/** « Refusez-le s'il arrive » : tant qu'on ne le sait ni perdu, ni revenu à la boutique. */
+export const peutEncoreArriver = (a: AnnulationDite): boolean => Boolean(a.partie) && a.cause !== "perdue" && !a.revenu;
+/** Son motif, si la phrase ne le dit pas déjà (« le colis n'est jamais arrivé », « à votre demande »). */
+export const motifDit = (a: AnnulationDite): string | null =>
+  !a.motif || a.cause === "jamais_arrivee" || a.cause === "plus_voulue" || (a.cause === "perdue" && a.motif === PERDU) ? null : a.motif;
+/** Le motif que la base écrit pour cette raison (public.gestion_annuler_partie). */
+const PERDU = "Le colis s'est perdu ou abîmé en route";
 /** Annulée : quand et par qui. Refusée au téléphone, la note de l'appel reste à l'équipe. */
-export function phraseAnnulee(c: { annulee_le?: string | null; payee_en_ligne?: boolean; reglement?: unknown; remboursements?: unknown[] }, a: AnnulationDite): string {
+export function phraseAnnulee(c: { annulee_le?: string | null; payee_en_ligne?: boolean; reglement?: { regle_millimes?: number } | null; remboursements?: unknown[] }, a: AnnulationDite): string {
   const le = c.annulee_le ? jourDit(c.annulee_le) : null;
+  const regle = c.reglement?.regle_millimes;
   if (a.partie) {
     const x = t.compte.annuleePartie;
-    // « Le colis n'est jamais arrivé », « à la demande du client » : la phrase le dit déjà, le motif le répéterait.
     const cle = a.cause && a.cause in x.cause ? a.cause : "autre";
-    return [x.cause[cle](le), c.payee_en_ligne ? (c.remboursements?.length ? null : x.payee) : c.reglement ? null : t.compte.colisRefuse.rienDu, cle === "perdue" ? null : x.siIlArrive, a.motif && (cle === "autre" || cle === "perdue") ? x.motif(a.motif) : null].filter(Boolean).join(" ");
+    const motif = motifDit(a);
+    // Un règlement noté sans son montant : sa ligne le dit, on ne jure pas « rien ».
+    const argent = c.remboursements?.length ? null : c.payee_en_ligne ? x.payee : regle ? x.regle(formatePrix(regle)) : c.reglement && regle === undefined ? null : t.compte.colisRefuse.rienDu;
+    return [x.cause[cle](le), argent, peutEncoreArriver(a) ? x.siIlArrive : null, motif ? x.motif(motif) : null].filter(Boolean).join(" ");
   }
   const x = t.compte.etatAnnulee;
-  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel");
+  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel" || a.par === "demande" ? a.par : null);
+  if (regle) return x.regle(le, formatePrix(regle), a.motif ?? null, a.par !== "boutique" && a.par !== "delai");
   return a.par === "boutique" ? x.boutique(le, a.motif ?? null) : x[a.par](le);
 }
 
@@ -184,6 +198,7 @@ export function phraseDemande(d: DemandeDite, annulableDes: string | null = null
     return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
   }
   if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci(seul) : x.annulableDes(momentDit(annulableDes))}`;
+  if (d.genre === "boutique") return x.boutique(le);
   if (d.genre === "a_corriger" || d.genre === "a_annuler") return `${x[d.genre](le)}${d.issue === "acceptee" ? ` ${x.faite}` : d.traitee_le ? "" : ` ${x.verifie}`}`;
   // Un message lu n'attend pas toujours une réponse : on ne lui dit pas que la boutique tarde.
   return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${d.genre === "message" ? x.pasLu : x.attend}`}`;

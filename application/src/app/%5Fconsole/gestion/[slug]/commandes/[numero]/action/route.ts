@@ -19,7 +19,10 @@ import { enFond } from "@/lib/en-fond";
 import { envoyerFacture } from "@/lib/courriels/factures";
 import { NUMERO_FACTURE } from "@/lib/factures";
 import { FACTURER } from "@/lib/gestion/roles";
-import { pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
+import { annuleeFaite } from "@/lib/gestion/annuler-partie";
+import { versBordereaux } from "@/lib/gestion/cadeau";
+import { arriveDepuis, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
+import { messageParti, pourquoiPas, reponseFaite, type Arrivee } from "@/lib/gestion/demandes-suivi";
 
 /* ============================================================================
    LES GESTES SUR UNE COMMANDE — formulaires HTML ordinaires (ils marchent
@@ -71,13 +74,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "annuler":
       ({ error: erreur } = await sb.rpc("gestion_annuler", { ...base, p_statut_attendu: statut, p_motif: texte("motif") }));
       break;
-    case "expedier":
+    case "annuler-partie":
+      // En route, et ce n'est pas un refus (…_annuler_apres_le_depart) : pourquoi, et où est le colis.
+      ({ error: erreur } = await sb.rpc("gestion_annuler_partie", { ...base, p_statut_attendu: statut, p_cause: texte("cause"), p_colis: texte("colis"), p_motif: texte("motif") }));
+      fait = annuleeFaite(texte("colis"));
+      break;
+    case "expedier": {
+      // Un message arrivé pendant que l'écran était ouvert : rien ne part sans qu'on l'ait lu (…_avant_de_partir ; clients N072).
+      const { data: avant } = await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: [numero] });
+      const depuis = arriveDepuis((avant ?? []) as AvantDePartir[], f.getAll("vu").map(String));
+      if (depuis) return versAvecErreur(fiche, depuis);
       ({ error: erreur } = await sb.rpc("gestion_expedier", {
         ...base, p_statut_attendu: statut, p_transporteur: texte("transporteur"), p_numero_suivi: texte("suivi"),
         // Des pièces sont encore dans un autre magasin : deux colis, l'équipe l'a choisi (…_envois_entre_magasins).
         p_sans_attendre: texte("sans_attendre") === "1",
       }));
       break;
+    }
     case "pieces-arrivees":
       // Les pièces venues d'un autre magasin sont là : la commande peut se préparer.
       ({ error: erreur } = await sb.rpc("gestion_pieces_arrivees", base));
@@ -189,6 +202,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       ({ error: erreur } = await sb.rpc("gestion_consigne", { ...base, p_consigne: String(f.get("consigne") ?? ""), p_avant: f.has("consigne_avant") ? String(f.get("consigne_avant") ?? "") : null }));
       if (!erreur) fait = !texte("consigne") ? "consigne-retiree" : f.has("parti") ? "consigne-parti" : "consigne";
       break;
+    case "note-livreur": {
+      // La note du client, sur l'étiquette et la tournée ou pour la boutique seule (alpha, Nadia N106).
+      const oui = texte("au_livreur") === "oui";
+      ({ error: erreur } = await sb.rpc("gestion_note_livreur", { ...base, p_au_livreur: oui }));
+      fait = oui ? "note-livreur" : "note-gardee";
+      // Fait depuis les bordereaux, juste avant d'imprimer : on y reste.
+      const dela = versBordereaux(slug, f.has("bordereaux") ? String(f.get("bordereaux") ?? "") : null);
+      if (dela && !erreur) return vers(dela);
+      break;
+    }
+    case "cadeau": {
+      const oui = texte("cadeau") !== "non";
+      ({ error: erreur } = await sb.rpc("gestion_cadeau", { ...base, p_cadeau: oui, p_mot: oui ? texte("mot") : null }));
+      fait = !oui ? "cadeau-retire" : f.has("parti") ? "cadeau-parti" : "cadeau";
+      break;
+    }
     case "lieu": {
       // D'où part la commande (…_lieu_des_commandes) : les pièces réservées suivent, autant que ce lieu en a.
       const lieu = texte("lieu");
@@ -309,7 +338,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         p_boutique_id: boutique.boutique_id, p_demande_id: id, p_reponse: texte("reponse"), p_issue: texte("issue"),
       });
       erreur = error;
-      fait = reponseFaite((r ?? {}) as { courriel?: boolean; compte?: boolean });
+      fait = reponseFaite((r ?? {}) as Arrivee);
       // La réponse est partie ; la consigne suit, et dit sa raison si elle ne passe pas.
       if (!erreur && auLivreur) {
         const { error: refus } = await sb.rpc("gestion_demande_vue", { p_boutique_id: boutique.boutique_id, p_demande_id: id, p_au_livreur: true });
@@ -320,6 +349,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
           return versAvecErreur(fiche, `Votre réponse au client est enregistrée, mais rien n'est noté pour le livreur. ${messageRefus(refus.hint, refus.message)}`);
         }
       }
+      break;
+    }
+    case "ecrire": {
+      // La boutique écrit la première (…_ecrire_la_premiere) : lu sur la commande, et par e-mail s'il a une adresse.
+      const { data, error } = await sb.rpc("gestion_ecrire_au_client", { p_boutique_id: boutique.boutique_id, p_numero: numero, p_message: texte("reponse") });
+      erreur = error;
+      fait = messageParti((data ?? {}) as Arrivee);
       break;
     }
     case "appliquer-demande": {
@@ -354,13 +390,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
   // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.
-  if (["lieu", "retractation", "repondre", "appliquer-demande", "colis-perdu", "annuler-retour"].includes(geste)) {
+  if (["lieu", "retractation", "repondre", "ecrire", "appliquer-demande", "colis-perdu", "annuler-retour"].includes(geste)) {
     enFond(envoyerCourrielsCommandes(boutique.boutique_id));
     enFond(envoyerMessagesCommandes(boutique.boutique_id));
   }
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "corriger-livraison", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "note-livreur", "cadeau", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "corriger-livraison", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "ecrire", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

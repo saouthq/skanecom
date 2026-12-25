@@ -64,6 +64,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.mode_confirmation", genre: "choix" },
     { cle: "commande.achat_express", genre: "booleen" },
     { cle: "commande.facture_societe", genre: "booleen" },
+    // « C'est un cadeau » à la commande, et le mot à joindre (…_cadeau).
+    { cle: "commande.cadeau", genre: "booleen" },
     { cle: "commande.correction_client", genre: "booleen" },
     { cle: "commande.annulation_client", genre: "booleen" },
     // L'échange demandé depuis « Mes commandes » (…_demandes_client) : 0 = de vive voix.
@@ -406,6 +408,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "commande.expiration_heures": "Annulation des commandes non confirmées",
   "commande.achat_express": "Achat express",
   "commande.facture_societe": "Facture au nom d'une société",
+  "commande.cadeau": "Commander pour offrir",
   "commande.correction_client": "Correction par le client",
   "commande.annulation_client": "Annulation par le client",
   "commande.echange_client_jours": "Échange demandé en ligne",

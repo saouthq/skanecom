@@ -69,6 +69,14 @@ describe("reservesDuMois : ce que le chiffre ne compte pas", () => {
     expect(deux).toStartWith("Ce mois-là, 2 colis perdus : ");
     expect(deux).toEndWith("ni ce que valaient les colis perdus.");
   });
+  test("un colis annulé en route n'est pas un refus, et son retour non plus n'est pas déduit (nadia N108)", () => {
+    expect(reservesDuMois(mois({ annulees_parties: 1 }), montant, suivi)[0]).toBe("Ce mois-là, 1 colis annulé en route : si le livreur vous fait payer le retour, cochez ce colis dans son versement ou notez-le en « Autres frais », sinon ce n'est pas déduit.");
+    // Coché dans un versement : sa course est comptée, il ne se redit plus.
+    expect(reservesDuMois(mois({ annulees_parties: 1, annulees_comptees: 1 }), montant, suivi)[0]).not.toContain("annulé");
+    expect(reservesDuMois(mois({ refusees: 1, annulees_parties: 2, annulees_comptees: 1 }), montant, suivi)[0]).toContain("cochez ces colis");
+    expect(reservesDuMois(mois({ refusees: 2, colis_perdus: 1, annulees_parties: 2, annulees_perdues: 1 }), montant, suivi)[0])
+      .toBe("Ce mois-là, 2 colis refusés, dont 1 perdu et 2 colis annulés en route, dont 1 perdu : si le livreur vous fait payer le retour, cochez ces colis dans son versement ou notez-le en « Autres frais », sinon ce n'est pas déduit, ni ce que valaient les colis perdus.");
+  });
   test("les prix d'achat réservés à la direction ne se confondent pas avec « pas suivis »", () => {
     expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false }).join(" ")).toContain("réservés à la direction : ils ne sont pas déduits");
     expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false, ouvrables: true }).join(" ")).toContain("la direction, qui peut vous les ouvrir dans Réglages");

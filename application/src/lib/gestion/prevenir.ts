@@ -23,12 +23,13 @@ export type EtatSujet = {
   reste: boolean;
 };
 export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
-export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[]; /** Le dernier jour annoncé, « 2027-01-22 ». */ arrivee?: string | null };
+export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[]; /** Le dernier jour annoncé, « 2027-01-22 ». */ arrivee?: string | null;
+  /** Pas d'e-mail : ses réponses lui arrivent par ce canal (private.reponse_au_telephone). */ reponse_par?: "sms" | "whatsapp" | null };
 
 export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
   prete: (p) => `Prévenir ${p} : sa commande est prête`,
   modifiee: (p) => `Prévenir ${p} : sa commande a changé`,
-  reponse: (p) => `Prévenir ${p} : vous lui avez répondu`,
+  reponse: (p) => `Prévenir ${p} : vous lui avez écrit`,
   partie: (p) => `Prévenir ${p} : son colis est parti`,
   appel: (p) => `Écrire à ${p} : vous l'avez appelé sans le joindre`,
   retard: (p) => `Prévenir ${p} : son colis est en retard`,
@@ -36,7 +37,7 @@ export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
 };
 
 /** Prévenu : de quoi. */
-const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre réponse",
+const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre message",
   partie: "Colis parti", appel: "Appel manqué", retard: "Retard", refusee: "Colis non livré" };
 
 /** Un numéro fixe tunisien (7x, 3x…) ne reçoit ni SMS ni WhatsApp : on l'appelle. */
@@ -122,8 +123,10 @@ export const messageAvoir = (c: { prenom: string; boutique: string; numero: stri
   `Tapez ce code au moment de commander sur le site, ou donnez-le-nous au magasin ou au téléphone.${c.jusquau ? ` Il est valable jusqu'au ${c.jusquau}.` : ""}`;
 
 /** Ce que la liste des commandes dit d'une commande déjà partie ou livrée (public.gestion_signes). */
-export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" | "message" | "crayon" | "croix" }> = {
+export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" | "message" | "crayon" | "croix" | "cadeau" }> = {
   echange: { texte: "Échange", classe: "ui-etat ui-etat-bleu", icone: "echange" },
+  // Qui prépare le colis doit le voir dès la liste : ni prix sur l'étiquette, ni reçu dedans (…_cadeau).
+  cadeau: { texte: "Cadeau", classe: "ui-etat ui-etat-bleu", icone: "cadeau" },
   demande_relance: { texte: "Le client vous relance", classe: "ui-etat ui-etat-rouge", icone: "telephone" },
   demande_non_recue: { texte: "Pas reçue, dit le client", classe: "ui-etat ui-etat-rouge", icone: "camion" },
   demande_retard: { texte: "Le client attend son colis", classe: "ui-etat ui-etat-ambre", icone: "camion" },

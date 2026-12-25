@@ -100,7 +100,8 @@ select is((tests.dernier(tests.num('equipe'), 'Adresse')).detail ->> 'quoi', 'ad
 insert into public.codes_promo (id, boutique_id, code, type) values (tests.nouvel_id('port'), tests.id('A'), 'PORTOFFERT', 'livraison');
 update public.commandes set code_promo_id = tests.id('port'), code_promo = 'PORTOFFERT' where id = (tests.commande_de(tests.num('offerte'))).id;
 select tests.connecte('confirm_a');
-select is(public.gestion_modifier_livraison(tests.id('A'), tests.num('offerte'), tests.chez_elle()) ->> 'frais_livraison_millimes', '0', 'son code offrait la livraison : elle reste offerte');
+-- (Les frais de la boutique, et la remise du code qui les couvre : ce qu'elle paie ne bouge pas.)
+select is((select (r -> 'total_millimes') = (r -> 'total_avant_millimes') from public.gestion_modifier_livraison(tests.id('A'), tests.num('offerte'), tests.chez_elle()) r), true, 'son code offrait la livraison : elle reste offerte');
 reset role;
 -- Prête au magasin, ou un échange : pas par là.
 update public.commandes set statut = 'confirmee' where id = (tests.commande_de(tests.num('offerte'))).id;

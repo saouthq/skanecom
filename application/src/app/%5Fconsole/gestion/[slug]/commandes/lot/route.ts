@@ -1,5 +1,6 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
+import { arriveDepuis, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 import { envoyerApres } from "@/lib/gestion/skanfact";
 
 /* ============================================================================
@@ -36,6 +37,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const numeros = f.getAll("n").map((x) => String(x).trim()).filter(Boolean);
 
   const sb = await clientSession();
+  // Un message arrivé pendant qu'on cochait : le lot attend qu'on l'ait lu (…_avant_de_partir ; clients N072).
+  if (geste === "expedier" && numeros.length) {
+    const { data: avant } = await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: numeros });
+    const depuis = arriveDepuis((avant ?? []) as AvantDePartir[], f.getAll("vu").map(String));
+    if (depuis) return versAvecErreur(liste, depuis, { etape });
+  }
   const { data, error } = geste === "livrer"
     ? await sb.rpc("gestion_livrer_lot", { p_boutique_id: boutique.boutique_id, p_numeros: numeros, p_livree_le: String(f.get("livree_le") ?? "").trim() || null })
     : geste === "expedier"

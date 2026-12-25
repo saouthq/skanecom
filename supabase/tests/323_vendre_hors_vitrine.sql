@@ -33,13 +33,13 @@ select is(private.chiffre_commande(tests.id('A'), pg_temp.ligne('v_tapis'), 'tun
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'livraison.seuil_gratuite_millimes', '150000')
   on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
 update public.produits set publie = false where id = tests.id('produit_a');
-update public.commandes set frais_livraison_millimes = 6000, total_millimes = sous_total_millimes + 6000 where id = tests.id('commande_a');
+update public.commandes set sous_total_millimes = 189000, frais_livraison_millimes = 6000, total_millimes = 195000 where id = tests.id('commande_a');
 create function pg_temp.num() returns text language sql security definer as $$ select numero from public.commandes where id = tests.id('commande_a') $$;
 create function pg_temp.lignes() returns jsonb language sql security definer as $$
   select jsonb_agg(jsonb_build_object('variante_id', l.variante_id, 'quantite', l.quantite)) from public.commande_lignes l where l.commande_id = tests.id('commande_a') $$;
 select tests.connecte('confirm_a');
-select is(public.gestion_modifier_livraison(tests.id('A'), pg_temp.num(), '{"ligne1": "4 rue d''Alger", "ville": "Tunis", "gouvernorat": "tunis"}', true) @> '{"ok": true, "frais_livraison_millimes": 0}',
-  true, 'changer l''adresse compte ses articles : la livraison est offerte');
+select is(public.gestion_modifier_livraison(tests.id('A'), pg_temp.num(), '{"ligne1": "4 rue d''Alger", "ville": "Sfax", "gouvernorat": "sfax"}', true) @> '{"ok": true, "frais_livraison_millimes": 0}',
+  true, 'changer de gouvernorat compte ses articles : la livraison est offerte');
 select is(public.gestion_modifier_commande(tests.id('A'), pg_temp.num(), pg_temp.lignes(), true) ->> 'ok', 'true', 'et ses quantités se modifient encore');
 
 select tests.connecte('proprio_b');

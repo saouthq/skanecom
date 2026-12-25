@@ -155,7 +155,7 @@ export function calculConfirmation(c: { recues: number; confirmees: number; a_co
 /** Les commandes passées entre deux dates (gestion_chiffres_periode) et ce qu'elles sont devenues. */
 export type ChiffresPeriode = {
   du: string; au: string; jours: number;
-  recues: number; livrees: number; refusees: number; colis_perdus?: number; annulees: number; en_cours: number;
+  recues: number; livrees: number; refusees: number; colis_perdus?: number; annulees: number; /** … alors que le colis était parti (…_annuler_apres_le_depart). */ annulees_parties?: number; en_cours: number;
   encaisse_millimes: number; en_cours_millimes: number; perdu_millimes: number; panier_moyen_millimes: number;
   argent?: ArgentLivre;
   remis: Remis;

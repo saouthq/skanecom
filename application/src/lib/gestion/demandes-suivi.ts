@@ -42,12 +42,21 @@ export function phraseAnnulation(relance: string, compte: boolean, maintenant: D
   return des <= maintenant ? `Il peut maintenant ${quoi}.` : `Sans l'un ni l'autre, il pourra ${quoi} ${quandAVenir(des.toISOString(), maintenant)}.`;
 }
 
-/** Où le client lira la réponse : jamais un écran ou un e-mail promis à qui ne l'aura pas. */
-export function ouLaReponse({ compte, courriel }: { compte: boolean; courriel: boolean }): string {
-  if (compte) return courriel ? "Il la lit sur sa commande, et la reçoit par e-mail." : "Il la lit sur sa commande. Il n'a pas donné d'adresse e-mail : prévenez-le ensuite d'un message ou d'un appel.";
-  return courriel ? "Il la reçoit par e-mail." : "Il n'a ni compte ni adresse e-mail : le suivi lui dit que vous avez répondu, pas vos mots. Appelez-le plutôt.";
+/** Où ses mots arrivent ; `telephone` : pas d'e-mail, et la boutique envoie ses réponses par ce canal (commande.messages_reponse). */
+export type Arrivee = { compte?: boolean; courriel?: boolean; telephone?: "sms" | "whatsapp" | null };
+const PAR = { sms: "par SMS", whatsapp: "sur WhatsApp" };
+
+/** Où le client lira la réponse (ou le message de la boutique, `premier`) : jamais un écran ou un e-mail promis à qui ne l'aura pas. */
+export function ouLaReponse({ compte, courriel, telephone }: Arrivee, premier = false): string {
+  const la = premier ? "le" : "la";
+  if (!courriel && telephone) return compte ? `Il ${la} lit sur sa commande, et ${la} reçoit ${PAR[telephone]}.` : `Il ${la} reçoit ${PAR[telephone]}.`;
+  if (compte) return courriel ? `Il ${la} lit sur sa commande, et ${la} reçoit par e-mail.` : `Il ${la} lit sur sa commande. Il n'a pas donné d'adresse e-mail : prévenez-le ensuite d'un message ou d'un appel.`;
+  return courriel ? `Il ${la} reçoit par e-mail.` : "Il n'a ni compte ni adresse e-mail : le suivi lui dit que vous avez répondu, pas vos mots. Appelez-le plutôt.";
 }
 
 /** Le message après l'envoi (?fait=…). */
-export const reponseFaite = ({ compte, courriel }: { compte?: boolean; courriel?: boolean }): string =>
-  compte === false ? (courriel ? "repondu-par-courriel" : "repondu-a-appeler") : courriel ? "repondu-courriel" : "repondu";
+export const reponseFaite = ({ compte, courriel, telephone }: Arrivee): string =>
+  !courriel && telephone ? "repondu-telephone" : compte === false ? (courriel ? "repondu-par-courriel" : "repondu-a-appeler") : courriel ? "repondu-courriel" : "repondu";
+/** … quand la boutique a écrit la première. */
+export const messageParti = ({ compte, courriel, telephone }: Arrivee): string =>
+  !courriel && telephone ? "ecrit-telephone" : courriel ? (compte === false ? "ecrit-par-courriel" : "ecrit-courriel") : "ecrit";

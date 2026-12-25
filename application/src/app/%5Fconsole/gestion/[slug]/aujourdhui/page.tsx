@@ -253,7 +253,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   // Un site vitrine ne prend pas de commande : ses demandes passent devant, et
   // les étapes de commande vides ne se montrent pas.
   const vitrineSeule = Boolean(demandes?.site_vitrine);
-  // Les colis refusés qui reviennent (réglage stock.retour_au_colis_revenu) : à remettre en stock en arrivant.
+  // Les colis refusés (réglage stock.retour_au_colis_revenu) ou annulés en route qui reviennent : à remettre en stock en arrivant.
   // Entre magasins : les pièces promises à une commande d'un autre lieu, et celles qui arrivent (…_envois_entre_magasins).
   const { data: ev } = boutique.plusieurs_lieux && PREPARER.includes(boutique.role)
     ? await sb.rpc("gestion_envois_etat", { p_boutique_id: boutique.boutique_id })
@@ -261,7 +261,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const envois = rappelEnvois(ev as EtatEnvois | null);
   const { count: retours } = PREPARER.includes(boutique.role)
     ? await sb.from("commandes").select("id", { count: "exact", head: true })
-        .eq("boutique_id", boutique.boutique_id).eq("statut", "refusee").eq("stock_reintegre", false)
+        .eq("boutique_id", boutique.boutique_id).in("statut", ["refusee", "annulee"]).not("expediee_at", "is", null).eq("stock_reintegre", false)
         .is("colis_perdu_le", null) // déclaré perdu : on ne l'attend plus (alpha, Nadia N095)
     : { count: 0 };
   // Les rétractations demandées depuis les comptes, pas encore traitées (revue de Luna) : la plus ancienne d'abord.
@@ -329,7 +329,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     },
     ...(retours
       ? [{ cle: "retours", nombre: retours, icone: "refus" as NomIcone, href: `/gestion/${slug}/stock#retours`, enCours: true,
-          titre: retours > 1 ? "Colis refusés qui reviennent" : "Colis refusé qui revient",
+          titre: retours > 1 ? "Colis qui reviennent" : "Colis qui revient",
           detail: retours > 1
             ? "Leurs pièces ne sont pas en vente : à l'arrivée de chaque colis, « Colis revenu » les remet en stock."
             : "Ses pièces ne sont pas en vente : à son arrivée, « Colis revenu » les remet en stock." }]
@@ -654,8 +654,8 @@ function ProchainAppel({ commande: c, appel, base, boutique, maintenant }: { com
     <section className="jd-prochain" aria-labelledby="jd-prochain-titre">
       <p className="jd-prochain-sur" id="jd-prochain-titre">
         <span className="jd-prochain-pouls" aria-hidden="true" />
-        {/* Toutes viennent d'être essayées : la première à rappeler, et quand. */}
-        {appel.pas_avant ? <>À rappeler {versQuand(appel.pas_avant, maintenant)}</> : <>Le prochain appel · attend depuis {depuis(c.cree_le, maintenant)}</>}
+        {/* Personne à appeler maintenant : la première, et quand. Essayée tout à l'heure, ou « Appelez après 17 h » (alpha, Nadia N111). */}
+        {appel.pas_avant ? <>{c.appels > 0 ? "À rappeler" : "À appeler"} {versQuand(appel.pas_avant, maintenant)}</> : <>Le prochain appel · attend depuis {depuis(c.cree_le, maintenant)}</>}
       </p>
       <div className="jd-prochain-corps">
         <span className="avatar jd-prochain-avatar" style={styleAvatar(c.contact_nom)} aria-hidden="true">{initiales(c.contact_nom)}</span>

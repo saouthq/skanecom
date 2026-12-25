@@ -363,7 +363,7 @@ await etape("sans métier choisi, « Poser le préréglage » le demande", async
   await fiche();
   const c = await compteurs();
   verifie(c.Produits === 0 && c.Rayons === 0, `la boutique est vide : ${c.Produits} produit, ${c.Rayons} rayon`);
-  const details = page.locator("details.mt-appliquer");
+  const details = page.locator("details.mt-appliquer:not(.dc-pli)");
   await clic(page, details.locator("summary"));
   verifie(await details.locator("input[name=metier]:checked").count() === 0, "aucun métier n'est choisi d'avance");
   await envoie(page, details.getByRole("button", { name: "Poser le préréglage" }));
@@ -372,7 +372,7 @@ await etape("sans métier choisi, « Poser le préréglage » le demande", async
 });
 
 await etape("« Bagages et voyage » : ses rayons, ses caractéristiques, sa palette et son accueil", async () => {
-  const details = page.locator("details.mt-appliquer");
+  const details = page.locator("details.mt-appliquer:not(.dc-pli)");
   if ((await details.getAttribute("open")) === null) await clic(page, details.locator("summary"));
   const carte = details.locator("label.mt-carte", { hasText: "Bagages et voyage" });
   const pose = (await carte.locator(".mt-pose").innerText()).trim();
@@ -385,7 +385,7 @@ await etape("« Bagages et voyage » : ses rayons, ses caractéristiques, sa pal
   verifie(new RegExp(`^Préréglage posé : ${rayonsMetier} rayons, \\d+ caractéristiques, la palette du métier et son accueil\\.$`).test(ok), `« ${ok} »`);
   const c = await compteurs();
   verifie(c.Rayons === rayonsMetier && c.Produits === 0, `la carte « Catalogue » compte ${c.Rayons} rayons, toujours aucun produit`);
-  verifie(await page.locator("details.mt-appliquer").count() === 0, "la boutique n'est plus vide : le préréglage ne se propose plus");
+  verifie(await page.locator("details.mt-appliquer:not(.dc-pli)").count() === 0, "la boutique n'est plus vide : le préréglage ne se propose plus");
   const journal = await journalFiche();
   verifie(journal.includes("Préréglage du métier posé") && journal.includes("Bagages et voyage"), "son journal le trace : « Préréglage du métier posé · Bagages et voyage »");
   const rayons = await lit(`categories?select=slug&boutique_id=eq.${boutiqueId}`);
@@ -1030,12 +1030,13 @@ const empreinteAilleurs = () => sql(`select md5(string_agg(x, '|' order by x)) f
 
 await etape("une date de fermeture notée : le commerçant la lit en tête de son backoffice, la boutique vend toujours ; puis annulée", async () => {
   const le = sql("select ((now() at time zone 'Africa/Tunis')::date + 10)::text");
+  const statut = () => sql(`select statut from plateforme.boutiques where id = '${boutiqueId}'`), avant = statut();
   await depart();
   await page.locator("#dp-le").fill(le);
   await page.locator("#dp-mot-date").fill("Comme convenu au téléphone.");
   await envoie(page, page.locator("#a-date").getByRole("button", { name: "Noter la date" }));
   verifie(/dans 10 jours/.test(espaces(await page.locator("section[aria-labelledby=t-prevue]").innerText())), "la console compte : dans 10 jours");
-  verifie(sql(`select statut from plateforme.boutiques where id = '${boutiqueId}'`) === "active", "d'ici là, la boutique reste ouverte");
+  verifie(statut() === avant, `d'ici là, rien ne change pour la boutique (« ${avant} »)`);
   await capture(page, "cb-depart-date");
   await tel.goto(`${GESTION}/gestion/${SLUG}`, { waitUntil: "networkidle" });
   const bandeau = espaces(await tel.locator(".ann-fermeture").innerText());

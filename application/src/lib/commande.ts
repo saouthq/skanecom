@@ -209,6 +209,9 @@ export type CommandeSuivie = {
   corrigeable?: boolean;
   confirmation?: ConfirmationCommande;
   note_client: string | null;
+  /** Un cadeau, et le mot à joindre (…_cadeau). */
+  cadeau?: boolean;
+  cadeau_mot?: string | null;
   sous_total_millimes: number;
   frais_livraison_millimes: number;
   remise_millimes: number;

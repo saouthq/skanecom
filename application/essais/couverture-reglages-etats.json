@@ -253,6 +253,17 @@
         ]
       }
     },
+    "commande.cadeau": {
+      "effet": "la case « C'est un cadeau » à la commande, et le mot à joindre",
+      "etats": {
+        "non": [
+          "supabase/tests/414_cadeau.sql » réglage coupé (défaut) : la case n'existe pas, rien ne s'en écrit"
+        ],
+        "oui": [
+          "supabase/tests/414_cadeau.sql » réglage allumé : la commande est un cadeau, avec son mot"
+        ]
+      }
+    },
     "commande.relance_paniers": {
       "effet": "le panier d'un client connecté est gardé pour la relance",
       "etats": {

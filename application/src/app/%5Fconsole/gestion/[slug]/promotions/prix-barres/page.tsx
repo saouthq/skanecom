@@ -9,11 +9,12 @@ import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
+import { CeQuiSeCompte, VentesDites } from "../VentesDites";
 import { nomsEquipe } from "@/lib/gestion/noms";
 import { voirSurVitrine } from "@/lib/gestion/regard";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { libelleTaux } from "@/lib/gestion/achats";
-import { jourDeTunis, jusquA, lignesDeSoldes, PEUT_PROMOUVOIR, phraseCodes, pluriel, type ApercuPrix, type EcranPrixBarres, type LigneSoldee, type OperationPrix } from "@/lib/gestion/promotions";
+import { finieALHeure, jourDeTunis, jusquA, lignesDeSoldes, PEUT_PROMOUVOIR, phraseCodes, pluriel, type ApercuPrix, type EcranPrixBarres, type LigneSoldee, type OperationPrix } from "@/lib/gestion/promotions";
 import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Prix barrés" };
@@ -256,11 +257,6 @@ export default async function PrixBarres({
   );
 }
 
-/** Ce que veut dire « vendues » : en toutes lettres, une bulle au survol ne se lit pas au téléphone (alpha, Nadia N100). */
-const CeQuiSeCompte = () => (
-  <p className="aide">Les ventes se comptent sans les colis refusés ni les articles rendus. Un échange ne compte pas deux fois : la première vente reste, à son prix.</p>
-);
-
 /** Tous les prix, avant et après : on ne lance pas une remise sur trois exemples (bêta, Slim S032). */
 function AvantApres({ slug, apercu }: { slug: string; apercu: ApercuPrix }) {
   const lignes = lignesDeSoldes(apercu);
@@ -344,10 +340,7 @@ function CarteOperation({ s, vitrine, maintenant, termine, action, actif }: {
         {s.vendues > 0 ? (
           <p>
             <span className="ligne-points">
-              <span><b className="tabular-nums">{s.vendues}</b> pièce{s.vendues > 1 ? "s" : ""} vendue{s.vendues > 1 ? "s" : ""}</span>
-              <span><b className="tabular-nums">{formateMontant(s.ventes_millimes)}</b> TND de ventes</span>
-              {/* Pas encore reçu : le colis peut être refusé, et sortir des ventes (alpha, Nadia N100). */}
-              {s.en_route > 0 ? <span>dont <b className="tabular-nums">{formateMontant(s.en_route_millimes)}</b> TND pas encore livrés</span> : null}
+              <VentesDites quoi={`pièce${s.vendues > 1 ? "s" : ""} commandée${s.vendues > 1 ? "s" : ""}`} commandees={s.vendues} montant={s.ventes_millimes} livrees={s.livrees} livre={s.livrees_millimes} />
             </span>
           </p>
         ) : (
@@ -361,7 +354,7 @@ function CarteOperation({ s, vitrine, maintenant, termine, action, actif }: {
         ) : null}
         <p className="aide">
           Lancée {quand(s.lancees_le, maintenant)}{s.lancees_par && (enCours || s.lancees_par !== s.terminees_par) ? ` par ${s.lancees_par}` : ""}
-          {!enCours && s.terminees_le ? ` · terminée ${quand(s.terminees_le, maintenant)}${s.d_office ? ", d'elle-même, à la date prévue" : s.terminees_par ? ` par ${s.terminees_par}` : ""}` : ""}
+          {!enCours && s.terminees_le ? ` · ${finieALHeure(s, maintenant) ?? `terminée ${quand(s.terminees_le, maintenant)}${s.terminees_par ? ` par ${s.terminees_par}` : ""}`}` : ""}
         </p>
       </div>
 

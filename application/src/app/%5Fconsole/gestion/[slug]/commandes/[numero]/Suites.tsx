@@ -59,7 +59,7 @@ export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, 
 }
 
 export type DemandeLue = {
-  id: string; genre: "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "plus_voulue"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
+  id: string; genre: "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "plus_voulue" | "boutique"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
   reponse: string | null; auteur: string | null; ligne_id: string | null; variante_id: string | null; quantite: number | null;
   piece: string | null; voulue: string | null; voulue_stock: number | null; echange: string | null; courriel: boolean;
   /** Il a un compte : il y lira la réponse. Dit au suivi, avec le numéro et le téléphone : à vérifier (clients N062). */
@@ -72,11 +72,13 @@ const TITRE: Record<DemandeLue["genre"], string> = {
   relance: "Le client vous relance", non_recue: "Le client n'a pas reçu ce colis", retard: "Le client trouve que ce colis tarde", plus_voulue: "Le client n'en veut plus", echange: "Le client demande un échange",
   message: "Le client vous écrit", correction: "Le client a corrigé sa commande",
   a_corriger: "Une correction est demandée au suivi : appelez avant de l'appliquer", a_annuler: "L'annulation est demandée au suivi : appelez avant d'annuler",
+  boutique: "Vous lui avez écrit",
 };
 const TITRE_FAIT: Record<DemandeLue["genre"], string> = {
   relance: "Le client vous avait relancé", non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", plus_voulue: "Il n'en voulait plus : vous avez répondu", echange: "Échange demandé : vous avez répondu",
   message: "Message du client : lu", correction: "Corrigée par le client : vu",
   a_corriger: "Correction demandée au suivi : classée", a_annuler: "Annulation demandée au suivi : classée",
+  boutique: "Vous lui avez écrit",
 };
 const EXEMPLE: Record<DemandeLue["genre"], string> = {
   relance: "Pardon pour l'attente. Je vous appelle cet après-midi, après 15 h.",
@@ -88,16 +90,17 @@ const EXEMPLE: Record<DemandeLue["genre"], string> = {
   correction: "C'est noté, la commande part à la nouvelle adresse.",
   a_corriger: "Je n'ai pas réussi à vous joindre : rappelez-nous pour que je corrige l'adresse.",
   a_annuler: "Je n'ai pas réussi à vous joindre : rappelez-nous pour que j'annule la commande.",
+  boutique: "Bonjour, avez-vous bien reçu votre colis ?",
 };
 
 /** L'annulation demandée, et le colis parti entre-temps. */
-const tropTard = "La commande est déjà partie, ou prête au magasin : elle ne s'annule plus d'un geste. Dites-le au client.";
+const tropTard = "La commande est déjà partie, ou prête au magasin. Vérifiez où elle en est, puis « Annuler la commande », plus bas : ce n'est pas un refus.";
 /** Demandé au suivi sans compte : un geste l'applique, une fois le client rappelé (public.gestion_appliquer_demande). */
 const aAppliquer = (g: DemandeLue["genre"]) => g === "a_corriger" || g === "a_annuler";
 /** Un message, une correction : les lire suffit, y répondre est facultatif (public.gestion_demande_vue). */
 const aLire = (g: DemandeLue["genre"]) => g === "message" || g === "correction" || aAppliquer(g);
 const ICONE: Record<DemandeLue["genre"], "echange" | "telephone" | "camion" | "message" | "crayon" | "croix"> = {
-  relance: "telephone", non_recue: "camion", retard: "camion", plus_voulue: "croix", echange: "echange", message: "message", correction: "crayon", a_corriger: "crayon", a_annuler: "croix",
+  relance: "telephone", non_recue: "camion", retard: "camion", plus_voulue: "croix", echange: "echange", message: "message", correction: "crayon", a_corriger: "crayon", a_annuler: "croix", boutique: "message",
 };
 
 /** « Le client vous relançait : vous avez répondu », « Message du client : lu ». */
@@ -107,18 +110,33 @@ const titreFait = (d: DemandeLue) => d.reponse && d.genre === "relance" ? "Le cl
   : d.reponse && d.genre === "correction" ? "Corrigée par le client : vous avez répondu" : TITRE_FAIT[d.genre];
 
 /** La case « Votre réponse », avec ce qu'elle devient. */
-export function CaseReponse({ id, courriel, compte = true, exemple, facultatif }: { id: string; courriel: boolean; compte?: boolean; exemple: string; facultatif?: boolean }) {
+export function CaseReponse({ id, courriel, compte = true, telephone, exemple, facultatif, premier = false }: { id: string; courriel: boolean; compte?: boolean; telephone?: Prevenir["reponse_par"]; exemple: string; facultatif?: boolean; /** C'est la boutique qui écrit la première. */ premier?: boolean }) {
   return (
     <div className="champ">
-      <label htmlFor={id}>Votre réponse {facultatif ? <span className="facultatif">(facultatif)</span> : null}</label>
+      <label htmlFor={id}>{premier ? "Votre message" : "Votre réponse"} {facultatif ? <span className="facultatif">(facultatif)</span> : null}</label>
       <textarea id={id} name="reponse" rows={2} maxLength={1000} required={!facultatif} data-brouillon="" placeholder={exemple} aria-describedby={`${id}-aide`} />
-      <p id={`${id}-aide`} className="aide">{ouLaReponse({ compte, courriel })}</p>
+      <p id={`${id}-aide`} className="aide">{ouLaReponse({ compte, courriel, telephone }, premier)}</p>
     </div>
   );
 }
 
+/** Écrire la première (alpha, idée de Nadia) : « qui paie le cadeau ? », sans attendre qu'il écrive. Le client le lit
+ *  sur sa commande et par e-mail ; sans compte ni adresse, il ne le lirait nulle part, et ce geste ne se propose pas. */
+export function EcrireAuClient({ action, prenom, courriel, compte, telephone }: { action: string; prenom: string; courriel: boolean; compte: boolean; telephone?: Prevenir["reponse_par"] }) {
+  return (
+    <details className="bo-pli mt-3" id="ecrire">
+      <summary><Icone nom="message" /> Écrire à {prenom} <Icone nom="bas" className="bo-pli-chevron" /></summary>
+      <form action={action} method="post" className="bo-formulaire">
+        <input type="hidden" name="action" value="ecrire" />
+        <CaseReponse id="ecrire-message" courriel={courriel} compte={compte} telephone={telephone} exemple={EXEMPLE.boutique} premier />
+        <div className="bo-boutons"><button type="submit" className="btn btn-primaire btn-petit"><Icone nom="message" taille={14} /> Envoyer</button></div>
+      </form>
+    </details>
+  );
+}
+
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, colisParti, telephone, prenom }: {
+export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, colisParti, telephone, reponsePar, prenom }: {
   demandes: DemandeLue[]; action: string;
   /** Le magasin répond aux clients de ses commandes ; corriger ou annuler, demandé au suivi, reste à ceux qui confirment. */
   peutRepondre: boolean; peutAppliquer: boolean;
@@ -131,6 +149,8 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
   auLivreur: boolean; colisParti: boolean;
   /** Celui de la commande : c'est lui qu'on rappelle avant d'appliquer ce qui vient du suivi. */
   telephone: string; prenom: string;
+  /** Pas d'e-mail : la réponse part par ce canal. */
+  reponsePar?: Prevenir["reponse_par"];
 }) {
   return demandes.map((d) => (
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
@@ -138,7 +158,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
       <div className="bo-retractation-texte">
         <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d) : TITRE[d.genre]}</h2>
         <p className="discret">
-          {d.genre === "message" ? "Écrit" : d.genre === "correction" ? "Corrigée" : aAppliquer(d.genre) ? "Demandé" : "Dit"} {quand(d.cree_le, maintenant)}{d.traitee_le ? ` · ${d.reponse || !(aLire(d.genre) || d.genre === "relance") ? "répondu" : aAppliquer(d.genre) ? (d.issue === "acceptee" ? "appliqué" : "classé") : aLire(d.genre) ? "vu" : "réglé"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
+          {d.genre === "message" || d.genre === "boutique" ? "Écrit" : d.genre === "correction" ? "Corrigée" : aAppliquer(d.genre) ? "Demandé" : "Dit"} {quand(d.cree_le, maintenant)}{d.genre === "boutique" ? d.auteur ? ` par ${nomDe(d.auteur)}` : "" : d.traitee_le ? ` · ${d.reponse || !(aLire(d.genre) || d.genre === "relance") ? "répondu" : aAppliquer(d.genre) ? (d.issue === "acceptee" ? "appliqué" : "classé") : aLire(d.genre) ? "vu" : "réglé"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
         </p>
         {d.genre === "echange" ? (
           <p>
@@ -147,7 +167,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
           </p>
         ) : null}
         {d.message ? <p className="bo-retractation-mot">{d.genre === "correction" || d.genre === "a_corriger" ? d.message : `« ${d.message} »`}</p> : null}
-        {d.reponse ? <p className="bo-reponse"><b>Votre réponse</b> {d.reponse}</p> : null}
+        {d.reponse ? <p className="bo-reponse"><b>{d.genre === "boutique" ? "Votre message" : "Votre réponse"}</b> {d.reponse}</p> : null}
         {!d.traitee_le && d.genre === "a_annuler" && !annulable ? <p className="aide"><b>{tropTard}</b></p> : !d.traitee_le && aAppliquer(d.genre) ? (
           <p className="aide">
             {d.effet ? <b>{effetDit(d.effet)} </b> : null}
@@ -190,7 +210,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
           <form action={action} method="post" className="bo-formulaire bo-demande-form">
             <input type="hidden" name="action" value="repondre" />
             <input type="hidden" name="demande" value={d.id} />
-            <CaseReponse id={`reponse-${d.id}`} courriel={d.courriel} compte={d.compte} exemple={EXEMPLE[d.genre]} facultatif={aLire(d.genre)} />
+            <CaseReponse id={`reponse-${d.id}`} courriel={d.courriel} compte={d.compte} telephone={reponsePar} exemple={EXEMPLE[d.genre]} facultatif={aLire(d.genre)} />
             {["message", "retard", "relance"].includes(d.genre) && d.message && auLivreur ? (
               <label className="bo-echange-case">
                 {colisParti ? <input type="hidden" name="parti" value="1" /> : null}
