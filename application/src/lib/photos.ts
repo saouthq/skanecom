@@ -1,5 +1,6 @@
 import { champ } from "./i18n";
 import type { Image, Produit, Variante } from "./catalogue";
+import { AXES_SANS_ALLURE } from "@/lib/axes";
 
 /* ============================================================================
    FICHIERS — photos, logos, monogrammes : sur R2, sous le dossier de chaque
@@ -57,9 +58,7 @@ export function jeuDePhoto(src: string): string | undefined {
 
 type PhotoAffichable = { src: string; alt: string; detoure?: boolean } | null;
 
-/** Les axes qui ne changent pas l'allure d'une pièce : une photo du polo bleu
- *  marine vaut pour toutes ses tailles. */
-export const AXES_SANS_ALLURE = /^(taille|pointure|dimensions?|diam[eè]tre|longueur|largeur|capacit[eé]|contenance|volume|poids|quantit[eé]|conditionnement|format)$/i;
+export { AXES_SANS_ALLURE };
 
 /** La photo attitrée d'une déclinaison : la sienne (au backoffice), sinon
  *  celle d'une sœur de même allure — même couleur, autre taille (la gérante

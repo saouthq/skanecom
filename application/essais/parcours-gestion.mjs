@@ -6029,6 +6029,8 @@ if (section("14")) {
     await va(N.parti);
     const fiche = await plat(page.locator("main"));
     verifie(fiche.includes("Le client n'en veut plus") && fiche.includes("J'ai trop attendu."), "sa commande le dit, avec son mot");
+    // Il a prévenu : le conseil mène à « Annuler la commande », pas à un refus porté à sa fiche.
+    verifie(/puis « Annuler la commande », plus bas : ce n'est pas un refus/.test(fiche) && !/notez-le « Refusée/.test(fiche), "le conseil : arrêter le colis, puis annuler ; pas noter un refus");
     await capture(page, "gestion-plus-voulue");
     await regardeAuTelephone(`/gestion/maison-selma/commandes/${N.parti}`, "plus-voulue", ".bo-demande-form");
   });

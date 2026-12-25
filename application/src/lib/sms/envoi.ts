@@ -39,6 +39,8 @@ export async function envoyerSms(s: Sms): Promise<Resultat> {
 
 /** Un SMS libre (les messages de commande, migration 125400) : même fournisseur, même journal. */
 export async function envoyerTexteSms(m: { a: string; texte: string; nom: string; boutique: string | null; sujet: string }): Promise<Resultat> {
+  // (un message que cette version ne sait pas encore écrire : il partait en « votre code est . »)
+  if (!m.texte?.trim()) return { ok: false, raison: "Message vide" };
   const { fournisseur } = lireSms(process.env.SMS_ENVOI ?? "");
   const resultat = await envoyerSansJournal({ a: m.a, code: "", nom: m.nom, boutique: m.boutique }, m.texte);
   try {

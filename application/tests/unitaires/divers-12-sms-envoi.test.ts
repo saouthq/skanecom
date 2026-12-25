@@ -262,6 +262,13 @@ describe("envoyerTexteSms — un SMS libre (messages de commande)", () => {
     expect(journal()).toMatchObject({ p_ok: false, p_raison: "Twilio : HTTP 429" });
   });
 
+  test("un message vide ne part pas : il devenait « votre code est . »", async () => {
+    expect(await envoyerTexteSms({ ...libre, texte: "" })).toEqual({ ok: false, raison: "Message vide" });
+    // (un événement que cette version ne connaît pas encore : la phrase manque)
+    expect(await envoyerTexteSms({ ...libre, texte: undefined as unknown as string })).toMatchObject({ ok: false });
+    expect(appels).toHaveLength(0);
+  });
+
   test("sans fournisseur : le journal dit « aucun »", async () => {
     process.env.SMS_ENVOI = "aucun";
     await envoyerTexteSms({ ...libre, boutique: null });

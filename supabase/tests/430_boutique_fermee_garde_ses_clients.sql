@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(38);
+select plan(41);
 
 create function pg_temp.num(p text default 'commande_a') returns text language sql security definer as $$ select numero from public.commandes where id = tests.id(p) $$;
 create function pg_temp.regle(p_cle text, p_valeur text) returns void language sql security definer as $$
@@ -104,6 +104,14 @@ select public.console_changer_statut(tests.id('admin_plateforme'), tests.id('A')
 select is((select suspension_motif from plateforme.boutiques where id = tests.id('A')), 'securite', 'fermée ensuite pour de bon : le motif reste');
 set role anon;
 select is(public.boutique_non_servie('essai-a') -> 'telephone', 'null'::jsonb, 'donc toujours pas son numéro');
+reset role;
+-- Fermée par sa date, le soir, et pas à la main : pareil (…_la_reunion_relue).
+select pg_temp.passe('suspendue', 'securite');
+insert into plateforme.fermetures_prevues (boutique_id, le, prevenir) values (tests.id('A'), private.jour_tunis() - 1, false);
+select is(public.fermetures_du_jour() #>> '{0,slug}', 'essai-a', 'sa date passée, la tâche de l''heure la ferme');
+select is((select statut::text || ' ' || suspension_motif from plateforme.boutiques where id = tests.id('A')), 'fermee securite', 'et la raison reste');
+set role anon;
+select is(public.boutique_non_servie('essai-a') -> 'telephone', 'null'::jsonb, 'son numéro ne revient pas chez les clients');
 reset role;
 
 -- ---------------------------------------------------------------------

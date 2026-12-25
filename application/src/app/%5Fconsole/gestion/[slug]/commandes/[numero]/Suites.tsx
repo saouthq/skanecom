@@ -136,7 +136,7 @@ export function EcrireAuClient({ action, prenom, courriel, compte, telephone }: 
 }
 
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, colisParti, cadeau, telephone, reponsePar, prenom }: {
+export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, peutAnnuler, auLivreur, colisParti, cadeau, telephone, reponsePar, prenom }: {
   demandes: DemandeLue[]; action: string;
   /** Le magasin répond aux clients de ses commandes ; corriger ou annuler, demandé au suivi, reste à ceux qui confirment. */
   peutRepondre: boolean; peutAppliquer: boolean;
@@ -145,6 +145,8 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
   aAppeler: boolean; annuleSeul: boolean;
   /** Pas encore partie : l'annulation demandée au suivi s'applique d'un geste. */
   annulable: boolean;
+  /** « Annuler la commande », plus bas, est montré à cette personne. */
+  peutAnnuler: boolean;
   /** Livrée à domicile : ce qu'il a dit peut se recopier pour le livreur ; colis parti, il faut aussi l'appeler. */
   auLivreur: boolean; colisParti: boolean;
   /** L'étiquette d'un cadeau se tait : c'est la tournée qui le dit. */
@@ -202,7 +204,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
         {!d.traitee_le && d.genre === "plus_voulue" ? (
           <p className="aide">
             {annulable ? "Elle n'est pas encore partie : annulez-la, plus bas dans cette page, ou appelez-le pour la garder."
-              : `Rien n'est annulé : arrêtez le colis ${transporteur ? `chez ${transporteur}` : "chez le livreur"}, puis notez-le « Refusée à la livraison » quand il revient. Ou appelez ${prenom} pour le garder.`} Dans les deux cas, dites-le-lui.
+              : `Rien n'est annulé : arrêtez le colis ${transporteur ? `chez ${transporteur}` : "chez le livreur"}, ${peutAnnuler ? "puis « Annuler la commande », plus bas : ce n'est pas un refus" : "et demandez à qui confirme les commandes de l'annuler : ce n'est pas un refus"}. Ou appelez ${prenom} pour le garder.`} Dans les deux cas, dites-le-lui.
           </p>
         ) : null}
         {!d.traitee_le && d.genre === "echange" && echangeable ? (

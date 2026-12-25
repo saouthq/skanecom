@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(49);
+select plan(50);
 
 create function tests.facture(p_numero text, p_date date, p_echeance date, p_net text, p_reste text default null) returns jsonb language sql as $$
   select jsonb_build_object('id', 'id-' || p_numero, 'numero', p_numero, 'datePiece', p_date, 'echeance', p_echeance, 'devise', 'TND', 'netAPayer', p_net, 'reste', coalesce(p_reste, p_net), 'ecran', '/v10/?f=' || p_numero) $$;
@@ -128,6 +128,7 @@ select is(private.offre_de(tests.id('B')) ->> 'premiere_passee', null, 'une date
 select tests.service();
 select public.console_avis_skanfact('avis-402-autre', 'facture.emise', gen_random_uuid());
 select is(public.console_facturation(tests.id('A')) -> 'dernier_avis', 'null'::jsonb, 'l''avis d''un autre client n''est pas le sien');
+select is(public.console_facturation(tests.id('A')) -> 'avis_recus', 'true'::jsonb, 'mais il prouve que l''abonnement est branché : l''écran ne le redemande pas');
 select public.console_avis_skanfact('avis-402', 'reglement.recu', '00000000-0000-4000-9000-0000000000a1');
 select is(public.console_facturation(tests.id('A')) #>> '{dernier_avis,evenement}', 'reglement.recu', 'le sien, si');
 reset role;

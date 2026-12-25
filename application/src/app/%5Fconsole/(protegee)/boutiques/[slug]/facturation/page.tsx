@@ -43,6 +43,8 @@ type Facturation = {
   /** Les clients SkanFact déjà reliés à d'autres boutiques. */
   autres: { client: string; slug: string; nom: string }[];
   dernier_avis: { evenement: string; recu_le: string } | null;
+  /** SkanFact a déjà envoyé un avis, pour ce client ou un autre : l'abonnement, commun à la plateforme, est fait. */
+  avis_recus?: boolean;
   /** La première facture convenue pour ce jour n'est jamais partie (console N112). */
   premiere_passee: string | null;
   courriels: string[]; contact: AQui | null; relances: RelanceGardee[];
@@ -258,7 +260,7 @@ export default async function PageFacturation({ params, searchParams }: {
             </ul>
           ) : null}
         </section>
-        <Regles config={config} hote={hote} avis={f.dernier_avis} />
+        <Regles config={config} hote={hote} avis={f.dernier_avis} branche={f.avis_recus} />
       </div>
     );
   }
@@ -437,7 +439,7 @@ export default async function PageFacturation({ params, searchParams }: {
               valeurs={{ objet: messages.objet, designation: messages.designation, prix: messages.prix, prix_en: messages.prix_en, tva: messages.tva, periode: messages.periode,
                 prochaine: messages.prochaine, emettre_seul: messages.emettre_seul }} />
           ) : <p className="message">L&apos;abonnement de {boutique.nom} se tient dans SkanFact, par un super-administrateur.</p>}
-          <Regles config={config} hote={hote} avis={f.dernier_avis} />
+          <Regles config={config} hote={hote} avis={f.dernier_avis} branche={f.avis_recus} />
         </div>
       </div>
     </div>
@@ -488,10 +490,11 @@ function Soldes({ situation: s, config }: { situation: SituationSkanFact; config
 }
 
 /** Ce que fait la console, et si les avis de SkanFact arrivent. */
-function Regles({ config, hote, avis }: {
+function Regles({ config, hote, avis, branche }: {
   config: NonNullable<ReturnType<typeof configSkanFact>>;
   hote: string | null;
   avis: Facturation["dernier_avis"];
+  branche?: boolean;
 }) {
   return (
     <section className="carte" aria-labelledby="t-fa-regles">
@@ -511,6 +514,7 @@ function Regles({ config, hote, avis }: {
       <p className="aide fa-avis">
         {avis
           ? <>Dernier avis reçu de SkanFact : {EVENEMENTS[avis.evenement] ?? avis.evenement}, le {dateJournal(avis.recu_le)}.</>
+          : branche ? <>Aucun avis reçu de SkanFact pour ce client, pour l&apos;instant.</>
           : <>Aucun avis reçu de SkanFact pour l&apos;instant. L&apos;abonnement se fait une fois, dans SkanFact, vers cette adresse :
               <code className="code-secret fa-adresse">https://{hote ?? "console"}/crochets/skanfact</code></>}
       </p>

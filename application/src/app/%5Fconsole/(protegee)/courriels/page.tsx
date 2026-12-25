@@ -30,10 +30,10 @@ export const metadata: Metadata = { title: "E-mails" };
 type Boutique = { slug: string; nom: string; statut: string; hote_principal: string | null };
 
 export default async function Courriels({ searchParams }: { searchParams: Promise<{ boutique?: string; vue?: string; courriel?: string }> }) {
-  await exigeAdmin();
+  const { user } = await exigeAdmin();
   const p = await searchParams;
   const [{ data }, { data: df }, contact, paiement] = await Promise.all([
-    clientService().rpc("console_boutiques"), clientService().rpc("console_formules"), contactSkanEcom(), paiementSkanEcom(),
+    clientService().rpc("console_boutiques"), clientService().rpc("console_formules", { p_acteur: user.id }), contactSkanEcom(), paiementSkanEcom(),
   ]);
   const demos = new Set(((df as DonneesFormules | null)?.boutiques ?? []).filter((b) => b.demonstration).map((b) => b.slug));
   // (une boutique fermée n'envoie plus rien)

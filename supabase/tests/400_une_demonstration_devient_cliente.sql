@@ -6,7 +6,7 @@ begin;
 -- (comme l'application, …_sans_compilation : sinon ce test attend trente secondes)
 set local jit = off;
 
-select plan(34);
+select plan(35);
 
 select tests.cree_utilisateur('admin400');
 insert into plateforme.administrateurs (user_id, role) values (tests.id('admin400'), 'super_admin');
@@ -70,10 +70,12 @@ select ok((select count(*) from public.commandes where boutique_id = tests.id('A
 -- L'ancien geste (« démonstration : non ») prend le même chemin.
 insert into plateforme.boutiques (id, slug, nom, statut, demonstration) values (tests.nouvel_id('d2'), 'demo-deux', 'Deux', 'active', true);
 insert into plateforme.maintenances (boutique_id, message) values (tests.id('d2'), 'Ouverture prochaine : la boutique se prépare.');
+insert into plateforme.fermetures_prevues (boutique_id, le, prevenir) values (tests.id('d2'), private.jour_tunis() + 3, false);
 insert into plateforme.prospects (nom, etape, demo_id) values ('Premier', 'demo', tests.id('d2')), ('Second', 'offre', tests.id('d2'));
 select public.console_marquer_demonstration(tests.id('admin400'), tests.id('d2'), false);
 select is((select statut::text from plateforme.boutiques where id = tests.id('d2')), 'en_preparation', 'l''ancien geste ne laisse pas ouverte non plus');
 select is((select count(*)::int from plateforme.maintenances where boutique_id = tests.id('d2')), 0, 'sa page d''attente ne survit pas à l''ouverture d''après');
+select is((select count(*)::int from plateforme.fermetures_prevues where boutique_id = tests.id('d2')), 0, 'ni la fermeture prévue de la démonstration : la vraie boutique ne ferme pas toute seule');
 select is((select count(*)::int from plateforme.prospects where demo_id = tests.id('d2') and etape in ('demo', 'offre')), 2, 'deux prospects : on ne devine pas lequel a acheté');
 
 -- Remplir : le métier de chacune est dit, et le bon passe devant.

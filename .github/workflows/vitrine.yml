@@ -96,6 +96,11 @@ jobs:
         working-directory: application
         run: node essais/couverture-reglages.mjs --strict
 
+      # Chaque appel à la base : la fonction existe, avec ces paramètres-là.
+      - name: Appels à la base
+        working-directory: application
+        run: node essais/couverture-appels.mjs --strict
+
       - name: Compilation
         working-directory: application
         run: |

@@ -1,4 +1,4 @@
-import { AXES_SANS_ALLURE } from "@/lib/photos";
+import { AXES_SANS_ALLURE } from "@/lib/axes";
 
 /* ============================================================================
    LES MOTS DE TOUS LES JOURS — ce qui change d'une pièce à l'autre d'un même

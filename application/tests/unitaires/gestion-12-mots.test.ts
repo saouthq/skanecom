@@ -49,3 +49,17 @@ describe("groupesDeStock : les cases du stock, comme on compte", () => {
     expect(groupesDeStock(["Couleur", "Matière"], [{ cle: "x", valeurs: ["Noir"] }])).toEqual([{ titre: "Noir", cases: [{ cle: "x", libelle: "" }] }]);
   });
 });
+
+describe("ce que ce fichier entraîne dans le navigateur", () => {
+  test("aucun texte de la vitrine : les écrans du commerçant le lisent, et resteraient lourds pour rien", async () => {
+    const vus = new Set<string>();
+    const suivre = async (chemin: string) => {
+      if (vus.has(chemin)) return;
+      vus.add(chemin);
+      const texte = await Bun.file(new URL(`../../src/lib/${chemin}.ts`, import.meta.url)).text();
+      for (const [, cible] of texte.matchAll(/^(?:import|export)(?! type)[^"]*from "@\/lib\/([^"]+)"/gm)) await suivre(cible);
+    };
+    await suivre("gestion/mots");
+    expect([...vus]).toEqual(["gestion/mots", "axes"]);
+  });
+});
