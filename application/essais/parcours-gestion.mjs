@@ -5307,7 +5307,7 @@ if (section("11")) {
     verifie((await plat(lue)).includes("Emna Ben Trabelsi") && await lue.getByRole("link", { name: /^Appeler / }).count() === 1, `l'écran de la commande la montre, et de quoi rappeler (« ${(await plat(lue)).slice(0, 150)}… »)`);
     await capture(a, "gestion-correction-demandee");
     const applique = async () => {
-      await envoie(a.locator(".bo-demande-appliquer").getByRole("button", { name: "Vérifié : appliquer la correction" }));
+      await t.envoie(a, a.locator(".bo-demande-appliquer").getByRole("button", { name: "Vérifié : appliquer la correction" }));
       await a.waitForURL(/fait=demande-corrigee/);
     };
     await applique();
