@@ -6,6 +6,7 @@ import { demandeOption } from "@/components/console/OptionFermee";
 import { Icone, type NomIcone } from "@/components/console/Icone";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
+import { resteDuStock, type ArticlesEnAlerte } from "@/lib/gestion/stock";
 import { LIBELLES_RESULTAT, PEUT_REPONDRE, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -92,6 +93,8 @@ type Etat = {
     ruptures: number;
     bas: number;
     pieces: { produit_id: string; produit: string; declinaison: string | null; sku: string; stock: number; seuil: number }[];
+    /** Combien d'articles « Tout le stock » montrera, dans ce qu'il regarde : son magasin, ou toute la boutique. */
+    articles?: ArticlesEnAlerte;
   };
 };
 
@@ -500,12 +503,12 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
             <Link className="btn btn-primaire btn-petit" href={`${base}/stock#a-commander`}>
               Préparer la commande fournisseur <Icone nom="droite" taille={14} />
             </Link>
-            {/* La liste montre les plus urgentes ; le catalogue, toutes. */}
-            {e.stock.ruptures + e.stock.bas > e.stock.pieces.length ? (
-              <Link className="btn btn-second btn-petit" href={`${base}/produits?filtre=stock_bas`}>
-                Toutes les {e.stock.ruptures + e.stock.bas} au catalogue <Icone nom="droite" taille={14} />
+            {/* La liste montre les plus urgentes ; « Tout le stock », toutes, dans le même magasin (alpha, Mourad N083). */}
+            {resteDuStock(e.stock).map((l) => (
+              <Link key={l.filtre} className="btn btn-second btn-petit" href={`${base}/stock/etat?filtre=${l.filtre}`}>
+                {l.texte} <Icone nom="droite" taille={14} />
               </Link>
-            ) : null}
+            ))}
             {PREPARER.includes(boutique.role) ? (
               <>
                 <Link className="btn btn-second btn-petit" href={`${base}/produits/reception`}>

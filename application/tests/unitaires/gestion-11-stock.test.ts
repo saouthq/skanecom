@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FILTRES_ETAT, MOTIFS, lieuDesReglages, lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
+import { FILTRES_ETAT, MOTIFS, lieuDesReglages, lieuxActifs, lieuxDe, resteDuStock, type Lieu } from "@/lib/gestion/stock";
 
 /* La gestion du stock : les lieux d'une boutique (réglage stock.lieux) lus
    par public.gestion_lieux — un faux client de la base note ses appels —,
@@ -99,5 +99,22 @@ describe("lieuDesReglages : l'adresse de retrait des réglages, c'est quel lieu 
     expect(lieuDesReglages([SFAX, { id: "s2", nom: "Dépôt Sfax", ville: null }], "Sfax")).toBeNull();
     expect(lieuDesReglages([SFAX, GABES], "Tunis")).toBeNull();
     expect(lieuDesReglages([SFAX, GABES], null)).toBeNull();
+  });
+});
+
+describe("ce que la carte « Stock à réassortir » ne montre pas (N083)", () => {
+  const pieces = (...stocks: number[]) => stocks.map((stock) => ({ stock }));
+  test("tout est déjà dans la carte : aucun lien", () => {
+    expect(resteDuStock({ ruptures: 1, bas: 2, pieces: pieces(0, 1, 3), articles: { bas: 2, rupture: 1 } })).toEqual([]);
+  });
+  test("les épuisés sont tous là, pas les stocks bas : un seul lien, au nombre de la liste", () => {
+    expect(resteDuStock({ ruptures: 2, bas: 338, pieces: pieces(0, 0, 1, 1, 1, 1), articles: { bas: 338, rupture: 2 } })).toEqual([{ filtre: "bas", texte: "Les 338 articles sous leur seuil" }]);
+  });
+  test("les deux, et l'accord au singulier : dix tailles d'un seul article", () => {
+    expect(resteDuStock({ ruptures: 7, bas: 10, pieces: pieces(0, 0, 0, 0, 0, 0), articles: { bas: 1, rupture: 3 } }))
+      .toEqual([{ filtre: "rupture", texte: "Les 3 articles épuisés" }, { filtre: "bas", texte: "L'article sous son seuil" }]);
+  });
+  test("sans le nombre (une base d'avant) : le lien ne l'invente pas", () => {
+    expect(resteDuStock({ ruptures: 0, bas: 9, pieces: pieces(1, 1, 1, 1, 1, 1) })).toEqual([{ filtre: "bas", texte: "Tous les articles sous leur seuil" }]);
   });
 });

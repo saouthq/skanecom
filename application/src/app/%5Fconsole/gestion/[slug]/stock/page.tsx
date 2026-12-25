@@ -59,10 +59,12 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   // Trois raisons d'être là : en rupture, plus de trois semaines de ventes devant soi, ou seulement sous son seuil d'alerte (bêta, Slim S016).
   const bientot = c.bientot ?? Math.max(0, c.a_commander - rupturesACommander);
   const sousSeuil = Math.max(0, c.a_commander - rupturesACommander - bientot);
-  const enBas = bientot + sousSeuil;
   const enCommande = c.en_commande ?? 0;
   const horsVente = t.hors_vente ?? [];
   const pl = (n: number, un: string, plusieurs: string) => `${enNombre(n)} ${n > 1 ? plusieurs : un}`;
+  // Sous leur seuil, sans rien vendre depuis longtemps : comptées sur Aujourd'hui, pas proposées ici. On le dit (alpha, Mourad N083).
+  const sansVente = c.bas_sans_vente ?? 0;
+  const phraseSansVente = `${pl(sansVente, "autre référence est", "autres références sont")} sous ${sansVente > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${sansVente > 1 ? "s" : ""}.`;
   const catalogue = `/gestion/${slug}/produits`;
 
   return (
@@ -123,9 +125,10 @@ export default async function Stock({ params, searchParams }: { params: Promise<
                 <p>
                   Chaque quantité proposée dit sa raison : 45 jours de ventes, repasser au-dessus du seuil d&apos;alerte, ou servir les clients qui attendent.
                   Ce qui est déjà commandé (un arrivage annoncé) est déduit. Une rupture qui ne se vend pas part décochée : à vous de voir.
-                  {c.bas > enBas ? ` ${pl(c.bas - enBas, "autre référence est", "autres références sont")} sous ${c.bas - enBas > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${c.bas - enBas > 1 ? "s" : ""}.` : ""}
+                  {sansVente ? ` ${phraseSansVente}` : ""}
                 </p>
               </details>}
+              {ici && sansVente ? <p>{phraseSansVente} <Link className="lien" href={`/gestion/${slug}/stock/etat?filtre=bas${ici && t.lieux ? `&lieu=${ici.id}` : ""}`}>Les voir</Link></p> : null}
             </div>
           </div>
           {t.a_commander.length === 0 ? (
