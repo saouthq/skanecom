@@ -92,6 +92,10 @@ describe("ce que l'écran d'échange envoie, relu", () => {
         p_remise: { mode: "place", piece: "la", frais: false }, p_ecart: { cadeau: false, mode: null }, p_simuler: true, p_encaisser_attendu: null, p_rendre_attendu: null });
     }
   });
+  test("remis sur place : comment il paie l'écart (mourad N086)", () => {
+    expect(lireEchange({ ecart: { paye_par: "carte", paye_reference: " ticket 0412 " } }).p_ecart).toEqual({ cadeau: false, mode: null, paye_par: "carte", paye_reference: "ticket 0412" });
+    expect(lireEchange({ ecart: { paye_reference: "seule" } }).p_ecart).toEqual({ cadeau: false, mode: null });
+  });
   test("un échange complet", () => {
     expect(lireEchange({ cle: " c-1 ", rendues: [{ ligne_id: A, quantite: "2", remettre: true }, { ligne_id: "x", quantite: 1 }, { ligne_id: B, quantite: 0 }, null],
       contre: [{ variante_id: B, quantite: 1, remettre: true }], raison: "taille", note: "  ", remise: { mode: "envoi", piece: "livreur", frais: true, lieu: A },

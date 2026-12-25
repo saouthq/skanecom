@@ -59,7 +59,7 @@ export type ChiffreEchange = {
 export const piecesEnClair = (pieces: PieceEchange[]): string =>
   pieces.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", ");
 
-export const RENDU_PAR: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
+export const RENDU_PAR: Record<string, string> = { especes: "en espèces", carte: "sur sa carte", virement: "par virement", avoir: "en avoir" };
 
 /** L'écart de prix, en une phrase : ce qu'il reste à encaisser, ou ce qui a été rendu. */
 export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_livraison_millimes" | "offert_millimes" | "rendu" | "statut" | "sur_place" | "mode_livraison" | "reglement">): string {
@@ -119,6 +119,7 @@ const MESSAGES: Record<string, string> = {
   cle: "L'échange a expiré : rechargez la page.",
   adresse: "Cette commande n'a pas d'adresse de livraison : remettez la pièce sur place, ou au retrait.",
   retrait: "Cette boutique ne propose pas le retrait au magasin.",
+  paye_par: "Dites comment il paie : espèces, carte, chèque ou virement.",
   magasin: "Choisissez le magasin où le client vient chercher sa pièce.",
   change: "La commande a changé entre-temps : rechargez la fiche avant de recommencer.",
 };
@@ -156,7 +157,11 @@ export function lireEchange(corps: unknown) {
       frais: remise.frais === true,
       ...(typeof remise.lieu === "string" && ID.test(remise.lieu) ? { lieu: remise.lieu } : {}),
     },
-    p_ecart: { cadeau: ecart.cadeau === true, mode: mot(ecart.mode, 20) },
+    p_ecart: {
+      cadeau: ecart.cadeau === true, mode: mot(ecart.mode, 20),
+      // Remis sur place : comment il paie l'écart, comme une vente au comptoir (…_carte_dans_les_deux_sens).
+      ...(mot(ecart.paye_par, 20) ? { paye_par: mot(ecart.paye_par, 20), paye_reference: mot(ecart.paye_reference, 80) } : {}),
+    },
     p_simuler: c.simuler !== false,
     p_encaisser_attendu: entier(c.a_encaisser),
     p_rendre_attendu: entier(c.a_rendre),

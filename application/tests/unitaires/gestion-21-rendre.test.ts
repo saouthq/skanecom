@@ -14,6 +14,17 @@ const TOUS = ["especes", "virement", "avoir"];
 const COURTS = { especes: "En espèces", virement: "Par virement", avoir: "En avoir" };
 
 describe("comment rendre", () => {
+  // Mourad N086 : son terminal sait rendre sur la carte, l'écran ne le proposait pas.
+  test("payée par carte : sur la carte d'abord, jamais plus que ce qu'elle a payé", () => {
+    const carte = r({ recu_millimes: 120_000, argent_millimes: 120_000, carte_millimes: 100_000, plafond_millimes: 120_000 });
+    expect(modesDeRendre(carte, 100_000)).toEqual(["carte", "especes", "virement", "avoir"]);
+    expect(modesDeRendre(carte)).toEqual(["carte", "especes", "virement", "avoir"]);
+    expect(modesDeRendre(carte, 120_000)).toEqual(["especes", "virement", "avoir"]);
+    expect(choixDeRendre(carte, 120_000)[0]).toBe("carte");
+    // Moins d'un dinar : la carte sait, l'avoir non.
+    expect(modesDeRendre(carte, 500)).toEqual(["carte", "especes", "virement"]);
+    expect(direRendu({ montant_millimes: 100_000, mode: "carte" }).replace(/\u00a0|\u202f/g, " ")).toBe("100,000 TND rendus sur sa carte");
+  });
   test("payée à la livraison : tout se peut", () => expect(modesDeRendre(null, 57_000)).toEqual(TOUS as never));
   test("ce qu'il doit couvre la somme : on déduit", () => {
     expect(modesDeRendre(r({ du_millimes: 107_000 }), 57_000)).toEqual(["deduit"]);

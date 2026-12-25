@@ -122,7 +122,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!f.has("mode_remboursement") && texte("montant_rendu")) return auRetour(fiche, "Dites comment vous lui rendez cette somme.");
       // Ce qui est rendu au client : un montant pour les espèces, le virement, l'avoir ; rien pour un échange.
       const mode = texte("mode_remboursement") ?? "aucun";
-      const rendu = ["especes", "virement", "avoir", "deduit"].includes(mode) ? millimes(texte("montant_rendu") ?? "") : 0;
+      const rendu = ["especes", "carte", "virement", "avoir", "deduit"].includes(mode) ? millimes(texte("montant_rendu") ?? "") : 0;
       if (rendu === null) return auRetour(fiche, "Indiquez le montant rendu au client, par exemple 28,500.");
       if (Number.isNaN(rendu)) return auRetour(fiche, "Montant rendu illisible : écrivez par exemple 28,500.");
       const { data: rendus, error } = await sb.rpc("gestion_retour_client", {

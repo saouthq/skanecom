@@ -49,6 +49,7 @@ export type RetoursCommande = {
 /** Ce qui est rendu au client avec le retour. */
 const REMBOURSER = {
   especes: "Remboursé en espèces",
+  carte: "Remboursé sur sa carte",
   virement: "Remboursé par virement",
   avoir: "Un avoir : un code à donner au client, valable un an, en une ou plusieurs commandes",
 };

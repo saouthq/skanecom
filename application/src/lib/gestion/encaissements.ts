@@ -72,6 +72,8 @@ export type JourDeCaisse = {
   /** Les espèces d'un client professionnel qui règle plus tard. */
   reglements: number;
   rendu: number; dans_la_caisse: number;
+  /** Rendu sur des cartes ce jour-là : le total du terminal baisse d'autant, pas le tiroir (…_carte_dans_les_deux_sens). */
+  carte_rendue?: number;
 };
 /** La caisse d'un magasin ; sans nom ni id, la seule de la boutique (…_caisse_du_magasin). */
 export type Caisse = Omit<ChoixLieu, "id" | "nom"> & {

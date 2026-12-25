@@ -1501,7 +1501,7 @@ export const fr = {
       factureAmorce: "Bonjour, il me faut une facture pour cette commande.\nAu nom de :\nMatricule fiscal :",
       rendu: (somme: string, le: string, comment: string) => `Remboursé le ${le} : ${somme}${comment}.`,
       deduit: (somme: string, le: string) => `Le ${le}, ${somme} déduits de ce que vous deviez.`,
-      comment: { especes: ", en espèces", virement: ", par virement" } as Record<string, string>,
+      comment: { especes: ", en espèces", carte: ", sur votre carte", virement: ", par virement" } as Record<string, string>,
       enAvoir: (code: string | null) => `, en avoir${code ? ` (code ${code}, à taper en commandant)` : ""}`,
     },
     recu: {
@@ -1889,12 +1889,13 @@ export const fr = {
     },
     rendu: {
       especes: (jour: string) => `Rendu en espèces le ${jour}.`,
+      carte: (jour: string) => `Rendu sur la carte le ${jour}.`,
       virement: (jour: string) => `Rendu par virement le ${jour}.`,
       avoir: (code: string | null, jour: string) => `Remis en avoir${code ? ` (${code})` : ""} le ${jour}.`,
       deduit: (jour: string) => `Déduit de ce qui restait à régler, le ${jour}.`,
       /** Une part déduite, le reste rendu : « 27,000 TND déduits de ce qui restait à régler, 80,000 TND rendus en espèces le … ». */
       partie: (somme: string) => `${somme} déduits de ce qui restait à régler.`,
-      reste: { especes: (somme: string, jour: string) => `${somme} rendus en espèces le ${jour}.`, virement: (somme: string, jour: string) => `${somme} rendus par virement le ${jour}.` } as Record<string, (somme: string, jour: string) => string>,
+      reste: { especes: (somme: string, jour: string) => `${somme} rendus en espèces le ${jour}.`, carte: (somme: string, jour: string) => `${somme} rendus sur la carte le ${jour}.`, virement: (somme: string, jour: string) => `${somme} rendus par virement le ${jour}.` } as Record<string, (somme: string, jour: string) => string>,
       resteEnAvoir: (somme: string, code: string | null, jour: string) => `${somme} remis en avoir${code ? ` (${code})` : ""} le ${jour}.`,
     },
   },
@@ -2682,7 +2683,7 @@ export const fr = {
     rendu: {
       aRendre: (somme: string, comment: string) => `À vous rendre : ${somme}${comment}.`,
       fait: (somme: string, comment: string) => `Rendu : ${somme}${comment}.`,
-      comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", virement: ", par virement" } as Record<string, string>,
+      comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", carte: ", sur votre carte", virement: ", par virement" } as Record<string, string>,
       avoir: (code: string | null) => `, en avoir${code ? ` (code ${code})` : ""}`,
       // Il règle plus tard : rien ne lui est rendu, il doit moins.
       deduit: (somme: string) => `${somme} d'écart sont déduits de ce que vous deviez.`,

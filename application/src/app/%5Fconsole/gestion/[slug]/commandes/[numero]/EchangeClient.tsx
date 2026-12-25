@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icone } from "@/components/console/Icone";
+import { ChoixPayePar } from "@/components/console/ChoixPayePar";
 import { useArticleDuCode } from "@/components/console/CodesBarres";
 import { ScanCode, type Lecture } from "@/components/console/ScanCode";
 import type { ChiffreEchange, EtatEchange } from "@/lib/gestion/echange";
@@ -159,11 +160,20 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   }, [ouvert, complet, enPartie, slug, numero]);
   const vu = complet ? chiffre : null;
   const aRendre = vu?.a_rendre_millimes ?? 0;
+  // Remis sur place, l'écart se paie maintenant : par quel moyen se demande, comme en vendant au comptoir (alpha, Mourad N086).
+  const paieIci = mode === "place" && !etat.reglement && (vu?.a_encaisser_millimes ?? 0) > 0;
   const rendreChoix = modesDeRendre(doit, aRendre);
   // Un seul choix possible (déduit) : il est fait.
   const rendu = rendreMode === "aucun" || rendreChoix.some((m) => m === rendreMode) ? rendreMode : rendreChoix.length === 1 ? rendreChoix[0] : "";
   const compte = rendu === "aucun" ? null : compteDuRendu(doit, aRendre, numero);
   const aDeduire = rendu === "aucun" ? 0 : Math.min(aRendre, du);
+
+  /** Le moyen choisi, et sa référence : lus dans le formulaire, comme à la vente. */
+  const payeIci = () => {
+    if (!paieIci) return {};
+    const lu = (sel: string) => boite.current?.querySelector<HTMLInputElement>(sel)?.value ?? null;
+    return { paye_par: lu("input[name=paye_par]:checked"), paye_reference: lu("input[name=paye_reference]") };
+  };
 
   async function enregistrer() {
     if (envoi) return;
@@ -176,7 +186,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     cle.current ??= uneCle();
     const r = await fetch(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}/echange`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...corps, ecart: { cadeau, mode: rendu }, cle: cle.current, raison, note, simuler: false, a_encaisser: vu?.a_encaisser_millimes ?? null, a_rendre: vu?.a_rendre_millimes ?? null }),
+      body: JSON.stringify({ ...corps, ecart: { cadeau, mode: rendu, ...payeIci() }, cle: cle.current, raison, note, simuler: false, a_encaisser: vu?.a_encaisser_millimes ?? null, a_rendre: vu?.a_rendre_millimes ?? null }),
     }).then((x) => x.json() as Promise<ChiffreEchange & { message?: string }>)
       .catch(() => ({ ok: false, message: "La connexion a coupé. Réessayez : un échange déjà enregistré ne le sera pas deux fois." }) as ChiffreEchange & { message?: string });
     if (r.ok && r.enregistre && r.numero) {
@@ -349,13 +359,14 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
           {vu.nouvelles.some((n) => n.meme_article) ? <p className="aide">Le même article : seule la différence entre les deux versions compte, pas une promotion passée.</p> : null}
           {vu.a_encaisser_millimes > 0 && etat.reglement ? <p className="aide">{typographie(`Comme ses commandes : ${direReglement(etat.reglement)}. Ne lui demandez rien en la remettant.`)}</p> : null}
           {ecart > 0 && etat.direction ? <label className="bo-echange-case"><input type="checkbox" checked={cadeau} onChange={(e) => { change(); setCadeau(e.target.checked); }} /> Faire cadeau de l&apos;écart ({formatePrix(ecart)})</label> : null}
+          {paieIci ? <ChoixPayePar legende="Il paie l'écart" /> : null}
           {vu.a_rendre_millimes > 0 ? (
             <div className="champ">
               <label htmlFor="echange-rendu">Rendu comment</label>
               <select id="echange-rendu" className="entree" value={rendu} onChange={(e) => { change(); setRendreMode(e.target.value); }}>
                 <option value="" disabled>Choisir…</option>
                 {rendreChoix.map((m) => (
-                  <option key={m} value={m}>{libelleRendre(doit, m, { especes: "En espèces", virement: "Par virement", avoir: "En avoir : un code à donner au client" })}{m === "especes" && mode === "envoi" ? ", par le livreur" : ""}</option>
+                  <option key={m} value={m}>{libelleRendre(doit, m, { especes: "En espèces", carte: "Sur sa carte", virement: "Par virement", avoir: "En avoir : un code à donner au client" })}{m === "especes" && mode === "envoi" ? ", par le livreur" : ""}</option>
                 ))}
                 <option value="aucun">Le client laisse la différence</option>
               </select>

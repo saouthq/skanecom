@@ -71,7 +71,7 @@ function SuiteEchange({ e, slug, ici, id }: { e: EchangeLu; slug: string; ici: s
             </label>
             <label className="champ"><span>Comment</span>
               <Liste name="mode" defaultValue={depart} className="entree" aria-label="Comment l'argent est rendu">
-                {modes.map((m) => <option key={m} value={m}>{libelleRendre(e.doit, m, { especes: "En espèces", virement: "Par virement", avoir: "En avoir" })}</option>)}
+                {modes.map((m) => <option key={m} value={m}>{libelleRendre(e.doit, m, { especes: "En espèces", carte: "Sur sa carte", virement: "Par virement", avoir: "En avoir" })}</option>)}
                 <option value="aucun">Rien n&apos;est rendu</option>
               </Liste>
             </label>

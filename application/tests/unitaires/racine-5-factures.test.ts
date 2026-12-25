@@ -128,11 +128,13 @@ describe("ce que la facture dit du paiement", () => {
     const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)
     expect(phraseRendu({ mode: "especes", le, code: null })).toBe("Rendu en espèces le 25 décembre 2026.");
     expect(phraseRendu({ mode: "virement", le, code: null })).toContain("par virement le 25 décembre");
+    expect(phraseRendu({ mode: "carte", le, code: null })).toBe("Rendu sur la carte le 25 décembre 2026.");
     expect(phraseRendu({ mode: "avoir", le, code: "K7" })).toBe("Remis en avoir (K7) le 25 décembre 2026.");
     expect(phraseRendu({ mode: "deduit", le, code: null })).toBe("Déduit de ce qui restait à régler, le 25 décembre 2026.");
     // Une part déduite, le reste rendu.
     const mixte = (mode: string, code: string | null = null) => clair(phraseRendu({ mode, le, code, deduit_millimes: 27_000 }, 107_000));
     expect(mixte("especes")).toBe("27,000 TND déduits de ce qui restait à régler. 80,000 TND rendus en espèces le 25 décembre 2026.");
+    expect(mixte("carte")).toEndWith("80,000 TND rendus sur la carte le 25 décembre 2026.");
     expect(mixte("virement")).toEndWith("80,000 TND rendus par virement le 25 décembre 2026.");
     expect(mixte("avoir", "K7")).toEndWith("80,000 TND remis en avoir (K7) le 25 décembre 2026.");
     expect(phraseRendu({ mode: "aucun", le, code: null })).toBeNull();

@@ -292,7 +292,7 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
     const facturees = Array.isArray(facture.lignes) ? (facture.lignes as LigneSkanFact[]) : plan.lignes;
     const r = lignesDuRetour(facturees, plan.sources, e.retour_client.lignes, e.retour_client.montant, c, f.connexion.tva_produits, e.retour_client.taux ?? []);
     if ("erreur" in r) return { erreur: r.erreur };
-    const mode = e.retour_client.mode === "virement" ? "virement" : e.retour_client.mode === "especes" ? "especes" : null;
+    const mode = ["virement", "especes", "carte"].find((m) => m === e.retour_client?.mode) ?? null;
     // Un avoir (bon d'achat) : le client garde son crédit, rien ne sort de la caisse.
     const argent = e.retour_client.argent ?? e.retour_client.montant;
     const paye = mode !== null && argent > 0 && c.statut_paiement === "paye";

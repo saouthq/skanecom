@@ -78,7 +78,7 @@ type Retours = {
   /** La pièce d'un échange, rapportée depuis : ce qu'il devait ici s'en est déduit. */
   deduits_depuis?: { numero: string; montant_millimes: number; le: string }[];
 };
-const RENDU: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
+const RENDU: Record<string, string> = { especes: "en espèces", carte: "sur sa carte", virement: "par virement", avoir: "en avoir" };
 
 type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
 

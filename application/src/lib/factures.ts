@@ -117,6 +117,7 @@ export function phraseRendu(r: ContenuFacture["rendu"], total = 0): string | nul
   }
   switch (r.mode) {
     case "especes": return x.especes(le);
+    case "carte": return x.carte(le);
     case "virement": return x.virement(le);
     case "avoir": return x.avoir(r.code, le);
     case "deduit": return x.deduit(le);

@@ -51,7 +51,13 @@ function CaisseDuSoir({ m }: { m: Caisse }) {
         {c.reglements ? rang("Réglé par des professionnels", c.reglements) : null}
         {c.rendu ? rang("Rendu à des clients", c.rendu, "− ") : null}
       </dl>
-      {ailleurs.length ? <p className="ec-caisse-ailleurs">Pas dans la caisse : {ailleurs.map(([k, dit], i) => <span key={k}>{i ? ", " : ""}<b className="tabular-nums">{formateMontant(c[k])}</b> {dit}</span>)}.</p> : null}
+      {ailleurs.length || c.carte_rendue ? (
+        <p className="ec-caisse-ailleurs">
+          Pas dans la caisse : {ailleurs.map(([k, dit], i) => <span key={k}>{i ? ", " : ""}<b className="tabular-nums">{formateMontant(c[k])}</b> {dit}</span>)}
+          {/* Ce que le terminal a rendu : son total du soir en est diminué, pas le tiroir (alpha, Mourad N086). */}
+          {c.carte_rendue ? <span>{ailleurs.length ? ", et " : ""}<b className="tabular-nums">{formateMontant(c.carte_rendue)}</b> rendus sur des cartes</span> : null}.
+        </p>
+      ) : null}
       <p className="ec-caisse-pied">Hier : <b className="tabular-nums">{formateMontant(m.hier.dans_la_caisse)}</b> en espèces. Sur 30 jours : <b className="tabular-nums">{formateMontant(m.trente_millimes)}</b>{n ? `, ${[m.ventes ? `${m.ventes} vente${m.ventes > 1 ? "s" : ""}` : "", m.retraits ? `${m.retraits} retrait${m.retraits > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")}` : ""}.</p>
     </article>
   );
