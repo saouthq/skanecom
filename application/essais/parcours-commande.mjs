@@ -268,6 +268,9 @@ if (joue("selma")) {
     const apres = (await page.locator(".merci").innerText()).replace(/\s+/g, " ");
     verifie(apres.includes(numero) && apres.includes("ne s'affichent plus ici"), "la commande se relit toujours, et la page dit pourquoi les coordonnées n'y sont plus");
     verifie(await page.locator(".merci-adresse").count() === 0 && !apres.includes(telephone), "ni adresse, ni téléphone entier : quiconque reprend ce téléphone ne les relit pas");
+    // Le lien mène à son compte, où elle corrige elle-même : il ne dit pas « Faire corriger » (clients N062).
+    const faute = page.locator(".merci-corriger a");
+    verifie(await faute.getAttribute("href") === "/compte#commandes" && (await faute.innerText()).trim() === "Corriger le nom, le téléphone ou l'adresse", `une faute à corriger : « ${(await faute.innerText()).trim()} »`);
     await capture(page, "selma-merci-un-jour-apres");
     await dater(new Date().toISOString());
     await page.reload({ waitUntil: "networkidle" });
