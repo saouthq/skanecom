@@ -124,7 +124,7 @@ select is((pg_temp.t() ->> 'annulees')::int - (select (t ->> 'annulees')::int fr
 select is((pg_temp.t() ->> 'annulees_parties')::int, 5, 'dites « après le départ »');
 select is((pg_temp.p() ->> 'annulees_parties')::int, 5, 'sur une période aussi');
 select is((pg_temp.p() ->> 'refusees')::int, (select (p ->> 'refusees')::int from chiffres), 'sans refus');
-select is((pg_temp.b() ->> 'annulees_parties') || ' ' || (pg_temp.b() ->> 'annulees_perdues'), '5 2', 'le mois en argent dit les cinq, dont deux perdues');
+select is((pg_temp.b() ->> 'annulees_parties') || ' ' || (pg_temp.b() ->> 'annulees_perdues'), '4 2', 'le mois en argent dit les quatre qu''un livreur a portées, dont deux perdues ; pas le retrait au magasin');
 select is(public.gestion_client(tests.id('A'), '20000001') #> '{chiffres,refusees}', (select fiche #> '{chiffres,refusees}' from chiffres), 'la fiche du client : aucun refus');
 reset role;
 select is((select nb_refus from public.clients where id = tests.id('fiche_client_a')), (select nb_refus from refus), 'et son compteur non plus');
