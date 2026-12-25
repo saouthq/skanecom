@@ -1,3 +1,4 @@
+import { etatVitrineFermee, type EtatFermee } from "./boutique-fermee";
 import { contactQuiChange } from "./contact-change";
 import { t } from "./i18n";
 import { formatePrix } from "./prix";
@@ -82,20 +83,79 @@ export const ditNonRecue = (s: SuitesClient & { statut?: string; livree_le?: str
   // Relivrée depuis : ce qu'il avait dit ne vaut plus.
   s.statut === "livree" && (s.demandes ?? []).some((d) => d.genre === "non_recue" && Date.parse(d.cree_le) >= Date.parse(s.livree_le ?? ""));
 
-/** Pas livrée, et pourquoi (t.compte.etatRefus) : un colis perdu n'est pas « revenu à la boutique » (clients N066, nadia N095). */
-export const cleRefus = (c: { colis_perdu?: boolean; payee_en_ligne?: boolean; refus_origine?: string | null }): string =>
-  !c.colis_perdu ? c.refus_origine ?? "autre" : c.refus_origine === "client" ? "clientPerdu" : c.payee_en_ligne ? "perduPaye" : "perdu";
+/** Les mêmes faits pour tous les textes (private.dit_a_l_acheteur) : ce qui lui a été rendu, son avoir revenu, qui reçoit le
+ *  colis. Absent (une base d'avant) : on ne sait pas, et l'on n'en dit rien. */
+export type FaitsDits = {
+  /** Payée en ligne, puis remboursée par la boutique : `payee_en_ligne` est alors faux. */
+  remboursee?: boolean;
+  /** Son acompte ou son virement, déjà rendu : il a quitté `regle_millimes`. */
+  avance_rendue_millimes?: number;
+  /** Ce qui est revenu sur l'avoir qu'elle avait dépensé ; `avoir_arrete` : il ne se dépense plus (sa date est passée). */
+  avoir_revenu_millimes?: number;
+  avoir_arrete?: boolean;
+  /** Quelqu'un d'autre reçoit le colis ; et c'est lui que le livreur appelle. */
+  autre_recoit?: boolean;
+  autre_appele?: boolean;
+};
 
-type NonLivree = Parameters<typeof cleRefus>[0] & { /** L'équipe a noté « Colis revenu ». */ colis_revenu?: boolean; reglement?: unknown; remboursements?: unknown[] };
-/** Pas livrée : ce qui s'est passé, où est le colis, et s'il doit quelque chose. */
+type SonArgent = Pick<FaitsDits, "remboursee" | "avance_rendue_millimes"> & {
+  payee_en_ligne?: boolean; /** Un règlement noté sans son montant : on ne sait pas. */ reglement?: { regle_millimes?: number } | null; remboursements?: unknown[];
+};
+/** Ce qui se promet dépend de l'histoire (annulée, à renvoyer, perdue) et de qui parle (« la boutique », « nous »). */
+export type VoixArgent = { payee: string; regle: (montant: string) => string; reste: (tout: string, rendu: string) => string };
+
+/** A-t-il versé quelque chose, rendu depuis ou non ? Alors on ne lui dit jamais « rien à payer » tout court. */
+export const aVerse = (c: SonArgent): boolean =>
+  Boolean(c.payee_en_ligne || c.remboursee || c.reglement?.regle_millimes || c.avance_rendue_millimes);
+
+/** Ce que devient l'argent qu'il avait versé, une fois la commande annulée ou revenue. Un seul endroit : payée en ligne,
+ *  acompte, virement, déjà rendu ou non, chaque texte suit le même ordre. `rien` : ce qu'on dit à qui n'a rien versé. */
+export function phraseArgent(c: SonArgent, voix: VoixArgent, rien: string | null = null): string | null {
+  // Ses remboursements sont listés sous la commande, un par un.
+  if (c.remboursements?.length) return null;
+  const x = t.compte.argent;
+  if (c.payee_en_ligne) return voix.payee;
+  if (c.remboursee) return x.rembourse;
+  const regle = c.reglement?.regle_millimes ?? 0;
+  const rendu = c.avance_rendue_millimes ?? 0;
+  if (regle > 0 && rendu > 0) return voix.reste(formatePrix(regle + rendu), formatePrix(rendu));
+  if (regle > 0) return voix.regle(formatePrix(regle));
+  if (rendu > 0) return x.rendu(formatePrix(rendu));
+  // Un règlement noté sans son montant : sa ligne le dit, on ne jure pas « rien ».
+  return c.reglement && c.reglement.regle_millimes === undefined ? null : rien;
+}
+
+/** « Les 107,000 TND de votre avoir AVOIR-7K2 sont revenus dessus… ». Le code, dans son compte et son e-mail ; jamais au suivi. */
+export function phraseAvoir(c: Pick<FaitsDits, "avoir_revenu_millimes" | "avoir_arrete"> & { code_promo?: string | null }): string | null {
+  const montant = c.avoir_revenu_millimes ?? 0;
+  const x = t.compte.argent;
+  return montant > 0 ? (c.avoir_arrete ? x.avoirArrete : x.avoirRevenu)(formatePrix(montant), c.code_promo ?? null) : null;
+}
+
+/** Pas livrée, et pourquoi (t.compte.etatRefus) : un colis perdu n'est pas « revenu à la boutique » (clients N066, nadia N095). */
+export const cleRefus = (c: { colis_perdu?: boolean; refus_origine?: string | null }): string =>
+  !c.colis_perdu ? c.refus_origine ?? "autre" : c.refus_origine === "client" ? "clientPerdu" : "perdu";
+
+type NonLivree = SonArgent & FaitsDits & Parameters<typeof cleRefus>[0] & { mode_livraison?: string | null; code_promo?: string | null; /** L'équipe a noté « Colis revenu ». */ colis_revenu?: boolean };
+/** Pas livrée, ou pas retirée : ce qui s'est passé, où est le colis, et ce que devient son argent. */
 export function phraseNonLivree(c: NonLivree): string {
   const cle = cleRefus(c);
   const x = t.compte.colisRefuse;
-  const dit = t.compte.etatRefus[cle] ?? t.compte.etatRefus.autre;
-  // Perdu : sa phrase dit déjà tout, sauf à qui l'avait refusé.
-  if (cle === "perdu" || cle === "perduPaye") return dit;
-  const argent = c.payee_en_ligne ? (c.remboursements?.length ? null : cle === "client" || cle === "clientPerdu" ? x.payeeRefusee : x.payee) : c.reglement ? null : x.rienDu;
-  return [dit, c.colis_perdu ? null : c.colis_revenu ? x.revenu : x.enChemin, argent].filter(Boolean).join(" ");
+  const avoir = phraseAvoir(c);
+  // Pas venu la chercher : il n'a jamais rien dû, on ne parle que de ce qu'il a versé.
+  if (c.mode_livraison === "retrait") return [t.compte.etatRetrait.refusee, phraseArgent(c, x.retrait), avoir].filter(Boolean).join(" ");
+  // Perdu : la même phrase dit le colis et l'argent.
+  if (cle === "perdu") {
+    const argent = phraseArgent(c, x.perdu);
+    return [argent ? x.perduSeul : t.compte.etatRefus.perdu, argent, avoir].filter(Boolean).join(" ");
+  }
+  const autre = (c.autre_appele && cle === "injoignable") || (c.autre_recoit && (cle === "client" || cle === "clientPerdu")) ? t.compte.etatRefusAutre[cle] : undefined;
+  return [
+    autre ?? t.compte.etatRefus[cle] ?? t.compte.etatRefus.autre,
+    c.colis_perdu ? null : c.colis_revenu ? x.revenu : x.enChemin,
+    phraseArgent(c, cle === "client" || cle === "clientPerdu" ? x.refusee : x.renvoi, x.rienDu),
+    avoir,
+  ].filter(Boolean).join(" ");
 }
 
 export type AnnulationDite = {
@@ -107,28 +167,49 @@ export type AnnulationDite = {
 };
 /** « Refusez-le s'il arrive » : tant qu'on ne le sait ni perdu, ni revenu à la boutique. */
 export const peutEncoreArriver = (a: AnnulationDite): boolean => Boolean(a.partie) && a.cause !== "perdue" && !a.revenu;
+/** … et à qui le dire : ce n'est pas toujours l'acheteur qui ouvre la porte. */
+export const phraseSIlArrive = (c: { autre_recoit?: boolean }, a: AnnulationDite | null | undefined): string | null =>
+  !a || !peutEncoreArriver(a) ? null : c.autre_recoit ? t.compte.annuleePartie.siIlArriveAutre : t.compte.annuleePartie.siIlArrive;
 /** Son motif, si la phrase ne le dit pas déjà (« le colis n'est jamais arrivé », « à votre demande »). */
 export const motifDit = (a: AnnulationDite): string | null =>
   !a.motif || a.cause === "jamais_arrivee" || a.cause === "plus_voulue" || (a.cause === "perdue" && a.motif === PERDU) ? null : a.motif;
 /** Le motif que la base écrit pour cette raison (public.gestion_annuler_partie). */
 const PERDU = "Le colis s'est perdu ou abîmé en route";
-/** Annulée : quand et par qui. Refusée au téléphone, la note de l'appel reste à l'équipe. */
-export function phraseAnnulee(c: { annulee_le?: string | null; payee_en_ligne?: boolean; reglement?: { regle_millimes?: number } | null; remboursements?: unknown[] }, a: AnnulationDite): string {
+type Annulee = SonArgent & FaitsDits & { annulee_le?: string | null; code_promo?: string | null };
+/** Annulée : quand et par qui, ce que devient son argent, et pourquoi. Refusée au téléphone, la note de l'appel reste à l'équipe. */
+export function phraseAnnulee(c: Annulee, a: AnnulationDite): string {
   const le = c.annulee_le ? jourDit(c.annulee_le) : null;
-  const regle = c.reglement?.regle_millimes;
-  if (a.partie) {
-    const x = t.compte.annuleePartie;
-    const cle = a.cause && a.cause in x.cause ? a.cause : "autre";
-    const motif = motifDit(a);
-    // Un règlement noté sans son montant : sa ligne le dit, on ne jure pas « rien ».
-    const argent = c.remboursements?.length ? null : c.payee_en_ligne ? x.payee : regle ? x.regle(formatePrix(regle)) : c.reglement && regle === undefined ? null : t.compte.colisRefuse.rienDu;
-    return [x.cause[cle](le), argent, peutEncoreArriver(a) ? x.siIlArrive : null, motif ? x.motif(motif) : null].filter(Boolean).join(" ");
-  }
+  const p = t.compte.annuleePartie;
+  const motif = motifDit(a);
+  const fin = [phraseAvoir(c), phraseSIlArrive(c, a), motif ? p.motif(motif) : null];
+  const cause = a.cause && a.cause in p.cause ? a.cause : "autre";
   const x = t.compte.etatAnnulee;
-  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel" || a.par === "demande" ? a.par : null);
-  if (regle) return x.regle(le, formatePrix(regle), a.motif ?? null, a.par !== "boutique" && a.par !== "delai");
-  return a.par === "boutique" ? x.boutique(le, a.motif ?? null) : x[a.par](le);
+  const debut = a.partie ? [p.cause[cause](le), phraseArgent(c, p, t.compte.colisRefuse.rienDu)]
+    : aVerse(c) ? [x.sansLivraison(le, a.par), phraseArgent(c, { ...p, payee: x.payee })]
+    : [x[a.par](le)];
+  return [...debut, ...fin].filter(Boolean).join(" ");
 }
+
+/** Le mot de la pastille : « Livrée », « Prête au retrait »… Revenue sans être livrée, qui était absent n'a rien « refusé ». */
+export const statutDit = (c: { statut: string; mode_livraison?: string | null; refus_origine?: string | null }): string => {
+  const retrait = c.mode_livraison === "retrait";
+  return (retrait ? t.commande.statutRetrait[c.statut] : undefined)
+    ?? (!retrait && c.statut === "refusee" && c.refus_origine !== "client" ? t.compte.nonLivree : undefined)
+    ?? t.commande.statut[c.statut] ?? c.statut;
+};
+
+/** Ce qu'il faut savoir d'une commande pour la raconter : ce que rendent le compte et le suivi. */
+export type CommandeEnEtat = NonLivree & Annulee & SuitesClient & { statut: string; mode_livraison: string; livree_le?: string | null; annulation?: AnnulationDite | null };
+/** Où en est la commande, en une phrase : la même dans « Mes commandes », au suivi sans compte et sur la page de fin. */
+export const phraseEtat = (c: CommandeEnEtat, fermee: EtatFermee | null = null): string =>
+  (ditNonRecue(c) ? t.compte.etatNonRecue : undefined)
+    ?? etatVitrineFermee(c, fermee)
+    ?? (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
+    ?? (c.statut === "refusee" ? phraseNonLivree(c) : undefined)
+    ?? (c.statut === "annulee" && c.annulation ? phraseAnnulee(c, c.annulation) : undefined)
+    ?? (c.mode_livraison === "retrait" ? t.compte.etatRetrait[c.statut] : undefined)
+    ?? (c.statut === "expediee" && c.autre_appele ? t.compte.etatExpedieeAutre : undefined)
+    ?? t.compte.etat[c.statut] ?? "";
 
 /** « Confirmée par téléphone le 12 janvier. », « Expédiée sans appel, le 12 janvier. » (private.confirmation_dite). */
 export const phraseConfirmation = (z: { par: string | null; le: string }, retrait = false): string | null =>

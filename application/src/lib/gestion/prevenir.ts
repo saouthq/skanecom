@@ -91,10 +91,19 @@ export function messageModifiee(c: { prenom: string; boutique: string; numero: s
 export const messageReponse = (c: { prenom: string; boutique: string; numero: string; reponse: string }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}, au sujet de votre commande ${c.numero}. ${c.reponse}`;
 
-/** Son colis est parti : avec qui, jusqu'à quel jour l'attendre, combien préparer. */
-export const messagePartie = (c: { prenom: string; boutique: string; numero: string; transporteur: string | null; suivi: string | null; jour: string | null; aPayerMillimes: number; /** Un échange : la pièce que le livreur reprend. */ aRendre?: boolean }): string =>
-  `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est partie${c.transporteur ? ` avec ${c.transporteur}` : ""}${c.suivi ? ` (suivi ${c.suivi})` : ""}.` +
-  `${c.jour ? ` Vous l'aurez au plus tard le ${c.jour}.` : ""}${c.aPayerMillimes > 0 ? ` À préparer pour le livreur : ${formatePrix(c.aPayerMillimes)}.` : " Rien à payer au livreur."}${c.aRendre ? " Rendez-lui l'autre pièce." : ""} Gardez votre téléphone près de vous.`;
+/** Quelqu'un d'autre reçoit le colis : c'est lui qui paie à la porte, et lui que le livreur appelle si l'on a son numéro. */
+export type Autrui = { appele: boolean } | null;
+
+/** Son colis est parti : avec qui, jusqu'à quel jour l'attendre, combien préparer, et par qui. */
+export function messagePartie(c: { prenom: string; boutique: string; numero: string; transporteur: string | null; suivi: string | null; jour: string | null; aPayerMillimes: number; /** Un échange : la pièce que le livreur reprend. */ aRendre?: boolean; autrui?: Autrui }): string {
+  const somme = c.aPayerMillimes > 0 ? formatePrix(c.aPayerMillimes) : null;
+  const debut = `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est partie${c.transporteur ? ` avec ${c.transporteur}` : ""}${c.suivi ? ` (suivi ${c.suivi})` : ""}.`;
+  const suite = c.autrui
+    ? [c.jour ? `Elle arrivera au plus tard le ${c.jour}.` : null, somme ? `La personne qui reçoit réglera ${somme} au livreur.` : "Rien à payer au livreur.", c.aRendre ? "L'autre pièce est à lui rendre." : null,
+      c.autrui.appele ? "Il l'appellera avant de passer." : "Gardez votre téléphone près de vous : c'est vous qu'il appelle avant de passer."]
+    : [c.jour ? `Vous l'aurez au plus tard le ${c.jour}.` : null, somme ? `À préparer pour le livreur : ${somme}.` : "Rien à payer au livreur.", c.aRendre ? "Rendez-lui l'autre pièce." : null, "Gardez votre téléphone près de vous."];
+  return [debut, ...suite].filter(Boolean).join(" ");
+}
 
 /** Appelé, pas joint : qui l'a appelé, et ce qu'on attend de lui. */
 export const messageAppelManque = (c: { prenom: string; boutique: string; numero: string }): string =>
@@ -106,12 +115,15 @@ export const messageRetard = (c: { prenom: string; boutique: string; numero: str
   `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} devait arriver le ${c.jour} : elle est en retard, et nous nous en excusons. ` +
   "Nous demandons au livreur où elle est. L'avez-vous reçue entre-temps ?";
 
-/** Revenue sans avoir été livrée, ou perdue par le livreur : ce qui s'est passé, et ce qu'on lui propose. */
-export const messageNonLivree = (c: { prenom: string; boutique: string; numero: string; perdu: boolean; payee: boolean }): string =>
+/** Revenue sans avoir été livrée, ou perdue par le livreur : ce qui s'est passé, et ce qu'on lui propose.
+ *  `payee` : il a versé quelque chose, en ligne ou d'avance ; `avoirMillimes` : ce qui est revenu sur son avoir. */
+export const messageNonLivree = (c: { prenom: string; boutique: string; numero: string; perdu: boolean; payee: boolean; avoirMillimes?: number; autrui?: Autrui }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}. ` +
   (c.perdu
-    ? `Le livreur a perdu le colis de votre commande ${c.numero}, et nous nous en excusons. Voulez-vous que nous vous en envoyions un autre, ou préférez-vous ${c.payee ? "être remboursé" : "en rester là"} ?`
-    : `Le livreur n'a pas pu vous remettre votre commande ${c.numero} : elle revient chez nous. Voulez-vous que nous vous la renvoyions ?`);
+    ? `Le livreur a perdu le colis de votre commande ${c.numero}, et nous nous en excusons.`
+    : `Le livreur n'a pas pu ${c.autrui ? "" : "vous "}remettre votre commande ${c.numero} : elle revient chez nous.`) +
+  `${c.avoirMillimes ? ` Les ${formatePrix(c.avoirMillimes)} de votre avoir sont revenus dessus.` : ""} ` +
+  `Voulez-vous que nous ${c.perdu ? "vous en envoyions un autre" : `${c.autrui ? "" : "vous "}la renvoyions`}${c.payee ? ", ou préférez-vous être remboursé" : c.perdu ? ", ou préférez-vous en rester là" : ""} ?`;
 
 /** Le livreur passe reprendre une pièce (…_reprise) : le client sait quoi préparer, et ce qu'on lui rend. */
 export const messageDeReprise = (c: { prenom: string; boutique: string; numero: string; pieces: string; rendreMillimes: number }): string =>

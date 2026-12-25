@@ -30,6 +30,10 @@ describe("ceQuIlLira — la phrase, avant d'appuyer", () => {
     expect(lit("perdue", "perdu", "", { regle_millimes: 20_000 })).toBe("Annulée : le colis s'est perdu ou abîmé en route. Vous aviez déjà réglé 20,000 TND : la boutique vous rend cet argent.");
     expect(lit("client", "revenu", "", { payee: true })).toBe("Annulée, comme vous l'avez demandé. Elle est déjà payée : la boutique vous rembourse.");
   });
+  test("payée avec un avoir, ou reçue par quelqu'un d'autre : la fiche annonce ce qu'il lira (relecture du 25/12)", () => {
+    expect(lit("perdue", "perdu", "", { avoir_millimes: 107_000, code: "AVOIR-7K2" })).toBe("Annulée : le colis s'est perdu ou abîmé en route. Vous ne devez rien. Les 107,000 TND de votre avoir AVOIR-7K2 sont revenus dessus : vous pouvez les dépenser à nouveau.");
+    expect(lit("jamais_arrivee", "revient", "", { autre_recoit: true })).toEndWith("Si le colis arrive quand même, la personne qui reçoit doit le refuser : prévenez-la.");
+  });
   test("prête au magasin : rien n'est en route", () => {
     expect(lit("client", "", "", { retrait: true })).toBe("Annulée, à votre demande : rien ne vous sera livré ni demandé.");
     expect(lit("autre", "", "Pièce tachée", { retrait: true, regle_millimes: 20_000 })).toBe("Annulée par la boutique : elle ne vous sera pas livrée. Vous aviez déjà réglé 20,000 TND : la boutique vous rend cet argent. Motif : Pièce tachée.");

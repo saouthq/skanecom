@@ -22,6 +22,8 @@ import { chezBoutique } from "@/lib/typographie";
 /** Un compte se lit par milliers, comme au backoffice : « 3 057 références », jamais « 3057 » (alpha, Mourad N059). */
 const NOMBRE = new Intl.NumberFormat("fr-FR");
 const nb = (n: number) => NOMBRE.format(n);
+/** Une part de son argent lui est déjà revenue, l'autre non (lib/suites.ts, phraseArgent). */
+const resteARendre = (suite: string) => (tout: string, rendu: string) => `Sur les ${tout} que vous aviez réglés, ${rendu} vous ont été rendus : ${suite}`;
 
 export const fr = {
   marque: {
@@ -854,6 +856,9 @@ export const fr = {
     paiementAttente: "Konnect n'a pas encore confirmé votre paiement. S'il est fait, cette page le dira dans un instant.",
     paiementEchoue: "Le paiement n'a pas abouti : aucun montant n'a été prélevé. Vous pouvez réessayer.",
     paiementIndisponible: "Le paiement en ligne n'a pas répondu : votre commande est bien passée, à payer à la livraison.",
+    paiementIndisponibleRetrait: "Le paiement en ligne n'a pas répondu : votre commande est bien passée, à payer au magasin en la retirant.",
+    /** Partie sans que le paiement en ligne soit arrivé : rien à réessayer d'ici. */
+    paiementNonAbouti: "Le paiement en ligne n'a pas abouti. La boutique vous dit comment régler votre commande.",
     paiementIndisponibleSeul: "Le paiement en ligne n'a pas répondu : votre commande est gardée, réessayez dans un instant.",
     payerMaintenant: "Payer maintenant",
     reessayerPaiement: "Réessayer le paiement",
@@ -941,12 +946,19 @@ export const fr = {
     robot: "La vérification anti-robots n'a pas abouti : rechargez la page et réessayez, ou appelez la boutique.",
     erreur: "La commande n'a pas pu être passée. Réessayez dans un instant.",
 
-    merciMeta: "Commande reçue",
+    merciMeta: "Votre commande",
     merciEtiquette: "Commande reçue",
     merciEtiquetteConfirmee: "Commande confirmée",
     merciTitre: (prenom: string) => `Merci, ${prenom}.`,
     merciNumero: (numero: string) => `Votre commande ${numero} est enregistrée.`,
     laSuite: "La suite",
+    /** Rouverte une fois la commande finie : ni « merci », ni « la suite » (lib/page-de-fin.ts). */
+    finAnnulee: "Votre commande est annulée",
+    finNonLivree: "Votre commande n'a pas été livrée",
+    finNonRetiree: "Votre commande n'a pas été retirée",
+    finNumero: (numero: string, jour: string) => `Commande ${numero}, passée le ${jour}.`,
+    ouElleEnEst: "Où elle en est",
+    relire: "Voir ma commande",
     suiteRecue: "Reçue",
     suiteRecueTexte: "La boutique a votre commande et votre adresse.",
     suiteRecueTexteRetrait: "La boutique a votre commande.",
@@ -1187,6 +1199,7 @@ export const fr = {
   },
   compte: {
     payeeEnLigne: "payée en ligne",
+    payeePuisRemboursee: "payée en ligne, remboursée",
     recommander: "Commander à nouveau",
     recommanderEnCours: "Préparation du panier…",
     /** Une partie seulement est revenue au panier : ce qui manque est nommé. */
@@ -1496,6 +1509,8 @@ export const fr = {
       livree: "Livrée. Merci de votre confiance.",
       annulee: "",
     } as Record<string, string>,
+    /** Il a laissé le numéro de qui reçoit : c'est lui que le livreur appelle (recoit.aide le promet au moment de commander). */
+    etatExpedieeAutre: "En route : le livreur appelle la personne qui reçoit avant de passer.",
     /** Ce qu'il a écrit par la page Contact, et la réponse (bêta, Hajer H034). */
     messages: {
       titre: "Vos messages",
@@ -1513,19 +1528,28 @@ export const fr = {
       } as Record<string, (le: string | null) => string>,
       payee: "Elle est déjà payée : la boutique vous rembourse.",
       regle: (montant: string) => `Vous aviez déjà réglé ${montant} : la boutique vous rend cet argent.`,
+      reste: resteARendre("la boutique vous rend le reste."),
       siIlArrive: "Si le colis arrive quand même, refusez-le.",
+      siIlArriveAutre: "Si le colis arrive quand même, la personne qui reçoit doit le refuser : prévenez-la.",
       motif: (motif: string) => `Motif : ${motif.replace(/[.\s]+$/, "")}.`,
     },
     etatAnnulee: {
       client: (le: string | null) => `Annulée par vous${le ? ` le ${le}` : ""} : rien ne vous sera livré ni demandé.`,
       appel: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme convenu au téléphone : rien ne vous sera livré ni demandé.`,
       demande: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, à votre demande : rien ne vous sera livré ni demandé.`,
-      /** Une avance déjà réglée : jamais « rien à payer » tout court à qui a payé une part. */
-      regle: (le: string | null, montant: string, motif: string | null, demande: boolean) => `Annulée${demande ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${demande ? ", à votre demande" : ""} : elle ne vous sera pas livrée. Vous aviez déjà réglé ${montant} : la boutique vous rend cet argent.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
       delai: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : la boutique ne l'a pas confirmée à temps. Vous n'avez rien à payer.`,
-      boutique: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée, et vous n'avez rien à payer.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
-      /** Payée en ligne : on ne dit pas « rien à payer » à qui a déjà payé. */
-      payee: (le: string | null, motif: string | null, par: "appel" | "demande" | null) => `Annulée${par ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${par === "appel" ? ", comme convenu au téléphone" : par ? ", à votre demande" : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
+      boutique: (le: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée, et vous n'avez rien à payer.`,
+      /** Il avait versé quelque chose : on ne dit pas « rien à payer » à qui a déjà payé. Ce que devient cet argent suit. */
+      sansLivraison: (le: string | null, par: string) =>
+        `Annulée${par === "client" ? " par vous" : par === "appel" || par === "demande" ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${par === "appel" ? ", comme convenu au téléphone" : par === "demande" ? ", à votre demande" : ""} : elle ne vous sera pas livrée.`,
+      payee: "Vous l'aviez payée en ligne : la boutique vous rembourse.",
+    },
+    /** Ce qu'il avait versé et qui lui est déjà revenu : dit pareil dans son compte, au suivi, par e-mail et par SMS. */
+    argent: {
+      rembourse: "Votre paiement en ligne vous a été remboursé.",
+      rendu: (montant: string) => `Les ${montant} que vous aviez réglés vous ont été rendus.`,
+      avoirRevenu: (montant: string, code: string | null) => `Les ${montant} de votre avoir${code ? ` ${code}` : ""} sont revenus dessus : vous pouvez les dépenser à nouveau.`,
+      avoirArrete: (montant: string, code: string | null) => `Les ${montant} de votre avoir${code ? ` ${code}` : ""} sont revenus dessus, mais il n'est plus valable : demandez à la boutique.`,
     },
     /** La date que la fiche annonçait, redite tant que le colis est attendu (bêta, Hajer H011). */
     prevue: (fenetre: string) => `Livraison prévue ${fenetre}`,
@@ -1562,15 +1586,41 @@ export const fr = {
       /** Il ne reviendra pas (clients N066, nadia N095). */
       perdu: "Le livreur a perdu votre colis : vous n'avez rien à payer. La boutique vous propose la suite.",
       clientPerdu: "Vous l'avez refusée à la remise.",
-      perduPaye: "Le livreur a perdu votre colis. Il est déjà payé : la boutique vous le remplace ou vous rembourse.",
+    } as Record<string, string>,
+    /** Quelqu'un d'autre recevait le colis : ce n'est pas l'acheteur qu'on a cherché, ni lui qui a refusé. */
+    etatRefusAutre: {
+      client: "Elle a été refusée à la remise.",
+      clientPerdu: "Elle a été refusée à la remise.",
+      injoignable: "Le livreur n'a pas pu joindre la personne qui reçoit.",
     } as Record<string, string>,
     /** Et le colis ? « Revenu » seulement si l'équipe l'a noté (« Colis revenu ») : sinon, il est en chemin. */
     colisRefuse: {
       revenu: "Le colis est revenu à la boutique.",
       enChemin: "Le colis retourne à la boutique.",
       rienDu: "Vous ne devez rien.",
-      payee: "Elle est déjà payée : la boutique vous la renvoie, ou vous rembourse.",
-      payeeRefusee: "Elle est déjà payée : demandez à la boutique quand elle vous rembourse.",
+      perduSeul: "Le livreur a perdu votre colis.",
+      /** Ce que devient l'argent déjà versé (lib/suites.ts, phraseArgent), selon ce qui est arrivé au colis. */
+      renvoi: {
+        payee: "Elle est déjà payée : la boutique vous la renvoie, ou vous rembourse.",
+        regle: (montant: string) => `Vous aviez déjà réglé ${montant} : la boutique vous la renvoie, ou vous rend cet argent.`,
+        reste: resteARendre("la boutique vous rend le reste."),
+      },
+      refusee: {
+        payee: "Elle est déjà payée : demandez à la boutique quand elle vous rembourse.",
+        regle: (montant: string) => `Vous aviez déjà réglé ${montant} : demandez à la boutique quand elle vous rend cet argent.`,
+        reste: resteARendre("demandez à la boutique quand elle vous rend le reste."),
+      },
+      perdu: {
+        payee: "Il est déjà payé : la boutique vous le remplace, ou vous rembourse.",
+        regle: (montant: string) => `Vous aviez déjà réglé ${montant} : la boutique vous le remplace, ou vous rend cet argent.`,
+        reste: resteARendre("la boutique vous rend le reste."),
+      },
+      /** Jamais retirée au magasin. */
+      retrait: {
+        payee: "Elle est déjà payée : la boutique vous la remet de côté, ou vous rembourse.",
+        regle: (montant: string) => `Vous aviez déjà réglé ${montant} : la boutique vous la remet de côté, ou vous rend cet argent.`,
+        reste: resteARendre("la boutique vous rend le reste."),
+      },
     },
     etatRetrait: {
       confirmee: "Confirmée : la boutique la prépare.",
@@ -2229,6 +2279,8 @@ export const fr = {
     rienAPayer: "Vous payez en ligne : elle n'aura rien à régler au livreur.",
     /** Finalement payé à la livraison, et par qui reçoit. */
     paieNote: (montant: string) => `C'est noté : la personne qui reçoit le colis réglera ${montant} au livreur.`,
+    /** Le paiement en ligne n'a pas répondu, et ce n'est pas l'acheteur qui ouvre la porte. */
+    paiementIndisponible: "Le paiement en ligne n'a pas répondu : votre commande est bien passée, et la personne qui reçoit le colis la réglera au livreur.",
     /** La page de fin : ce n'est pas « vous réglez ». */
     suitePaie: (montant: string) => `La personne qui reçoit le colis règle ${montant} en espèces au livreur. Elle peut refuser le colis à la remise.`,
   },
@@ -2306,6 +2358,11 @@ export const fr = {
         suspendue: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur vous appelle avant de passer.",
         fermee: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur vous appelle avant de passer.",
       },
+      /** Quelqu'un d'autre reçoit le colis, et le livreur a son numéro. */
+      expedieeAutre: {
+        suspendue: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur appelle la personne qui reçoit avant de passer.",
+        fermee: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur appelle la personne qui reçoit avant de passer.",
+      },
       /** « Demandez-lui » : son numéro ne se lit pas toujours (elle n'en a pas donné, ou elle est suspendue pour fraude). */
       prete: {
         suspendue: "Prête au magasin. La boutique est fermée en ce moment : demandez-lui avant de venir.",
@@ -2313,6 +2370,7 @@ export const fr = {
       },
     } as Record<string, Partial<Record<string, string>>>,
     dejaPayee: "Elle est déjà payée : si elle ne part pas, la boutique doit vous rembourser.",
+    dejaRegle: (montant: string) => `Vous avez déjà réglé ${montant} : si elle ne part pas, la boutique doit vous rendre cet argent.`,
   },
 
   pages: {
@@ -2513,17 +2571,21 @@ export const fr = {
       },
       expediee: {
         sujet: (numero: string, marque: string, retrait: boolean) => retrait ? `Commande ${numero} prête au retrait — ${marque}` : `Votre commande ${numero} est en route — ${marque}`,
-        apercu: (retrait: boolean) => retrait ? "Elle vous attend au magasin." : "Le livreur vous appellera avant de passer.",
+        /** `autre` : il a laissé le numéro de qui reçoit, c'est lui que le livreur appelle. */
+        apercu: (retrait: boolean, autre = false) => retrait ? "Elle vous attend au magasin." : autre ? "Le livreur appellera la personne qui reçoit avant de passer." : "Le livreur vous appellera avant de passer.",
         titre: (retrait: boolean) => retrait ? "Votre commande vous attend" : "Votre commande est en route",
-        texte: (numero: string, retrait: boolean, magasin?: string) => retrait
+        texte: (numero: string, retrait: boolean, magasin?: string, autre = false) => retrait
           ? `Votre commande ${numero} est prête : elle vous attend ${magasin ? `à : ${magasin}` : "au magasin"}.`
-          : `Votre commande ${numero} a été remise au livreur. Il vous appellera avant de passer.`,
+          : `Votre commande ${numero} a été remise au livreur. Il ${autre ? "appellera la personne qui reçoit" : "vous appellera"} avant de passer.`,
       },
       livree: {
         sujet: (numero: string, marque: string) => `Commande ${numero} : merci — ${marque}`,
         apercu: "Elle vous a été remise. Merci de votre confiance.",
         titre: "Merci pour votre commande",
         texte: (numero: string) => `Votre commande ${numero} vous a été remise. Une question, un souci ? Contactez-nous : nous sommes là.`,
+        /** Quelqu'un d'autre l'a reçue. */
+        apercuAutre: "Elle a été remise. Merci de votre confiance.",
+        texteAutre: (numero: string) => `Votre commande ${numero} a été remise à la personne que vous aviez indiquée. Une question, un souci ? Contactez-nous : nous sommes là.`,
         // L'invitation à donner son avis (réglage avis.invitation).
         avis: "Ce que vous en pensez aide le prochain acheteur à choisir : deux minutes suffisent, depuis votre compte.",
         boutonAvis: "Donner mon avis",
@@ -2540,11 +2602,14 @@ export const fr = {
         delai: (numero: string) => `Nous n'avons pas confirmé votre commande ${numero} à temps : elle est annulée, et vous n'avez rien à payer.`,
         /** Payée en ligne : jamais « rien à payer » à qui a déjà payé. */
         payee: (numero: string, par: "appel" | "demande" | null) => `${par === "appel" ? "Comme convenu au téléphone, votre" : par ? "À votre demande, votre" : "Votre"} commande ${numero} est annulée : elle ne vous sera pas livrée.`,
-        rembourse: "Vous l'aviez payée en ligne : nous vous remboursons.",
         /** En route, et il n'en voulait plus : sa demande, pas notre décision (…_annuler_apres_le_depart). */
         demande: (numero: string) => `À votre demande, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
-        /** Une avance déjà reçue : elle lui revient. */
-        regle: (montant: string) => `Vous aviez déjà réglé ${montant} : nous vous rendons cet argent.`,
+        /** Ce que devient l'argent qu'il avait versé (lib/suites.ts, phraseArgent). */
+        argent: {
+          payee: "Vous l'aviez payée en ligne : nous vous remboursons.",
+          regle: (montant: string) => `Vous aviez déjà réglé ${montant} : nous vous rendons cet argent.`,
+          reste: resteARendre("nous vous rendons le reste."),
+        },
       },
       equipe: {
         sujet: (numero: string, total: string) => `Nouvelle commande ${numero} — ${total}`,
@@ -2633,7 +2698,10 @@ export const fr = {
           deduit: (montant: string) => `que ${montant} étaient déduits de ce que vous nous devez`,
           avoir: (montant: string, code: string) => `que vous aviez un avoir de ${montant}. Son code, ${code}, ne marche plus`,
         },
-        suite: "Vous n'avez rien à faire. Un doute ? Appelez-nous, ou écrivez-nous depuis votre commande.",
+        /** Une part avait été déduite de ce qu'il doit (lib/reglement.ts dit comment, et pour quand) : il la doit de nouveau. */
+        denouveau: (montant: string, quand: string | null) => `Ces ${montant} sont de nouveau ${quand ?? "à régler, comme convenu"}.`,
+        rien: "Vous n'avez rien à faire.",
+        suite: "Un doute ? Appelez-nous, ou écrivez-nous depuis votre commande.",
       },
       /** Un avoir rendu sur un retour (…_avoir_au_bout) : son code, ce qu'il vaut, où le dépenser. */
       avoir: {
@@ -2701,16 +2769,24 @@ export const fr = {
         },
         expediee: {
           sujet: (numero: string, marque: string, retrait: boolean) => retrait ? `Votre échange ${numero} vous attend — ${marque}` : `Votre échange ${numero} est en route — ${marque}`,
-          apercu: (retrait: boolean) => retrait ? "La nouvelle pièce vous attend au magasin." : "Le livreur vous appellera avant de passer.",
+          apercu: (retrait: boolean, autre = false) => retrait ? "La nouvelle pièce vous attend au magasin." : autre ? "Le livreur appellera la personne qui reçoit avant de passer." : "Le livreur vous appellera avant de passer.",
           titre: (retrait: boolean) => retrait ? "Votre échange vous attend" : "Votre échange est en route",
-          texte: (origine: string, retrait: boolean, magasin?: string) => retrait
+          texte: (origine: string, retrait: boolean, magasin?: string, autre = false) => retrait
             ? `La nouvelle pièce, à la place de celle de votre commande ${origine}, vous attend ${magasin ? `à : ${magasin}` : "au magasin"}.`
-            : `La nouvelle pièce, à la place de celle de votre commande ${origine}, a été remise au livreur. Il vous appellera avant de passer.`,
+            : `La nouvelle pièce, à la place de celle de votre commande ${origine}, a été remise au livreur. Il ${autre ? "appellera la personne qui reçoit" : "vous appellera"} avant de passer.`,
         },
         livree: { sujet: (numero: string, marque: string) => `Votre échange ${numero} : merci — ${marque}`, apercu: "La nouvelle pièce vous a été remise.", titre: "Votre échange est fait",
           texte: (origine: string) => `La nouvelle pièce vous a été remise, à la place de celle de votre commande ${origine}. Une question ? Contactez-nous.` },
         annulee: { sujet: (numero: string, marque: string) => `Votre échange ${numero} est annulé — ${marque}`, apercu: "La nouvelle pièce ne vous sera pas envoyée.", titre: "Votre échange est annulé",
-          texte: (origine: string) => `L'échange sur votre commande ${origine} est annulé : la nouvelle pièce ne vous sera pas envoyée.` },
+          texte: (origine: string) => `L'échange sur votre commande ${origine} est annulé : la nouvelle pièce ne vous sera pas envoyée.`,
+          /** Annulé en route : l'e-mail d'avant disait déjà la pièce chez le livreur. */
+          apercuPartie: "La nouvelle pièce était déjà partie.",
+          partie: {
+            jamais_arrivee: (origine: string) => `L'échange sur votre commande ${origine} est annulé : la nouvelle pièce n'est jamais arrivée.`,
+            perdue: (origine: string) => `L'échange sur votre commande ${origine} est annulé : la nouvelle pièce s'est perdue ou abîmée en route.`,
+            plus_voulue: (origine: string) => `L'échange sur votre commande ${origine} est annulé, comme vous l'avez demandé. La nouvelle pièce était déjà partie.`,
+            autre: (origine: string) => `L'échange sur votre commande ${origine} est annulé. La nouvelle pièce était déjà partie.`,
+          } as Record<string, (origine: string) => string> },
         aRendre: (retrait: boolean) => (retrait ? "À rapporter en venant" : "À rendre au livreur"),
         gardee: "L'ancienne pièce",
         gardeeTexte: (retrait: boolean) => (retrait ? "Gardez-la : rien à rapporter." : "Gardez-la : le livreur ne reprend rien."),

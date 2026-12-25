@@ -30,9 +30,9 @@ import { CorrigerCommande } from "./CorrigerCommande";
 import { DetailCommande, phraseRemboursement, type LigneDetail, type Rendu } from "./DetailCommande";
 import type { MonAvis } from "@/lib/avis";
 import { nomPublic } from "@/lib/avis-communs";
-import { etatVitrineFermee, type EtatFermee } from "@/lib/boutique-fermee";
+import type { EtatFermee } from "@/lib/boutique-fermee";
 import { livraisonPrevue, retardDe, type LivraisonPrevue } from "@/lib/livraison";
-import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, phraseAnnulee, phraseConfirmation, phraseNonLivree, phraseRendu, type AnnulationDite, type SuitesClient } from "@/lib/suites";
+import { attendSonColis, boutiqueTarde, jourDit, phraseConfirmation, phraseEtat, phraseRendu, statutDit, type AnnulationDite, type FaitsDits, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 import { dateFr } from "@/lib/dates";
@@ -139,7 +139,7 @@ export type CommandeMienne = {
   /** Convenu avec la boutique : par chèque ou virement, à échéance (…_paiement_a_echeance). */
   reglement?: ReglementConvenu | null;
   lignes: LigneMienne[];
-} & SuitesClient;
+} & SuitesClient & FaitsDits;
 
 const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
@@ -765,18 +765,7 @@ function Frise({ statut, retrait }: { statut: string; retrait: boolean }) {
  *  suivi sans compte (SuiviCommande.tsx). */
 export function ResumeCommande({ c, recu = null, facture = null, fermee = null }: { c: CommandeMienne; recu?: string | null; facture?: (() => void) | null; /** La vitrine est fermée. */ fermee?: EtatFermee | null }) {
   const retrait = c.mode_livraison === "retrait";
-  // Revenue sans être livrée : le client qui était absent n'a rien « refusé ».
-  const nonLivree = !retrait && c.statut === "refusee";
-  const statut = (retrait ? t.commande.statutRetrait[c.statut] : undefined)
-    ?? (nonLivree && c.refus_origine !== "client" ? t.compte.nonLivree : undefined)
-    ?? t.commande.statut[c.statut] ?? c.statut;
-  const etat = (ditNonRecue(c) ? t.compte.etatNonRecue : undefined)
-    ?? etatVitrineFermee(c, fermee)
-    ?? (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
-    ?? (retrait ? t.compte.etatRetrait[c.statut] : undefined)
-    ?? (c.statut === "annulee" && c.annulation ? phraseAnnulee(c, c.annulation) : undefined)
-    ?? (nonLivree ? phraseNonLivree(c) : undefined)
-    ?? t.compte.etat[c.statut] ?? "";
+  const etat = phraseEtat(c, fermee);
   const prevue = livraisonPrevue(c.prevue);
   const retard = retardDe(c.prevue);
   const confirmee = c.confirmation ? phraseConfirmation(c.confirmation, c.mode_livraison === "retrait") : null;
@@ -797,7 +786,7 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
           {c.echange_de ? <p className="legende">{t.suites.echangeDe(c.echange_de)}</p> : null}
           <p className="legende">{t.compte.passeeLe(JOUR.format(new Date(c.cree_le)))}</p>
         </div>
-        <span className="compte-statut">{statut}</span>
+        <span className="compte-statut">{statutDit(c)}</span>
       </div>
       <Frise statut={c.statut} retrait={retrait} />
       {etat ? <p className="compte-etat">{etat}</p> : null}
@@ -818,7 +807,7 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
         </span>
         <span className="compte-resume">
           <span>{c.lignes.map((l) => l.produit_nom).join(", ")}</span>
-          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.reglement && c.total_millimes > 0 && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}` : null}</span>
+          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.remboursee ? ` · ${t.compte.payeePuisRemboursee}` : c.reglement && c.total_millimes > 0 && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}` : null}</span>
         </span>
       </div>
       <DetailCommande c={c} recu={recu} facture={facture} />

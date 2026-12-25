@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { formatePrix } from "./prix";
 
 /* ============================================================================
    LA VITRINE FERMÉE, ET CE QU'UN CLIENT Y GARDE (alpha, clients N070, console
@@ -27,11 +28,17 @@ export function adresseDuClient(chemin: string, methode: string): boolean {
 
 /** Où en est une commande quand la vitrine est fermée : « la boutique vous appelle » promettait pour elle. null : la phrase
  *  habituelle reste vraie (livrée, annulée… ; en pause, la boutique travaille). */
-export function etatVitrineFermee(c: { statut: string; mode_livraison: string; payee_en_ligne?: boolean }, etat: EtatFermee | null | undefined): string | null {
+export function etatVitrineFermee(
+  c: { statut: string; mode_livraison: string; payee_en_ligne?: boolean; reglement?: { regle_millimes?: number } | null; /** Le livreur appelle la personne qui reçoit. */ autre_appele?: boolean },
+  etat: EtatFermee | null | undefined,
+): string | null {
   if (etat !== "suspendue" && etat !== "fermee") return null;
   const x = t.fermee.commande;
-  const cle = c.statut === "a_arbitrer" ? "recue" : c.statut === "expediee" && c.mode_livraison === "retrait" ? "prete" : c.statut;
+  const cle = c.statut === "a_arbitrer" ? "recue" : c.statut !== "expediee" ? c.statut : c.mode_livraison === "retrait" ? "prete" : c.autre_appele ? "expedieeAutre" : "expediee";
   const phrase = x[cle]?.[etat];
   if (!phrase) return null;
-  return c.payee_en_ligne && (cle === "recue" || cle === "confirmee") ? `${phrase} ${t.fermee.dejaPayee}` : phrase;
+  // Pas partie, et il a déjà versé quelque chose, en ligne ou d'avance : cet argent se rend.
+  const regle = c.reglement?.regle_millimes ?? 0;
+  const argent = cle !== "recue" && cle !== "confirmee" ? null : c.payee_en_ligne ? t.fermee.dejaPayee : regle > 0 ? t.fermee.dejaRegle(formatePrix(regle)) : null;
+  return argent ? `${phrase} ${argent}` : phrase;
 }

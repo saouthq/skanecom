@@ -8,9 +8,8 @@ import { CorrigerApresAchat } from "@/components/CorrigerApresAchat";
 import { Calendrier, Coche } from "@/components/Icones";
 import { Prix } from "@/components/Prix";
 import { cadre as chargeCadre } from "@/lib/boutique";
-import { jourPrevu } from "@/lib/catalogue";
 import { supabase } from "@/lib/supabase";
-import { COOKIE_COMMANDE, coordonneesDiscretes, lieu, prenomDe, telephoneDiscret, telephoneLisible, type CommandeSuivie } from "@/lib/commande";
+import { COOKIE_COMMANDE, coordonneesDiscretes, lieu, telephoneDiscret, telephoneLisible, type CommandeSuivie } from "@/lib/commande";
 import { champsDe } from "@/lib/correction";
 import { urlFichier } from "@/lib/photos";
 import { lignesPub } from "@/lib/pixels";
@@ -19,14 +18,16 @@ import { delaiDeZone } from "@/lib/delais";
 import { phraseColis } from "@/lib/colis";
 import { t } from "@/lib/i18n";
 import { pretDans } from "@/lib/magasins";
+import { pageDeFin, type EtatPaiement } from "@/lib/page-de-fin";
 import { relirePaiement } from "@/lib/paiement/commande";
 import { verificationDe } from "@/lib/connexion";
-import { direReglement } from "@/lib/reglement";
+import { statutDit } from "@/lib/suites";
 
 /* ============================================================================
    LA PAGE DE FIN DE COMMANDE — ce qui a été commandé, où, pour combien, et
    la suite (appel de confirmation si la boutique le pratique, expédition,
    paiement au livreur ; ou, en retrait, préparation et paiement au comptoir).
+   Elle se rouvre trente jours : ce qu'elle dit alors est dans lib/page-de-fin.ts.
 
    Elle lit « numéro.jeton » dans le cookie HttpOnly posé par
    /commande/passer, puis public.commande_suivie : sans le bon jeton, la
@@ -40,15 +41,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-type Etape = { titre: string; texte: string; fait: boolean };
-
 type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
-
-/** Le paiement en ligne de la commande (public.vitrine_paiement, migration …_konnect). */
-type EtatPaiement = {
-  mode_paiement: string; statut_paiement: string; total_millimes: number; cod_actif: boolean; konnect_pret: boolean;
-  paiement: { reference: string; adresse: string | null; statut: string } | null;
-};
 
 export default async function Merci({ params, searchParams }: {
   params: Promise<{ boutique: string }>;
@@ -94,10 +87,6 @@ export default async function Merci({ params, searchParams }: {
   const discret = commande ? coordonneesDiscretes(commande.cree_le) : false;
   if (discret) facture = null;
   const telephone = commande ? (discret ? telephoneDiscret(commande.contact.telephone) : telephoneLisible(commande.contact.telephone)) : "";
-  const enLigne = paiement?.mode_paiement === "konnect";
-  const payee = enLigne && paiement?.statut_paiement === "paye";
-  const enAttente = enLigne && !payee && paiement?.paiement?.statut === "en_attente";
-
   if (!commande) {
     return (
       <Gabarit className="enveloppe flex-1 merci-page">
@@ -110,7 +99,6 @@ export default async function Merci({ params, searchParams }: {
     );
   }
 
-  const aConfirmer = commande.statut === "recue" || commande.statut === "a_arbitrer";
   const retrait = commande.mode_livraison === "retrait";
   // Les codes partent par SMS : un numéro vérifié retrouve ses commandes.
   const suiviInvite = verificationDe(cadre.reglages) !== "email";
@@ -120,48 +108,11 @@ export default async function Merci({ params, searchParams }: {
   const zone = cadre.zones.find((z) => (z.nom_fr ?? z.nom_ar) === commande.livraison.zone);
   const jours = delaiDeZone(zone, cadre.livraison.delaiAilleurs);
   const delai = jours ? t.commande.delai(jours.min, jours.max) : undefined;
-  const suite: Etape[] = [
-    { titre: t.commande.suiteRecue, texte: retrait ? t.commande.suiteRecueTexteRetrait : t.commande.suiteRecueTexte, fait: true },
-    ...(payee ? [{ titre: t.commande.suitePayee, texte: t.commande.suitePayeeFaite(formatePrix(commande.total_millimes)), fait: true }] : []),
-    ...(cadre.livraison.rappel && aConfirmer
-      ? [{
-          titre: t.commande.suiteAppel,
-          texte: (retrait ? t.commande.suiteAppelTexteRetrait : t.commande.suiteAppelTexte)(telephone),
-          fait: false,
-        }]
-      : []),
-    // Une précommande : elle attend son arrivage avant de partir (migration 88).
-    ...(commande.attend_pieces
-      ? [{ titre: t.precommande.suiteTitre, texte: t.precommande.merci(commande.arrivage_prevu ? jourPrevu(commande.arrivage_prevu) : null, enLigne), fait: false }]
-      : []),
-    // Pas encore payée en ligne : le paiement attend, ou a échoué.
-    ...(enLigne && !payee ? [{ titre: t.commande.suitePaiement, texte: enAttente ? t.commande.paiementAttente : t.commande.paiementEchoue, fait: false }] : []),
-    ...(retrait
-      ? [
-          { titre: t.commande.suitePreparation,
-            texte: (commande.attend_pieces ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(delaiRetrait), fait: false },
-          payee || commande.reglement
-            ? { titre: t.commande.suiteRemiseRetrait, texte: t.commande.suitePayeeTexteRetrait, fait: false }
-            : { titre: t.commande.suiteRetrait, texte: commande.total_millimes === 0 ? t.commande.suiteRetraitRien : t.commande.suiteRetraitTexte(formatePrix(commande.total_millimes)), fait: false },
-        ]
-      : ([
-          { titre: t.commande.suiteExpedition,
-            // Confirmée d'office (réglage) : elle n'attend plus de confirmation.
-            texte: commande.attend_pieces ? t.commande.suiteExpeditionTexteArrivage(delai) : aConfirmer ? t.commande.suiteExpeditionTexte(delai) : t.commande.suiteExpeditionTexteConfirmee(delai), fait: false },
-          payee || commande.reglement
-            ? { titre: t.commande.suiteRemise, texte: t.commande.suitePayeeTexte, fait: false }
-            : enLigne ? null
-            : { titre: t.commande.suiteLivraison, texte: commande.total_millimes === 0 ? t.commande.suiteLivraisonRien : commande.livraison.nom ? t.recoit.suitePaie(formatePrix(commande.total_millimes)) : t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes), phraseColis(cadre)), fait: false },
-        ] as (Etape | null)[]).filter((x): x is Etape => x !== null)),
-  ];
-  // Convenu avec un client professionnel : ni le livreur ni le comptoir n'encaisse, le règlement a son étape.
-  if (commande.reglement) {
-    suite.push({ titre: t.commande.suiteReglement, texte: t.commande.suiteReglementTexte(formatePrix(commande.total_millimes), direReglement(commande.reglement)), fait: false });
-  }
+  // Dans son compte, il corrige une faute lui-même ; au suivi, il le demande (clients N062).
+  const auCompte = cadre.reglages["compte.obligatoire"] !== false;
+  const fin = pageDeFin(commande, paiement, { rappel: Boolean(cadre.livraison.rappel), telephone, delai, pret: delaiRetrait, colis: phraseColis(cadre), auCompte, retour: sp.paiement });
   const l = commande.livraison;
   // Tant que la boutique n'a pas confirmé, une faute se corrige ici même (N007, bêta H006) ; passé un jour, là où l'on prouve qui on est.
-  // Dans son compte, il la corrige lui-même ; au suivi, il le demande (clients N062).
-  const auCompte = cadre.reglages["compte.obligatoire"] !== false;
   const corriger = !commande.corrigeable ? null : discret ? (
     <p className="legende merci-corriger">
       {t.corriger.uneFaute} <a className="lien-souligne" href={auCompte ? "/compte#commandes" : "/suivi"}>
@@ -180,50 +131,49 @@ export default async function Merci({ params, searchParams }: {
       <section className="merci" aria-labelledby="merci-titre">
         <header className="merci-tete">
           <p className="etiquette merci-etiquette">
-            <Coche taille={16} />
-            {aConfirmer ? t.commande.merciEtiquette : t.commande.merciEtiquetteConfirmee}
+            {fin.coche ? <Coche taille={16} /> : null}
+            {fin.etiquette}
           </p>
-          <h1 id="merci-titre">{t.commande.merciTitre(prenomDe(commande.contact.nom))}</h1>
-          <p className="chapo">{t.commande.merciNumero(commande.numero)}</p>
+          <h1 id="merci-titre">{fin.titre}</h1>
+          <p className="chapo">{fin.chapo}</p>
         </header>
 
-        {payee ? (
-          <p className="merci-paiement merci-paiement-ok" role="status">
-            <Coche taille={16} /> {(retrait ? t.commande.paiementRecuRetrait : t.commande.paiementRecu)(formatePrix(commande.total_millimes))}
-          </p>
-        ) : enLigne ? (
+        {fin.paiement?.gestes ? (
           <div className="merci-paiement" role="status">
-            <p>{enAttente ? t.commande.paiementAttente : sp.paiement === "indisponible" ? t.commande.paiementIndisponibleSeul : t.commande.paiementEchoue}</p>
+            <p>{fin.paiement.texte}</p>
             <div className="merci-paiement-gestes">
-              {enAttente && paiement?.paiement?.adresse ? (
-                <a className="btn btn-primaire" href={paiement.paiement.adresse}>{t.commande.payerMaintenant}</a>
+              {fin.paiement.gestes.payer ? (
+                <a className="btn btn-primaire" href={fin.paiement.gestes.payer}>{t.commande.payerMaintenant}</a>
               ) : (
                 <form action="/commande/paiement" method="post">
                   <button type="submit" name="geste" value="reessayer" className="btn btn-primaire">{t.commande.reessayerPaiement}</button>
                 </form>
               )}
-              {paiement?.cod_actif ? (
+              {fin.paiement.gestes.autrement ? (
                 <form action="/commande/paiement" method="post">
-                  <button type="submit" name="geste" value="livraison" className="btn btn-second">
-                    {retrait ? t.commande.payerAuRetrait : t.commande.payerALaLivraison}
-                  </button>
+                  <button type="submit" name="geste" value="livraison" className="btn btn-second">{fin.paiement.gestes.autrement}</button>
                 </form>
               ) : null}
             </div>
           </div>
-        ) : sp.paiement === "indisponible" ? (
-          <p className="merci-paiement" role="status">{t.commande.paiementIndisponible}</p>
-        ) : sp.paiement === "livraison" ? (
-          <p className="merci-paiement merci-paiement-ok" role="status">
-            <Coche taille={16} /> {(retrait ? t.commande.paiementAuRetraitNote : commande.livraison.nom ? t.recoit.paieNote : t.commande.paiementALaLivraisonNote)(formatePrix(commande.total_millimes))}
+        ) : fin.paiement ? (
+          <p className={`merci-paiement${fin.paiement.ok ? " merci-paiement-ok" : ""}`} role="status">
+            {fin.paiement.ok ? <Coche taille={16} /> : null} {fin.paiement.texte}
           </p>
         ) : null}
 
         <div className="merci-grille">
           <div className="merci-suite">
-            <h2>{t.commande.laSuite}</h2>
+            <h2>{fin.finie ? t.commande.ouElleEnEst : t.commande.laSuite}</h2>
+            {fin.finie ? <>
+              {fin.etat ? <p className="merci-etat">{fin.etat}</p> : null}
+              <p className="merci-actions">
+                <a className="btn btn-primaire merci-continuer" href={fin.relire}>{t.commande.relire}</a>
+                <a className="btn-lien" href="/">{t.commande.continuer}</a>
+              </p>
+            </> : <>
             <ol>
-              {suite.map((etape, i) => (
+              {fin.suite.map((etape, i) => (
                 <li key={etape.titre} data-fait={etape.fait ? "" : undefined}>
                   <span className="merci-puce" aria-hidden="true">
                     {etape.fait ? <Coche taille={14} /> : i + 1}
@@ -237,18 +187,19 @@ export default async function Merci({ params, searchParams }: {
             </ol>
             <p className="merci-actions">
               <a className="btn btn-primaire merci-continuer" href="/">{t.commande.continuer}</a>
-              {cadre.reglages["compte.obligatoire"] !== false || suiviInvite ? <a className="btn-lien" href="/compte#commandes">{t.compte.suivre}</a> : null}
+              {auCompte || suiviInvite ? <a className="btn-lien" href="/compte#commandes">{t.compte.suivre}</a> : null}
             </p>
-            {["livree", "refusee", "annulee"].includes(commande.statut) || !commande.confirmation ? null : (
+            {!commande.confirmation ? null : (
               <GarderCommande numero={commande.numero} retrait={retrait} confirmation={commande.confirmation} email={discret ? null : commande.contact.email}
                 whatsapp={cadre.whatsapp ? `https://wa.me/${cadre.whatsapp}?text=${encodeURIComponent(t.garder.messageWhatsapp(commande.numero, formatePrix(commande.total_millimes)))}` : null} />
             )}
             {/* Commandée sans compte : elle se retrouve dans « Mes commandes » en s'y
                 connectant avec ce numéro (le code SMS le prouve ; migration
                 …_rattacher_client). « Gardez une trace » le dit déjà quand il est là. */}
-            {!commande.confirmation && suiviInvite && cadre.reglages["compte.obligatoire"] === false ? (
+            {!commande.confirmation && suiviInvite && !auCompte ? (
               <p className="legende merci-suivre">{t.commande.suivreInvite(telephone)}</p>
             ) : null}
+            </>}
           </div>
 
           <div className="merci-recap">
@@ -306,6 +257,8 @@ export default async function Merci({ params, searchParams }: {
                 <dd><Prix millimes={commande.total_millimes} fort /></dd>
               </div>
             </dl>
+            {/* Finie : plus d'adresse où l'attendre, ni de précision que la boutique lira ; ses articles et ce qu'elle a coûté restent. */}
+            {fin.finie ? null : <>
             {/* Un cadeau : ce que la boutique en fera, et son mot tel qu'il sera imprimé (…_cadeau). */}
             {commande.cadeau ? (
               <p className="legende merci-cadeau">
@@ -391,9 +344,8 @@ export default async function Merci({ params, searchParams }: {
                 </address>
               </>
             ) : null}
-            <p className="legende">
-              {(retrait ? t.commande.statutRetrait[commande.statut] : undefined) ?? t.commande.statut[commande.statut] ?? commande.statut}
-            </p>
+            <p className="legende">{statutDit(commande)}</p>
+            </>}
           </div>
         </div>
       </section>

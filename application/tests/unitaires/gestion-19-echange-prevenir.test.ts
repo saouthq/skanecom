@@ -163,6 +163,20 @@ describe("prévenir le client", () => {
     expect(messageNonLivree({ ...c, perdu: true, payee: false })).toEndWith("ou préférez-vous en rester là ?");
     expect(messageNonLivree({ ...c, perdu: true, payee: true })).toEndWith("ou préférez-vous être remboursé ?");
   });
+  test("quelqu'un d'autre reçoit le colis : c'est lui qui paie à la porte (relecture du 25/12, constat 10)", () => {
+    const c = { prenom: "Sana", boutique: "Dar Alia", numero: "DAR-9" };
+    const partie = (x = {}) => clair(messagePartie({ ...c, transporteur: "Slah", suivi: null, jour: "lundi 28 décembre", aPayerMillimes: 107_000, autrui: { appele: true }, ...x }));
+    expect(partie()).toBe("Bonjour Sana, ici Dar Alia. Votre commande DAR-9 est partie avec Slah. Elle arrivera au plus tard le lundi 28 décembre. La personne qui reçoit réglera 107,000 TND au livreur. Il l'appellera avant de passer.");
+    expect(partie({ autrui: { appele: false } })).toEndWith("Gardez votre téléphone près de vous : c'est vous qu'il appelle avant de passer.");
+    expect(partie({ aPayerMillimes: 0, jour: null, aRendre: true })).toBe("Bonjour Sana, ici Dar Alia. Votre commande DAR-9 est partie avec Slah. Rien à payer au livreur. L'autre pièce est à lui rendre. Il l'appellera avant de passer.");
+  });
+  test("pas livrée : ce qu'il a versé, en ligne ou d'avance, se rembourse ; son avoir est revenu (constats 2 et 12)", () => {
+    const c = { prenom: "Sana", boutique: "Dar Alia", numero: "DAR-9" };
+    const lit = (x = {}) => clair(messageNonLivree({ ...c, perdu: false, payee: false, ...x }));
+    expect(lit({ payee: true })).toEndWith("Voulez-vous que nous vous la renvoyions, ou préférez-vous être remboursé ?");
+    expect(lit({ perdu: true, avoirMillimes: 107_000 })).toContain("nous nous en excusons. Les 107,000 TND de votre avoir sont revenus dessus. Voulez-vous que nous vous en envoyions un autre");
+    expect(lit({ autrui: { appele: true } })).toBe("Bonjour Sana, ici Dar Alia. Le livreur n'a pas pu remettre votre commande DAR-9 : elle revient chez nous. Voulez-vous que nous la renvoyions ?");
+  });
   test("le message écrit : ce qui a changé, le total s'il a bougé", () => {
     const base = { prenom: "Sana", boutique: "Chez Nadia", numero: "CHE-7", totalMillimes: 64_000 };
     expect(clair(messageModifiee({ ...base, changement: { le, quoi: "adresse", apres: "3 rue du Lac, Sfax", total_avant: 67_000, total_apres: 64_000 } })))
