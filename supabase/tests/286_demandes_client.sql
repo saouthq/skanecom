@@ -62,7 +62,7 @@ select is((select count(*)::int from public.commande_demandes where boutique_id 
 select is((select detail -> 0 ->> 'genre' from public.courriels_commandes where commande_id = tests.id('commande_a') and evenement = 'equipe_demande'), 'retard', 'l''équipe la reçoit par e-mail');
 select is((select count(*)::int from plateforme.notifications where genre = 'demande' and boutique_id = tests.id('A')), 1, 'et sur son téléphone');
 select tests.service();
-select is((select f -> 'faits' from jsonb_array_elements(public.push_file(tests.id('A'), 5)) f where f ->> 'genre' = 'demande'), jsonb_build_object('numero', pg_temp.num(), 'sujet', 'retard'), 'la notification dit laquelle, sans nom ni téléphone');
+select is((select f -> 'faits' from jsonb_array_elements(public.push_file(tests.id('A'), 5)) f where f ->> 'genre' = 'demande'), jsonb_build_object('numero', pg_temp.num(), 'sujet', 'retard', 'voie', 'compte'), 'la notification dit laquelle et par où elle vient, sans nom ni téléphone');
 reset role;
 
 -- ---------------------------------------------------------------------
