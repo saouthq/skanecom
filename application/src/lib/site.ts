@@ -74,7 +74,7 @@ export type LigneComparatif = { code: string; libelle: string; description: stri
 export const DANS_TOUTES: { code: string; libelle: string; description: string }[] = [
   { code: "backoffice", libelle: "Votre vitrine et votre backoffice", description: "Au téléphone comme à l'ordinateur." },
   { code: "livraison", libelle: "Le paiement à la livraison", description: "Avec le suivi des colis et de l'argent chez les livreurs." },
-  { code: "factures", libelle: "Une facture pour chaque commande", description: "Un bouton la fait : son numéro, votre matricule fiscal, la TVA." },
+  { code: "factures", libelle: "Une facture par commande, d'un bouton", description: "Son numéro, votre matricule fiscal, la TVA : à imprimer, par e-mail ou sur WhatsApp." },
   { code: "google", libelle: "Le référencement sur Google", description: "Vos fiches et vos rayons préparés pour la recherche." },
 ];
 

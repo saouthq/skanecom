@@ -250,17 +250,22 @@ body.sp {
 .sp-tableau thead th { font-weight: 600; }
 .sp-tableau th:first-child { padding-inline-start: 0; text-align: start; }
 .sp-tableau-aide { display: block; margin-block-start: .125rem; color: var(--sp-gris); font-size: .9375rem; }
+.sp-tableau-aide-rang { display: none; }
 .sp-tableau-groupe th { padding-block: 2rem .5rem; font-size: 1.25rem; font-weight: 600; }
 .sp-oui { display: inline-flex; }
 .sp-non { color: var(--sp-gris); }
-/* Au téléphone, le tableau tient dans l'écran : les trois formules en colonnes étroites, la fonction à gauche. */
+/* Au téléphone, le tableau tient dans l'écran : les trois formules en colonnes étroites, la fonction à gauche, et
+   sa phrase dessous, sur toute la largeur (cachée, trois lignes de factures se confondaient). */
 @media (max-width: 40rem) {
   .sp-defile { overflow-x: visible; }
   .sp-tableau { min-inline-size: 0; table-layout: fixed; font-size: .875rem; }
   .sp-tableau th, .sp-tableau td { padding: .65rem .25rem; }
   .sp-tableau thead th:first-child { inline-size: 43%; }
   .sp-tableau thead th { font-size: .8125rem; }
-  .sp-tableau-aide { display: none; }
+  .sp-tableau th .sp-tableau-aide { display: none; }
+  .sp-tableau tr[data-aide] > * { border-block-end: 0; padding-block-end: .125rem; }
+  .sp-tableau-aide-rang { display: table-row; }
+  .sp-tableau .sp-tableau-aide-rang td { padding: 0 0 .75rem; color: var(--sp-gris); text-align: start; line-height: 1.45; }
 }
 
 /* --- Questions -------------------------------------------------------------------------- */

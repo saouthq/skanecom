@@ -147,8 +147,8 @@ describe("le comparatif des formules", () => {
     expect(t[1].lignes[0]).toEqual({ code: "prix_barres", libelle: "Prix barrés", description: null, formules: { essentiel: false, pro: true } });
     expect(t[2].lignes[0].formules).toEqual({ essentiel: true, pro: true });
     // La facture simple est partout : la seule ligne qui en parlait la disait « Non incluse » en Essentiel.
-    expect(t[0].lignes.find((l) => l.code === "factures")).toEqual({ code: "factures", libelle: "Une facture pour chaque commande",
-      description: "Un bouton la fait : son numéro, votre matricule fiscal, la TVA.", formules: { essentiel: true, pro: true } });
+    expect(t[0].lignes.find((l) => l.code === "factures")).toEqual({ code: "factures", libelle: "Une facture par commande, d'un bouton",
+      description: "Son numéro, votre matricule fiscal, la TVA : à imprimer, par e-mail ou sur WhatsApp.", formules: { essentiel: true, pro: true } });
     expect(site.comparatif({ formules, droits: [] })).toEqual([]);
   });
 
