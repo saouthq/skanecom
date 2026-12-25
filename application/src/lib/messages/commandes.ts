@@ -161,6 +161,7 @@ export async function envoyerMessagesCommandes(boutiqueId?: string | null): Prom
   const { data, error } = await service.rpc("messages_commandes_file", { p_boutique_id: boutiqueId ?? null, p_limite: 10 });
   if (error || !Array.isArray(data)) return 0;
   let partis = 0;
+  let encore = false;
   const invite = new Map<string, boolean>();
   for (const m of data as MessageDu[]) {
     try {
@@ -174,11 +175,13 @@ export async function envoyerMessagesCommandes(boutiqueId?: string | null): Prom
       const r = m.canal === "whatsapp"
         ? await envoyerWhatsApp(m)
         : await envoyerTexteSms({ a: m.a, texte: texteMessage(m), nom: m.boutique.nom, boutique: m.boutique.id, sujet: `Commande ${m.commande.numero} : ${m.evenement}` });
-      await service.rpc("messages_commandes_noter", { p_id: m.id, p_ok: r.ok, p_erreur: r.ok ? null : r.raison });
+      const { data: suite } = await service.rpc("messages_commandes_noter", { p_id: m.id, p_ok: r.ok, p_erreur: r.ok ? null : r.raison });
+      encore ||= r.ok && suite === true;
       if (r.ok) partis += 1;
     } catch (err) {
       await service.rpc("messages_commandes_noter", { p_id: m.id, p_ok: false, p_erreur: String(err).slice(0, 300) });
     }
   }
-  return partis;
+  // La boutique a répondu une seconde fois pendant l'envoi : ce message-là part aussitôt.
+  return encore ? partis + (await envoyerMessagesCommandes(boutiqueId)) : partis;
 }

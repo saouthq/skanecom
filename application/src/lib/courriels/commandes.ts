@@ -1,5 +1,6 @@
 import { adresseGestion } from "@/lib/console/portes";
 import { cadre as chargeCadre } from "@/lib/boutique";
+import { SEGMENT_FERMEE } from "@/lib/boutique-fermee";
 import { clientService } from "@/lib/console/service";
 import { contactQuiChange } from "@/lib/contact-change";
 import { t } from "@/lib/i18n";
@@ -153,7 +154,7 @@ function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu
     // Où, et jusqu'à quelle heure, d'abord : c'est l'e-mail qu'on rouvre en route (bêta, Hajer H030).
     const m = c.magasin;
     if (m) {
-      sortie.push({
+      sortie.push(e.evenement === "livree" ? { titre: tc().encartRetiree, lignes: [m.nom, `${m.adresse}, ${m.ville}`].filter((x): x is string => Boolean(x)) } : {
         titre: tc().encartMagasin,
         // Pas encore prête : le délai aussi, sur ce que le magasin a vraiment.
         lignes: [m.nom, `${m.adresse}, ${m.ville}`, m.horaires, m.telephone ? numeroLisible(m.telephone) : null,
@@ -445,30 +446,38 @@ export async function tourCourriels(boutiqueId?: string | null): Promise<{ parti
   const console = adresseGestion();
   const marques = new Map<string, { marque: Marque; site: string | null; avis: boolean }>();
   let partis = 0;
+  // Une seconde demande arrivée pendant l'envoi de la première : la file la rend au tour d'après, qui suit aussitôt.
+  let encore = false;
   for (const e of data as CourrielDu[]) {
     try {
       let m = marques.get(e.boutique.slug);
       if (!m) {
-        const c = await chargeCadre(e.boutique.slug);
+        // Suspendue ou fermée, l'équipe finit ses commandes : l'e-mail part comme le SMS (la base retient ceux qui ne doivent pas, …136286).
+        const c = await chargeCadre(e.boutique.slug).catch(() => chargeCadre(`${e.boutique.slug}~${SEGMENT_FERMEE}`));
         const site = adresseHote(c.boutique.hote_principal);
         // Le message de livraison invite-t-il à donner son avis ? (module avis et réglage)
         const { data: avis } = await service.rpc("avis_invitation", { p_boutique_id: e.boutique.id });
-        m = { marque: marqueDeBoutique(c, site), site, avis: avis === true };
+        m = { marque: marqueDeBoutique(c, site), site, avis: avis === true && !c.fermee };
         marques.set(e.boutique.slug, m);
       }
       const courriel = courrielCommande(m.marque, e, { site: m.site, console, avis: m.avis });
       let ok = true;
       let raison: string | null = null;
+      const servis: string[] = [];
       for (const a of e.a) {
         const r = await envoyer({ a, nom: e.boutique.nom, sujet: courriel.sujet, html: courriel.html, texte: courriel.texte, boutique: e.boutique.id, nature: "commande" });
-        if (!r.ok) { ok = false; raison = r.raison; }
+        if (r.ok) servis.push(a); else { ok = false; raison = r.raison; }
       }
-      await service.rpc("courriels_commandes_noter", { p_id: e.id, p_ok: ok, p_erreur: raison });
+      // Refusé pour une adresse seulement : le nouvel essai n'écrit plus aux autres.
+      const { data: suite } = await service.rpc("courriels_commandes_noter", { p_id: e.id, p_ok: ok, p_erreur: raison, ...(!ok && servis.length ? { p_partis: servis } : {}) });
+      encore ||= ok && suite === true;
       if (ok) partis += 1; else derniere = raison;
     } catch (err) {
       derniere = String(err).slice(0, 300);
       await service.rpc("courriels_commandes_noter", { p_id: e.id, p_ok: false, p_erreur: derniere });
     }
   }
-  return { partis, essayes: data.length, raison: derniere, erreur: null };
+  if (!encore) return { partis, essayes: data.length, raison: derniere, erreur: null };
+  const suite = await tourCourriels(boutiqueId);
+  return { partis: partis + suite.partis, essayes: data.length + suite.essayes, raison: suite.raison ?? derniere, erreur: suite.erreur };
 }
