@@ -108,7 +108,7 @@ export type CommandeMienne = {
   /** Annulée : quand, par qui, et le motif de la boutique. */
   annulee_le?: string | null;
   prevue?: LivraisonPrevue | null;
-  annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null;
+  annulation?: { par: "client" | "appel" | "delai" | "demande" | "boutique"; motif?: string | null } | null;
   /** Ce qu'il rend en se rétractant, le mot qu'il a écrit ; les pièces de chaque ligne déjà revenues (…_retractation_par_article). */
   retractation_articles?: { ligne_id: string; nom: string; libelle: string | null; quantite: number }[] | null;
   retractation_message?: string | null;
@@ -756,7 +756,8 @@ function Frise({ statut, retrait }: { statut: string; retrait: boolean }) {
 function annuleeDite(c: CommandeMienne, a: NonNullable<CommandeMienne["annulation"]>): string {
   const le = c.annulee_le ? jourDit(c.annulee_le) : null;
   const x = t.compte.etatAnnulee;
-  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel");
+  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel" || a.par === "demande" ? a.par : null);
+  if (c.reglement?.regle_millimes) return x.regle(le, formatePrix(c.reglement.regle_millimes), a.motif ?? null, a.par !== "boutique" && a.par !== "delai");
   return a.par === "boutique" ? x.boutique(le, a.motif ?? null) : x[a.par](le);
 }
 

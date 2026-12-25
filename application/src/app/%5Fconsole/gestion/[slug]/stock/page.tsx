@@ -175,7 +175,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
           <section className="carte" id="retours" aria-labelledby="t-retours">
             <div className="carte-tete">
               <div>
-                <h2 id="t-retours" className="carte-titre-icone"><Icone nom="refus" /> Colis refusés qui reviennent</h2>
+                <h2 id="t-retours" className="carte-titre-icone"><Icone nom="refus" /> Colis qui reviennent</h2>
                 <p>Leurs pièces ne sont pas encore en stock. Quand le livreur rapporte le colis, « Colis revenu » les remet en vente.</p>
               </div>
             </div>
@@ -184,7 +184,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
                 <li key={r.numero} className="st-ligne st-retour">
                   <span className="ss-produit">
                     <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(r.numero)}`}>{r.numero}</Link>
-                    <span className="discret">{r.client}{r.le ? ` · refusée le ${JOUR.format(new Date(r.le))}` : ""}</span>
+                    <span className="discret">{r.client}{r.le ? ` · ${r.annulee ? "annulée" : "refusée"} le ${JOUR.format(new Date(r.le))}` : ""}</span>
                   </span>
                   <span className="st-dort"><b className="tabular-nums">{r.pieces} pièce{r.pieces > 1 ? "s" : ""}</b><span className="discret">à remettre en stock</span></span>
                   <span className="st-valeur tabular-nums">{formateMontant(r.total_millimes)} <span className="discret">TND</span></span>

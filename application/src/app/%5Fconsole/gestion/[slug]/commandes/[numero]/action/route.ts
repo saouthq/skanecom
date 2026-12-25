@@ -19,6 +19,7 @@ import { enFond } from "@/lib/en-fond";
 import { envoyerFacture } from "@/lib/courriels/factures";
 import { NUMERO_FACTURE } from "@/lib/factures";
 import { FACTURER } from "@/lib/gestion/roles";
+import { annuleeFaite } from "@/lib/gestion/annuler-partie";
 import { messageParti, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
 
 /* ============================================================================
@@ -70,6 +71,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
     case "annuler":
       ({ error: erreur } = await sb.rpc("gestion_annuler", { ...base, p_statut_attendu: statut, p_motif: texte("motif") }));
+      break;
+    case "annuler-partie":
+      // En route, et ce n'est pas un refus (…_annuler_apres_le_depart) : pourquoi, et où est le colis.
+      ({ error: erreur } = await sb.rpc("gestion_annuler_partie", { ...base, p_statut_attendu: statut, p_cause: texte("cause"), p_colis: texte("colis"), p_motif: texte("motif") }));
+      fait = annuleeFaite(texte("colis"));
       break;
     case "expedier":
       ({ error: erreur } = await sb.rpc("gestion_expedier", {

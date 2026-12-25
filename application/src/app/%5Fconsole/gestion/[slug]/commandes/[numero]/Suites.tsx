@@ -90,7 +90,7 @@ const EXEMPLE: Record<DemandeLue["genre"], string> = {
 };
 
 /** L'annulation demandée, et le colis parti entre-temps. */
-const tropTard = "La commande est déjà partie, ou prête au magasin : elle ne s'annule plus d'un geste. Dites-le au client.";
+const tropTard = "La commande est déjà partie, ou prête au magasin. Vérifiez où elle en est, puis « Annuler la commande », plus bas : ce n'est pas un refus.";
 /** Demandé au suivi sans compte : un geste l'applique, une fois le client rappelé (public.gestion_appliquer_demande). */
 const aAppliquer = (g: DemandeLue["genre"]) => g === "a_corriger" || g === "a_annuler";
 /** Un message, une correction : les lire suffit, y répondre est facultatif (public.gestion_demande_vue). */

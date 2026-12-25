@@ -53,6 +53,11 @@ describe("reservesDuMois : ce que le chiffre ne compte pas", () => {
     expect(deux).toStartWith("Ce mois-là, 2 colis perdus : ");
     expect(deux).toEndWith("ni ce que valaient les colis perdus.");
   });
+  test("un colis annulé en route n'est pas un refus, et son retour non plus n'est pas déduit (nadia N108)", () => {
+    expect(reservesDuMois(mois({ annulees_parties: 1 }), montant, suivi)[0]).toBe("Ce mois-là, 1 colis annulé en route : si le livreur vous fait payer le retour, ce n'est pas déduit.");
+    expect(reservesDuMois(mois({ refusees: 2, colis_perdus: 1, annulees_parties: 2, annulees_perdues: 1 }), montant, suivi)[0])
+      .toBe("Ce mois-là, 2 colis refusés, dont 1 perdu et 2 colis annulés en route, dont 1 perdu : si le livreur vous fait payer le retour, ce n'est pas déduit, ni ce que valaient les colis perdus.");
+  });
   test("les prix d'achat réservés à la direction ne se confondent pas avec « pas suivis »", () => {
     expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false }).join(" ")).toContain("réservés à la direction : ils ne sont pas déduits");
     expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false, ouvrables: true }).join(" ")).toContain("la direction, qui peut vous les ouvrir dans Réglages");

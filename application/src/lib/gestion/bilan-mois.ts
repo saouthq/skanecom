@@ -1,3 +1,4 @@
+import { colisAnnules } from "./annuler-partie";
 import { colisRefuses } from "./tableau";
 import { duMois } from "./tva-mois";
 
@@ -22,6 +23,8 @@ export type BilanMois = {
   refusees: number;
   /** Parmi eux, perdus par le livreur : ce qu'ils valaient n'est écrit nulle part. */
   colis_perdus?: number;
+  /** Annulées alors que le colis était parti, et celles dont le colis s'est perdu. */
+  annulees_parties?: number; annulees_perdues?: number;
   reste_millimes: number;
 };
 
@@ -51,10 +54,11 @@ export function lignesDuMois(b: BilanMois): LigneBilan[] {
 export function reservesDuMois(b: BilanMois, montant: (m: number) => string, achats: { actif: boolean; lisible: boolean; ouvrables?: boolean }): string[] {
   const l = b.livreurs;
   const couvert = b.ventes_couvertes_millimes;
+  const perdus = (b.colis_perdus ?? 0) + (b.annulees_perdues ?? 0);
   return [
     ...(l.manque_millimes ? [`Un livreur doit encore ${montant(l.manque_millimes)} sur ces colis : c'est compté comme s'il allait les rendre.`] : []),
     ...(l.sans_frais ? [`${l.sans_frais} colis dont on ne sait pas ce que le livreur garde : dites-le en enregistrant son versement, l'écran s'en souvient.`] : []),
-    ...(b.refusees ? [`Ce mois-là, ${colisRefuses(b.refusees, b.colis_perdus)} : si le livreur vous fait payer le retour, ce n'est pas déduit${b.colis_perdus ? `, ni ce que valai${b.colis_perdus > 1 ? "ent les colis perdus" : "t le colis perdu"}` : ""}.`] : []),
+    ...(b.refusees || b.annulees_parties ? [`Ce mois-là, ${[b.refusees ? colisRefuses(b.refusees, b.colis_perdus) : null, b.annulees_parties ? colisAnnules(b.annulees_parties, b.annulees_perdues) : null].filter(Boolean).join(" et ")} : si le livreur vous fait payer le retour, ce n'est pas déduit${perdus ? `, ni ce que valai${perdus > 1 ? "ent les colis perdus" : "t le colis perdu"}` : ""}.`] : []),
     ...(couvert !== null && b.ventes_millimes > 0 && couvert < b.ventes_millimes ? [`${montant(b.ventes_millimes - couvert)} de ventes sans prix d'achat connu : rien n'en est déduit.`] : []),
     ...(b.achats_millimes === null ? [achats.actif && !achats.lisible ? `Les prix d'achat sont réservés à la direction${achats.ouvrables ? ", qui peut vous les ouvrir dans Réglages" : ""} : ils ne sont pas déduits.` : "Les prix d'achat ne sont pas suivis : ils ne sont pas déduits."] : []),
     "Le loyer, les salaires, la publicité et l'emballage n'y sont pas.",

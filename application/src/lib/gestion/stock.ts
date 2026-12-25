@@ -38,8 +38,8 @@ export type LigneACommander = {
   sans_vente: boolean;
 };
 
-/** Un colis refusé qui revient (réglage stock.retour_au_colis_revenu) : son stock attend. */
-export type RetourAttendu = { numero: string; client: string; total_millimes: number; pieces: number; le: string | null };
+/** Un colis qui revient, refusé (réglage stock.retour_au_colis_revenu) ou annulé en route : son stock attend. */
+export type RetourAttendu = { numero: string; client: string; total_millimes: number; pieces: number; le: string | null; annulee?: boolean };
 
 export type LigneDormante = {
   variante_id: string;

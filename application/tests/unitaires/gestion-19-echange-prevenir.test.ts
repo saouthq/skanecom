@@ -147,7 +147,7 @@ describe("prévenir le client", () => {
   test("chaque sujet a son titre, chaque signe de la liste son mot", () => {
     expect(TITRE_SUJET.prete("Ines")).toBe("Prévenir Ines : sa commande est prête");
     expect(TITRE_SUJET.modifiee("Ines")).toContain("a changé");
-    expect(TITRE_SUJET.reponse("Ines")).toContain("répondu");
+    expect(TITRE_SUJET.reponse("Ines")).toContain("vous lui avez écrit");
     expect(Object.values(SIGNES).every((x) => x.texte && x.classe && x.icone)).toBe(true);
   });
   test("le message écrit : ce qui a changé, le total s'il a bougé", () => {

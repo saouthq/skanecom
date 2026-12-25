@@ -4619,6 +4619,8 @@ label.em-ligne { cursor: pointer; }
 .bo-demande-form .aide { margin: 0; }
 .bo-reponse { padding: .5rem .75rem; border-radius: 8px; background: var(--ui-survol); font-size: .875rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .bo-retractation-texte .bo-reponse { margin-block-start: .25rem; }
+/* Ce que le client lira, montré avant le geste (AnnulerPartie). */
+.bo-lira { margin: 0; padding: .5rem .75rem; border-radius: 8px; background: var(--ui-survol); font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .bo-reponse b { display: block; font-size: .75rem; font-weight: 600; color: var(--ui-texte-3); }
 /* Trois appels sans réponse : un dernier message, ou libérer les articles. */
 .bo-sans-reponse { display: grid; gap: .625rem; margin-block-start: .875rem; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; }

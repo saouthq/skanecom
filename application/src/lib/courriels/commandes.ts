@@ -55,7 +55,7 @@ export type CourrielDu = {
     /** nom, telephone : qui reçoit, si ce n'est pas qui a commandé (…_a_qui_on_livre). */
     livraison: { nom?: string | null; telephone?: string | null; ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
     sous_total_millimes: number; frais_livraison_millimes: number; remise_millimes: number; total_millimes: number;
-    code_promo: string | null; transporteur: string | null; numero_suivi: string | null; annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null; cree_le: string;
+    code_promo: string | null; transporteur: string | null; numero_suivi: string | null; annulation?: { par: "client" | "appel" | "delai" | "demande" | "boutique"; motif?: string | null } | null; cree_le: string;
     /** Le délai de sa zone, une fois confirmée (…_livraison_prevue). */
     prevue?: LivraisonPrevue | null;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
@@ -347,17 +347,22 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
         ...commun, recapitulatif: undefined,
         ...(liens.avis && avecCompte && liens.site ? { bouton: { libelle: tc().livree.boutonAvis, url: `${liens.site}/compte` } } : {}),
       });
-    case "annulee":
+    case "annulee": {
+      const demandee = c.annulation?.par === "appel" || c.annulation?.par === "demande" ? c.annulation.par : null;
       return rendre(m, {
         sujet: tc().annulee.sujet(n, marque), apercu: tc().annulee.apercu, titre: tc().annulee.titre,
-        paragraphes: c.payee_en_ligne ? [tc().annulee.payee(n, c.annulation?.par === "appel"), tc().annulee.rembourse, ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
+        paragraphes: c.payee_en_ligne ? [tc().annulee.payee(n, demandee), tc().annulee.rembourse, ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
+          // Une avance déjà réglée, puis annulée : ce qu'elle devient, et pas « rien à payer ».
+          : c.reglement?.regle_millimes ? [tc().annulee.payee(n, demandee), tc().annulee.regle(formatePrix(c.reglement.regle_millimes)), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
           : c.annulation?.par === "client" ? [tc().annulee.parVous(n)]
+          : c.annulation?.par === "demande" ? [tc().annulee.demande(n)]
           : c.annulation?.par === "appel" ? [tc().annulee.auTelephone(n)]
             : c.annulation?.par === "delai" ? [tc().annulee.delai(n)]
               : [tc().annulee.texte(n), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])],
         // Plus rien à recevoir : ni adresse, ni magasin où venir pour rien.
         ...commun, encarts: undefined, bouton: undefined,
       });
+    }
   }
 }
 

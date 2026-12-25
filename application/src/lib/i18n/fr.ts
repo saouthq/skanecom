@@ -1506,10 +1506,13 @@ export const fr = {
     etatAnnulee: {
       client: (le: string | null) => `Annulée par vous${le ? ` le ${le}` : ""} : rien ne vous sera livré ni demandé.`,
       appel: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme convenu au téléphone : rien ne vous sera livré ni demandé.`,
+      demande: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, à votre demande : rien ne vous sera livré ni demandé.`,
+      /** Une avance déjà réglée : jamais « rien à payer » tout court à qui a payé une part. */
+      regle: (le: string | null, montant: string, motif: string | null, demande: boolean) => `Annulée${demande ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${demande ? ", à votre demande" : ""} : elle ne vous sera pas livrée. Vous aviez déjà réglé ${montant} : la boutique vous rend cet argent.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
       delai: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : la boutique ne l'a pas confirmée à temps. Vous n'avez rien à payer.`,
       boutique: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée, et vous n'avez rien à payer.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
       /** Payée en ligne : on ne dit pas « rien à payer » à qui a déjà payé. */
-      payee: (le: string | null, motif: string | null, auTelephone: boolean) => `Annulée${auTelephone ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${auTelephone ? ", comme convenu au téléphone" : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
+      payee: (le: string | null, motif: string | null, par: "appel" | "demande" | null) => `Annulée${par ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${par === "appel" ? ", comme convenu au téléphone" : par ? ", à votre demande" : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
     },
     /** La date que la fiche annonçait, redite tant que le colis est attendu (bêta, Hajer H011). */
     prevue: (fenetre: string) => `Livraison prévue ${fenetre}`,
@@ -2431,8 +2434,12 @@ export const fr = {
         auTelephone: (numero: string) => `Comme convenu au téléphone, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
         delai: (numero: string) => `Nous n'avons pas confirmé votre commande ${numero} à temps : elle est annulée, et vous n'avez rien à payer.`,
         /** Payée en ligne : jamais « rien à payer » à qui a déjà payé. */
-        payee: (numero: string, auTelephone: boolean) => `${auTelephone ? "Comme convenu au téléphone, votre" : "Votre"} commande ${numero} est annulée : elle ne vous sera pas livrée.`,
+        payee: (numero: string, par: "appel" | "demande" | null) => `${par === "appel" ? "Comme convenu au téléphone, votre" : par ? "À votre demande, votre" : "Votre"} commande ${numero} est annulée : elle ne vous sera pas livrée.`,
         rembourse: "Vous l'aviez payée en ligne : nous vous remboursons.",
+        /** En route, et il n'en voulait plus : sa demande, pas notre décision (…_annuler_apres_le_depart). */
+        demande: (numero: string) => `À votre demande, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
+        /** Une avance déjà reçue : elle lui revient. */
+        regle: (montant: string) => `Vous aviez déjà réglé ${montant} : nous vous rendons cet argent.`,
       },
       equipe: {
         sujet: (numero: string, total: string) => `Nouvelle commande ${numero} — ${total}`,

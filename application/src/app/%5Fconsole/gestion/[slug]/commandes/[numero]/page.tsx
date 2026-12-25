@@ -3,6 +3,7 @@ import { ModifierCommande, type AjustementsLus, type CodeLu, type LigneModifiabl
 import { ModifierAdresse } from "./ModifierAdresse";
 import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
+import { AnnulerPartie } from "./AnnulerPartie";
 import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
 import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
@@ -176,13 +177,14 @@ type Fiche = {
 
 /** Défaire un geste : le nom des étapes, et ce que le retour en arrière remet en place. */
 const ETAPE_DEFAITE: Record<string, string> = {
-  recue: "À confirmer", a_arbitrer: "À confirmer", confirmee: "Confirmée", expediee: "Expédiée", livree: "Livrée", refusee: "Refusée",
+  recue: "À confirmer", a_arbitrer: "À confirmer", confirmee: "Confirmée", expediee: "Expédiée", livree: "Livrée", refusee: "Refusée", annulee: "Annulée",
 };
 const CONSEQUENCE_DEFAIRE: Record<string, string> = {
   confirmee: "Elle revient dans « À confirmer » ; une facture SkanFact pas encore partie est annulée.",
   expediee: "Elle revient dans « À préparer ».",
   livree: "Elle revient « expédiée » : l'argent redevient à encaisser chez le livreur, et le bon de fidélité qu'elle a fait gagner, s'il y en a un, est retiré.",
   refusee: "Elle revient « expédiée » : les pièces revenues en stock ressortent, et le refus ne compte plus au client.",
+  annulee: "Elle revient « expédiée » : les pièces revenues en stock ressortent. Le client a pu recevoir son annulation : prévenez-le.",
 };
 /** Au retrait et au comptoir, les mêmes étapes ont d'autres mots : ni livreur, ni expédition. */
 const ETAPE_DEFAITE_RETRAIT: Record<string, string> = { expediee: "Prête au retrait", livree: "Retirée", refusee: "Non retirée" };
@@ -191,6 +193,7 @@ const CONSEQUENCE_DEFAIRE_RETRAIT: Record<string, string> = {
   expediee: "Elle revient dans « À préparer ».",
   livree: "L'argent n'est plus compté comme encaissé, et le bon de fidélité qu'elle a fait gagner, s'il y en a un, est retiré. Pour remettre les pièces en stock, notez-la ensuite « Non retirée ».",
   refusee: "Les pièces revenues en stock ressortent, et l'abandon ne compte plus au client.",
+  annulee: "Elle revient « prête au retrait » : ses pièces ressortent du stock. Le client a pu recevoir son annulation : prévenez-le.",
 };
 const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
@@ -205,6 +208,8 @@ const FAIT: Record<string, string> = {
   "appel-rappeler": "Noté : à rappeler.",
   "appel-refus": "Commande annulée : le client a refusé au téléphone. Le stock est rendu.",
   annuler: "Commande annulée. Le stock est rendu.",
+  "annuler-revient": "Commande annulée. Son colis revient : notez « Colis revenu » quand il est là, ses pièces repasseront en vente.",
+  "annuler-perdu": "Commande annulée. Son colis est perdu : ses pièces ne sont pas remises en vente.",
   expedier: "Commande expédiée.",
   livrer: "Livraison enregistrée : le paiement est encaissé.",
   skanfact: "C'est fait dans SkanFact.",
@@ -519,13 +524,19 @@ export default async function FicheCommande({
     ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "stock.retour_au_colis_revenu").maybeSingle()
     : { data: null };
   const retourAuColis = rc?.valeur === true;
-  // Refusée, colis encore chez le livreur (réglage stock.retour_au_colis_revenu) : le stock attend.
-  const { data: rs } = f.statut === "refusee"
+  // Son colis est déclaré chez un transporteur branché (gestion_noter_colis) : l'annuler ici ne l'annule pas là-bas.
+  const { data: cr } = f.statut === "expediee" && CONFIRMER.includes(boutique.role)
+    ? await sb.from("commandes").select("colis_reference").eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle()
+    : { data: null };
+  const colisCree = cr?.colis_reference ? f.transporteur ?? "le transporteur" : null;
+  // Refusée (réglage stock.retour_au_colis_revenu) ou annulée en route, le colis encore dehors : le stock attend.
+  const partieAnnulee = f.statut === "annulee" && Boolean(f.expediee_le);
+  const { data: rs } = f.statut === "refusee" || partieAnnulee
     ? await sb.from("commandes").select("stock_reintegre, colis_perdu_le").eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle()
     : { data: null };
   // Perdu ou détruit par le livreur : il ne reviendra pas, son stock n'est pas remis.
   const colisPerdu = (rs as { colis_perdu_le?: string | null } | null)?.colis_perdu_le ?? null;
-  const colisEnRetour = f.statut === "refusee" && rs?.stock_reintegre === false && !colisPerdu;
+  const colisEnRetour = (f.statut === "refusee" || partieAnnulee) && rs?.stock_reintegre === false && !colisPerdu;
   // Livrée : les pièces que le client rapporte (…_motifs_retour_client.sql).
   const { data: lr } = f.statut === "livree"
     ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
@@ -723,6 +734,13 @@ export default async function FicheCommande({
     ? { ligne_id: neuve.ligne_id, variante_id: neuve.variante_id, quantite: Math.max(1, Math.trunc(Number(messages.combien)) || 1), defaut: true }
     : demandeEchange ? { ligne_id: demandeEchange.ligne_id!, variante_id: demandeEchange.variante_id, quantite: demandeEchange.quantite ?? 1 } : null;
   const echangeable = Boolean(echange?.peut_echanger && retoursClient?.lignes.some((l) => l.quantite > l.retournees));
+
+  // Partie, elle s'annule encore, et ce n'est pas un refus (alpha, Nadia N108).
+  const annulerPartie = f.statut === "expediee" && !f.sur_place && peut(role, CONFIRMER) ? (
+    <AnnulerPartie action={action} statut={f.statut} retrait={retrait} prenom={prenom} payee={payeeEnLigne} regle={plusTard?.regle_millimes ? formatePrix(plusTard.regle_millimes) : null}
+      aRendre={payeeEnLigne ? REMBOURSER : plusTard?.regle_millimes ? `Vous avez déjà reçu ${formatePrix(plusTard.regle_millimes)} : ce sera à lui rendre, Encaissements vous le rappelle.` : f.par_avoir_millimes > 0 ? `Les ${formatePrix(f.par_avoir_millimes)} de son avoir reviennent sur son avoir.` : null}
+      facture={factureSimple?.en_cours ?? null} transporteur={colisCree} />
+  ) : null;
 
   return (
     <div className={aConfirmer && peut(role, CONFIRMER) ? "bo-avec-barre" : undefined}>
@@ -1155,6 +1173,7 @@ export default async function FicheCommande({
                         </div>
                       </form>
                     </details>
+                    {annulerPartie}
                   </>
                 ) : (
                   <p className="bo-action-aide">Votre rôle ne permet pas d&apos;enregistrer le retrait.</p>
@@ -1284,6 +1303,7 @@ export default async function FicheCommande({
                         </div>
                       </form>
                     </details>
+                    {annulerPartie}
                   </>
                 ) : (
                   <p className="bo-action-aide">Votre rôle ne permet pas d&apos;enregistrer la livraison.</p>
@@ -1304,7 +1324,7 @@ export default async function FicheCommande({
                     : `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${plusTard ? ditDu : payeeEnLigne ? "payés en ligne" : retrait ? `payés au comptoir, ${ditPayePar(f.paye_par, f.paye_reference)}` : "encaissés par le livreur"}.`
                     : f.statut === "refusee"
                       ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${sansPoint(f.refus_commentaire)}` : ""}.${colisEnRetour || colisPerdu ? "" : " Le stock est revenu."}`
-                      : `Motif : ${f.motif_annulation ? sansPoint(f.motif_annulation) : "non précisé"}. Le stock est revenu.`}
+                      : `Motif : ${f.motif_annulation ? sansPoint(f.motif_annulation) : "non précisé"}.${colisEnRetour || colisPerdu ? "" : " Le stock est revenu."}`}
                 </p>
                 {/* Une carte notée en espèces, ou l'inverse : la caisse du soir ne tomberait pas juste (alpha, Mourad N071). */}
                 {f.statut === "livree" && retrait && !rienAEncaisser && !plusTard && !payeeEnLigne && role !== "lecture" ? (

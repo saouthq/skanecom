@@ -421,6 +421,14 @@ describe("courrielCommande — au client, étape par étape", () => {
     expect(c.texte).not.toContain("rien à payer");
     expect(courrielCommande(maymar, du("annulee", { payee_en_ligne: true, annulation: { par: "appel" } }), liens).texte).toContain("Comme convenu au téléphone, votre commande CMD-2026-00042 est annulée");
   });
+  test("annulée en route : à sa demande, ou une avance déjà réglée qui lui revient (nadia N108)", () => {
+    const lit = (x: object) => courrielCommande(maymar, du("annulee", x), liens).texte.replace(/[\u00a0\u202f]/g, " ");
+    expect(lit({ annulation: { par: "demande" } })).toContain("À votre demande, votre commande CMD-2026-00042 est annulée : rien ne vous sera livré ni demandé.");
+    const avance = lit({ annulation: { par: "boutique", motif: "Le colis n'est jamais arrivé" }, reglement: { moyen: "virement", regle_millimes: 20000, reste_millimes: 40000 } });
+    expect(avance).toContain("Vous aviez déjà réglé 20,000 TND : nous vous rendons cet argent.\n\nMotif : Le colis n'est jamais arrivé\n");
+    expect(avance).not.toContain("rien à payer");
+    expect(lit({ payee_en_ligne: true, annulation: { par: "demande" } })).toContain("À votre demande, votre commande CMD-2026-00042 est annulée : elle ne vous sera pas livrée.");
+  });
   test("annulée sans motif : pas de ligne « Motif »", () => {
     expect(courrielCommande(maymar, du("annulee"), liens).texte).not.toContain("Motif");
   });
