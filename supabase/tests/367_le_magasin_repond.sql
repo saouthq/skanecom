@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(18);
+select plan(21);
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
 declare v_indice text;
@@ -65,6 +65,14 @@ select throws_ok($$ select public.gestion_liste_clients(tests.id('A')) $$, '4250
 reset role;
 select is(private.roles_prevenus('demande'), '{proprietaire,admin,confirmateur,vendeur}'::text[], 'son téléphone le lui dit (à son magasin : push_file)');
 select is(private.roles_prevenus('contact'), '{proprietaire,admin,confirmateur}'::text[], 'pas un message du formulaire');
+
+-- Corriger ou annuler, demandé au suivi sans compte : le classer ou y répondre, c'est décider ; à ceux qui confirment.
+insert into d values ('annuler', tests.ecrit('a_annuler', 'Je me suis trompée'));
+select tests.connecte('tarek');
+select is(tests.indice($$ select tests.vue('annuler') $$), 'role', 'une annulation demandée au suivi ne se classe pas au magasin');
+select is(tests.indice($$ select tests.repond('annuler', 'C''est noté.') $$), 'role', 'il n''y répond pas non plus');
+reset role;
+select is((select traitee_le from public.commande_demandes where id = (select id from d where qui = 'annuler')), null, 'elle attend toujours la confirmation');
 
 select * from finish();
 rollback;

@@ -5,6 +5,8 @@
 --   l'échange demandé. Il répond désormais aux commandes de son magasin, et à
 --   elles seules (private.a_ma_portee, déjà là) ; les messages du formulaire
 --   de contact et le fichier clients lui restent fermés.
+--   Corriger ou annuler, demandé au suivi sans compte (…_suivi_sans_compte),
+--   reste à ceux qui confirment : les classer, c'est décider à leur place.
 -- =====================================================================
 create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
 returns void
@@ -28,9 +30,27 @@ end;
 $$;
 
 select pg_temp.retouche('public.gestion_repondre_demande(uuid, uuid, text, text)',
-  $a$'{proprietaire,admin,confirmateur}'$a$, $b$'{proprietaire,admin,confirmateur,vendeur}'$b$);
+  $a$'{proprietaire,admin,confirmateur}'$a$, $b$'{proprietaire,admin,confirmateur,vendeur}'$b$,
+  $a$  if v_d.traitee_le is not null then
+$a$,
+  $b$  if v_d.genre in ('a_corriger', 'a_annuler') then
+    perform private.catalogue_exige(p_boutique_id, '{proprietaire,admin,confirmateur}');
+  end if;
+  if v_d.traitee_le is not null then
+$b$);
 select pg_temp.retouche('public.gestion_demande_vue(uuid, uuid, boolean)',
-  $a$'{proprietaire,admin,confirmateur}'$a$, $b$'{proprietaire,admin,confirmateur,vendeur}'$b$);
+  $a$  perform private.catalogue_exige(p_boutique_id, '{proprietaire,admin,confirmateur}');
+$a$, $b$  perform private.catalogue_exige(p_boutique_id, '{proprietaire,admin,confirmateur,vendeur}');
+$b$,
+  $a$v_c.numero, '{proprietaire,admin,confirmateur}', null);
+  select * into v_d from public.commande_demandes d where d.boutique_id = p_boutique_id and d.id = p_demande_id for update;
+$a$,
+  $b$v_c.numero, '{proprietaire,admin,confirmateur,vendeur}', null);
+  select * into v_d from public.commande_demandes d where d.boutique_id = p_boutique_id and d.id = p_demande_id for update;
+  if v_d.genre in ('a_corriger', 'a_annuler') then
+    perform private.catalogue_exige(p_boutique_id, '{proprietaire,admin,confirmateur}');
+  end if;
+$b$);
 -- Son téléphone le lui dit, comme pour une commande : push_file s'en tient déjà à son magasin.
 select pg_temp.retouche('private.roles_prevenus(text)',
   $a$when 'demande'    then '{proprietaire,admin,confirmateur}'::text[]$a$, $b$when 'demande'    then '{proprietaire,admin,confirmateur,vendeur}'::text[]$b$);

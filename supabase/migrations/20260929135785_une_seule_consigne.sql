@@ -35,9 +35,9 @@ end;
 $$;
 
 select pg_temp.retouche('public.gestion_demande_vue(uuid, uuid, boolean)',
-$a$  if v_d.genre not in ('message', 'correction') then$a$,
+$a$  if v_d.genre not in ('message', 'correction', 'a_corriger', 'a_annuler') then$a$,
 $b$  -- (déjà répondu : il ne reste qu'à le dire au livreur)
-  if v_d.genre not in ('message', 'correction') and not (v_d.traitee_le is not null and coalesce(p_au_livreur, false)) then$b$,
+  if v_d.genre not in ('message', 'correction', 'a_corriger', 'a_annuler') and not (v_d.traitee_le is not null and coalesce(p_au_livreur, false)) then$b$,
 $a$  if coalesce(p_au_livreur, false) and v_d.genre = 'message' and position($a$,
 $b$  if coalesce(p_au_livreur, false) and v_d.genre in ('message', 'retard', 'relance') and position($b$,
 $a$concat_ws(' ', v_c.consigne_livreur, v_d.message)$a$,
