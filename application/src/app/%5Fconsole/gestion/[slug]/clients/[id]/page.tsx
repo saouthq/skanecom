@@ -35,7 +35,7 @@ export default async function FicheClientBackoffice({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; coordonnees?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; coordonnees?: string; prevenir?: string }>;
 }) {
   const [{ slug, id }, messages] = await Promise.all([params, searchParams]);
   const cle = decodeURIComponent(id);
@@ -248,7 +248,7 @@ export default async function FicheClientBackoffice({
           <aside className="pile">
             {fichePro && (fichePro.actif || fichePro.compte) ? (
               <CarteComptePro fiche={{ ...fichePro, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action}
-                ouvrir={`/gestion/${slug}/clients/pros/ouvrir?client=${c.id}`} enLigne={c.compte}
+                ouvrir={`/gestion/${slug}/clients/pros/ouvrir?client=${c.id}`} enLigne={c.compte} aPrevenir={messages.prevenir === "pro"}
                 whatsapp={lienWhatsApp(c.telephone, messageCompteOuvert(boutique.nom, prenom, hote ? adresseVitrine(hote, hoteConsole) : null, accesDe(fichePro.verification, fichePro.compte?.acces_email)))}
                 decide={PEUT_DECIDER_PRO.includes(boutique.role)} maintenant={maintenant} />
             ) : null}

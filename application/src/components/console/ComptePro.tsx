@@ -16,12 +16,14 @@ import { direReglement, type Reglement } from "@/lib/reglement";
    échéances (réglage paiement.echeance). Chaque formulaire dit l'étape vue
    (statut_vu) : la base refuse un geste périmé.
    ========================================================================== */
-export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, action, decide, maintenant }: {
+export function CarteComptePro({ fiche, ouvrir, enLigne, aPrevenir = false, whatsapp, action, decide, maintenant }: {
   fiche: FicheComptePro;
   /** Où lui ouvrir un compte. */
   ouvrir: string;
   /** Il a déjà un compte sur la vitrine. */
   enLigne: boolean;
+  /** On vient de lui ouvrir son compte, et aucun message n'est parti. */
+  aPrevenir?: boolean;
   /** Le message prêt : « votre compte est ouvert ». */
   whatsapp: string;
   action: string;
@@ -71,9 +73,9 @@ export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, action, decid
             {c.metier ? <div><dt>Métier</dt><dd>{c.metier}</dd></div> : null}
             {ouvert && fiche.echeance ? <div><dt>Règlement</dt><dd>{reglement ? direReglement(reglement) : "à la livraison"}</dd></div> : null}
           </dl>
-          {ouvert && !enLigne ? (
+          {ouvert && (!enLigne || aPrevenir) ? (
             <div className="pro-acces-dit">
-              <p className="aide">{acces
+              <p className="aide">{enLigne ? "Il n'a pas encore reçu la nouvelle : dites-lui que ses prix pro sont ouverts." : acces
                 ? `Il ne s'est pas encore connecté : ses prix pro s'afficheront dès qu'il le fera, ${acces}.`
                 : "Votre boutique se connecte par e-mail, et vous n'avez pas le sien : il ne pourra pas voir ses prix pro en ligne. Notez-le, puis rouvrez son compte."}</p>
               <a className="btn btn-second btn-petit" href={whatsapp} target="_blank" rel="noreferrer"><Icone nom="message" taille={14} /> Le lui dire sur WhatsApp</a>

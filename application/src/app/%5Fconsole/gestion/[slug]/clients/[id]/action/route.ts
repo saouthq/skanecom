@@ -103,7 +103,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Le client l'apprend tout de suite, par les moyens que la boutique a réglés pour lui écrire ; sinon, on dit à l'équipe de le faire.
       const partis = decision === "valide" || decision === "refuse" ? await repondreComptePro(boutique.boutique_id, id) : [];
       const prevenu = partis.length ? `Le client est prévenu par ${partis.join(" et par ")}.`
-        : "Aucun message n'est parti (pas d'adresse, ou e-mails au client éteints) : prévenez-le.";
+        : `Aucun message n'est parti (pas d'adresse, ou e-mails au client éteints) : prévenez-le${decision === "valide" ? ", le message WhatsApp est prêt ci-dessous" : ""}.`;
+      // Son compte est ouvert et rien n'est parti : sur sa fiche, où le message WhatsApp est prêt (alpha, Mourad R8).
+      if (decision === "valide" && !partis.length) {
+        return vers(`${fiche}?${new URLSearchParams({ ok: `Compte professionnel ouvert : ses prix pro s'affichent dès sa prochaine visite. ${prevenu}`, prevenir: "pro" })}#compte-pro`);
+      }
       return r(
         decision === "valide" ? `Compte professionnel ouvert : ses prix pro s'affichent dès sa prochaine visite. ${prevenu}`
         : decision === "refuse" ? `Demande refusée : le client lira votre motif dans son compte. ${prevenu}`

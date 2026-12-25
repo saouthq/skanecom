@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aEncaisser, lienTournee, messagesTournee, ordreTournee, pourquoiRien, type ColisTournee } from "@/lib/gestion/tournee";
+import { aEncaisser, bilanLot, lienTournee, messagesTournee, ordreTournee, pourquoiRien, type ColisTournee } from "@/lib/gestion/tournee";
 import { messageReprise, repriseEnTournee } from "@/lib/gestion/reprise";
 
 /* La tournée du livreur en message (lib/gestion/tournee.ts) : pour qui n'a pas d'imprimante. */
@@ -124,4 +124,22 @@ describe("les refus d'une reprise", () => {
     expect(messageReprise("inconnu", "Le bol est déjà revenu.")).toBe("Le bol est déjà revenu.");
     expect(messageReprise(undefined, "")).toContain("Réessayez");
   });
+});
+
+describe("le bilan d'un geste groupé", () => {
+  const lisible = (t: string | null) => (t ?? "").replace(/[\u00a0\u202f]/g, " ");
+  test("le point du livreur redit la somme qu'il doit remettre (R4)", () => {
+    expect(lisible(bilanLot({ fait: "lot-livrer", n: "8", recevoir: "557100" }))).toBe("8 colis livrés, 557,100 TND à recevoir du livreur.");
+  });
+  test("rien à recevoir, ou une adresse trafiquée : pas de somme inventée", () => {
+    expect(bilanLot({ fait: "lot-livrer", n: "1" })).toBe("1 colis livré.");
+    expect(bilanLot({ fait: "lot-livrer", n: "2", recevoir: "-5" })).toBe("2 colis livrés.");
+    expect(bilanLot({ fait: "lot-livrer", n: "0", recevoir: "557100" })).toBe("Aucun colis marqué livré.");
+  });
+  test("remis au livreur ; ceux laissés de côté sont nommés", () => {
+    expect(bilanLot({ fait: "lot-expedier", n: "1" })).toBe("1 commande remise au livreur.");
+    expect(bilanLot({ fait: "lot-expedier", n: "0", ignorees: "K-1,K-2", attendent: "K-3" }))
+      .toBe("Aucune commande remise au livreur. Laissées de côté (elles avaient bougé entre-temps, ou ne vont pas au livreur) : K-1, K-2. Pas partie, des pièces sont encore dans un autre magasin : K-3.");
+  });
+  test("pas de geste : rien", () => expect(bilanLot({})).toBeNull());
 });
