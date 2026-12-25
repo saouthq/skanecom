@@ -246,7 +246,7 @@ export default async function EncaissementsPage({
                 <ol key={k} className="ec-versements">{liste.map(versement)}</ol>
               ) : (
                 <details key={k} className="ec-plus-anciens">
-                  <summary>Les {liste.length} versements plus anciens</summary>
+                  <summary>{liste.length > 1 ? `Les ${liste.length} versements plus anciens` : "Un versement plus ancien"}</summary>
                   <ol className="ec-versements">{liste.map(versement)}</ol>
                 </details>
               ))}

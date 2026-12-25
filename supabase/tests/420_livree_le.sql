@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(59);
+select plan(61);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -150,6 +150,12 @@ select lives_ok(format($$ select public.gestion_faire_facture(tests.id('A'), %L,
 select is((public.gestion_commande(tests.id('A'), tests.num('a')) -> 'jour_livraison' ->> 'possible')::boolean, false, 'le jour ne se corrige plus');
 select matches(public.gestion_commande(tests.id('A'), tests.num('a')) -> 'jour_livraison' ->> 'raison', '^Sa facture .+ est faite, et elle porte ce jour', '… et la fiche dit pourquoi');
 select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('a'), tests.jour(6))), 'jour', '… la base aussi');
+
+-- Une autre boutique, un visiteur.
+select tests.connecte('proprio_b');
+select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(6))), 'role', 'une autre boutique ne touche pas à ce jour');
+select tests.anonyme();
+select throws_ok(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(6)), '42501', null, 'un visiteur non plus');
 
 select * from finish();
 rollback;

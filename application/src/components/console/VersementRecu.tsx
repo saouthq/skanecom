@@ -4,6 +4,7 @@ import { etatVersement, nomTransporteur, type Versement } from "@/lib/gestion/en
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { dateFr } from "@/lib/dates";
 import { moisFini } from "@/lib/gestion/livree-le";
+import { duMois } from "@/lib/gestion/tva-mois";
 
 /* ============================================================================
    UN VERSEMENT REÇU, au journal des encaissements — ce qu'il couvre, ce que
@@ -88,7 +89,7 @@ export function VersementRecu({ v, slug, action, saisit, aujourdhui, nomDe }: {
               <input id={`raison-${v.id}`} name="raison" maxLength={120} required placeholder={nonDits ? "ses frais par colis" : "retour d'un colis refusé"} />
             </div>
             <button type="submit" className="btn btn-second">Compter en frais</button>
-            {nonDits ? <p className="aide">Moins que ça ? Le reste devient « Il manque »{fini ? <>, et sort de « Ce que les livreurs ont gardé » de {fini}</> : null}.</p>
+            {nonDits ? <p className="aide">Moins que ça ? Le reste devient « Il manque »{fini ? <>, et sort de « Ce que les livreurs ont gardé » {duMois(fini)}</> : null}.</p>
               : fini ? <p className="aide">Ils comptent au mois du versement, {fini} : « Ce que les livreurs ont gardé » y change.</p> : null}
           </form>
         </details>

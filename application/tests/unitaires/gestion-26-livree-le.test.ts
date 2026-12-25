@@ -23,13 +23,13 @@ describe("le jour de la livraison", () => {
 
   // Livrée le samedi, « Expédiée » et « Livrée » cliquées le lundi : le départ aussi a été noté en retard.
   test("avant le départ noté : il recule aussi, et ça se dit avant de valider", () => {
-    const bornes = { min: "2027-01-28", max: LE, partie: LE }, vu = new Date("2027-02-01T09:00:00Z");
-    expect(ditDepart("2027-01-30", bornes, false, vu)).toBe("Son départ est noté le 1er février : il passera aussi au 30 janvier.");
-    expect(ditDepart("2027-01-30", bornes, true, vu)).toBe("Sa confirmation est notée le 1er février : elle passera aussi au 30 janvier.");
-    expect(ditDepart(LE, bornes, false, vu)).toBeNull();
-    expect(ditDepart("2027-01-27", bornes, false, vu)).toBeNull();
-    expect(ditDepart("2027-01-30", { min: "2027-01-28", max: LE }, false, vu)).toBeNull();
-    expect(ditDepart("", bornes, false, vu)).toBeNull();
+    const bornes = { min: "2027-01-28", max: LE, partie: LE };
+    expect(ditDepart("2027-01-30", bornes, false, LE)).toBe("Son départ est noté le 1er février : il passera aussi au 30 janvier.");
+    expect(ditDepart("2027-01-30", bornes, true, LE)).toBe("Sa confirmation est notée le 1er février : elle passera aussi au 30 janvier.");
+    expect(ditDepart(LE, bornes, false, LE)).toBeNull();
+    expect(ditDepart("2027-01-27", bornes, false, LE)).toBeNull();
+    expect(ditDepart("2027-01-30", { min: "2027-01-28", max: LE }, false, LE)).toBeNull();
+    expect(ditDepart("", bornes, false, LE)).toBeNull();
   });
 
   test("corrigée : la vente quitte un mois pour un autre, ou change seulement de jour", () => {

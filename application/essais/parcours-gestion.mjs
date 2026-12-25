@@ -4859,6 +4859,7 @@ if (section("9")) {
     await t.envoie(page, livrer);
     verifie(await attend(async () => /Aucun colis marqué livré\. Toujours en route, partie.+après le jour choisi : .+Un départ noté en retard se corrige depuis/.test(await message(page))), "le jour d'avant leur départ : aucune livrée, chacune nommée, et comment faire");
     for (const x of coches) await page.locator(`.bo-coche input[value="${x}"]`).check();
+    await page.locator(".bo-lot input[name=livree_le]").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date()));
     await t.envoie(page, livrer);
     verifie(await attend(async () => (await message(page)).includes(`${m - 1} colis livré`)), `le point du livreur : ${m - 1} colis livrés d'un geste`);
     verifie(await page.locator(".geste-reussite").count() === 0, "le bilan se lit une fois, pas deux");

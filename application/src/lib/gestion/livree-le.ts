@@ -38,9 +38,9 @@ export const moisFini = (jour: string, aujourdhui: string): string | null =>
 const permis = (jour: string, max: string, min = ""): boolean => estUnJour(jour) && jour >= min && jour <= max;
 
 /** Livrée avant le départ noté : lui aussi a été noté en retard, et il recule avec elle. Dit avant de valider. */
-export function ditDepart(jour: string, { min, max, partie }: Pick<JourDeLivraison, "min" | "max" | "partie">, retrait: boolean, maintenant = new Date()): string | null {
+export function ditDepart(jour: string, { min, max, partie }: Pick<JourDeLivraison, "min" | "max" | "partie">, retrait: boolean, aujourdhui: string): string | null {
   if (!partie || !permis(jour, max, min) || jour >= partie) return null;
-  const [note, dit] = [jourLisible(partie, maintenant), jourLisible(jour, maintenant)];
+  const [note, dit] = [partie, jour].map((j) => jourLisible(j, new Date(`${aujourdhui}T12:00:00Z`)));
   return retrait ? `Sa confirmation est notée le ${note} : elle passera aussi au ${dit}.` : `Son départ est noté le ${note} : il passera aussi au ${dit}.`;
 }
 

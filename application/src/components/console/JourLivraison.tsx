@@ -27,7 +27,7 @@ export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formul
 }) {
   const id = useId();
   const [jour, setJour] = useState(max);
-  const phrase = [min ? ditDepart(jour, { min, max, partie }, retrait) : null, ditMoisDeLivraison(jour, max, nombre, min)].filter(Boolean).join(" ");
+  const phrase = [min ? ditDepart(jour, { min, max, partie }, retrait, max) : null, ditMoisDeLivraison(jour, max, nombre, min)].filter(Boolean).join(" ");
   return (
     <div className="jl">
       <div className="champ jl-champ">
@@ -45,7 +45,7 @@ export function CorrigerLivreeLe({ action, statut, jour, aujourdhui, retrait }: 
   const id = useId();
   const avant = jour.le ?? jour.max;
   const [choisi, setChoisi] = useState(avant);
-  const phrase = [ditDepart(choisi, jour, retrait), ditMoisCorrige(avant, choisi, jour, aujourdhui)].filter(Boolean).join(" ");
+  const phrase = [ditDepart(choisi, jour, retrait, aujourdhui), ditMoisCorrige(avant, choisi, jour, aujourdhui)].filter(Boolean).join(" ");
   return (
     <details className="bo-pli" id="jour-livraison">
       <summary><Icone nom="calendrier" /> Corriger le jour {retrait ? "du retrait" : "de la livraison"} <Icone nom="bas" className="bo-pli-chevron" /></summary>
