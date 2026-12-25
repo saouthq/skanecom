@@ -3,6 +3,8 @@
 -- =====================================================================
 begin;
 \ir outils.psql
+-- (comme l'application, …_sans_compilation : sinon ce test attend trente secondes)
+set local jit = off;
 
 select plan(34);
 

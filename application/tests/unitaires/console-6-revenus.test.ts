@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bilanRevenus, retardDit, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, phraseVendu, retardDit, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 /* Les revenus : ce qui est vendu (un contrat qui court), ce qui ne l'est pas
@@ -66,4 +66,10 @@ test("quand un retard se signale, en mots (alpha, console N095)", () => {
   expect(retardDit(15)).toBe("dans « À surveiller » après 15 jours de retard");
   expect(retardDit(1)).toBe("dans « À surveiller » après 1 jour de retard");
   expect(retardDit(0)).toBe("dans « À surveiller » dès le premier jour de retard");
+});
+
+test("sous le total vendu : combien ont un contrat, sans mot à double sens", () => {
+  expect(phraseVendu(1, 6)).toBe("1 boutique sur 6 a un contrat en cours. Une boutique suspendue, ou qui part, ne compte pas.");
+  expect(phraseVendu(3, 6)).toStartWith("3 boutiques sur 6 ont un contrat en cours.");
+  expect(phraseVendu(0, 6)).toStartWith("Aucune boutique n'a de contrat en cours.");
 });

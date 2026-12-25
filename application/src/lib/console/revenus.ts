@@ -61,6 +61,12 @@ export function pourquoiPasVendue(b: BoutiqueRevenus, aujourdhui: string): strin
   return b.skanfact.suspendu ? "Contrat suspendu" : null;
 }
 
+/** Sous le total vendu. (« 1 boutique sur 6, dont un contrat d'abonnement court » se lisait : un contrat de courte durée.) */
+export function phraseVendu(vendues: number, clientes: number): string {
+  const qui = vendues ? `${vendues.toLocaleString("fr-FR")} boutique${vendues > 1 ? "s" : ""} sur ${clientes.toLocaleString("fr-FR")} ${vendues > 1 ? "ont" : "a"} un contrat en cours` : "Aucune boutique n'a de contrat en cours";
+  return `${qui}. Une boutique suspendue, ou qui part, ne compte pas.`;
+}
+
 export function bilanRevenus(r: DonneesRevenus, pourEquipe: Set<string>, aujourdhui: string) {
   const boutiques = r.boutiques.map((b): BoutiqueRevenus => ({ ...b, ...(b.statut === "active" && pourEquipe.has(b.slug) ? { pour_equipe: true } : {}), pas_vendue: pourquoiPasVendue(b, aujourdhui) }));
   const somme = (l: BoutiqueRevenus[]) => l.reduce((n, b) => n + (b.prix ?? 0), 0);

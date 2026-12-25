@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(33);
+select plan(34);
 
 select tests.cree_utilisateur('admin401');
 insert into plateforme.administrateurs (user_id, role) values (tests.id('admin401'), 'super_admin');
@@ -61,14 +61,15 @@ select is(public.console_annuler_fermeture(tests.id('admin401'), tests.id('lib')
 select is((select count(*)::int from plateforme.journal_audit where boutique_id = tests.id('lib') and action = 'boutique.fermeture_annulee'), 1, 'une seule ligne au journal');
 
 -- Le jour dit : ouverte jusqu'au soir, fermée le lendemain.
-select public.console_prevoir_fermeture(tests.id('admin401'), tests.id('lib'), private.jour_tunis(), 'À bientôt.');
+select public.console_prevoir_fermeture(tests.id('admin401'), tests.id('lib'), private.jour_tunis(), 'Finissez vos commandes en route avant cette date.');
 select is(public.fermetures_du_jour(), '[]'::jsonb, 'le dernier jour, elle est encore ouverte');
 update plateforme.fermetures_prevues set le = private.jour_tunis() - 1 where boutique_id = tests.id('lib');
 create temporary table ferme401 as select public.fermetures_du_jour() as r;
 select is((select r #>> '{0,slug}' from ferme401), 'librairie-401', 'le lendemain, la tâche de l''heure la ferme');
 select is((select r #>> '{0,courriels}' is not null and jsonb_array_length(r #> '{0,courriels}') = 1 from ferme401), true, 'et dit à qui écrire');
 select is((select statut::text from plateforme.boutiques where id = tests.id('lib')), 'fermee', 'fermée');
-select is((select d.message from plateforme.departs d where d.boutique_id = tests.id('lib')), 'À bientôt.', 'avec le mot laissé');
+select is((select d.message from plateforme.departs d where d.boutique_id = tests.id('lib')), null, 'fermée, le mot d''avant (« finissez avant cette date ») ne reste pas en tête de son backoffice');
+select is((select r #> '{0,message}' from ferme401), 'null', 'ni dans l''e-mail de fermeture');
 select is((select d.fermee_par from plateforme.departs d where d.boutique_id = tests.id('lib')), tests.id('admin401'), 'au nom de qui l''a prévu');
 select is((select count(*)::int from plateforme.fermetures_prevues where boutique_id = tests.id('lib')), 0, 'plus rien de prévu');
 select is(public.fermetures_du_jour(), '[]'::jsonb, 'rejouée, la tâche ne refait rien');

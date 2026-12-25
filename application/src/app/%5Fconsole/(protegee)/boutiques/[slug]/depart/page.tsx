@@ -108,6 +108,7 @@ export default async function PageDepart({ params, searchParams }: {
           <h2 id="t-prevue">Elle ferme {auSoir(p.le)}</h2>
           <p>Notée le {quand(p.notee_le)}{p.par ? `, par ${p.par}` : ""}. D&apos;ici là, elle vend comme d&apos;habitude, et son équipe lit la date en tête de son backoffice. La nuit venue, elle ferme toute seule{p.prevenir && !demo ? " et ses propriétaires reçoivent l'e-mail de fermeture" : ""}.</p>
           {enCours.length ? <p className="message message-attention dp-message">En ce moment : {enumere(enCours)}. Ce qui ne sera pas fini ce soir-là restera à finir dans son backoffice, vitrine fermée.</p> : null}
+          {contrat ? <p className="aide">Son abonnement SkanFact, lui, ne s&apos;arrête pas tout seul ce soir-là : pensez à l&apos;arrêter dans <Link href={`${base}/facturation`} className="btn-lien">Facturation</Link>.</p> : null}
           {p.message ? <blockquote className="dp-mot">{p.message}</blockquote> : null}
           {superAdmin ? (
             <div className="dp-geste">
@@ -138,7 +139,7 @@ export default async function PageDepart({ params, searchParams }: {
             <span className="aide" id="dp-le-aide">Ce jour-là compris : elle ferme dans la nuit.</span>
           </div>
           <div className="champ">
-            <label htmlFor="dp-mot-date">Le mot à son équipe <span className="discret">(facultatif : lu dans l&apos;e-mail et en tête de son backoffice)</span></label>
+            <label htmlFor="dp-mot-date">Le mot à son équipe <span className="discret">(facultatif : lu dans l&apos;e-mail d&apos;annonce, et en tête de son backoffice jusqu&apos;à ce soir-là)</span></label>
             <textarea id="dp-mot-date" name="message" className="entree" rows={2} maxLength={600} defaultValue={messages.mot ?? e.prevue?.message ?? ""} placeholder="Comme convenu au téléphone. Finissez vos commandes en route avant cette date." />
           </div>
           {demo ? null : (

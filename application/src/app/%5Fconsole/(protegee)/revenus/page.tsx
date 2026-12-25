@@ -8,7 +8,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { SEUIL_RETARD_JOURS, montant } from "@/lib/console/skanfact";
 import { formateMontant } from "@/lib/prix";
 import { facturesDuMois, moisVoisin, type Echeance } from "@/lib/console/factures-du-mois";
-import { bilanRevenus, retardDit, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, phraseVendu, retardDit, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
 import { CANAUX, coutDepassement, niveauQuota, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 
 export const metadata: Metadata = { title: "Revenus" };
@@ -74,7 +74,7 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
           <b className="tbp-valeur">{v.aucunPrix ? "Prix à fixer" : `${tnd(v.mensuel)} HT`}</b>
           <span className="aide">
             {v.aucunPrix ? "Aucune formule n'a encore de prix."
-              : `${v.vendues ? `${pluriel(v.vendues, "boutique", "boutiques")} sur ${v.clientes}, dont un contrat d'abonnement court` : "Aucun contrat d'abonnement ne court"}. Ni les suspendues, ni celles qui partent.`}
+              : phraseVendu(v.vendues, v.clientes)}
           </span>
         </li>
         <li className="carte">
@@ -166,7 +166,7 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
       <section className="carte carte-plate rv-bloc" aria-labelledby="t-boutiques">
         <header className="rv-tete">
           <h2 id="t-boutiques">Par boutique</h2>
-          <p className="aide">Les boutiques clientes (hors démonstration et fermées), ouvertes d&apos;abord. « Vendue » : son contrat d&apos;abonnement court.{r.skanfact.lue_le ? ` SkanFact lu au plus tôt le ${dateJournal(r.skanfact.lue_le)}.` : ""}</p>
+          <p className="aide">Les boutiques clientes (hors démonstration et fermées), ouvertes d&apos;abord. « Vendue » : son contrat d&apos;abonnement est en cours.{r.skanfact.lue_le ? ` SkanFact lu au plus tôt le ${dateJournal(r.skanfact.lue_le)}.` : ""}</p>
         </header>
         {v.boutiques.length === 0 ? <p className="discret rv-vide">Aucune boutique cliente pour l&apos;instant.</p> : (
           <div className="defile">
