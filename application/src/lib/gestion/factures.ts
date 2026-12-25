@@ -43,7 +43,7 @@ export type LigneRegistre = FactureLue & { commande: string; matricule_fiscal: s
 /** Une marche entre le total des factures du mois et la TVA du mois (…_factures_et_tva_du_mois). `mois` : celui où le
  *  document compte, ou celui où il a été fait. */
 export type EcartTva = {
-  genre: "autre_mois" | "pas_livrees" | "annulees" | "faites_ailleurs" | "sans_facture" | "skanfact" | "avoirs_a_faire" | "autres" | "sans_taux";
+  genre: "autre_mois" | "pas_livrees" | "annulees" | "faites_ailleurs" | "sans_facture" | "skanfact" | "avoirs_a_faire" | "echanges_en_cours" | "autres" | "sans_taux";
   mois: string | null; ttc: number; tva: number; commandes: number;
   documents: { numero: string | null; commande: string }[];
 };
@@ -80,7 +80,8 @@ export function ditEcartTva(e: EcartTva, mois: string): { quoi: string; detail: 
     case "sans_facture": return { quoi: "Vendu sans facture", detail: `${commandes}, ce qui a été rendu est déduit.` };
     case "skanfact": return { quoi: "Facturé avec SkanFact", detail: `${commandes}.` };
     case "avoirs_a_faire": return { quoi: "Rendu au client, sans avoir encore", detail: `${commandes} : les avoirs sont à faire.` };
+    case "echanges_en_cours": return { quoi: "Rendu pour un échange en cours", detail: `${commandes} : l'avoir se fera quand la nouvelle pièce sera remise.` };
     case "sans_taux": return { quoi: "Articles sans taux de TVA", detail: `${commandes}, hors de la TVA du mois.` };
-    case "autres": return { quoi: "Autre écart", detail: "Un taux corrigé depuis la facture, ou un échange." };
+    case "autres": return { quoi: "Autre écart", detail: "Un taux corrigé depuis la facture, un échange, ou une facture refaite après un retour." };
   }
 }

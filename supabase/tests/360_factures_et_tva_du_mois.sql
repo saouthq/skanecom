@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(24);
+select plan(27);
 
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'catalogue.tva_defaut', '"19"'),
   (tests.id('A'), 'legal.raison_sociale', '"Essai SARL"'), (tests.id('A'), 'legal.adresse', '"12 avenue de Carthage, Tunis"'), (tests.id('A'), 'legal.matricule_fiscal', '"7654321B/A/M/000"')
@@ -109,6 +109,27 @@ select tests.avoir('lachee', '2026-11-07 10:00+01');
 select is(tests.lignes('2026-11-01'), 'autre_mois 2026-10 : -97000/-15487 (2) ; annulees : 193300/21787 (1) ; faites_ailleurs 2026-10 : 193300/21787 (1)', 'son avoir, en novembre');
 select is(tests.reste('2026-10-01') || ' ' || tests.reste('2026-11-01'), '0/0 0/0', 'et tout tombe juste');
 
+-- Un échange contre moins cher, sur une vente facturée : l'argent est rendu, l'avoir attend la remise de la nouvelle pièce.
+-- Ce n'est ni une vente sans facture, ni un avoir à faire.
+reset role;
+insert into public.variantes (id, boutique_id, produit_id, sku, options, prix_millimes, stock) values (tests.nouvel_id('petit'), tests.id('A'), tests.id('p_disj'), 'PETIT', '{"calibre":"10 A"}', 20000, 100);
+create function tests.echange(p_a_vide boolean, p_encaisser bigint, p_rendre bigint) returns jsonb language sql volatile as $$
+  select public.gestion_echanger(tests.id('A'), tests.n('change'), 'cle-echange-0000000360', jsonb_build_array(jsonb_build_object('ligne_id', tests.id('change_disj'), 'quantite', 1, 'remettre', true)),
+    jsonb_build_array(jsonb_build_object('variante_id', tests.id('petit'), 'quantite', 1)), 'taille', null, '{"mode":"envoi","piece":"livreur"}', '{"mode":"especes"}', p_a_vide, p_encaisser, p_rendre) $$;
+grant execute on function tests.echange(boolean, bigint, bigint) to authenticated;
+select tests.commande('change', '2026-10-20 10:00+01');
+select tests.connecte('proprio_a');
+select tests.facture('change', '2026-10-20 11:00+01');
+select tests.echange(false, (x ->> 'a_encaisser_millimes')::bigint, (x ->> 'a_rendre_millimes')::bigint) from tests.echange(true, null, null) x;
+select tests.rendu_le('change', '2026-10-21 10:00+01');
+select is(tests.lignes('2026-10-01') like '%sans_facture : 148300/14602 (1) ; echanges_en_cours : -30000/-4790 (1)', true, '30,000 rendus pour l''échange en cours : sa ligne, et toujours une seule vente sans facture');
+select is(tests.reste('2026-10-01'), '0/0', 'et le compte tombe juste');
+reset role;
+update public.commandes set statut = 'expediee' where echange_de = tests.id('change');
+update public.commandes set statut = 'livree', statut_paiement = 'paye' where echange_de = tests.id('change');
+select tests.connecte('proprio_a');
+select is(tests.lignes('2026-10-01') like '%sans_facture : 148300/14602 (1) ; avoirs_a_faire : -30000/-4790 (1)', true, 'la nouvelle pièce remise : son avoir est à faire');
+
 -- Un taux corrigé depuis la facture : dit à part, avec la commande.
 reset role;
 update public.commande_lignes set tva = 7 where id = tests.id('ok_disj');
@@ -123,7 +144,7 @@ select is((public.gestion_tva_periode(tests.id('A'), '2026-10-01', '2026-10-31')
 
 -- Le tableur : le jour qui la fait entrer dans la TVA.
 select is((select string_agg(distinct coalesce(x ->> 'tva_le', 'pas livrée'), ', ' order by coalesce(x ->> 'tva_le', 'pas livrée')) from jsonb_array_elements(public.gestion_export_factures(tests.id('A'), '2026-10-01', '2026-10-31')) x),
-  '2026-09-28, 2026-10-08, 2026-10-10, 2026-11-03, pas livrée', 'la livraison de chacune');
+  '2026-09-28, 2026-10-08, 2026-10-10, 2026-10-20, 2026-11-03, pas livrée', 'la livraison de chacune');
 select is((select x ->> 'tva_le' from jsonb_array_elements(public.gestion_export_factures(tests.id('A'), '2026-11-01', '2026-11-30')) x where x ->> 'genre' = 'avoir' and x ->> 'commande' = tests.n('rendue') limit 1), '2026-10-16', 'pour un avoir : le jour où l''argent a été rendu');
 
 -- Une boutique qui ne compte pas de TVA n'a rien à rapprocher.

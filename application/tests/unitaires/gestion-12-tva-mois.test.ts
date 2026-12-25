@@ -36,7 +36,8 @@ describe("des factures à la TVA du mois (alpha, Mourad N077)", () => {
     expect(dit({ genre: "faites_ailleurs", mois: "2026-10" })).toEqual({ quoi: "Livré ou rendu ce mois-ci, facturé en octobre 2026", detail: null });
     expect(dit({ genre: "sans_facture", commandes: 1204 }).detail).toBe(`${(1204).toLocaleString("fr-FR")} commandes, ce qui a été rendu est déduit.`);
     expect(dit({ genre: "skanfact" }).detail).toBe("1 commande.");
-    const quoi = (["pas_livrees", "annulees", "avoirs_a_faire", "sans_taux", "autres"] as const).map((genre) => dit({ genre }).quoi);
-    expect(quoi).toEqual(["Pas encore livré", "Commandes annulées ou refusées", "Rendu au client, sans avoir encore", "Articles sans taux de TVA", "Autre écart"]);
+    expect(dit({ genre: "echanges_en_cours" }).detail).toBe("1 commande : l'avoir se fera quand la nouvelle pièce sera remise.");
+    const quoi = (["pas_livrees", "annulees", "avoirs_a_faire", "echanges_en_cours", "sans_taux", "autres"] as const).map((genre) => dit({ genre }).quoi);
+    expect(quoi).toEqual(["Pas encore livré", "Commandes annulées ou refusées", "Rendu au client, sans avoir encore", "Rendu pour un échange en cours", "Articles sans taux de TVA", "Autre écart"]);
   });
 });
