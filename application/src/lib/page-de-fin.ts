@@ -57,6 +57,8 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
   // Pas encore partie : c'est là qu'un paiement se refait, ou se change.
   const enCours = aConfirmer || c.statut === "confirmee";
   const finie = ["livree", "refusee", "annulee"].includes(c.statut);
+  // Ce n'est pas l'acheteur qui ouvre la porte.
+  const autre = Boolean(c.livraison.nom) && !retrait;
   const enLigne = p?.mode_paiement === "konnect";
   const payee = enLigne && p.statut_paiement === "paye";
   const remboursee = enLigne && p.statut_paiement === "rembourse";
@@ -65,7 +67,7 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
   const etat = c.etat ? phraseEtat(p ? { ...c.etat, payee_en_ligne: payee } : c.etat) : null;
 
   const paiementRate = enAttente ? t.commande.paiementAttente : enCours ? t.commande.paiementEchoue : t.commande.paiementNonAbouti;
-  const ailleurs = c.livraison.nom && !retrait ? { indisponible: t.recoit.paiementIndisponible, note: t.recoit.paieNote }
+  const ailleurs = autre ? { indisponible: t.recoit.paiementIndisponible, note: t.recoit.paieNote }
     : retrait ? { indisponible: t.commande.paiementIndisponibleRetrait, note: t.commande.paiementAuRetraitNote }
     : { indisponible: t.commande.paiementIndisponible, note: t.commande.paiementALaLivraisonNote };
   const paiement: BlocPaiement | null = finie ? null
@@ -95,10 +97,11 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
     // Convenu avec un client professionnel, payée ou rendue : ni le livreur ni le comptoir n'encaisse.
     const rienALaRemise = payee || Boolean(c.reglement);
     const aLaRemise: Etape | null = rienALaRemise
-      ? { titre: retrait ? t.commande.suiteRemiseRetrait : t.commande.suiteRemise, texte: retrait ? t.commande.suitePayeeTexteRetrait : t.commande.suitePayeeTexte, fait: false }
+      ? { titre: retrait ? t.commande.suiteRemiseRetrait : t.commande.suiteRemise, texte: retrait ? t.commande.suitePayeeTexteRetrait : autre ? t.recoit.suitePayee : t.commande.suitePayeeTexte, fait: false }
       : retrait ? { titre: t.commande.suiteRetrait, texte: c.total_millimes === 0 ? t.commande.suiteRetraitRien : t.commande.suiteRetraitTexte(total), fait: false }
       : enLigne ? null
-      : { titre: t.commande.suiteLivraison, texte: c.total_millimes === 0 ? t.commande.suiteLivraisonRien : c.livraison.nom ? t.recoit.suitePaie(total) : t.commande.suiteLivraisonTexte(total, x.colis), fait: false };
+      : { titre: t.commande.suiteLivraison, fait: false,
+          texte: c.total_millimes === 0 ? (autre ? t.recoit.suiteRien : t.commande.suiteLivraisonRien) : autre ? t.recoit.suitePaie(total) : t.commande.suiteLivraisonTexte(total, x.colis) };
     // Partie, ou prête au magasin : c'est fait, et la phrase est celle du suivi.
     const preparation: Etape = !enCours
       ? { titre: statutDit(c), texte: etat ?? (retrait ? t.compte.etatRetrait : t.compte.etat)[c.statut] ?? "", fait: true }

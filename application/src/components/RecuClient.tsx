@@ -26,6 +26,7 @@ function phrasePaye(c: CommandeMienne): string {
   const x = t.compte.recu.paye;
   if (c.reglement) return `${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}.`.replace(/\.\.$/, ".").replace(/^./, (l) => l.toUpperCase());
   if (c.payee_en_ligne) return x.enLigne;
+  if (c.remboursee) return x.rembourse;
   if (c.total_millimes === 0) return x.rien;
   const le = JOUR.format(new Date(c.livree_le ?? c.cree_le));
   return c.sur_place ? x.comptoir(le) : c.mode_livraison === "retrait" ? x.retrait(le) : x.livraison(le);

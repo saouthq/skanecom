@@ -361,7 +361,8 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
         return rendre(m, { sujet: x.expediee.sujet(n, marque, retrait), apercu: x.expediee.apercu(retrait, c.autre_appele), titre: x.expediee.titre(retrait),
           paragraphes: [x.expediee.texte(c.echange_de, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined, c.autre_appele)], ...commun });
       case "livree":
-        return rendre(m, { sujet: x.livree.sujet(n, marque), apercu: x.livree.apercu, titre: x.livree.titre, paragraphes: [x.livree.texte(c.echange_de)], ...commun, recapitulatif: undefined });
+        return rendre(m, { sujet: x.livree.sujet(n, marque), apercu: c.autre_recoit ? x.livree.apercuAutre : x.livree.apercu, titre: x.livree.titre,
+          paragraphes: [(c.autre_recoit ? x.livree.texteAutre : x.livree.texte)(c.echange_de)], ...commun, recapitulatif: undefined });
       case "annulee": {
         const a = c.annulation;
         const partie = a?.partie ? x.annulee.partie[a.cause ?? "autre"] ?? x.annulee.partie.autre : null;

@@ -71,7 +71,7 @@ export function detailMessage(m: MessageDu): string {
       return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && c.total_millimes > 0 ? `${formatePrix(c.total_millimes)} ${c.autre_recoit ? "à régler par la personne qui reçoit" : "à la livraison"}` : null].filter(Boolean).join(", ");
     case "appel_manque": case "refusee": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
     // Pour qui n'a pas donné d'e-mail, c'est le seul message : il ne paie pas un colis annulé, et sait ce que devient son argent.
-    case "annulee": return [phraseSIlArrive(c, c.annulation), phraseArgent(c, ARGENT), (c.avoir_revenu_millimes ?? 0) > 0 && !c.avoir_arrete ? `Les ${formatePrix(c.avoir_revenu_millimes!)} de votre avoir sont revenus dessus.` : null].filter(Boolean).join(" ");
+    case "annulee": return [phraseSIlArrive(c, c.annulation, true), phraseArgent(c, ARGENT), (c.avoir_revenu_millimes ?? 0) > 0 && !c.avoir_arrete ? `Les ${formatePrix(c.avoir_revenu_millimes!)} de votre avoir sont revenus dessus.` : null].filter(Boolean).join(" ");
     case "retard": return m.detail?.arrivee ? jourAnnonce(m.detail.arrivee) : "";
     case "reponse": {
       // (un paramètre de modèle WhatsApp ne porte pas de retour à la ligne)
@@ -106,7 +106,7 @@ export function texteMessage(m: MessageDu): string {
   if (m.commande.echange) {
     const retrait = m.commande.mode_livraison === "retrait";
     switch (m.evenement) {
-      case "expediee": return retrait ? `${b} : votre échange ${n} est prêt. Vous pouvez venir le chercher.` : `${b} : votre échange ${n} est remis au livreur${d ? ` (${d})` : ""}.${m.commande.a_rendre === false ? "" : " Rendez-lui l'autre pièce."}`;
+      case "expediee": return retrait ? `${b} : votre échange ${n} est prêt. Vous pouvez venir le chercher.` : `${b} : votre échange ${n} est remis au livreur${d ? ` (${d})` : ""}.${m.commande.a_rendre === false ? "" : m.commande.autre_recoit ? " L'autre pièce est à lui rendre." : " Rendez-lui l'autre pièce."}`;
       case "livree": return `${b} : votre échange ${n} est fait. Merci.`;
       case "modifiee": return `${b} : votre échange ${n} a changé.${m.boutique.hote ? ` Détail : https://${m.boutique.hote}/suivi` : " Une question ? Répondez-nous."}`;
       default: return `${b} : votre échange ${n} est enregistré. La nouvelle pièce vous est réservée.`;

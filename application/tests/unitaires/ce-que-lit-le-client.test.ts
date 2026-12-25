@@ -3,7 +3,7 @@ import { etatVitrineFermee } from "@/lib/boutique-fermee";
 import type { CommandeSuivie } from "@/lib/commande";
 import { fr } from "@/lib/i18n/fr";
 import type { EtatPaiement } from "@/lib/page-de-fin";
-import { aVerse, phraseAnnulee, phraseArgent, phraseAvoir, phraseEtat, phraseNonLivree, phraseSIlArrive, statutDit, type AnnulationDite, type CommandeEnEtat } from "@/lib/suites";
+import { aVerse, motifDit, phraseAnnulee, phraseArgent, phraseAvoir, phraseEtat, phraseNonLivree, phraseSIlArrive, statutDit, type AnnulationDite, type CommandeEnEtat } from "@/lib/suites";
 
 /* Ce que lit le client une fois sa commande finie : annulée, revenue, perdue, remboursée. Une même commande se raconte
    de la même façon partout (relecture du 25/12/2026, quatorze constats) : l'argent déjà versé n'est jamais passé sous
@@ -128,7 +128,21 @@ describe("annulée (constats 1, 3, 12)", () => {
     expect(phraseSIlArrive({ autre_recoit: true }, route)).toBe("Si le colis arrive quand même, la personne qui reçoit doit le refuser : prévenez-la.");
     expect(phraseSIlArrive({}, annulee())).toBeNull();
     expect(phraseSIlArrive({}, annulee({ partie: true, cause: "perdue" }))).toBeNull();
+    expect(phraseSIlArrive({}, annulee({ partie: true, cause: "jamais_arrivee", revenu: true }))).toBeNull();
     expect(phraseSIlArrive({}, null)).toBeNull();
+    // Dans un SMS : la même chose, plus court.
+    expect(phraseSIlArrive({}, route, true)).toBe("Si le colis arrive quand même, refusez-le.");
+    expect(phraseSIlArrive({ autre_recoit: true }, route, true)).toBe("Si le colis arrive quand même, faites-le refuser.");
+  });
+  test("annulée à sa demande, puis perdue par le livreur : elle n'arrivera plus, on ne lui dit plus de la refuser", () => {
+    expect(lit({ colis_perdu: true }, { par: "demande", partie: true, cause: "plus_voulue" })).toBe("Annulée le 25 décembre, comme vous l'avez demandé. Vous ne devez rien.");
+    expect(lit({ colis_perdu: true, payee_en_ligne: true }, { partie: true, cause: "jamais_arrivee", motif: "Le colis n'est jamais arrivé" })).toBe("Annulée le 25 décembre : le colis n'est jamais arrivé. Elle est déjà payée : la boutique vous rembourse.");
+  });
+  test("un échange annulé : « Échange annulé » n'est pas un motif, l'équipe n'en a pas donné", () => {
+    expect(motifDit(annulee({ motif: "Échange annulé" }))).toBeNull();
+    expect(motifDit(annulee({ motif: "Pièce tachée" }))).toBe("Pièce tachée");
+    expect(lit({}, { motif: "Échange annulé" })).not.toContain("Motif");
+    expect(lit({}, { partie: true, cause: null, motif: "Échange annulé" })).toBe("La boutique l'a annulée le 25 décembre, après son départ. Vous ne devez rien. Si le colis arrive quand même, refusez-le.");
   });
 });
 
@@ -271,6 +285,14 @@ describe("la page de fin, rouverte trente jours (constats 6, 7, 14)", () => {
     expect(fin({ total_millimes: 0 })).toBe(fr.commande.suiteLivraisonRien);
     expect(fin({ mode_livraison: "retrait" })).toContain("vous réglez 107,000 TND en espèces en la retirant");
     expect(fin({ mode_livraison: "retrait", total_millimes: 0 })).toBe(fr.commande.suiteRetraitRien);
+  });
+  test("rien à payer, et quelqu'un d'autre ouvre la porte : ce n'est ni « il vous remet », ni « vous pouvez refuser »", () => {
+    const cadeau = { livraison: { ...suivie().livraison, nom: "Ines" } };
+    const fin = (plus: Partial<CommandeSuivie>, p: EtatPaiement | null = null) => pageDeFin(suivie({ ...cadeau, ...plus }), p, x).suite.at(-1)!.texte;
+    expect(fin({ mode_paiement: "konnect" }, konnect("paye"))).toBe("Rien à régler au livreur : il remet simplement le colis à la personne qui le reçoit.");
+    expect(fin({ total_millimes: 0 })).toBe("Rien à payer au livreur, tout est réglé. La personne qui reçoit le colis peut le refuser à la remise.");
+    // Au magasin, c'est l'acheteur qui vient, même si un nom reste noté.
+    expect(fin({ mode_paiement: "konnect", mode_livraison: "retrait" }, konnect("paye"))).toBe(fr.commande.suitePayeeTexteRetrait);
   });
   test("une précommande : l'arrivage d'abord, tant qu'elle n'est pas partie", () => {
     const f = pageDeFin(suivie({ attend_pieces: true, arrivage_prevu: "2027-01-12" }), null, x);
