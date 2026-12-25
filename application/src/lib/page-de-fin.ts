@@ -3,7 +3,7 @@ import { prenomDe, type CommandeSuivie } from "./commande";
 import { t } from "./i18n";
 import { retardDe } from "./livraison";
 import { formatePrix } from "./prix";
-import { direReglement, ouEnEstSaCommande, resteDe, resteEtDate } from "./reglement";
+import { direAuClient, ouEnEstSaCommande, resteDe, resteEtDate } from "./reglement";
 import { jourDit, phraseEtat, phraseJePaie, statutDit } from "./suites";
 
 /* ============================================================================
@@ -131,7 +131,7 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
       // Un acompte noté depuis : ce qui reste, comme dans son compte.
       !r ? null : (r.regle_millimes ?? 0) > 0 || resteDe(r, c.total_millimes) < c.total_millimes
         ? { titre: t.commande.suiteReglement, texte: `${majuscule(ouEnEstSaCommande(r, c.total_millimes, formatePrix))}.`, fait: resteDe(r, c.total_millimes) <= 0 }
-        : { titre: t.commande.suiteReglement, texte: t.commande.suiteReglementTexte(total, direReglement(r)), fait: false },
+        : { titre: t.commande.suiteReglement, texte: t.commande.suiteReglementTexte(total, direAuClient(r)), fait: false },
     ].filter((e): e is Etape => e !== null);
   }
 }

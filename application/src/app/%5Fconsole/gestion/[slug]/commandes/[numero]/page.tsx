@@ -53,6 +53,7 @@ import {
   age,
   dePassage,
   enTete,
+  libelleMessage,
   libelleStatut,
   lienAppel,
   lienWhatsApp,
@@ -494,11 +495,6 @@ function progressionDe(f: Fiche): EtapeProgression[] {
 export async function generateMetadata({ params }: { params: Promise<{ numero: string }> }): Promise<Metadata> {
   return { title: (await params).numero };
 }
-
-const LIBELLES_EVENEMENT_MESSAGE: Record<string, string> = {
-  recue: "commande reçue", confirmee: "confirmée", expediee: "remise au livreur", livree: "livrée", annulee: "annulée",
-  modifiee: "modifiée", appel_manque: "appelé, sans vous joindre", retard: "en retard", refusee: "pas livrée", reponse: "votre réponse",
-};
 
 export default async function FicheCommande({
   params,
@@ -1764,7 +1760,7 @@ export default async function FicheCommande({
                   {messagesClient.map((m) => (
                     <li key={`${m.evenement}-${m.le}`} data-etat={m.etat}>
                       <Icone nom={m.canal === "whatsapp" ? "telephone" : "courriel"} taille={14} />
-                      {m.canal === "whatsapp" ? "WhatsApp" : "SMS"} « {LIBELLES_EVENEMENT_MESSAGE[m.evenement] ?? m.evenement} »
+                      {m.canal === "whatsapp" ? "WhatsApp" : "SMS"} « {libelleMessage(m.evenement, retrait)} »
                       {" "}<span className="discret">
                         {m.etat === "fait" ? `envoyé ${quand(m.le, maintenant)}` : m.etat === "a_envoyer" ? "en cours d'envoi" : m.etat === "sans_numero" ? "pas de numéro valable" : `non parti${m.erreur ? ` (${m.erreur})` : ""}`}
                       </span>

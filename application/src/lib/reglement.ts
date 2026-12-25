@@ -74,12 +74,16 @@ export function direReglement(r: Reglement | ReglementConvenu): string {
   return `${parMoyen(r.moyen)}, ${r.delai} jours après la livraison`;
 }
 
+/** La même chose, dite à son client avec un seul mot pour la date : « avant le ». La page de fin et l'e-mail disaient « le
+ *  31 décembre » quand le suivi, le compte et le rappel disaient « avant le 31 décembre ». */
+export const direAuClient = (r: ReglementConvenu): string =>
+  r.echeance_le && !r.avance ? `${parMoyen(r.moyen)}, avant le ${jourLong(r.echeance_le)}` : direReglement(r);
+
 /** Où en est le règlement d'une commande, dit à son client : ce qu'il doit, comment et pour quand ; « réglée » quand tout est là. */
 export function ouEnEstLeReglement(r: ReglementConvenu, totalMillimes: number, prix: (millimes: number) => string): { regle: boolean; texte: string } {
   const recu = r.regle_millimes ?? 0;
   if (recu > 0 && recu >= totalMillimes) return { regle: true, texte: `réglée ${commentReglee(r)}` };
-  const quand = r.echeance_le ? `${parMoyen(r.moyen)}, avant le ${jourLong(r.echeance_le)}` : direReglement(r);
-  return { regle: false, texte: `${recu > 0 ? `reste ${prix(totalMillimes - recu)} ` : ""}à régler ${quand}` };
+  return { regle: false, texte: `${recu > 0 ? `reste ${prix(totalMillimes - recu)} ` : ""}à régler ${direAuClient(r)}` };
 }
 
 /** Ce qu'il doit encore sur sa commande. */

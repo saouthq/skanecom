@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ETAPES, LIBELLES_CANAL, LIBELLES_ORIGINE_NON_RETRAIT, LIBELLES_ORIGINE_REFUS, LIBELLES_RESULTAT, LIBELLES_ROLE, LIBELLES_STATUT, PEUT_CONFIRMER, PEUT_REPONDRE,
-  age, libelleStatut, lienAppel, lienSms, lienWhatsApp, messageConfirmation, messagePrete, messageRefus, quand, telephoneLisible, messageDernierEssai, sansPoint } from "@/lib/gestion/libelles";
+  age, libelleStatut, lienAppel, lienSms, lienWhatsApp, messageConfirmation, messagePrete, messageRefus, quand, telephoneLisible, messageDernierEssai, sansPoint, libelleMessage } from "@/lib/gestion/libelles";
 
 /* Les mots du backoffice et ses petits outils : statuts, dates à l'heure de
    Tunis, âge d'une commande, téléphones tunisiens, messages WhatsApp. */
@@ -302,5 +302,16 @@ describe("trois appels sans réponse", () => {
     expect(sansPoint("Pas avant 17 h. ")).toBe("Pas avant 17 h");
     expect(sansPoint("À voir...")).toBe("À voir...");
     expect(sansPoint("Demain")).toBe("Demain");
+  });
+
+  test("l'historique dit chaque SMS avec des mots, jamais avec le nom de la base", () => {
+    expect(libelleMessage("demande_suivi")).toBe("demande faite au suivi");
+    for (const e of ["recue", "confirmee", "expediee", "livree", "annulee", "modifiee", "appel_manque", "retard", "refusee", "reponse", "demande_suivi"]) {
+      expect(libelleMessage(e)).not.toContain("_");
+    }
+    expect([libelleMessage("expediee"), libelleMessage("expediee", true)]).toEqual(["remise au livreur", "prête au magasin"]);
+    expect([libelleMessage("livree", true), libelleMessage("refusee", true), libelleMessage("retard", true)]).toEqual(["retirée", "pas retirée", "en retard"]);
+    // Un message que cette version ne connaît pas encore (la base a de l'avance).
+    expect(libelleMessage("nouveau")).toBe("nouveau");
   });
 });

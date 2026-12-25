@@ -565,6 +565,11 @@ describe("corrigée par le client (…_corriger_commande)", () => {
     expect(c.texte).toContain("a corrigé le nom ou l'adresse de sa commande");
     expect(c.texte).toContain("/gestion/maymar/commandes/CMD-2026-00042");
   });
+  test("à régler à une date convenue : « avant le », comme son suivi et son compte, jamais « le »", () => {
+    const paie = (reglement: object) => /Paiement :\n(.*)/.exec(courrielCommande(maymar, du("confirmee", { statut: "confirmee", reglement } as never), liens).texte)?.[1]?.replace(/\s+/g, " ");
+    expect(paie({ moyen: "virement", delai: null, echeance_le: "2026-12-31" })).toBe("274,000 TND, par virement, avant le 31 décembre 2026. Rien à payer au livreur.");
+    expect(paie({ moyen: "cheque", delai: 30, echeance_le: null })).toBe("274,000 TND, par chèque, 30 jours après la livraison. Rien à payer au livreur.");
+  });
   test("livrée à qui règle plus tard : la somme et la date, enfin connue ; réglée, ou payée à la remise : rien de plus", () => {
     const paie = (reglement: object | null) => /Paiement :\n(.*)/.exec(courrielCommande(maymar, du("livree", { statut: "livree", reglement } as never), liens).texte)?.[1]?.replace(/\s+/g, " ") ?? null;
     expect(paie({ moyen: "cheque", delai: 30, echeance_le: "2027-01-24" })).toBe("274,000 TND à régler par chèque, avant le 24 janvier 2027.");

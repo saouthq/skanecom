@@ -1,5 +1,6 @@
 import { formatePrix } from "@/lib/prix";
 import type { Role } from "@/lib/console/session";
+import type { MessageDu } from "@/lib/messages/commandes";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -235,3 +236,17 @@ export function messageRefus(indice: string | undefined, message: string): strin
       return message;
   }
 }
+
+/** Les SMS et WhatsApp d'une commande, dans son historique. Chaque message a son libellé, sinon rien ne compile : l'équipe
+ *  lisait « demande_suivi » pour celui qui prévient d'une demande faite sans se connecter. */
+const LIBELLES_MESSAGE: Record<MessageDu["evenement"], string> = {
+  recue: "commande reçue", confirmee: "confirmée", expediee: "remise au livreur", livree: "livrée", annulee: "annulée",
+  modifiee: "modifiée", appel_manque: "appelé, sans vous joindre", retard: "en retard", refusee: "pas livrée", reponse: "votre réponse",
+  demande_suivi: "demande faite au suivi",
+};
+/** Retirée au magasin, une commande n'est ni remise au livreur, ni livrée. */
+const LIBELLES_MESSAGE_RETRAIT: Partial<typeof LIBELLES_MESSAGE> = { expediee: "prête au magasin", livree: "retirée", refusee: "pas retirée" };
+export const libelleMessage = (evenement: string, retrait = false): string => {
+  const e = evenement as MessageDu["evenement"];
+  return (retrait ? LIBELLES_MESSAGE_RETRAIT[e] : undefined) ?? LIBELLES_MESSAGE[e] ?? evenement;
+};

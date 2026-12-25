@@ -96,6 +96,8 @@ describe("un cadeau, et « c'est moi qui paie »", () => {
     const fin = (reglement: object | null) => clair(pageDeFin(suivie({ statut: "livree", etat: { statut: "livree", mode_livraison: "domicile" }, reglement } as never), null, x as Parameters<typeof pageDeFin>[2]).etat ?? "");
     expect(fin({ moyen: "virement", delai: 30, echeance_le: "2027-04-02" })).toBe("Livrée. Merci de votre confiance. 40,000 TND à régler par virement, avant le 2 avril 2027.");
     expect(fin(null)).toBe("Livrée. Merci de votre confiance.");
+    // Avant la livraison, le même « avant le » : elle disait « le 2 avril » quand le suivi disait « avant le 2 avril ».
+    expect(etapes(suivie({ statut: "confirmee", reglement: { moyen: "virement", delai: null, echeance_le: "2027-04-02" } } as never)).at(-1)![1]).toBe("Vous réglez 40,000 TND à la boutique, par virement, avant le 2 avril 2027.");
   });
   test("au suivi, au compte et dans ses e-mails : ce qu'il lui reste à faire, et ce qui arrive sinon", () => {
     const dit = (statut: string, plus: object = {}) => { const r = rappelJePaie({ statut, total_millimes: 40_000, je_paie: true, ...plus }); return r && clair(r); };
