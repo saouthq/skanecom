@@ -93,6 +93,8 @@ export type FaitsDits = {
   /** Ce qui est revenu sur l'avoir qu'elle avait dépensé ; `avoir_arrete` : il ne se dépense plus (sa date est passée). */
   avoir_revenu_millimes?: number;
   avoir_arrete?: boolean;
+  /** Le livreur l'a perdu, revenue sans être livrée ou annulée en route : il n'arrivera plus. */
+  colis_perdu?: boolean;
   /** Quelqu'un d'autre reçoit le colis ; et c'est lui que le livreur appelle. */
   autre_recoit?: boolean;
   autre_appele?: boolean;
@@ -165,16 +167,20 @@ export type AnnulationDite = {
   /** Le colis est de retour à la boutique : il n'arrivera plus chez lui. */
   revenu?: boolean;
 };
-/** « Refusez-le s'il arrive » : tant qu'on ne le sait ni perdu, ni revenu à la boutique. */
-export const peutEncoreArriver = (a: AnnulationDite): boolean => Boolean(a.partie) && a.cause !== "perdue" && !a.revenu;
-/** … et à qui le dire : ce n'est pas toujours l'acheteur qui ouvre la porte. */
-export const phraseSIlArrive = (c: { autre_recoit?: boolean }, a: AnnulationDite | null | undefined): string | null =>
-  !a || !peutEncoreArriver(a) ? null : c.autre_recoit ? t.compte.annuleePartie.siIlArriveAutre : t.compte.annuleePartie.siIlArrive;
-/** Son motif, si la phrase ne le dit pas déjà (« le colis n'est jamais arrivé », « à votre demande »). */
+/** « Refusez-le s'il arrive » : tant qu'on ne le sait ni perdu (d'emblée, ou plus tard), ni revenu à la boutique.
+ *  … et à qui le dire : ce n'est pas toujours l'acheteur qui ouvre la porte. `court` : dans un SMS. */
+export function phraseSIlArrive(c: Pick<FaitsDits, "autre_recoit" | "colis_perdu">, a: AnnulationDite | null | undefined, court = false): string | null {
+  if (!a?.partie || a.cause === "perdue" || a.revenu || c.colis_perdu) return null;
+  const x = t.compte.annuleePartie;
+  return !c.autre_recoit ? x.siIlArrive : court ? x.siIlArriveAutreCourt : x.siIlArriveAutre;
+}
+/** Son motif, si la phrase ne le dit pas déjà (« le colis n'est jamais arrivé », « à votre demande », « échange annulé »). */
 export const motifDit = (a: AnnulationDite): string | null =>
-  !a.motif || a.cause === "jamais_arrivee" || a.cause === "plus_voulue" || (a.cause === "perdue" && a.motif === PERDU) ? null : a.motif;
+  !a.motif || a.motif === ECHANGE_ANNULE || a.cause === "jamais_arrivee" || a.cause === "plus_voulue" || (a.cause === "perdue" && a.motif === PERDU) ? null : a.motif;
 /** Le motif que la base écrit pour cette raison (public.gestion_annuler_partie). */
 const PERDU = "Le colis s'est perdu ou abîmé en route";
+/** … et celui qu'elle écrit pour un échange annulé, l'équipe n'en donnant pas (public.gestion_annuler_echange). */
+const ECHANGE_ANNULE = "Échange annulé";
 type Annulee = SonArgent & FaitsDits & { annulee_le?: string | null; code_promo?: string | null };
 /** Annulée : quand et par qui, ce que devient son argent, et pourquoi. Refusée au téléphone, la note de l'appel reste à l'équipe. */
 export function phraseAnnulee(c: Annulee, a: AnnulationDite): string {

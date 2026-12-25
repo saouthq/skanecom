@@ -16,7 +16,10 @@
 --  · « ce colis tarde » restait « sans réponse » sur une commande annulée
 --    ou livrée ;
 --  · la page de fin, rouverte plus tard, ne savait pas ce qu'était devenue
---    la commande.
+--    la commande ;
+--  · annulée en route puis déclarée perdue par le livreur, on lui disait
+--    encore de refuser le colis s'il arrive ;
+--  · et la fiche de la boutique promettait l'avoir revenu, même périmé.
 -- Aucune boutique ne change de comportement : on dit mieux ce qui est déjà
 -- arrivé. Les clés s'ajoutent : une application d'avant ne les lit pas.
 -- =====================================================================
@@ -45,6 +48,20 @@ $$;
 -- ---------------------------------------------------------------------
 -- 1. Les mêmes faits pour tous les textes
 -- ---------------------------------------------------------------------
+-- L'avoir qui l'a réglée ne se dépense plus : sa date est passée, ou la boutique l'a arrêté. Le client le lit une
+-- fois la commande finie, la boutique le sait avant de l'annuler.
+create function private.avoir_arrete(p_c public.commandes)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.codes_promo p
+                  where p.boutique_id = p_c.boutique_id and p.id = p_c.code_promo_id and p.avoir and (not p.actif or p.fin <= now()));
+$$;
+revoke all on function private.avoir_arrete(public.commandes) from public, anon, authenticated, service_role;
+
 -- Lu aussi au suivi SANS compte (un numéro et un téléphone suffisent) : des sommes et des oui ou non,
 -- jamais un nom, un numéro, ni le code d'un avoir.
 create function private.dit_a_l_acheteur(p_c public.commandes)
@@ -65,10 +82,10 @@ as $$
        where rc.boutique_id = p_c.boutique_id and rc.commande_id = p_c.id and r.annule_motif = 'rendu'), 0)::bigint else 0 end,
     -- L'avoir qu'elle avait dépensé est revenu dessus (private.avoir_solde ne compte pas ces commandes).
     'avoir_revenu_millimes', case when p_c.statut in ('annulee', 'refusee') then private.regle_par_avoir(p_c) else 0 end,
-    -- Mais sa date est passée, ou la boutique l'a arrêté : on ne lui dit pas de le dépenser.
-    'avoir_arrete', p_c.statut in ('annulee', 'refusee') and exists (
-      select 1 from public.codes_promo p
-       where p.boutique_id = p_c.boutique_id and p.id = p_c.code_promo_id and p.avoir and (not p.actif or p.fin <= now())),
+    -- Mais il ne se dépense plus : on ne le lui propose pas.
+    'avoir_arrete', p_c.statut in ('annulee', 'refusee') and private.avoir_arrete(p_c),
+    -- Le livreur l'a perdu, qu'elle soit revenue sans être livrée ou annulée en route : il n'arrivera plus.
+    'colis_perdu', p_c.statut in ('annulee', 'refusee') and p_c.colis_perdu_le is not null,
     -- Quelqu'un d'autre reçoit le colis ; et c'est lui que le livreur appelle, si l'on a laissé son numéro.
     'autre_recoit', p_c.mode_livraison = 'domicile' and nullif(btrim(p_c.livraison_nom), '') is not null,
     'autre_appele', p_c.mode_livraison = 'domicile' and nullif(btrim(p_c.livraison_telephone), '') is not null
@@ -102,6 +119,11 @@ select pg_temp.retouche('public.messages_commandes_file(uuid, integer)',
                                      'payee_en_ligne', v_c.mode_paiement = 'konnect' and v_c.statut_paiement = 'paye',
                                      'annulation', private.annulation_dite(v_c) - 'motif', 'compte', private.commande_a_compte(v_c))
                   || private.dit_a_l_acheteur(v_c));$b$);
+
+-- La fiche de la boutique : avant d'annuler, elle sait si l'avoir qui revient se dépensera encore.
+select pg_temp.retouche('public.gestion_commande(uuid, text)',
+  $a$'par_avoir_millimes', private.regle_par_avoir(c),$a$,
+  $b$'par_avoir_millimes', private.regle_par_avoir(c), 'avoir_arrete', private.avoir_arrete(c),$b$);
 
 -- ---------------------------------------------------------------------
 -- 2. « Ce colis tarde » n'attend plus de réponse une fois la commande finie

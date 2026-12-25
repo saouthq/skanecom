@@ -885,6 +885,10 @@ describe("ce qui suit la commande", () => {
   test("l'échange, vu du client", () => {
     expect(fr.suites.echangeDe("SEL-7")).toBe("Échange de la commande SEL-7");
     expect(fr.suites.aRendre("1 × Blazer · 40")).toBe("À rendre au livreur : 1 × Blazer · 40.");
+    expect(fr.suites.reprise("1 × Blazer · 40", "20,000 TND")).toBe("Un livreur passe reprendre : 1 × Blazer · 40. Il vous remet 20,000 TND en espèces.");
+    // Un autre a reçu la commande : c'est chez lui que le livreur passe, et à lui qu'il remet l'argent.
+    expect(fr.suites.reprise("1 × Blazer · 40", "20,000 TND", true)).toBe("Un livreur passe reprendre : 1 × Blazer · 40, chez la personne qui a reçu le colis. Il lui remet 20,000 TND en espèces.");
+    expect(fr.suites.reprise("1 × Blazer · 40", null, true)).toBe("Un livreur passe reprendre : 1 × Blazer · 40, chez la personne qui a reçu le colis.");
     expect(fr.suites.dire.echange.jusquau("4 janvier")).toBe("possible jusqu'au 4 janvier");
     expect(fr.suites.demande.reponse("Chez Nadia")).toBe("Réponse de Chez Nadia");
   });

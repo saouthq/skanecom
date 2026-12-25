@@ -4,7 +4,7 @@ import { Icone } from "@/components/console/Icone";
 import { Liste } from "@/components/console/Liste";
 import { piecesEnClair } from "@/lib/gestion/echange";
 import { lienWhatsApp } from "@/lib/gestion/libelles";
-import { messageDeReprise } from "@/lib/gestion/prevenir";
+import { messageDeReprise, type Autrui } from "@/lib/gestion/prevenir";
 import { modesDeRendre, plafondRendu } from "@/lib/gestion/rendre";
 import type { Reprise } from "@/lib/gestion/reprise";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
@@ -19,20 +19,20 @@ import type { RetoursCommande } from "./RetourClient";
    ========================================================================== */
 
 /** La reprise à faire : le bordereau, le message au livreur, et la suite. */
-export function RepriseEnCours({ r, slug, action, prenom, telephone, boutique, quand, peutAnnuler }: {
-  r: Reprise; slug: string; action: string; prenom: string; telephone: string; boutique: string; quand: string; peutAnnuler: boolean;
+export function RepriseEnCours({ r, slug, action, prenom, telephone, boutique, autrui, quand, peutAnnuler }: {
+  r: Reprise; slug: string; action: string; prenom: string; telephone: string; boutique: string; /** Un autre a reçu la commande. */ autrui: Autrui; quand: string; peutAnnuler: boolean;
 }) {
   const bordereau = `/gestion/${slug}/bordereaux?reprise=${encodeURIComponent(r.numero)}`;
   const pieces = piecesEnClair(r.pieces);
   return (
     <section className="bo-reprise" aria-label="Reprise chez le client" id="reprise">
-      <p><Icone nom="camion" taille={16} /> <span><b>Le livreur doit reprendre {pieces}</b> chez {prenom}.{" "}
+      <p><Icone nom="camion" taille={16} /> <span><b>Le livreur doit reprendre {pieces}</b> chez {autrui?.recoit ? r.nom : prenom}.{" "}
         {r.a_rendre_millimes ? <>Il lui remet <b>{formatePrix(r.a_rendre_millimes)}</b> en espèces : donnez-les-lui avant qu&apos;il parte.</> : "Il ne remet pas d'argent."}</span></p>
       {r.consigne ? <p className="discret">Pour le livreur : {r.consigne}</p> : null}
       <div className="bo-boutons">
         <Link href={bordereau} className="btn btn-primaire btn-petit"><Icone nom="fichier" taille={14} /> Imprimer le bordereau</Link>
         <Link href={`${bordereau}&vue=tournee`} className="btn btn-second btn-petit"><Icone nom="message" taille={14} /> L&apos;envoyer au livreur</Link>
-        <a href={lienWhatsApp(telephone, messageDeReprise({ prenom, boutique, numero: r.numero, pieces, rendreMillimes: r.a_rendre_millimes }))} target="_blank" rel="noopener noreferrer" className="btn btn-second btn-petit">Prévenir {prenom} sur WhatsApp</a>
+        <a href={lienWhatsApp(telephone, messageDeReprise({ prenom, boutique, numero: r.numero, pieces, rendreMillimes: r.a_rendre_millimes, autrui }))} target="_blank" rel="noopener noreferrer" className="btn btn-second btn-petit">Prévenir {prenom} sur WhatsApp</a>
         {peutAnnuler ? (
           <Confirmation
             id="annuler-reprise"

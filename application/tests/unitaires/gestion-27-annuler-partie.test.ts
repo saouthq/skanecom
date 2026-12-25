@@ -23,6 +23,8 @@ describe("ceQuIlLira — la phrase, avant d'appuyer", () => {
     expect(lit("jamais_arrivee", "revenu")).toBe("Annulée : le colis n'est jamais arrivé. Vous ne devez rien.");
     expect(lit("perdue", "perdu")).toBe("Annulée : le colis s'est perdu ou abîmé en route. Vous ne devez rien.");
     expect(lit("client", "revenu")).toBe("Annulée, comme vous l'avez demandé. Vous ne devez rien.");
+    // Il n'en voulait plus, et le livreur l'a perdu : il n'y a plus rien à refuser.
+    expect(lit("client", "perdu")).toBe("Annulée, comme vous l'avez demandé. Vous ne devez rien.");
     expect(lit("autre", "revient", "Zone non desservie. ")).toBe("La boutique l'a annulée, après son départ. Vous ne devez rien. Si le colis arrive quand même, refusez-le. Motif : Zone non desservie.");
     expect(lit("autre", "perdu", "Aramex ne le retrouve pas")).toBe("Annulée : le colis s'est perdu ou abîmé en route. Vous ne devez rien. Motif : Aramex ne le retrouve pas.");
   });
@@ -32,6 +34,8 @@ describe("ceQuIlLira — la phrase, avant d'appuyer", () => {
   });
   test("payée avec un avoir, ou reçue par quelqu'un d'autre : la fiche annonce ce qu'il lira (relecture du 25/12)", () => {
     expect(lit("perdue", "perdu", "", { avoir_millimes: 107_000, code: "AVOIR-7K2" })).toBe("Annulée : le colis s'est perdu ou abîmé en route. Vous ne devez rien. Les 107,000 TND de votre avoir AVOIR-7K2 sont revenus dessus : vous pouvez les dépenser à nouveau.");
+    // Son avoir ne se dépense plus : la fiche ne le promet pas.
+    expect(lit("perdue", "perdu", "", { avoir_millimes: 107_000, avoir_arrete: true, code: "AVOIR-7K2" })).toEndWith("Les 107,000 TND de votre avoir AVOIR-7K2 sont revenus dessus, mais il n'est plus valable : demandez à la boutique.");
     expect(lit("jamais_arrivee", "revient", "", { autre_recoit: true })).toEndWith("Si le colis arrive quand même, la personne qui reçoit doit le refuser : prévenez-la.");
   });
   test("prête au magasin : rien n'est en route", () => {

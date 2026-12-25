@@ -91,18 +91,26 @@ export function messageModifiee(c: { prenom: string; boutique: string; numero: s
 export const messageReponse = (c: { prenom: string; boutique: string; numero: string; reponse: string }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}, au sujet de votre commande ${c.numero}. ${c.reponse}`;
 
-/** Quelqu'un d'autre reçoit le colis : c'est lui qui paie à la porte, et lui que le livreur appelle si l'on a son numéro. */
-export type Autrui = { appele: boolean } | null;
+/** Le colis ne va pas à l'acheteur, ou pas à son numéro. `recoit` : un autre nom, c'est lui qui ouvre la porte et qui paie ;
+ *  `appele` : un autre numéro, c'est lui que le livreur appelle. Les mêmes règles que private.dit_a_l_acheteur : ce message et
+ *  l'e-mail ne se contredisent pas. */
+export type Autrui = { recoit: boolean; appele: boolean } | null;
+export function autruiDe(contact: { telephone: string }, livraison: { nom?: string | null; telephone?: string | null }, retrait: boolean): Autrui {
+  const [recoit, appele] = [Boolean(livraison.nom), Boolean(livraison.telephone) && livraison.telephone !== contact.telephone];
+  return !retrait && (recoit || appele) ? { recoit, appele } : null;
+}
 
 /** Son colis est parti : avec qui, jusqu'à quel jour l'attendre, combien préparer, et par qui. */
 export function messagePartie(c: { prenom: string; boutique: string; numero: string; transporteur: string | null; suivi: string | null; jour: string | null; aPayerMillimes: number; /** Un échange : la pièce que le livreur reprend. */ aRendre?: boolean; autrui?: Autrui }): string {
   const somme = c.aPayerMillimes > 0 ? formatePrix(c.aPayerMillimes) : null;
   const debut = `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est partie${c.transporteur ? ` avec ${c.transporteur}` : ""}${c.suivi ? ` (suivi ${c.suivi})` : ""}.`;
-  const suite = c.autrui
-    ? [c.jour ? `Elle arrivera au plus tard le ${c.jour}.` : null, somme ? `La personne qui reçoit réglera ${somme} au livreur.` : "Rien à payer au livreur.", c.aRendre ? "L'autre pièce est à lui rendre." : null,
-      c.autrui.appele ? "Il l'appellera avant de passer." : "Gardez votre téléphone près de vous : c'est vous qu'il appelle avant de passer."]
-    : [c.jour ? `Vous l'aurez au plus tard le ${c.jour}.` : null, somme ? `À préparer pour le livreur : ${somme}.` : "Rien à payer au livreur.", c.aRendre ? "Rendez-lui l'autre pièce." : null, "Gardez votre téléphone près de vous."];
-  return [debut, ...suite].filter(Boolean).join(" ");
+  // « Il l'appellera » : seulement quand la phrase d'avant nomme la personne qui reçoit.
+  const appel = c.autrui?.appele ? (c.autrui.recoit && somme && !c.aRendre ? "Il l'appellera avant de passer." : "Il appellera la personne qui reçoit avant de passer.")
+    : c.autrui ? "Gardez votre téléphone près de vous : c'est vous qu'il appelle avant de passer." : "Gardez votre téléphone près de vous.";
+  const suite = c.autrui?.recoit
+    ? [c.jour ? `Elle arrivera au plus tard le ${c.jour}.` : null, somme ? `La personne qui reçoit réglera ${somme} au livreur.` : "Rien à payer au livreur.", c.aRendre ? "L'autre pièce est à lui rendre." : null]
+    : [c.jour ? `Vous l'aurez au plus tard le ${c.jour}.` : null, somme ? `À préparer pour le livreur : ${somme}.` : "Rien à payer au livreur.", c.aRendre ? "Rendez-lui l'autre pièce." : null];
+  return [debut, ...suite, appel].filter(Boolean).join(" ");
 }
 
 /** Appelé, pas joint : qui l'a appelé, et ce qu'on attend de lui. */
@@ -116,18 +124,21 @@ export const messageRetard = (c: { prenom: string; boutique: string; numero: str
   "Nous demandons au livreur où elle est. L'avez-vous reçue entre-temps ?";
 
 /** Revenue sans avoir été livrée, ou perdue par le livreur : ce qui s'est passé, et ce qu'on lui propose.
- *  `payee` : il a versé quelque chose, en ligne ou d'avance ; `avoirMillimes` : ce qui est revenu sur son avoir. */
-export const messageNonLivree = (c: { prenom: string; boutique: string; numero: string; perdu: boolean; payee: boolean; avoirMillimes?: number; autrui?: Autrui }): string =>
+ *  `payee` : il a versé quelque chose, en ligne ou d'avance ; `avoirMillimes` : ce qui est revenu sur son avoir, dont la date
+ *  est peut-être passée (`avoirArrete`) : on ne lui laisse pas croire qu'il se dépense encore. */
+export const messageNonLivree = (c: { prenom: string; boutique: string; numero: string; perdu: boolean; payee: boolean; avoirMillimes?: number; avoirArrete?: boolean; autrui?: Autrui }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}. ` +
   (c.perdu
     ? `Le livreur a perdu le colis de votre commande ${c.numero}, et nous nous en excusons.`
-    : `Le livreur n'a pas pu ${c.autrui ? "" : "vous "}remettre votre commande ${c.numero} : elle revient chez nous.`) +
-  `${c.avoirMillimes ? ` Les ${formatePrix(c.avoirMillimes)} de votre avoir sont revenus dessus.` : ""} ` +
-  `Voulez-vous que nous ${c.perdu ? "vous en envoyions un autre" : `${c.autrui ? "" : "vous "}la renvoyions`}${c.payee ? ", ou préférez-vous être remboursé" : c.perdu ? ", ou préférez-vous en rester là" : ""} ?`;
+    : `Le livreur n'a pas pu ${c.autrui?.recoit ? "" : "vous "}remettre votre commande ${c.numero} : elle revient chez nous.`) +
+  `${c.avoirMillimes ? ` Les ${formatePrix(c.avoirMillimes)} de votre avoir sont revenus dessus${c.avoirArrete ? ", mais il n'est plus valable" : ""}.` : ""} ` +
+  `Voulez-vous que nous ${c.perdu ? "vous en envoyions un autre" : `${c.autrui?.recoit ? "" : "vous "}la renvoyions`}${c.payee ? ", ou préférez-vous être remboursé" : c.perdu ? ", ou préférez-vous en rester là" : ""} ?`;
 
-/** Le livreur passe reprendre une pièce (…_reprise) : le client sait quoi préparer, et ce qu'on lui rend. */
-export const messageDeReprise = (c: { prenom: string; boutique: string; numero: string; pieces: string; rendreMillimes: number }): string =>
-  `Bonjour ${c.prenom}, ici ${c.boutique}. Notre livreur passe chez vous reprendre ${c.pieces} (commande ${c.numero}).${c.rendreMillimes ? ` Il vous remet ${formatePrix(c.rendreMillimes)} en espèces.` : ""}`;
+/** Le livreur passe reprendre une pièce (…_reprise) : le client sait quoi préparer, et ce qu'on lui rend. Un autre a reçu
+ *  la commande : c'est chez lui que le livreur passe, et à lui qu'il remet l'argent. */
+export const messageDeReprise = (c: { prenom: string; boutique: string; numero: string; pieces: string; rendreMillimes: number; autrui?: Autrui }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. Notre livreur passe ${c.autrui?.recoit ? "" : "chez vous "}reprendre ${c.pieces} (commande ${c.numero})${c.autrui?.recoit ? ", chez la personne qui a reçu le colis" : ""}.` +
+  `${c.rendreMillimes ? ` Il ${c.autrui?.recoit ? "lui" : "vous"} remet ${formatePrix(c.rendreMillimes)} en espèces.` : ""}`;
 
 /** L'avoir rendu sur un retour, prêt à envoyer : le code, ce qu'il vaut, où le dépenser. */
 export const messageAvoir = (c: { prenom: string; boutique: string; numero: string; soldeMillimes: number; code: string; jusquau: string | null }): string =>

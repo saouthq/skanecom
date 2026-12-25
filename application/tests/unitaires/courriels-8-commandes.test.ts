@@ -837,6 +837,10 @@ describe("la même histoire que dans son compte (relecture du 25/12/2026)", () =
     const avant = lit("annulee", { ...echange, annulation: { par: "boutique", motif: null } });
     expect(avant).toContain("la nouvelle pièce ne vous sera pas envoyée.");
     expect(avant).not.toContain("12 rue de Marseille");
+    // L'équipe n'écrit pas de motif pour un échange : celui de la base ne se répète pas.
+    for (const a of [{ par: "boutique", motif: "Échange annulé" }, { ...enRoute, cause: null, motif: "Échange annulé" }] as const) {
+      expect(lit("annulee", { ...echange, annulation: a })).not.toContain("Motif");
+    }
   });
   test("remboursée, avance rendue, avoir revenu : l'e-mail d'annulation le dit (constats 3 et 12)", () => {
     const annulation = { par: "boutique", motif: "Rupture" } as const;
@@ -885,6 +889,16 @@ describe("la même histoire que dans son compte (relecture du 25/12/2026)", () =
     expect(lit("livree", { autre_recoit: true })).toContain("a été remise à la personne que vous aviez indiquée.");
     expect(lit("livree")).toContain("vous a été remise.");
     expect(lit("annulee", { annulation: enRoute, autre_recoit: true })).toContain("la personne qui reçoit doit le refuser : prévenez-la.");
+    // Un échange suit la commande d'où il vient : la pièce va à la même personne.
+    const echange = { echange_de: "CMD-2026-00007" };
+    expect(lit("livree", { ...echange, autre_recoit: true })).toContain("La nouvelle pièce a été remise à la personne que vous aviez indiquée, à la place de celle de votre commande CMD-2026-00007.");
+    expect(courrielCommande(maymar, du("livree", { ...echange, autre_recoit: true }), liens).html).not.toContain("vous a été remise");
+    expect(lit("livree", echange)).toContain("La nouvelle pièce vous a été remise,");
+  });
+  test("annulée à sa demande, et le colis perdu : plus rien à refuser", () => {
+    const demande = { par: "demande", partie: true, cause: "plus_voulue", motif: null } as const;
+    expect(lit("annulee", { annulation: demande })).toContain("refusez-le");
+    expect(lit("annulee", { annulation: demande, colis_perdu: true })).not.toContain("refusez-le");
   });
 });
 

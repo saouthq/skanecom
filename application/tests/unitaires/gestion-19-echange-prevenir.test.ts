@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aRemettre, enChemin, etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
-import { SIGNES, TITRE_SUJET, dejaPrevenu, messageAppelManque, messageAvoir, messageDeReprise, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
+import { SIGNES, TITRE_SUJET, autruiDe, dejaPrevenu, messageAppelManque, messageAvoir, messageDeReprise, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { messagePrete, messageRefus } from "@/lib/gestion/libelles";
 import { messageSav } from "@/lib/gestion/sav";
@@ -165,17 +165,37 @@ describe("prévenir le client", () => {
   });
   test("quelqu'un d'autre reçoit le colis : c'est lui qui paie à la porte (relecture du 25/12, constat 10)", () => {
     const c = { prenom: "Sana", boutique: "Dar Alia", numero: "DAR-9" };
-    const partie = (x = {}) => clair(messagePartie({ ...c, transporteur: "Slah", suivi: null, jour: "lundi 28 décembre", aPayerMillimes: 107_000, autrui: { appele: true }, ...x }));
+    const partie = (x = {}) => clair(messagePartie({ ...c, transporteur: "Slah", suivi: null, jour: "lundi 28 décembre", aPayerMillimes: 107_000, autrui: { recoit: true, appele: true }, ...x }));
     expect(partie()).toBe("Bonjour Sana, ici Dar Alia. Votre commande DAR-9 est partie avec Slah. Elle arrivera au plus tard le lundi 28 décembre. La personne qui reçoit réglera 107,000 TND au livreur. Il l'appellera avant de passer.");
-    expect(partie({ autrui: { appele: false } })).toEndWith("Gardez votre téléphone près de vous : c'est vous qu'il appelle avant de passer.");
-    expect(partie({ aPayerMillimes: 0, jour: null, aRendre: true })).toBe("Bonjour Sana, ici Dar Alia. Votre commande DAR-9 est partie avec Slah. Rien à payer au livreur. L'autre pièce est à lui rendre. Il l'appellera avant de passer.");
+    expect(partie({ autrui: { recoit: true, appele: false } })).toEndWith("Gardez votre téléphone près de vous : c'est vous qu'il appelle avant de passer.");
+    expect(partie({ aPayerMillimes: 0, jour: null, aRendre: true })).toBe("Bonjour Sana, ici Dar Alia. Votre commande DAR-9 est partie avec Slah. Rien à payer au livreur. L'autre pièce est à lui rendre. Il appellera la personne qui reçoit avant de passer.");
+    // Rien à payer : « il l'appellera » ne dirait pas qui.
+    expect(partie({ aPayerMillimes: 0 })).toEndWith("Rien à payer au livreur. Il appellera la personne qui reçoit avant de passer.");
+  });
+  test("un autre numéro, sans autre nom : le livreur l'appelle, comme le dit l'e-mail, et l'acheteur règle", () => {
+    const c = { prenom: "Sana", boutique: "Dar Alia", numero: "DAR-9" };
+    const autrui = { recoit: false, appele: true };
+    expect(clair(messagePartie({ ...c, transporteur: null, suivi: null, jour: "lundi 28 décembre", aPayerMillimes: 107_000, autrui })))
+      .toBe("Bonjour Sana, ici Dar Alia. Votre commande DAR-9 est partie. Vous l'aurez au plus tard le lundi 28 décembre. À préparer pour le livreur : 107,000 TND. Il appellera la personne qui reçoit avant de passer.");
+    expect(messageNonLivree({ ...c, perdu: false, payee: false, autrui })).toBe(messageNonLivree({ ...c, perdu: false, payee: false }));
+  });
+  test("qui reçoit, et qui le livreur appelle : la règle de la base (private.dit_a_l_acheteur)", () => {
+    const contact = { telephone: "+21620000001" };
+    expect(autruiDe(contact, {}, false)).toBeNull();
+    expect(autruiDe(contact, { nom: null, telephone: "+21620000001" }, false)).toBeNull();
+    expect(autruiDe(contact, { nom: "Zohra", telephone: "+21698765432" }, false)).toEqual({ recoit: true, appele: true });
+    for (const telephone of [null, "+21620000001"]) expect(autruiDe(contact, { nom: "Zohra", telephone }, false)).toEqual({ recoit: true, appele: false });
+    expect(autruiDe(contact, { nom: null, telephone: "+21698765432" }, false)).toEqual({ recoit: false, appele: true });
+    expect(autruiDe(contact, { nom: "Zohra", telephone: "+21698765432" }, true)).toBeNull();
   });
   test("pas livrée : ce qu'il a versé, en ligne ou d'avance, se rembourse ; son avoir est revenu (constats 2 et 12)", () => {
     const c = { prenom: "Sana", boutique: "Dar Alia", numero: "DAR-9" };
     const lit = (x = {}) => clair(messageNonLivree({ ...c, perdu: false, payee: false, ...x }));
     expect(lit({ payee: true })).toEndWith("Voulez-vous que nous vous la renvoyions, ou préférez-vous être remboursé ?");
     expect(lit({ perdu: true, avoirMillimes: 107_000 })).toContain("nous nous en excusons. Les 107,000 TND de votre avoir sont revenus dessus. Voulez-vous que nous vous en envoyions un autre");
-    expect(lit({ autrui: { appele: true } })).toBe("Bonjour Sana, ici Dar Alia. Le livreur n'a pas pu remettre votre commande DAR-9 : elle revient chez nous. Voulez-vous que nous la renvoyions ?");
+    // Sa date est passée : on ne lui laisse pas croire qu'il se dépense encore.
+    expect(lit({ avoirMillimes: 107_000, avoirArrete: true })).toContain("Les 107,000 TND de votre avoir sont revenus dessus, mais il n'est plus valable. Voulez-vous");
+    expect(lit({ autrui: { recoit: true, appele: true } })).toBe("Bonjour Sana, ici Dar Alia. Le livreur n'a pas pu remettre votre commande DAR-9 : elle revient chez nous. Voulez-vous que nous la renvoyions ?");
   });
   test("le message écrit : ce qui a changé, le total s'il a bougé", () => {
     const base = { prenom: "Sana", boutique: "Chez Nadia", numero: "CHE-7", totalMillimes: 64_000 };
@@ -210,6 +230,10 @@ describe("les messages d'une reprise et d'un avoir", () => {
     expect(clair(messageDeReprise({ ...c, pieces: "2 × Bol bleu", rendreMillimes: 95_000 })))
       .toBe("Bonjour Sana, ici Chez Nadia. Notre livreur passe chez vous reprendre 2 × Bol bleu (commande NAD-7). Il vous remet 95,000 TND en espèces.");
     expect(messageDeReprise({ ...c, pieces: "Bol bleu", rendreMillimes: 0 })).not.toContain("remet");
+    // Un autre a reçu la commande : le livreur passe chez lui, et c'est à lui qu'il remet l'argent.
+    expect(clair(messageDeReprise({ ...c, pieces: "2 × Bol bleu", rendreMillimes: 95_000, autrui: { recoit: true, appele: false } })))
+      .toBe("Bonjour Sana, ici Chez Nadia. Notre livreur passe reprendre 2 × Bol bleu (commande NAD-7), chez la personne qui a reçu le colis. Il lui remet 95,000 TND en espèces.");
+    expect(messageDeReprise({ ...c, pieces: "Bol bleu", rendreMillimes: 0, autrui: { recoit: false, appele: true } })).toContain("passe chez vous reprendre Bol bleu");
   });
   test("l'avoir : le code, ce qu'il vaut, où le dépenser, jusqu'à quand", () => {
     const m = clair(messageAvoir({ ...c, soldeMillimes: 45_000, code: "AVOIR-7", jusquau: "31 mars 2027" }));

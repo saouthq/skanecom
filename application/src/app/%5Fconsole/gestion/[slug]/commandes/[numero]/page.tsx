@@ -11,7 +11,7 @@ import { attendEncore, type AvantDePartir as Avant } from "@/lib/gestion/avant-d
 import { consigneDeDepart } from "@/lib/gestion/cadeau";
 import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
-import { messageAppelManque, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
+import { autruiDe, messageAppelManque, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
 import { EchangeClient, type SouhaitEchange } from "./EchangeClient";
 import { RetourClient, type RetoursCommande, type RetourAnnulable } from "./RetourClient";
 import { EnvoyerReprendre, RepriseEnCours } from "./Reprise";
@@ -132,6 +132,8 @@ type Fiche = {
   code_promo: string | null;
   /** La part réglée avec un avoir (…_avoir_au_comptoir) : un paiement, pas une remise. */
   par_avoir_millimes: number;
+  /** Cet avoir ne se dépense plus (sa date est passée, ou il est arrêté). Une base d'avant ne le dit pas. */
+  avoir_arrete?: boolean;
   total_millimes: number;
   transporteur: string | null;
   numero_suivi: string | null;
@@ -768,8 +770,7 @@ export default async function FicheCommande({
   const demandeesARendre = rendDemande.length && !retractation?.retractation_traitee_le ? Object.fromEntries((retractation?.retractation_lignes ?? []).map((x) => [x.ligne_id, x.quantite])) : null;
   const peutReprendre = !reprise && peut(role, PEUT_SAISIR) && Boolean(f.livraison.ligne1) && Boolean(retoursClient?.possible && retoursClient.lignes.some((l) => l.quantite > l.retournees));
   const reponseDite = [...demandes].filter((d) => d.reponse).sort((a, b) => (b.traitee_le ?? "").localeCompare(a.traitee_le ?? ""))[0]?.reponse ?? retractation?.retractation_reponse ?? "";
-  // Quelqu'un d'autre reçoit le colis : c'est lui qui règle le livreur, et lui qu'on appelle si l'on a son numéro.
-  const autrui = !retrait && f.livraison.nom ? { appele: Boolean(f.livraison.telephone && f.livraison.telephone !== f.contact.telephone) } : null;
+  const autrui = autruiDe(f.contact, f.livraison, retrait);
   const dejaRegle = plusTard?.regle_millimes ?? 0;
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
     ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comptant: plusTard.delai === 0, par: parMoyen(plusTard.moyen) } : null, magasin: f.retrait })
@@ -778,7 +779,7 @@ export default async function FicheCommande({
         aPayerMillimes: f.mode_paiement === "cod" ? f.total_millimes : 0, aRendre: Boolean(estEchange?.rendues.some((x) => x.attendue)), autrui })
     : s === "appel" ? messageAppelManque({ prenom, boutique: boutique.nom, numero: f.numero })
     : s === "retard" && prevenir?.arrivee ? messageRetard({ prenom, boutique: boutique.nom, numero: f.numero, jour: jourAnnonce(prevenir.arrivee, maintenant) })
-    : s === "refusee" ? messageNonLivree({ prenom, boutique: boutique.nom, numero: f.numero, perdu: Boolean(colisPerdu), payee: payeeEnLigne || dejaRegle > 0, avoirMillimes: f.par_avoir_millimes, autrui })
+    : s === "refusee" ? messageNonLivree({ prenom, boutique: boutique.nom, numero: f.numero, perdu: Boolean(colisPerdu), payee: payeeEnLigne || dejaRegle > 0, avoirMillimes: f.par_avoir_millimes, avoirArrete: f.avoir_arrete, autrui })
     : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.filter((x) => x.par !== "client").at(-1) ?? null });
   const aPrevenir = (sujets: EtatSujet["sujet"][]) => prevenir?.sujets.filter((s) => sujets.includes(s.sujet)).map((s) => (
     <PrevenirClient key={s.sujet} p={prevenir} s={s} action={action} prenom={prenom} telephone={f.contact.telephone} texte={texteSujet(s.sujet)}
@@ -798,8 +799,8 @@ export default async function FicheCommande({
 
   // Partie, elle s'annule encore, et ce n'est pas un refus (alpha, Nadia N108).
   const annulerPartie = f.statut === "expediee" && !f.sur_place && peut(role, CONFIRMER) ? (
-    <AnnulerPartie action={action} statut={f.statut} retrait={retrait} prenom={prenom} lues={lectures({ payee: payeeEnLigne, regle_millimes: dejaRegle, retrait, avoir_millimes: f.par_avoir_millimes, code: f.code_promo, autre_recoit: autrui !== null })}
-      aRendre={payeeEnLigne ? REMBOURSER : plusTard?.regle_millimes ? `Vous avez déjà reçu ${formatePrix(plusTard.regle_millimes)} : ce sera à lui rendre, Encaissements vous le rappelle.` : f.par_avoir_millimes > 0 ? `Les ${formatePrix(f.par_avoir_millimes)} de son avoir reviennent sur son avoir.` : null}
+    <AnnulerPartie action={action} statut={f.statut} retrait={retrait} prenom={prenom} lues={lectures({ payee: payeeEnLigne, regle_millimes: dejaRegle, retrait, avoir_millimes: f.par_avoir_millimes, avoir_arrete: f.avoir_arrete, code: f.code_promo, autre_recoit: Boolean(autrui?.recoit) })}
+      aRendre={payeeEnLigne ? REMBOURSER : plusTard?.regle_millimes ? `Vous avez déjà reçu ${formatePrix(plusTard.regle_millimes)} : ce sera à lui rendre, Encaissements vous le rappelle.` : f.par_avoir_millimes > 0 ? `Les ${formatePrix(f.par_avoir_millimes)} de son avoir reviennent sur son avoir${f.avoir_arrete ? ", mais il n'est plus valable" : ""}.` : null}
       facture={factureSimple?.en_cours ?? null} transporteur={colisCree} />
   ) : null;
 
@@ -1489,7 +1490,7 @@ export default async function FicheCommande({
                     lignes={retoursClient.lignes.filter((l) => l.quantite > l.retournees).map((l) => ({ ligne_id: l.ligne_id, nom: l.nom, libelle: l.libelle, reste: l.quantite - l.retournees, en_catalogue: l.en_catalogue }))} />
                 ) : null}
                 {reprise ? (
-                  <RepriseEnCours r={{ ...reprise, auteur: nomDe(reprise.auteur) }} slug={slug} action={action} prenom={prenom} telephone={f.contact.telephone} boutique={boutique.nom}
+                  <RepriseEnCours r={{ ...reprise, auteur: nomDe(reprise.auteur) }} slug={slug} action={action} prenom={prenom} telephone={f.contact.telephone} boutique={boutique.nom} autrui={autrui}
                     quand={quand(reprise.cree_le, maintenant)} peutAnnuler={peut(role, PEUT_SAISIR)} />
                 ) : null}
                 {retoursClient ? (

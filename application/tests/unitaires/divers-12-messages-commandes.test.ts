@@ -150,6 +150,18 @@ describe("annulée, ou reçue par quelqu'un d'autre (relecture du 25/12/2026)", 
     const long = sms({ annulation: enRoute, payee_en_ligne: true });
     expect(long).toBe("Maymar : commande CMD-2026-00042 annulée. Si le colis arrive quand même, refusez-le. Nous vous remboursons.");
     expect(long.length).toBeLessThanOrEqual(134);
+    // Un autre reçoit le colis : la même chose, et toujours deux SMS.
+    const autre = sms({ annulation: enRoute, payee_en_ligne: true, autre_recoit: true });
+    expect(autre).toBe("Maymar : commande CMD-2026-00042 annulée. Si le colis arrive quand même, faites-le refuser. Nous vous remboursons.");
+    expect(autre.length).toBeLessThanOrEqual(134);
+  });
+  test("perdu par le livreur : plus rien à refuser", () => {
+    expect(sms({ annulation: { ...enRoute, cause: "plus_voulue" }, colis_perdu: true })).toBe("Maymar : commande CMD-2026-00042 annulée. Une question ? Répondez-nous.");
+  });
+  test("un échange en route : qui rend l'autre pièce", () => {
+    expect(sms({ echange: true, total_millimes: 0 }, { evenement: "expediee" })).toEndWith("Rendez-lui l'autre pièce.");
+    expect(sms({ echange: true, total_millimes: 0, autre_recoit: true }, { evenement: "expediee" })).toEndWith("L'autre pièce est à lui rendre.");
+    expect(sms({ echange: true, total_millimes: 0, autre_recoit: true, a_rendre: false }, { evenement: "expediee" })).not.toContain("pièce");
   });
   test("la personne qui reçoit règle le livreur (constat 9) ; l'avis, seulement à qui a un compte (constat 5)", () => {
     expect(sms({ autre_recoit: true, transporteur: "Aramex" }, { evenement: "expediee" })).toBe("Maymar : commande CMD-2026-00042 remise au livreur (Aramex, 189,000 TND à régler par la personne qui reçoit).");

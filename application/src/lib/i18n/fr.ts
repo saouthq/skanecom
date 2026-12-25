@@ -1531,6 +1531,8 @@ export const fr = {
       reste: resteARendre("la boutique vous rend le reste."),
       siIlArrive: "Si le colis arrive quand même, refusez-le.",
       siIlArriveAutre: "Si le colis arrive quand même, la personne qui reçoit doit le refuser : prévenez-la.",
+      /** Dans un SMS : la même chose, en deux fois moins de place. */
+      siIlArriveAutreCourt: "Si le colis arrive quand même, faites-le refuser.",
       motif: (motif: string) => `Motif : ${motif.replace(/[.\s]+$/, "")}.`,
     },
     etatAnnulee: {
@@ -1657,7 +1659,7 @@ export const fr = {
       client: "Client",
       article: "Article", quantite: "Qté", prix: "Prix", total: "Total",
       le: (date: string) => `Le ${date}`,
-      paye: { livraison: (le: string) => `Payé au livreur le ${le}.`, retrait: (le: string) => `Payé au magasin le ${le}.`, comptoir: (le: string) => `Payé au magasin le ${le}.`, enLigne: "Payé en ligne.", rien: "Rien à payer." },
+      paye: { livraison: (le: string) => `Payé au livreur le ${le}.`, retrait: (le: string) => `Payé au magasin le ${le}.`, comptoir: (le: string) => `Payé au magasin le ${le}.`, enLigne: "Payé en ligne.", /** Remboursée, puis livrée quand même : le livreur n'a rien encaissé. */ rembourse: "Payé en ligne, puis remboursé.", rien: "Rien à payer." },
       pasFacture: "Ce reçu ne vaut pas facture.",
       introuvable: "Ce reçu n'est pas dans votre compte.",
       introuvableTexte: "Connectez-vous avec le numéro ou l'e-mail de la commande. Le reçu existe une fois la commande livrée ou payée.",
@@ -2283,6 +2285,8 @@ export const fr = {
     paiementIndisponible: "Le paiement en ligne n'a pas répondu : votre commande est bien passée, et la personne qui reçoit le colis la réglera au livreur.",
     /** La page de fin : ce n'est pas « vous réglez ». */
     suitePaie: (montant: string) => `La personne qui reçoit le colis règle ${montant} en espèces au livreur. Elle peut refuser le colis à la remise.`,
+    suiteRien: "Rien à payer au livreur, tout est réglé. La personne qui reçoit le colis peut le refuser à la remise.",
+    suitePayee: "Rien à régler au livreur : il remet simplement le colis à la personne qui le reçoit.",
   },
 
   /** Commander pour offrir (réglage commande.cadeau, …_cadeau) : ni prix sur le colis, ni prix dedans. */
@@ -2776,7 +2780,10 @@ export const fr = {
             : `La nouvelle pièce, à la place de celle de votre commande ${origine}, a été remise au livreur. Il ${autre ? "appellera la personne qui reçoit" : "vous appellera"} avant de passer.`,
         },
         livree: { sujet: (numero: string, marque: string) => `Votre échange ${numero} : merci — ${marque}`, apercu: "La nouvelle pièce vous a été remise.", titre: "Votre échange est fait",
-          texte: (origine: string) => `La nouvelle pièce vous a été remise, à la place de celle de votre commande ${origine}. Une question ? Contactez-nous.` },
+          texte: (origine: string) => `La nouvelle pièce vous a été remise, à la place de celle de votre commande ${origine}. Une question ? Contactez-nous.`,
+          /** Quelqu'un d'autre recevait la commande, donc l'échange. */
+          apercuAutre: "La nouvelle pièce a été remise.",
+          texteAutre: (origine: string) => `La nouvelle pièce a été remise à la personne que vous aviez indiquée, à la place de celle de votre commande ${origine}. Une question ? Contactez-nous.` },
         annulee: { sujet: (numero: string, marque: string) => `Votre échange ${numero} est annulé — ${marque}`, apercu: "La nouvelle pièce ne vous sera pas envoyée.", titre: "Votre échange est annulé",
           texte: (origine: string) => `L'échange sur votre commande ${origine} est annulé : la nouvelle pièce ne vous sera pas envoyée.`,
           /** Annulé en route : l'e-mail d'avant disait déjà la pièce chez le livreur. */
@@ -3068,7 +3075,7 @@ export const fr = {
     echangeDe: (numero: string) => `Échange de la commande ${numero}`,
     aRendre: (pieces: string, retrait: boolean) => `${retrait ? "À rapporter en venant" : "À rendre au livreur"} : ${pieces}.`,
     /** Le livreur vient chercher une pièce, sans rien apporter (bêta, Hajer H032). */
-    reprise: (pieces: string, somme: string | null) => `Un livreur passe reprendre : ${pieces}.${somme ? ` Il vous remet ${somme} en espèces.` : ""}`,
+    reprise: (pieces: string, somme: string | null, autre = false) => `Un livreur passe reprendre : ${pieces}${autre ? ", chez la personne qui a reçu le colis" : ""}.${somme ? ` Il ${autre ? "lui" : "vous"} remet ${somme} en espèces.` : ""}`,
     gardee: (retrait: boolean) => `Vous gardez l'ancienne pièce : rien à ${retrait ? "rapporter" : "rendre au livreur"}.`,
     rienAPayer: "rien à payer",
     /** Échangée contre moins cher : l'écart lui revient (bêta, Hajer H025 : « Même prix » pour 20 dinars dus). */
