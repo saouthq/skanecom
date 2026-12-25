@@ -16,3 +16,11 @@ export const nomsEquipe = parRequete("gestion.noms-equipe", async (boutiqueId: s
   } catch { /* l'adresse reste */ }
   return <T extends string | null | undefined>(qui: T): T | string => (qui && noms[qui.toLowerCase()]) || qui;
 });
+
+/** Un refus de la base nomme un collègue par son adresse (« rim@… vient de prendre cette commande ») :
+ *  son nom à la place, quand on le connaît (alpha, mourad N012). */
+export async function avecLesNoms(boutiqueId: string, texte: string): Promise<string> {
+  if (!texte.includes("@")) return texte;
+  const nomDe = await nomsEquipe(boutiqueId);
+  return texte.replace(/[^\s@«»(),;:]+@[^\s@«»(),;:]+/g, (adresse) => nomDe(adresse));
+}

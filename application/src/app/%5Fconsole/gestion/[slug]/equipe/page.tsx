@@ -1,6 +1,7 @@
 import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
@@ -11,6 +12,7 @@ import { deNom } from "@/lib/console/libelles";
 import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
 import { DEXECUTION } from "@/lib/gestion/roles";
 import { ChampLieu, ListeLieu } from "@/components/console/LieuDuMembre";
+import { ChampNom, NomDuMembre } from "@/components/console/NomDuMembre";
 import { lieuxDe } from "@/lib/gestion/stock";
 import { modeRemise } from "@/lib/console/equipe-serveur";
 import { cheminEquipeBoutique, lienEncoreUtile, lienRemis, type MembreBoutique } from "@/lib/gestion/equipe";
@@ -47,7 +49,7 @@ export default async function EquipeBoutique({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; email?: string; role?: string; lieu?: string; carte?: string; la_votre?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; email?: string; nom?: string; role?: string; lieu?: string; carte?: string; la_votre?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -140,7 +142,7 @@ export default async function EquipeBoutique({
               {equipe.map((m) => {
                 const etat = etatDe(m);
                 const adresse = m.email ?? m.telephone ?? "compte sans adresse";
-                const qui = nomDe(m.email) ?? adresse;
+                const qui = m.nom ?? nomDe(m.email) ?? adresse;
                 const aal2 = m.role === "proprietaire" || m.role === "admin";
                 return (
                   <li key={m.user_id} className={`membre${m.actif ? "" : " membre-inactif"}`}>
@@ -161,6 +163,10 @@ export default async function EquipeBoutique({
                               {m.double_auth ? "double authentification active" : "double authentification pas encore activée"}
                             </span>
                           ) : null}
+                          {/* Sans nom, son adresse signe tout ce qu'elle fait (alpha, mourad N012). */}
+                          {m.vous && !m.nom_choisi ? <Link href={`/gestion/${slug}/compte#nom`} className="btn-lien">Écrire votre nom</Link>
+                            : gere && m.nom !== undefined && !m.nom_choisi && !m.vous
+                              ? <NomDuMembre userId={m.user_id} adresse={adresse} nom={m.nom} action={`${action}/nommer`} /> : null}
                         </p>
                       </div>
                     </div>
@@ -238,6 +244,7 @@ export default async function EquipeBoutique({
                     ? "Son identifiant. Le lien d'invitation s'affiche ensuite : vous l'envoyez par e-mail d'un clic, ou le transmettez vous-même (WhatsApp, SMS)."
                     : "Son identifiant : l'invitation part à cette adresse, et à elle seule."}</p>
                 </div>
+                {equipe.some((m) => m.nom !== undefined) ? <ChampNom valeur={messages.nom} /> : null}
                 <fieldset className="choix">
                   <legend>Rôle</legend>
                   {roles.map((r) => (

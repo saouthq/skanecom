@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import { accesEquipe, clientSession } from "@/lib/console/session";
 import { memeOrigine } from "@/lib/console/http";
 import { messageSaisie } from "@/lib/gestion/saisie";
@@ -44,12 +45,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (error) return reponse({ client: null, erreur: error.message }, error.code === "42501" ? 403 : 500);
   // Une commande du même client pas encore partie : au téléphone, on l'ajoute plutôt à celle-ci
   // (un colis, un passage du livreur) — joué le 30/11 : deux colis pour la même cliente.
-  const c = data as { connu?: boolean; id?: string } | null;
+  const c = data as { connu?: boolean; id?: string; vigilance?: { auteur: string | null } | null } | null;
+  // Qui l'a signalé : son nom, comme sur la fiche du client.
+  if (c?.vigilance?.auteur) c.vigilance = { ...c.vigilance, auteur: (await nomsEquipe(boutique.boutique_id))(c.vigilance.auteur) };
   if (c?.connu && c.id) {
     const { data: en } = await sb.from("commandes").select("numero, statut, total_millimes, created_at")
       .eq("boutique_id", boutique.boutique_id).eq("client_id", c.id).in("statut", ["a_arbitrer", "recue", "confirmee"])
       .order("created_at", { ascending: false }).limit(3);
     return reponse({ client: { ...c, en_attente: en ?? [] } });
   }
-  return reponse({ client: data });
+  return reponse({ client: c });
 }

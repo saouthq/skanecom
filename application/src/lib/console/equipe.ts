@@ -19,6 +19,10 @@ export type MembreEquipe = {
   user_id: string;
   email: string | null;
   telephone: string | null;
+  /** Son nom : celui qu'elle s'est donné, sinon celui que sa boutique lui donne. Absent d'une base d'avant. */
+  nom?: string | null;
+  /** Elle l'a écrit elle-même (« Mon compte ») : la boutique ne le change pas. */
+  nom_choisi?: boolean;
   role: string;
   actif: boolean;
   depuis: string;
@@ -33,6 +37,21 @@ export type MembreEquipe = {
   /** Le seul lieu où cette personne travaille (plusieurs lieux de stock) ; null : tous. */
   lieu_id?: string | null;
 };
+
+/** Le nom envoyé par le patron, rangé (…_nom_des_membres.sql redit la même règle) : vide, on n'en donne pas. */
+export function nomEnvoye(f: FormData): { nom: string | null } | { erreur: string } {
+  const nom = String(f.get("nom") ?? "").replace(/\s+/g, " ").trim();
+  if (!nom) return { nom: null };
+  if (nom.length < 2 || nom.length > 60) return { erreur: "Son nom : entre 2 et 60 caractères." };
+  if (/[<>@]|https?:/i.test(nom)) return { erreur: "Son nom : des lettres seulement, pas d'adresse." };
+  return { nom };
+}
+
+/** Ce que l'écran répond une fois le nom enregistré. */
+export function nomEnregistre(adresse: string | null, nom: string | null): string {
+  const qui = adresse ?? "Cette personne";
+  return nom ? `${qui} s'appelle désormais « ${nom} » dans le backoffice.` : `${qui} n'a plus de nom : son adresse signe ses gestes.`;
+}
 
 /** Pourquoi la liste ne propose pas de lien (le titre de la mention « Mot de passe oublié »). */
 export const SANS_LIEN = "Ce compte s'est déjà connecté, ou n'est pas né d'une invitation de cette boutique : personne ne lui remet de lien, la personne choisit son mot de passe elle-même (« Mot de passe oublié », sur la page de connexion).";

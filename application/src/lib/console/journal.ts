@@ -42,6 +42,7 @@ export const ACTIONS: Record<string, string> = {
   "equipe.ajouter": "Membre invité",
   "equipe.modifier": "Accès modifié",
   "equipe.lien": "Lien d'accès remis",
+  "equipe.nommer": "Nom d'un membre",
   "support.ouvert": "Accès support ouvert",
   "support.ferme": "Accès support fermé",
   // Ce que l'assistance change dans le backoffice pendant un accès (private.support_trace) : toujours noté.

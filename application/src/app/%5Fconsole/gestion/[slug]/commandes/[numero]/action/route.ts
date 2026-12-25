@@ -1,3 +1,4 @@
+import { avecLesNoms } from "@/lib/gestion/noms";
 import { messageReglement } from "@/lib/gestion/reglements";
 import { lisReglement } from "@/lib/reglement";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
@@ -386,7 +387,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
 
   if (erreur) {
-    const message = messageRefus(erreur.hint, erreur.message);
+    const message = await avecLesNoms(boutique.boutique_id, messageRefus(erreur.hint, erreur.message));
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
   // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.

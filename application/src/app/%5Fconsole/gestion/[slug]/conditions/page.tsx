@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -112,7 +113,7 @@ export default async function PageConditions({ params, searchParams }: { params:
                 <p className="aide">L&apos;accord est daté et garde votre adresse e-mail. La raison sociale vient de vos informations légales (Réglages).</p>
               </form>
             ) : (
-              <p>Le propriétaire de la boutique{d.proprietaire ? ` (${d.proprietaire})` : ""} les accepte au nom de l&apos;entreprise. Vous pouvez les lire ci-dessous.</p>
+              <p>Le propriétaire de la boutique{d.proprietaire ? ` (${(await nomsEquipe(boutique.boutique_id))(d.proprietaire)})` : ""} les accepte au nom de l&apos;entreprise. Vous pouvez les lire ci-dessous.</p>
             )}
           </section>
 

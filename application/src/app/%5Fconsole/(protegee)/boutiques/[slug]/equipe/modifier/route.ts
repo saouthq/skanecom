@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     });
     if (error) return versAvecErreur(retour, error.hint === "proprietaire" ? error.message : messageBase(error));
 
-    const qui = membre.email ?? "Ce membre";
+    const qui = membre.nom ?? membre.email ?? "Ce membre";
     const ok = !actif
       ? `${qui} n'a plus accès au backoffice.`
       : !membre.actif

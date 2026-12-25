@@ -9,6 +9,8 @@ import {
   lienBienvenue,
   lienWhatsAppPartage,
   messageLien,
+  nomEnregistre,
+  nomEnvoye,
   type LienRemis,
 } from "@/lib/console/equipe";
 
@@ -111,5 +113,25 @@ describe("les réglages de l'équipe", () => {
   test("un lien vaut une heure, un mot de passe fait au moins 10 caractères", () => {
     expect(VALIDITE_LIEN).toBe("une heure");
     expect(LONGUEUR_MOT_DE_PASSE).toBe(10);
+  });
+});
+
+describe("le nom qu'un patron donne à son employée (alpha, mourad N012)", () => {
+  const envoye = (nom?: string) => { const f = new FormData(); if (nom !== undefined) f.set("nom", nom); return nomEnvoye(f); };
+
+  test("rangé : espaces superflus retirés ; vide ou absent, pas de nom", () => {
+    expect(envoye("  Rim   Trabelsi ")).toEqual({ nom: "Rim Trabelsi" });
+    expect(envoye("   ")).toEqual({ nom: null });
+    expect(envoye()).toEqual({ nom: null });
+  });
+
+  test("trop court, trop long, une adresse ou un lien : refusé, et dit", () => {
+    for (const nom of ["R", "x".repeat(61)]) expect(envoye(nom)).toEqual({ erreur: "Son nom : entre 2 et 60 caractères." });
+    for (const nom of ["rim@khelil.test", "<b>Rim</b>", "https://rim.tn"]) expect(envoye(nom)).toEqual({ erreur: "Son nom : des lettres seulement, pas d'adresse." });
+  });
+
+  test("ce que l'écran répond", () => {
+    expect(nomEnregistre("rim@khelil.test", "Rim Trabelsi")).toBe("rim@khelil.test s'appelle désormais « Rim Trabelsi » dans le backoffice.");
+    expect(nomEnregistre(null, null)).toBe("Cette personne n'a plus de nom : son adresse signe ses gestes.");
   });
 });
