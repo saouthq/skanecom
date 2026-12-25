@@ -4723,7 +4723,8 @@ label.em-ligne { cursor: pointer; }
   .ar-recevoir[data-prix] .rc-stock { align-self: center; }
   .ar-recevoir[data-prix] .ar-prix { grid-column: 3; grid-row: 2; }
   .ar-recevoir[data-prix] .rc-quantite { grid-column: 4; grid-row: 2; }
-  .console .ar-recevoir .entree { padding-inline: .5rem; }
+  /* Les cases seulement : la liste des lieux garde la place de sa flèche. */
+  .console .ar-recevoir input.entree { padding-inline: .5rem; }
   .ar-entetes { gap: .5rem; padding-inline: .625rem; }
   .ar-entetes span { inline-size: 5.75rem; }
   .ar-entetes span:last-child { inline-size: 4rem; }

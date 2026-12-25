@@ -749,7 +749,7 @@ const promises = async (sku) => {
   return (await r.count()) ? Number((await r.innerText()).match(/\d+/)?.[0] ?? 0) : 0;
 };
 
-let compteS = 0;
+let compteA = 0, compteS = 0;
 await etape("compter la réserve : un écart, une confirmation", async () => {
   await mobile.goto(`${B}/stock/inventaire`, { waitUntil: "networkidle" });
   verifie((await mobile.locator(".vide").innerText()).includes("Choisissez le rayon à compter"), "l'inventaire demande d'abord le rayon à compter");
@@ -769,6 +769,7 @@ await etape("compter la réserve : un écart, une confirmation", async () => {
   const pA = await promises(A.sku), pS = await promises(S.sku);
   verifie(lA === art[A.sku].ici + pA && lS === art[S.sku].ici + pS,
     `sur l'étagère de « ${cible} », ce que dit la fiche (${A.sku} ${lA}, ${S.sku} ${lS}${pA || pS ? `, dont ${pA + pS} promises` : ""})`);
+  compteA = lA;
   compteS = lS - 1;
   await ligneInv(A.sku).locator("input[name^='v_']").tap();
   await tape(mobile, String(lA));
@@ -824,7 +825,10 @@ await etape("la feuille d'inventaire : compté, écart, valeur au prix d'achat ;
   await page.goto(mobile.url(), { waitUntil: "networkidle" });
   const de = async (sku) => (await page.locator(".fi-table tr", { hasText: sku }).last().locator("td").allInnerTexts()).map(espaces);
   const lA = await de(A.sku), lS = await de(S.sku);
-  verifie(lA[0] === lA[1] && lA[2] === "0" && lS[1] === String(compteS) && Number(lS[0].replace(/\D/g, "")) === compteS + 1 && lS[2] === "−1",
+  // Rejoué le même jour, la feuille additionne les écarts de chaque passage : attendu et écart font toujours le compte.
+  const nombre = (x) => Number(x.replace("−", "-").replace(/[^\d-]/g, ""));
+  const juste = (l, compte) => nombre(l[1]) === compte && nombre(l[0]) + nombre(l[2]) === compte;
+  verifie(juste(lA, compteA) && juste(lS, compteS) && nombre(lS[2]) <= -1,
     `le compte juste y est aussi, et l'écart (${A.sku} : ${lA.slice(0, 3).join(" / ")} ; ${S.sku} : ${lS.slice(0, 3).join(" / ")})`);
   verifie(millimes(lS[4]) === millimes(lS[3]) * compteS, `la valeur : ${compteS} × ${lS[3]} = ${lS[4]}`);
   await capture(page, "achats-feuille-inventaire");

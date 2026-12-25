@@ -51,7 +51,9 @@ export default async function ChangerArrivage({
       <EnTetePage
         avant={<Link href={`${catalogue}/arrivages`}><Icone nom="retour" taille={14} /> Arrivages</Link>}
         titre={`Changer « ${arrivage.nom} »`}
-        description="Ce qui est déjà précommandé reste précommandé. Si l'arrivage en apporte moins, la vitrine n'en propose plus, et les commandes attendent le stock suivant."
+        description={(ecran.data as EcranArrivages).actif || arrivage.commandes > 0
+          ? "Ce qui est déjà précommandé reste précommandé. Si l'arrivage en apporte moins, la vitrine n'en propose plus, et les commandes attendent le stock suivant."
+          : `La date, ${achats ? "le fournisseur, les prix, " : ""}les quantités : corrigez ce qui change. Rien n'entre en stock avant la réception.`}
       />
       <div className="pile">
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
