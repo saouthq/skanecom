@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { unzip } from "fflate";
 import { Icone } from "@/components/console/Icone";
 import { nomPour, reduireEnDeux } from "@/lib/reduire-photo";
-import { aIgnorer, rapprocher, type ProduitReference } from "@/lib/console/photos-import";
+import { aIgnorer, ecartesDits, rapprocher, resteAEnvoyer, type ProduitReference } from "@/lib/console/photos-import";
 
 /* ============================================================================
    LES PHOTOS EN LOT (C5) — déposer des photos, un dossier ou un .zip ; le
@@ -15,16 +15,21 @@ import { aIgnorer, rapprocher, type ProduitReference } from "@/lib/console/photo
 
    Le même écran à la console et au backoffice (constat N104). Les photos
    d'un téléphone n'ont pas de nom : on dit pour quel article, sous chacune.
+   Un envoi coupé (réseau, session) se reprend avec ce qui reste, sans rien
+   choisir une seconde fois.
    ========================================================================== */
 
 type Lu = { chemin: string; blob: Blob; url: string };
+
+/** Ce qui n'est pas parti, avec l'article de chacune. */
+type Suite = { fichiers: Lu[]; choix: Record<number, string>; places: Record<number, string> };
 
 type Etat =
   | { phase: "choix" }
   | { phase: "lecture" }
   | { phase: "rapport" }
   | { phase: "envoi"; fait: number; total: number }
-  | { phase: "fini"; ajoutees: number; produits: number; erreurs: string[] };
+  | { phase: "fini"; ajoutees: number; produits: number; erreurs: string[]; suite: Suite };
 
 /** Les photos à ranger à la main, montrées par quarante (chacune porte la liste des articles). */
 const PAS = 40;
@@ -34,8 +39,9 @@ const TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", p
 const nomSimple = (chemin: string) => chemin.split("/").pop() ?? chemin;
 const pluriel = (n: number, un: string, plusieurs: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 
-function dezipper(octets: Uint8Array): Promise<Record<string, Uint8Array>> {
-  return new Promise((ok, ko) => unzip(octets, { filter: (e) => !aIgnorer(e.name) }, (erreur, contenu) => (erreur ? ko(erreur) : ok(contenu))));
+function dezipper(octets: Uint8Array, ecartes: string[]): Promise<Record<string, Uint8Array>> {
+  const filter = (e: { name: string }) => !aIgnorer(e.name) || (ecartes.push(e.name), false);
+  return new Promise((ok, ko) => unzip(octets, { filter }, (erreur, contenu) => (erreur ? ko(erreur) : ok(contenu))));
 }
 
 /** `base` : la page (`${base}/envoyer` reçoit les photos). */
@@ -45,9 +51,12 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
   const [completer, setCompleter] = useState(false);
   // L'article dit à la main, photo par photo (son rang parmi les fichiers → l'article).
   const [choix, setChoix] = useState<Record<number, string>>({});
+  // Celui que leur nom avait donné aux photos d'un envoi interrompu : l'article servi à moitié reçoit la suite.
+  const [places, setPlaces] = useState<Record<number, string>>({});
   const [montrees, setMontrees] = useState(PAS);
   const [etat, setEtat] = useState<Etat>({ phase: "choix" });
   const [note, setNote] = useState<string | null>(null);
+  const [ecartes, setEcartes] = useState<string[]>([]);
   const [survol, setSurvol] = useState(false);
   const entree = useRef<HTMLInputElement>(null);
   const entreeDossier = useRef<HTMLInputElement>(null);
@@ -65,15 +74,16 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
   };
 
   const rapport = useMemo(
-    () => rapprocher(fichiers.map((f) => ({ chemin: f.chemin, taille: f.blob.size })), produits, completer, choix),
-    [fichiers, produits, completer, choix],
+    () => rapprocher(fichiers.map((f) => ({ chemin: f.chemin, taille: f.blob.size })), produits, completer, { ...places, ...choix }),
+    [fichiers, produits, completer, choix, places],
   );
   const aEnvoyer = rapport.groupes.reduce((n, g) => n + g.envoyer.length, 0);
   const produitsServis = rapport.groupes.filter((g) => g.envoyer.length > 0).length;
   const gardes = rapport.groupes.filter((g) => g.gardees.length > 0);
   const enTrop = rapport.groupes.reduce((n, g) => n + g.enTrop.length, 0);
   // Celles qu'aucun nom ne place, dites ou non : elles restent là, pour changer d'avis.
-  const aRanger = [...rapport.sansProduit, ...Object.keys(choix).map(Number)].sort((a, b) => a - b);
+  const aRanger = [...new Set([...rapport.sansProduit, ...Object.keys(choix).map(Number)])].sort((a, b) => a - b);
+  const laisses = ecartesDits(ecartes);
   const [sansPhoto, avecPhotos] = [produits.filter((p) => p.photos === 0), produits.filter((p) => p.photos > 0)];
   const dire = (i: number, id: string) => setChoix((avant) => Object.fromEntries(Object.entries({ ...avant, [i]: id }).filter(([, x]) => x)));
   const restentSansPhoto = produits.filter((p) => p.photos === 0 && !rapport.groupes.some((g) => g.produit.id === p.id && g.envoyer.length > 0));
@@ -84,6 +94,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
     setNote(null);
     const lus: Lu[] = [];
     const notes: string[] = [];
+    const autres: string[] = [];
     for (const f of liste) {
       if (/\.zip$/i.test(f.name) || f.type === "application/zip" || f.type === "application/x-zip-compressed") {
         if (f.size > ZIP_MAX) {
@@ -91,7 +102,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
           continue;
         }
         try {
-          const contenu = await dezipper(new Uint8Array(await f.arrayBuffer()));
+          const contenu = await dezipper(new Uint8Array(await f.arrayBuffer()), autres);
           for (const [chemin, octets] of Object.entries(contenu)) {
             const type = TYPES[chemin.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
             const blob = new Blob([octets as BlobPart], { type });
@@ -102,10 +113,12 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
         }
       } else {
         const chemin = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
-        lus.push({ chemin, blob: f, url: apercu(f) });
+        if (aIgnorer(chemin)) autres.push(chemin);
+        else lus.push({ chemin, blob: f, url: apercu(f) });
       }
     }
     setFichiers((avant) => [...avant, ...lus]);
+    setEcartes(autres);
     setNote(notes.length ? notes.join(" ") : null);
     setEtat({ phase: "rapport" });
     if (entree.current) entree.current.value = "";
@@ -116,16 +129,28 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
     apercus.current.splice(0).forEach((u) => URL.revokeObjectURL(u));
     setFichiers([]);
     setChoix({});
+    setPlaces({});
     setMontrees(PAS);
     setNote(null);
+    setEcartes([]);
     setEtat({ phase: "choix" });
+  }
+
+  function reprendre(suite: Suite) {
+    setFichiers(suite.fichiers);
+    setChoix(suite.choix);
+    setPlaces(suite.places);
+    setMontrees(PAS);
+    setNote(null);
+    setEcartes([]);
+    setEtat({ phase: "rapport" });
   }
 
   async function envoyer() {
     const liste = rapport.groupes.flatMap((g) => g.envoyer.map((e) => ({ g, e })));
     if (liste.length === 0) return;
     const lot = crypto.randomUUID();
-    let ajoutees = 0;
+    const parties = new Set<number>();
     const servis = new Set<string>();
     const erreurs: string[] = [];
     for (let i = 0; i < liste.length; i += 1) {
@@ -145,25 +170,26 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
         const r = await fetch(`${base}/envoyer`, { method: "POST", body: donnees, headers: { accept: "application/json" } });
         const reponse = r.redirected ? null : ((await r.json().catch(() => null)) as { ok: boolean; message?: string } | null);
         if (!reponse) {
-          erreurs.push("La session a pris fin : reconnectez-vous, puis renvoyez les photos qui manquent.");
+          erreurs.push("Votre session a pris fin. Reconnectez-vous dans un autre onglet, puis touchez « Reprendre » ici.");
           break;
         }
         if (!reponse.ok) {
           erreurs.push(`${nomSimple(lu.chemin)} : ${reponse.message ?? "refusée"}`);
           continue;
         }
-        ajoutees += 1;
+        parties.add(e.index);
         servis.add(g.produit.id);
       } catch {
-        erreurs.push(`${nomSimple(lu.chemin)} : l'envoi n'a pas abouti (réseau coupé ?). Renvoyez les mêmes photos : les articles déjà servis ne recevront rien de plus.`);
+        erreurs.push(`L'envoi s'est arrêté à ${nomSimple(lu.chemin)} : le réseau a coupé. Quand il revient, touchez « Reprendre ».`);
         break;
       }
     }
-    setEtat({ phase: "fini", ajoutees, produits: servis.size, erreurs });
+    setEtat({ phase: "fini", ajoutees: parties.size, produits: servis.size, erreurs, suite: resteAEnvoyer(fichiers, rapport, choix, parties) });
     router.refresh();
   }
 
   if (etat.phase === "fini") {
+    const reste = etat.suite.fichiers.length;
     return (
       <section className="carte pi-fin" aria-labelledby="t-pi-fin" aria-live="polite">
         <div className="carte-tete">
@@ -171,7 +197,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
             <h2 id="t-pi-fin" className="carte-titre-icone">
               <Icone nom={etat.ajoutees ? "succes" : "alerte"} /> {etat.ajoutees ? `${pluriel(etat.ajoutees, "photo ajoutée", "photos ajoutées")} à ${pluriel(etat.produits, "article", "articles")}` : "Aucune photo ajoutée"}
             </h2>
-            <p>La vitrine les montre dans les cinq minutes. Une erreur ? « Retirer ces photos », ci-dessous, annule l&apos;envoi entier.</p>
+            {etat.ajoutees ? <p>La vitrine les montre dans les cinq minutes. Une erreur ? « Retirer ces photos », ci-dessous, annule l&apos;envoi entier.</p> : null}
           </div>
         </div>
         {etat.erreurs.length ? (
@@ -180,6 +206,11 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
           </ul>
         ) : null}
         <div className="carte-pied">
+          {reste ? (
+            <button type="button" className="btn btn-primaire" onClick={() => reprendre(etat.suite)}>
+              {reste > 1 ? `Reprendre avec les ${reste.toLocaleString("fr-FR")} photos qui restent` : "Reprendre avec la photo qui reste"}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-second" onClick={recommencer}>Déposer d&apos;autres photos</button>
         </div>
       </section>
@@ -221,6 +252,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
         <label htmlFor="pi-dossier" className="btn-lien">Choisir un dossier entier</label>
       </div>
       {note ? <p className="message message-erreur" role="alert">{note}</p> : null}
+      {laisses ? <p className="message message-attention" role="status">{laisses}</p> : null}
 
       {fichiers.length > 0 && etat.phase !== "lecture" ? (
         <div className="pi-rapport">
@@ -230,6 +262,7 @@ export function ImportPhotos({ base, produits }: { base: string; produits: Produ
               {rapport.sansProduit.length ? <> · <span className="pi-alerte">{pluriel(rapport.sansProduit.length, "photo", "photos")} sans article</span></> : null}
               {gardes.length ? <> · {pluriel(gardes.length, "article a", "articles ont")} déjà des photos</> : null}
               {enTrop ? <> · {pluriel(enTrop, "photo", "photos")} au-delà de douze</> : null}
+              {rapport.ignores.length ? <> · {pluriel(rapport.ignores.length, "photo", "photos")} en double, laissée{rapport.ignores.length > 1 ? "s" : ""} de côté</> : null}
             </p>
             <div className="pi-bilan-gestes">
               <button type="button" className="btn btn-second" onClick={recommencer} disabled={occupe}>Tout retirer</button>

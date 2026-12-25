@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PhotosEnLot, photosQuiManquent, type LotPhotos } from "@/components/console/import/PhotosEnLot";
-import { rapprocher, type FichierPhoto, type ProduitReference } from "@/lib/console/photos-import";
+import { ecartesDits, rapprocher, resteAEnvoyer, type FichierPhoto, type ProduitReference } from "@/lib/console/photos-import";
 import { ecranFerme } from "@/lib/gestion/roles";
 
 /* Les photos en lot, ouvertes au commerçant (console N104) : dix articles importés, puis dix fiches à ouvrir. Les
@@ -37,6 +37,50 @@ describe("l'article dit à la main", () => {
     const plein = article("plein", "Plein", 11);
     const r = rapprocher(fichiers("a.jpg", "b.jpg", "c.jpg"), [plein], false, { 0: "plein", 1: "plein", 2: "parti" });
     expect([r.groupes[0].envoyer.length, r.groupes[0].enTrop, r.sansProduit]).toEqual([1, [1], [2]]);
+  });
+});
+
+describe("un envoi coupé au milieu se reprend", () => {
+  const photos = fichiers("IMG_1.jpg", "VASE-1-2.jpg", "VASE-1.jpg", "IMG_2.jpg", "VASE-1-3.jpg", "IMG_3.jpg");
+  const choix = { 0: "lampe-2", 5: "lampe-2" };
+  const r = rapprocher(photos, [VASE, LAMPE], false, choix);
+  const nomsDe = (x: { envoyer: { index: number }[] } | undefined, dans: FichierPhoto[]) => x?.envoyer.map((e) => dans[e.index].chemin);
+
+  test("la lampe et la première du vase sont parties, puis le réseau coupe : rien n'est à rechoisir", () => {
+    expect(r.groupes.map((g) => g.envoyer.map((e) => e.index))).toEqual([[0, 5], [2, 1, 4]]);
+    const suite = resteAEnvoyer(photos, r, choix, new Set([0, 5, 2]));
+    expect(suite.fichiers.map((f) => f.chemin)).toEqual(["VASE-1-2.jpg", "VASE-1-3.jpg", "IMG_2.jpg"]);
+    // Le vase a maintenant une photo : la suite part quand même, dans l'ordre, et celle qui attendait attend encore.
+    const encore = rapprocher(suite.fichiers, [{ ...VASE, photos: 1 }, { ...LAMPE, photos: 5 }], false, { ...suite.places, ...suite.choix });
+    expect(encore.groupes.map((g) => nomsDe(g, suite.fichiers))).toEqual([["VASE-1-2.jpg", "VASE-1-3.jpg"]]);
+    expect(encore.sansProduit).toEqual([2]);
+  });
+  test("coupé dès la première : l'article dit à la main reste dit à la main", () => {
+    const suite = resteAEnvoyer(photos, r, choix, new Set());
+    expect(suite.fichiers).toHaveLength(6);
+    expect(suite.choix).toEqual({ 0: "lampe-2", 1: "lampe-2" });
+    expect(suite.places).toEqual({ 2: "vase-1", 3: "vase-1", 4: "vase-1" });
+  });
+  test("tout est parti : rien à reprendre ; ce qui était laissé de côté exprès ne revient pas", () => {
+    const deja = rapprocher(fichiers("LAMPE-2.jpg", "VASE-1.jpg"), [VASE, LAMPE], false);
+    expect(resteAEnvoyer(fichiers("LAMPE-2.jpg", "VASE-1.jpg"), deja, {}, new Set([1])).fichiers).toEqual([]);
+  });
+  test("reprise, une photo garde sa version : la photo du bleu ne passe pas à tout l'article", () => {
+    const veste: ProduitReference = { ...article("veste", "Veste"), variantes: [{ id: "v-n", sku: "VES-N", libelle: "Noir" }, { id: "v-b", sku: "VES-B", libelle: "Bleu" }] };
+    const g = rapprocher(fichiers("VES-B-2.jpg", "IMG_9.jpg"), [{ ...veste, photos: 1 }], false, { 0: "veste", 1: "veste" }).groupes[0];
+    expect(g.envoyer).toEqual([{ index: 0, varianteId: "v-b", libelle: "Bleu" }, { index: 1, varianteId: null, libelle: null }]);
+  });
+});
+
+describe("ce qui n'est pas une photo se dit", () => {
+  test("une photo d'iPhone en HEIC : pourquoi elle ne part pas, et quoi faire", () => {
+    expect(ecartesDits(["IMG_2041.HEIC"])).toBe("Un fichier laissé de côté : IMG_2041.HEIC. Seules les photos JPEG, PNG ou WebP se déposent ; une photo d'iPhone (HEIC) s'enregistre d'abord en JPEG.");
+    expect(ecartesDits(["a/tarifs.xlsx", "a/1.gif"])).toBe("2 fichiers laissés de côté : tarifs.xlsx, 1.gif. Seules les photos JPEG, PNG ou WebP se déposent.");
+    expect(ecartesDits(["1.gif", "2.gif", "3.gif", "4.gif"])).toContain("4 fichiers laissés de côté : 1.gif, 2.gif, 3.gif et 1 autre.");
+    expect(ecartesDits(["1.gif", "2.gif", "3.gif", "4.gif", "5.gif"])).toContain("3.gif et 2 autres.");
+  });
+  test("les fichiers du système : pas un mot", () => {
+    expect(ecartesDits(["photos/", "photos/.DS_Store", "__MACOSX/photos/._a.heic", "photos/Thumbs.db", "desktop.ini"])).toBeNull();
   });
 });
 

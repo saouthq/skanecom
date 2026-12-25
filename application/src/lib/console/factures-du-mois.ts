@@ -1,5 +1,6 @@
 import { attendOuverture } from "@/lib/maintenance";
 import { decoupe, type Decoupe, type Offre } from "./formules";
+import { enNombre } from "@/lib/gestion/mots";
 import { formateMontant } from "@/lib/prix";
 import { TIMBRE, aVirer } from "./payer";
 import { jourLisible, totauxContrat, type ContratSkanFact } from "./skanfact";
@@ -42,8 +43,8 @@ export type LigneFacture = {
   timbre: number;
   /** Ce que la facture demande de virer, timbre compris. */
   a_payer: number | null;
-  /** Ce qui reste à payer dessus (une facture partie). */
-  reste: number;
+  /** Ce qui reste à payer dessus (une facture partie) ; null : rien de relu chez SkanFact depuis, on ne sait pas. */
+  reste: number | null;
   etat: string;
   /** Une précision, sans rien à régler. */
   detail: string | null;
@@ -106,7 +107,7 @@ export function dejaParties(b: Echeance, contrats: ContratSkanFact[] | null, moi
   if (!k || !derniere || derniere.slice(0, 7) !== mois || parties.some((p) => p.montant)) return parties;
   if (!k.emettreSeul) return [...parties, ligneDe(b, { genre: "brouillon", le: derniere, montant: t, etat: "Brouillon à émettre dans SkanFact", detail: "S'il n'est pas déjà émis." })];
   const relue = Boolean(b.lue_le && JOUR_TUNIS.format(new Date(b.lue_le)) > derniere);
-  return [...parties, ligneDe(b, { genre: "partie", le: derniere, montant: t, etat: "Partie", detail: `${relue ? "Plus rien à payer dessus. " : ""}Montant d'après son contrat.` })];
+  return [...parties, ligneDe(b, { genre: "partie", le: derniere, montant: t, reste: relue ? 0 : null, etat: "Partie", detail: `${relue ? "Plus rien à payer dessus." : "Payée ou non : SkanFact ne l'a pas encore dit."} Montant d'après son contrat.` })];
 }
 
 /** `contrats` null : SkanFact ne répond pas ; on dit alors ce que la console sait déjà. */
@@ -147,11 +148,22 @@ export function factureDuMois(b: Echeance, contrats: ContratSkanFact[] | null, m
   return ligne({ genre: "manque", montant: du, etat: "Aucun contrat", souci: "Rien ne partira : créez son abonnement dans Facturation." });
 }
 
-type Totaux = Decoupe & { n: number; timbre: number; a_payer: number; reste: number };
+/** `inconnues` : celles dont on ne sait pas ce qui reste à payer. */
+type Totaux = Decoupe & { n: number; timbre: number; a_payer: number; reste: number; inconnues: number };
 const additionne = (l: LigneFacture[]): Totaux => l.reduce((s, x) => ({
   n: s.n + 1, ht: s.ht + (x.montant?.ht ?? 0), tva: s.tva + (x.montant?.tva ?? 0), arrondi: s.arrondi + (x.montant?.arrondi ?? 0), ttc: s.ttc + (x.montant?.ttc ?? 0),
-  timbre: s.timbre + x.timbre, a_payer: s.a_payer + (x.a_payer ?? 0), reste: s.reste + x.reste,
-}), { n: 0, ht: 0, tva: 0, arrondi: 0, ttc: 0, timbre: 0, a_payer: 0, reste: 0 });
+  timbre: s.timbre + x.timbre, a_payer: s.a_payer + (x.a_payer ?? 0), reste: s.reste + (x.reste ?? 0), inconnues: s.inconnues + Number(x.reste === null),
+}), { n: 0, ht: 0, tva: 0, arrondi: 0, ttc: 0, timbre: 0, a_payer: 0, reste: 0, inconnues: 0 });
+
+/** « 3 factures, tout est payé » : seulement quand SkanFact l'a dit de chacune. */
+export function partiesDites(p: Pick<Totaux, "n" | "reste" | "inconnues">): string {
+  if (!p.n) return "Aucune facture n'est encore partie ce mois-ci.";
+  const suite = [
+    p.reste ? `reste ${formateMontant(p.reste)} TND à payer` : null,
+    p.inconnues > 1 ? `${enNombre(p.inconnues)} paiements pas encore relus chez SkanFact` : p.inconnues ? "1 paiement pas encore relu chez SkanFact" : null,
+  ].filter(Boolean).join(", ") || "tout est payé";
+  return `${enNombre(p.n)} facture${p.n > 1 ? "s" : ""}, ${suite}`;
+}
 
 export function facturesDuMois(boutiques: Echeance[], contrats: ContratSkanFact[] | null, mois: string) {
   const rang = { manque: 0, part: 1, brouillon: 1, partie: 2, rien: 3 } as const;
@@ -161,7 +173,8 @@ export function facturesDuMois(boutiques: Echeance[], contrats: ContratSkanFact[
     // Déjà facturée ce mois-ci : ni « rien », ni « rien ne la facture », ni la même facture annoncée une seconde fois.
     const enTrop = prevue.genre === "rien" ? parties.length > 0
       : prevue.genre === "manque" ? parties.some((p) => p.montant)
-        : parties.some((p) => p.le !== null && prevue.le !== null && p.le >= prevue.le);
+        // SkanFact répond : son contrat avance à chaque facture, ce qu'il annonce encore n'est pas parti (refusé, peut-être).
+        : contrats === null && parties.some((p) => p.le !== null && prevue.le !== null && p.le >= prevue.le);
     return enTrop ? parties : [...parties, prevue];
   })
     .sort((a, b) => Number(Boolean(b.souci)) - Number(Boolean(a.souci)) || rang[a.genre] - rang[b.genre] || a.nom.localeCompare(b.nom, "fr"));

@@ -6,7 +6,7 @@ import { jourTunis } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { accueilSkanFact, configSkanFact, contratsDesClients, jourLisible } from "@/lib/console/skanfact";
-import { facturesDuMois, moisVoisin, type Echeance, type LigneFacture } from "@/lib/console/factures-du-mois";
+import { facturesDuMois, moisVoisin, partiesDites, type Echeance, type LigneFacture } from "@/lib/console/factures-du-mois";
 import { nomMois } from "@/lib/console/consommation";
 import { formateMontant } from "@/lib/prix";
 import { ribLisible } from "@/lib/console/payer";
@@ -91,7 +91,7 @@ export default async function FacturesDuMois({ searchParams }: { searchParams: P
           <li className="carte">
             <span className="tbp-libelle">Déjà parties</span>
             <b className="tbp-valeur">{f.parties.n ? <>{tnd(f.parties.a_payer)} <small>TND</small></> : "—"}</b>
-            <span className="aide">{f.parties.n ? `${pluriel(f.parties.n, "facture", "factures")}${f.parties.reste ? `, reste ${tnd(f.parties.reste)} à payer` : ", tout est payé"}` : "Aucune facture n'est encore partie ce mois-ci."}</span>
+            <span className="aide">{partiesDites(f.parties)}</span>
           </li>
         ) : null}
         <li className="carte">
@@ -117,8 +117,8 @@ export default async function FacturesDuMois({ searchParams }: { searchParams: P
             <table className="tableau rv-tableau fm-tableau">
               <thead><tr><th>Boutique</th><th className="rv-n">HT</th><th className="rv-n">TVA</th><th className="rv-n">Timbre</th><th className="rv-n">À payer</th><th>Le</th><th>Ce qui se passe</th></tr></thead>
               <tbody>
-                {f.lignes.map((l) => (
-                  <tr key={`${l.slug}-${l.genre}-${l.etat}`} data-souci={l.souci ? "" : undefined}>
+                {f.lignes.map((l, i) => (
+                  <tr key={`${l.slug}-${l.genre}-${l.etat}-${i}`} data-souci={l.souci ? "" : undefined}>
                     <td className="font-medium"><Link href={`/boutiques/${l.slug}`}>{l.nom}</Link></td>
                     {l.a_payer !== null ? (
                       <>

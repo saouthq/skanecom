@@ -18,6 +18,8 @@
    Pur : ni navigateur ni serveur, pour pouvoir le relire et l'essayer.
    ========================================================================== */
 
+import { enNombre } from "@/lib/gestion/mots";
+
 export type ProduitReference = {
   id: string;
   nom: string;
@@ -71,6 +73,19 @@ export function aIgnorer(chemin: string): boolean {
   return !nom || nom.startsWith(".") || morceaux.some((m) => m === "__MACOSX") || !EXTENSIONS_PHOTO.test(nom);
 }
 
+/** Ce qu'aucune personne n'a déposé exprès : dossier, fichier caché, vignettes de Windows ou du Mac. */
+const DU_SYSTEME = /(^|\/)(__MACOSX(\/.*)?|\.[^/]*|thumbs\.db|desktop\.ini|)$/i;
+
+/** Les fichiers laissés de côté, dits : des photos d'iPhone en HEIC disparaissaient sans un mot, « Rien à envoyer ». */
+export function ecartesDits(chemins: string[]): string | null {
+  const noms = chemins.filter((c) => !DU_SYSTEME.test(c)).map((c) => c.split("/").pop()!);
+  if (!noms.length) return null;
+  const reste = noms.length - 3;
+  const liste = `${noms.slice(0, 3).join(", ")}${reste > 0 ? ` et ${enNombre(reste)} autre${reste > 1 ? "s" : ""}` : ""}`;
+  return `${noms.length > 1 ? `${enNombre(noms.length)} fichiers laissés` : "Un fichier laissé"} de côté : ${liste}. Seules les photos JPEG, PNG ou WebP se déposent${
+    noms.some((n) => /\.hei[cf]$/i.test(n)) ? " ; une photo d'iPhone (HEIC) s'enregistre d'abord en JPEG" : ""}.`;
+}
+
 /** L'index de rapprochement : chaque clé mène à un produit (et parfois à une déclinaison). */
 export function indexer(produits: ProduitReference[]): Map<string, Cible> {
   const index = new Map<string, Cible>();
@@ -115,8 +130,9 @@ export function cibleDe(chemin: string, index: Map<string, Cible>): { cible: Cib
 /** Le rapport : ce qui part, où, et ce qui reste. `completer` : ajouter aussi
  *  aux produits qui ont déjà des photos (sinon, seuls les produits sans photo
  *  en reçoivent — un second envoi du même dossier ne double rien). `choix` :
- *  l'article dit à la main pour une photo (son index → l'article) ; elle part,
- *  même vers un article qui a déjà des photos, après celles que leur nom place. */
+ *  l'article déjà connu d'une photo (son index → l'article), dit à la main ou
+ *  gardé d'un envoi interrompu ; elle part, même vers un article qui a déjà des
+ *  photos, après celles que leur nom place. Son nom dit encore sa version. */
 export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[], completer: boolean, choix: Record<number, string> = {}): Rapport {
   const index = indexer(produits);
   const parId = new Map(produits.map((p) => [p.id, p]));
@@ -135,7 +151,8 @@ export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[
     }
     vus.add(signature);
     const choisi = parId.get(choix[i] ?? "");
-    const trouve = choisi ? { cible: { produit: choisi, varianteId: null, libelle: null }, rang: 1000 + i } : cibleDe(f.chemin, index);
+    const nomme = cibleDe(f.chemin, index);
+    const trouve = choisi ? { cible: nomme?.cible.produit === choisi ? nomme.cible : { produit: choisi, varianteId: null, libelle: null }, rang: 1000 + i } : nomme;
     if (!trouve) {
       sansProduit.push(i);
       return;
@@ -176,4 +193,19 @@ export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[
     .sort((a, b) => a.produit.nom.localeCompare(b.produit.nom, "fr"));
 
   return { groupes, sansProduit, ignores };
+}
+
+/** Après un envoi : les photos qui ne sont pas parties (réseau coupé, session finie, refusées), dans leur ordre d'envoi, puis
+ *  celles qui attendent leur article. Chacune garde le sien, dit à la main (`choix`) ou donné par son nom (`places`) : un
+ *  article servi à moitié reçoit la suite, et personne ne choisit deux fois. */
+export function resteAEnvoyer<T>(fichiers: T[], rapport: Rapport, choix: Record<number, string>, parties: ReadonlySet<number>): { fichiers: T[]; choix: Record<number, string>; places: Record<number, string> } {
+  const restent = [
+    ...rapport.groupes.flatMap((g) => g.envoyer.filter((e) => !parties.has(e.index)).map((e) => ({ i: e.index, article: g.produit.id }))),
+    ...rapport.sansProduit.map((i) => ({ i, article: null })),
+  ];
+  const suite = { fichiers: restent.map((r) => fichiers[r.i]), choix: {} as Record<number, string>, places: {} as Record<number, string> };
+  restent.forEach(({ i, article }, n) => {
+    if (article) (choix[i] ? suite.choix : suite.places)[n] = article;
+  });
+  return suite;
 }
