@@ -123,6 +123,7 @@ export default async function PrixBarres({
             {enCours.map((s) => <CarteOperation key={s.id} s={s} {...commun} />)}
           </ul>
         )}
+        {enCours.some((s) => s.vendues > 0) ? <CeQuiSeCompte /> : null}
       </section>
 
       {regle ? (
@@ -241,15 +242,17 @@ export default async function PrixBarres({
           <ul className="pm-liste" role="list">
             {finies.map((s) => <CarteOperation key={s.id} s={s} {...commun} />)}
           </ul>
+          {finies.some((s) => s.vendues > 0) && !enCours.some((s) => s.vendues > 0) ? <CeQuiSeCompte /> : null}
         </section>
-      ) : null}
-      {/* Dit en toutes lettres : une bulle au survol ne se lit pas au téléphone. */}
-      {ecran.soldes.some((s) => s.vendues > 0) ? (
-        <p className="aide">Les ventes se comptent sans les colis refusés ni les articles rendus. Un échange ne compte pas deux fois : la première vente reste, à son prix.</p>
       ) : null}
     </>
   );
 }
+
+/** Ce que veut dire « vendues » : en toutes lettres, une bulle au survol ne se lit pas au téléphone (alpha, Nadia N100). */
+const CeQuiSeCompte = () => (
+  <p className="aide">Les ventes se comptent sans les colis refusés ni les articles rendus. Un échange ne compte pas deux fois : la première vente reste, à son prix.</p>
+);
 
 /** Tous les prix, avant et après : on ne lance pas une remise sur trois exemples (bêta, Slim S032). */
 function AvantApres({ slug, apercu }: { slug: string; apercu: ApercuPrix }) {

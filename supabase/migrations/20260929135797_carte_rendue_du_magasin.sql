@@ -67,11 +67,9 @@ revoke execute on function private.reste_sur_carte(uuid, uuid) from public, anon
 
 select pg_temp.retouche('public.gestion_paye_par(uuid, text, text, text)',
   $a$  update public.commandes set paye_par = p_paye_par$a$,
-  $b$  if v_c.paye_par = 'carte' and p_paye_par <> 'carte' then
-    perform private.verrouille_famille(p_boutique_id, p_numero);
-    if private.reste_sur_carte(p_boutique_id, v_c.id) < v_c.total_millimes then
-      raise exception 'De l''argent a déjà été rendu sur sa carte : annulez d''abord ce remboursement, puis changez le moyen de paiement' using errcode = 'check_violation', hint = 'paye_par';
-    end if;
+  $b$  -- (la vente et ses échanges sont déjà verrouillés, private.commande_a_gerer)
+  if v_c.paye_par = 'carte' and p_paye_par <> 'carte' and private.reste_sur_carte(p_boutique_id, v_c.id) < v_c.total_millimes then
+    raise exception 'De l''argent a déjà été rendu sur sa carte : annulez d''abord ce remboursement, puis changez le moyen de paiement' using errcode = 'check_violation', hint = 'paye_par';
   end if;
   update public.commandes set paye_par = p_paye_par$b$);
 
