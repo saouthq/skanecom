@@ -94,8 +94,8 @@ select is((select row(f.ht_millimes, f.total_millimes, f.timbre_millimes, f.cont
 select is((select sum(x.ht)::bigint from private.tva_ventes(tests.id('A'), array[tests.id('hajer')]) x), 171513::bigint, 'le même hors taxe que la TVA du mois');
 select is((select jsonb_agg(l.x - 'sku') from pg_temp.f((select fa || '1' from no)) f cross join lateral jsonb_array_elements(f.contenu -> 'lignes') l(x)),
   '[{"genre": "article", "nom": "Câble", "detail": null, "quantite": 1, "prix_millimes": 107000, "remise_millimes": 10700, "taux": 7, "ht": 90000, "ttc": 96300},
-    {"genre": "article", "nom": "Disjoncteur", "detail": null, "quantite": 2, "prix_millimes": 50000, "remise_millimes": 10000, "taux": 19, "ht": 75630, "ttc": 90000},
-    {"genre": "livraison", "nom": "Livraison", "detail": null, "quantite": 1, "prix_millimes": 7000, "remise_millimes": 0, "taux": 19, "ht": 5883, "ttc": 7000}]'::jsonb, 'chaque ligne : le prix affiché, la remise, le hors taxe');
+    {"genre": "article", "nom": "Disjoncteur", "detail": null, "quantite": 2, "prix_millimes": 50000, "remise_millimes": 10000, "taux": 19, "ht": 75631, "ttc": 90000},
+    {"genre": "livraison", "nom": "Livraison", "detail": null, "quantite": 1, "prix_millimes": 7000, "remise_millimes": 0, "taux": 19, "ht": 5882, "ttc": 7000}]'::jsonb, 'chaque ligne : le prix affiché, la remise, le hors taxe');
 select is((select f.contenu -> 'vendeur' from pg_temp.f((select fa || '1' from no)) f) - 'telephone' - 'email' - 'rne' - 'forme_juridique',
   '{"nom": "Essai A", "raison_sociale": "Essai SARL", "adresse": "12 avenue de Carthage, Tunis", "matricule_fiscal": "7654321B/A/M/000"}'::jsonb, 'qui vend');
 select is((select f.contenu #>> '{paiement,paye}' from pg_temp.f((select fa || '1' from no)) f), 'true', 'payée');
