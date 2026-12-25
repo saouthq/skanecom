@@ -471,6 +471,10 @@ await etape("changer l'arrivage : la date glisse, une quantité revue par le fou
   verifie((await ligneA.locator(".ar-prix").inputValue()) === A.prix && (await ligneS.locator(".ar-prix").inputValue()) === S.prix
     && (await ligneA.locator(".rc-quantite").inputValue()) === String(A.annonce) && (await ligneS.locator(".rc-quantite").inputValue()) === String(S.annonce),
     "les prix d'achat et les quantités annoncés sont repris, ligne par ligne");
+  // Ses articles d'abord, pas au milieu du catalogue (alpha, mourad N092).
+  const premieres = (await form.locator(".rc-ligne").evaluateAll((l) => l.filter((x) => !x.hidden).slice(0, 12).map((x) => x.textContent ?? "")));
+  verifie(espaces(await form.locator(".ar-groupe").first().innerText()).startsWith("Dans cet arrivage") && [A.sku, S.sku].every((x) => premieres.some((l) => l.includes(x))),
+    "les articles de cet arrivage sont en tête de la liste, sous « Dans cet arrivage »");
   await form.locator("input[name=date_prevue]").fill(DATE2);
   await ligneA.locator(".rc-quantite").fill("");
   await clic(page, ligneA.locator(".rc-quantite"));
@@ -540,6 +544,15 @@ await etape("le conteneur reçu au téléphone : une grande valise manque", asyn
   const qA = form.locator(`input[name="q:${art[A.sku].vid}"]`);
   const qS = form.locator(`input[name="q:${art[S.sku].vid}"]`);
   verifie((await qA.inputValue()) === String(A.change) && (await qS.inputValue()) === String(S.change), "les quantités annoncées sont proposées d'abord");
+  // Le prix d'achat se lit à côté de la quantité, et se corrige là (alpha, mourad N092).
+  const pA = form.locator(`input[name="p:${art[A.sku].vid}"]`);
+  verifie(millimes(await pA.inputValue()) === A.achat, `le prix d'achat de l'arrivage est à côté de la quantité (« ${await pA.inputValue()} »)`);
+  // « Rien reçu, je coche ce qui est là », et retour (alpha, nadia N111).
+  await form.getByRole("button", { name: "Rien reçu, je coche ce qui est là" }).tap();
+  verifie((await qA.inputValue()) === "" && (await qS.inputValue()) === "", "« Rien reçu, je coche ce qui est là » : les quantités se vident");
+  await capture(mobile, "achats-reception-pointage-telephone");
+  await form.getByRole("button", { name: "Tout est là, je corrige" }).tap();
+  verifie((await qA.inputValue()) === String(A.change) && (await qS.inputValue()) === String(S.change), "« Tout est là, je corrige » : elles reviennent");
   const lieu = form.locator("select[name=lieu]");
   verifie(await lieu.count() === 1 && /\S/.test(await lieu.locator("option:checked").innerText()), `plusieurs lieux : la réception demande où entrent les pièces (« ${await lieu.locator("option:checked").innerText().catch(() => "")} » d'office)`);
   await lieu.selectOption({ label: cible });
@@ -708,7 +721,7 @@ await etape("le reliquat ne viendra pas : annulé", async () => {
   await page.goto(`${B}/produits/arrivages`, { waitUntil: "networkidle" });
   const r = carte(page, RELIQUAT);
   await clic(page, r.locator("summary", { hasText: "Annuler l'arrivage" }));
-  verifie((await r.locator("form.ar-annuler").innerText()).includes("Rien n'est encore précommandé."), "annuler dit d'abord ce que ça change");
+  verifie((await r.locator("form.ar-annuler").innerText()).includes("Personne ne l'attend"), "annuler dit d'abord ce que ça change");
   await envoie(r.getByRole("button", { name: "Oui, il ne viendra pas" }));
   verifie((await message(page)).includes(`« ${RELIQUAT} » annulé.`), `le reliquat est annulé (« ${espaces(await message(page))} »)`);
   const passe = carte(page, RELIQUAT);
@@ -748,8 +761,8 @@ await etape("compter la réserve : un écart, une confirmation", async () => {
   await lieu.tap();
   await mobile.waitForURL(/lieu=/);
   await mobile.waitForLoadState("networkidle");
-  await attend(async () => (await mobile.locator(".es-etats [aria-current]").innerText()).trim() === cible);
-  verifie((await mobile.locator(".es-etats [aria-current]").innerText()).trim() === cible && (await mobile.locator("main").innerText()).includes(`à compter dans ${cible}`),
+  await attend(async () => (await mobile.locator(".es-etats a[aria-current]").innerText()).trim() === cible);
+  verifie((await mobile.locator(".es-etats a[aria-current]").innerText()).trim() === cible && (await mobile.locator("main").innerText()).includes(`à compter dans ${cible}`),
     `la liste est celle de « ${cible} »`);
   verifie(await tientDansLEcran(mobile), "au téléphone, l'inventaire tient dans la largeur");
   const lA = await etagere(A.sku), lS = await etagere(S.sku);
@@ -789,11 +802,38 @@ await etape("compter la réserve : un écart, une confirmation", async () => {
   const m = espaces(await message(mobile));
   if (m.includes("Inventaire enregistré")) art[S.sku].delta -= 1; // à défaire à la fin
   verifie(m.includes("Inventaire enregistré : 1 écart corrigé (−1 pièce), 1 confirmé. Les corrections sont au journal du stock."), `l'inventaire est enregistré (« ${m} »)`);
-  verifie(new URL(mobile.url()).searchParams.get("lieu") !== null && (await mobile.locator(".es-etats [aria-current]").innerText()).trim() === cible,
+  verifie(new URL(mobile.url()).searchParams.get("lieu") !== null && (await mobile.locator(".es-etats a[aria-current]").innerText()).trim() === cible,
     "on revient sur le même rayon, dans le même lieu");
   verifie(await etagere(S.sku) === compteS && await etagere(A.sku) === lA, `l'étagère dit maintenant ce qui a été compté (${S.sku} ${compteS})`);
+  // Ce qui a été compté se voit sur la ligne, même quand le compte était juste (alpha, mourad N091).
+  for (const x of [A, S]) {
+    const fait = espaces((await ligneInv(x.sku).locator(".inv-fait .sr-only, .inv-fait").first().textContent()) ?? "");
+    verifie(/Compté à \d{2}:\d{2} par /.test(fait), `${x.sku} : l'heure et la personne qui a compté (« ${fait} »)`);
+  }
+  await capture(mobile, "achats-inventaire-compte-telephone");
   art[S.sku].final = art[S.sku].apres - 1;
   art[A.sku].final = art[A.sku].apres;
+});
+
+await etape("la feuille d'inventaire : compté, écart, valeur au prix d'achat ; à l'écran et dans un tableur", async () => {
+  await mobile.getByRole("link", { name: "Feuille d'inventaire" }).tap();
+  await mobile.waitForURL(/encaissements\/inventaire/);
+  await mobile.waitForLoadState("networkidle");
+  verifie(await tientDansLEcran(mobile), "au téléphone, la feuille tient dans la largeur");
+  await capture(mobile, "achats-feuille-inventaire-telephone");
+  await page.goto(mobile.url(), { waitUntil: "networkidle" });
+  const de = async (sku) => (await page.locator(".fi-table tr", { hasText: sku }).last().locator("td").allInnerTexts()).map(espaces);
+  const lA = await de(A.sku), lS = await de(S.sku);
+  verifie(lA[0] === lA[1] && lA[2] === "0" && lS[1] === String(compteS) && Number(lS[0].replace(/\D/g, "")) === compteS + 1 && lS[2] === "−1",
+    `le compte juste y est aussi, et l'écart (${A.sku} : ${lA.slice(0, 3).join(" / ")} ; ${S.sku} : ${lS.slice(0, 3).join(" / ")})`);
+  verifie(millimes(lS[4]) === millimes(lS[3]) * compteS, `la valeur : ${compteS} × ${lS[3]} = ${lS[4]}`);
+  await capture(page, "achats-feuille-inventaire");
+  const [telechargement] = await Promise.all([page.waitForEvent("download"), clic(page, page.getByRole("link", { name: "Tableur" }))]);
+  const { lignes } = litCsv(await readFile(await telechargement.path(), "utf8"));
+  const total = (await page.locator(".fi-table tfoot td").allInnerTexts()).map(espaces);
+  const colonne = Object.keys(lignes[0]).find((k) => k.startsWith("Valeur")) ?? "";
+  verifie(lignes.reduce((n, l) => n + Number(l["Compté"]), 0) === Number(total[1].replace(/\s/g, "")) && lignes.reduce((n, l) => n + millimes(l[colonne] || "0"), 0) === millimes(total[4]),
+    `le tableur et l'écran disent le même total (${total[1]} pièces, ${total[4]} TND)`);
 });
 
 await etape("l'écart, au journal du stock", async () => {
@@ -1287,7 +1327,7 @@ async function ouvreInventaire() {
   await mobile.locator(".es-etats a", { hasText: cible }).tap();
   await mobile.waitForURL(/lieu=/);
   await mobile.waitForLoadState("networkidle");
-  await attend(async () => (await mobile.locator(".es-etats [aria-current]").innerText()).trim() === cible);
+  await attend(async () => (await mobile.locator(".es-etats a[aria-current]").innerText()).trim() === cible);
 }
 
 await etape("le stock des deux valises, remis comme avant le conteneur", async () => {
@@ -1296,7 +1336,7 @@ await etape("le stock des deux valises, remis comme avant le conteneur", async (
   if (!aDefaire.length) return note("INFO  ", "rien n'est entré ni sorti du stock : rien à défaire");
   // Un inventaire de « cible », où tout est entré : on y compte ce qu'il y avait avant ce passage.
   await ouvreInventaire();
-  verifie((await mobile.locator(".es-etats [aria-current]").innerText()).trim() === cible, `l'inventaire de « ${cible} », rouvert`);
+  verifie((await mobile.locator(".es-etats a[aria-current]").innerText()).trim() === cible, `l'inventaire de « ${cible} », rouvert`);
   let solde = 0;
   for (const x of aDefaire) {
     const a = art[x.sku];

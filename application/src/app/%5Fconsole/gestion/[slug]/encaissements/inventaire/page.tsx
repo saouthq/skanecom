@@ -87,7 +87,7 @@ export default async function PageFeuille({ params, searchParams }: {
           {f.jours.length ? (
             <nav className="es-etats" aria-label="Les jours où l'on a compté">
               {f.jours.map((j) => (
-                <Link key={j.le} className="es-etat" href={lien({ du: j.le, au: j.le })} aria-current={unJour && j.le === f.du ? "true" : undefined}>{nomDuJour(j.le)} · {enNombre(j.versions)}</Link>
+                <Link key={j.le} className="es-etat" href={lien({ du: j.le, au: j.le })} aria-current={unJour && j.le === f.du ? "true" : undefined}>{nomDuJour(j.le)} · {pl(j.versions, "version", "versions")}</Link>
               ))}
             </nav>
           ) : null}

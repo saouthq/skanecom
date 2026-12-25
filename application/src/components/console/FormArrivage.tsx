@@ -97,7 +97,10 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   // les deux cents ruptures du catalogue (alpha, Mourad N092). Figé à l'ouverture : une quantité tapée ne déplace rien.
   const [siens] = useState(() => new Set(Object.keys(quantites)));
   const sien = (p: ProduitReception) => p.variantes.some((v) => siens.has(v.id));
-  const enTete = useMemo(() => (siens.size ? [...produits.filter(sien), ...produits.filter((p) => !sien(p))] : produits),
+  // … et dans chacun, ses versions d'abord : la neuvième taille ne se cherche pas sous les huit autres.
+  const siennesDAbord = (p: ProduitReception): ProduitReception =>
+    ({ ...p, variantes: [...p.variantes.filter((v) => siens.has(v.id)), ...p.variantes.filter((v) => !siens.has(v.id))] });
+  const enTete = useMemo(() => (siens.size ? [...produits.filter(sien).map(siennesDAbord), ...produits.filter((p) => !sien(p))] : produits),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [produits, siens]);
   const visibles = useMemo(
@@ -117,7 +120,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   // Soixante produits à la fois ; ceux qu'un scan vient de toucher passent en tête s'ils ne sont pas à l'écran.
   const [montre, setMontre] = useState(PAS_DE_LISTE);
   const premiers = visibles.slice(0, montre);
-  const affiches = [...produits.filter((p) => montres.has(p.id) && !premiers.includes(p)), ...premiers];
+  const affiches = [...enTete.filter((p) => montres.has(p.id) && !premiers.includes(p)), ...premiers];
   // Où finissent ses lignes et où commence ce qu'on peut y ajouter : la même liste, coupée d'un titre.
   const siennes = affiches.filter(sien).length;
   const premierAjout = arrivage && siennes ? affiches.findIndex((p) => !sien(p) && !montres.has(p.id)) : -1;

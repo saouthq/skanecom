@@ -76,7 +76,7 @@ export function ReceptionArrivage({ action, arrivageId, lignes, lieux, reliquat,
       <input type="hidden" name="arrivage_id" value={arrivageId} />
       {achats ? <input type="hidden" name="achats" value="1" /> : null}
       <p className="aide">
-        Pointez le bon du fournisseur{achats ? ` : ce qu'il a livré, et à quel prix. Le prix d'achat moyen et la marge suivent` : ""}. Les précommandes sont servies d&apos;abord.
+        Pointez le bon du fournisseur{achats ? ` : ce qu'il a livré, et à quel prix. Le prix d'achat moyen et la marge suivent` : ""}.{lignes.some((l) => l.precommandees > 0) ? " Les précommandes sont servies d'abord." : ""}
       </p>
       <div className="es-etats ar-pointer" role="group" aria-label="Comment pointer">
         <button type="button" className="es-etat" aria-current={coche ? undefined : "true"} onClick={() => { setCoche(false); setRecues(annoncees()); }}>Tout est là, je corrige</button>

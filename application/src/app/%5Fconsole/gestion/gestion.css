@@ -4654,7 +4654,7 @@ label.em-ligne { cursor: pointer; }
 .fi-tete { display: grid; gap: .125rem; }
 .fi-tete h2 { margin: 0; }
 .fi-boutique { margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
-.fi-totaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin: 0; }
+.fi-totaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; }
 .fi-totaux > div { display: grid; align-content: start; gap: .125rem; padding: .75rem .875rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r-s, 8px); }
 .fi-totaux dt { font-size: .8125rem; color: var(--ui-texte-2); }
 .fi-totaux dd { margin: 0; font-size: 1.125rem; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -4718,8 +4718,11 @@ label.em-ligne { cursor: pointer; }
   .ar-recevoir .ar-coche { grid-row: 1 / span 2; }
   .ar-recevoir .rc-stock { grid-column: 2; grid-row: 2; white-space: normal; }
   .ar-recevoir .rc-quantite { grid-column: 3; grid-row: 1 / span 2; }
-  .ar-recevoir[data-prix] .ar-prix { grid-column: 3; grid-row: 1 / span 2; }
-  .ar-recevoir[data-prix] .rc-quantite { grid-column: 4; }
+  /* Avec le prix : le nom sur toute la largeur, les deux cases dessous. */
+  .ar-recevoir[data-prix] .rc-quoi { grid-column: 2 / -1; }
+  .ar-recevoir[data-prix] .rc-stock { align-self: center; }
+  .ar-recevoir[data-prix] .ar-prix { grid-column: 3; grid-row: 2; }
+  .ar-recevoir[data-prix] .rc-quantite { grid-column: 4; grid-row: 2; }
   .console .ar-recevoir .entree { padding-inline: .5rem; }
   .ar-entetes { gap: .5rem; padding-inline: .625rem; }
   .ar-entetes span { inline-size: 5.75rem; }
