@@ -66,7 +66,7 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
         <details className="bo-pli" open={statut === "livree" ? true : undefined}>
           <summary><Icone nom="coche" /> Noter le règlement reçu <Icone nom="bas" className="bo-pli-chevron" /></summary>
           <FormReglement action={caisse} base={commandes} jour={jour} cle={cle} toutes
-            commandes={[{ numero, statut, total_millimes: r.total_millimes, regle_millimes: r.regle_millimes, reste_millimes: reste, moyen, delai: r.delai, echeance_le: r.echeance_le, livree_le: null, cree_le: "", mode_livraison: "", retard_jours: r.retard_jours }]} />
+            commandes={[{ numero, statut, total_millimes: r.total_millimes, regle_millimes: r.regle_millimes, reste_millimes: reste, moyen, delai: r.delai, echeance_le: r.echeance_le, livree_le: null, cree_le: "", mode_livraison: "", retard_jours: r.retard_jours, timbre_en_plus_millimes: r.timbre_en_plus_millimes }]} />
         </details>
       ) : null}
       {change ? (

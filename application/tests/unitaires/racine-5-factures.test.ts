@@ -206,8 +206,9 @@ describe("ce que la facture dit du paiement", () => {
     const r = { moyen: "cheque" as const, delai: 30, echeance_le: "2027-03-10", regle_millimes: 0, reste_millimes: 67_000 };
     const dit = (p: Partial<PaiementFacture>, a: Partial<NonNullable<DocumentFacture["aujourdhui"]>>, regles?: ContenuFacture["regles"]) =>
       clair(reglementDepuis({ genre: "facture", annulee_par: null, contenu: { ...contenu(p), regles }, total_millimes: 67_000, timbre_millimes: 1_000, aujourdhui: { reglement: null, payee: false, ...a } })) || null;
-    expect(dit({}, { a_regler: true })).toBe("à régler à la livraison, 67,000 TND sans le timbre de 1,000 TND (il reste à la charge de la boutique)");
-    expect(dit({ reglement: r }, { reglement: r, a_regler: true })).toBe("à régler par chèque, avant le 10 mars 2027, 67,000 TND sans le timbre de 1,000 TND (il reste à la charge de la boutique)");
+    expect(dit({}, { a_regler: true })).toBe("67,000 TND à régler à la livraison, sans le timbre de 1,000 TND (il est à la charge de la boutique)");
+    expect(dit({ reglement: r }, { reglement: r, a_regler: true })).toBe("67,000 TND à régler par chèque, avant le 10 mars 2027, sans le timbre de 1,000 TND (il est à la charge de la boutique)");
+    expect(dit({ reglement: r }, { reglement: { ...r, regle_millimes: 20_000, reste_millimes: 47_000 }, a_regler: true })).toBe("reste 47,000 TND à régler par chèque, avant le 10 mars 2027, sans le timbre de 1,000 TND (il est à la charge de la boutique)");
     // Payée, il n'y a plus rien à démêler ; une neuve n'ajoute pas le timbre.
     expect(dit({}, { payee: true, a_regler: false })).toBe("payée");
     expect(dit({ paye: true }, { payee: true, a_regler: false })).toBeNull();

@@ -2084,7 +2084,7 @@ export const fr = {
       payee: "payée",
       aRegler: (retrait: boolean) => (retrait ? "à régler au retrait" : "à régler à la livraison"),
       close: { annulee: "rien à régler, la commande est annulée", refusee: "rien à régler, la commande a été refusée" },
-      sansTimbre: (dit: string, reste: string, timbre: string) => `${dit}, ${reste} sans le timbre de ${timbre} (il reste à la charge de la boutique)`,
+      sansTimbre: (dit: string, timbre: string) => `${dit}, sans le timbre de ${timbre} (il est à la charge de la boutique)`,
     },
     voirAvoir: (numero: string) => `Lire l'avoir ${numero}`,
     voirFacture: (numero: string) => `Lire la facture ${numero}`,

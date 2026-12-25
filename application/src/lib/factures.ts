@@ -161,7 +161,8 @@ export function reglementDepuis(d: Pick<DocumentFacture, "genre" | "annulee_par"
   const avant = p.reglement ? ouEnEstSaCommande(p.reglement, du, formatePrix) : p.paye || sur_place ? x.payee : attendu;
   const maintenant = a.reglement ? ouEnEstSaCommande(a.reglement, du, formatePrix) : a.a_regler ? attendu : a.payee ? x.payee : avant;
   const reste = a.reglement ? resteDe(a.reglement, du) : a.a_regler ? du : 0;
-  if (reste > 0 && timbreEnPlus(d)) return x.sansTimbre(maintenant, formatePrix(reste), formatePrix(d.timbre_millimes));
+  // « reste 47,000 TND à régler… » dit déjà combien.
+  if (reste > 0 && timbreEnPlus(d)) return x.sansTimbre(reste < du ? maintenant : `${formatePrix(reste)} ${maintenant}`, formatePrix(d.timbre_millimes));
   // Payée ce jour-là, et encore : rien de neuf.
   return maintenant === avant || du <= 0 || (p.paye && reste <= 0) ? null : maintenant;
 }
