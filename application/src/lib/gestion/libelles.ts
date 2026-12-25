@@ -126,6 +126,13 @@ export function telephoneLisible(numero: string): string {
   return /^\d{8}$/.test(huit) ? `+216 ${huit.slice(0, 2)} ${huit.slice(2, 5)} ${huit.slice(5)}` : numero;
 }
 
+/** Vendu au comptoir sans rien laisser : la base l'appelle « Client comptoir » (public.gestion_saisir_commande). */
+export const dePassage = (c: { nom: string; telephone: string }): boolean => !c.telephone && c.nom === "Client comptoir";
+/** Comment on l'appelle dans une phrase : son prénom, ou « le client » (alpha, Mourad N104 : « Prévenir Client »). */
+export const prenomDuClient = (c: { nom: string; telephone: string }): string => (dePassage(c) ? "le client" : c.nom.trim().split(/\s+/)[0]);
+/** « le client » en tête de phrase. */
+export const enTete = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
 export function lienAppel(numero: string): string {
   return `tel:${numero.replace(/[^\d+]/g, "")}`;
 }
@@ -202,7 +209,7 @@ export function messagePrete(c: {
     `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est prête : elle vous attend au magasin, ` +
     `${c.magasin.nom ? `${c.magasin.nom}, ` : ""}${c.magasin.adresse}, ${c.magasin.ville}${c.magasin.horaires ? ` (${c.magasin.horaires.charAt(0).toLowerCase()}${c.magasin.horaires.slice(1)})` : ""}. ` +
     // Un échange au même prix, une commande payée en ligne : ne pas réclamer d'argent.
-    `${du <= 0 ? "Rien à régler en la retirant" : `À régler en la retirant${c.plusTard ? `, ${c.plusTard.par}` : ""} : ${formatePrix(du)}`}. À bientôt !`
+    `${du <= 0 ? "Rien à régler en la retirant" : `À régler en la retirant${c.plusTard?.par ? `, ${c.plusTard.par}` : ""} : ${formatePrix(du)}`}. À bientôt !`
   );
 }
 

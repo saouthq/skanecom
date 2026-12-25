@@ -17,6 +17,9 @@ import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, aLuiEcrire, ditFerme, etatEcheance
    règlements reçus, et ceux qu'on annule (un chèque revenu impayé).
    ========================================================================== */
 
+/** Pourquoi il y a de l'argent à rendre. */
+const SORT: Record<string, string> = { refusee: "refusée", annulee: "annulée" };
+
 const Montant = ({ m }: { m: number }) => <span className="tabular-nums">{formateMontant(m)} <span className="discret">TND</span></span>;
 
 export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, lien, nomDe, cle }: {
@@ -37,7 +40,7 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
   return (
     <>
       <div className="ec-titre" id="t-dus">
-        <h2>Ce que doivent vos clients professionnels</h2>
+        <h2>{dus.actif ? "Ce que doivent vos clients professionnels" : dus.clients.length ? "Ce que vos clients doivent encore" : "Payé avant ou après la remise"}</h2>
         {dus.clients.length ? (
           <nav className="segments ec-vues" aria-label="Ranger ce qui est dû">
             <Link href={lien("client")} aria-current={parDates ? undefined : "page"}>Par client</Link>
@@ -50,13 +53,13 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
         <section className="message message-attention ec-a-rendre" role="status">
           <span>
             <b>À rendre :</b> {dus.a_rendre.map((r, i) => (
-              <span key={r.numero}>{i ? ", " : ""}{formateMontant(r.montant_millimes)} TND à {r.client} (<Link href={`${commandes}/${encodeURIComponent(r.numero)}`}>{r.numero}</Link>, {r.statut === "refusee" ? "refusée" : "annulée"})</span>
-            ))}. Rendu, annulez son règlement ci-dessous : « Je l&apos;ai rendu au client ».
+              <span key={r.numero}>{i ? ", " : ""}{formateMontant(r.montant_millimes)} TND à {r.client} (<Link href={`${commandes}/${encodeURIComponent(r.numero)}${r.avance ? "#deja-paye" : ""}`}>{r.numero}</Link>, {SORT[r.statut] ?? "elle vaut moins depuis"})</span>
+            ))}. {dus.a_rendre.some((r) => r.avance) ? "Payée d'avance : rendez-le depuis sa commande. " : ""}{dus.a_rendre.some((r) => !r.avance) ? "Rendu, annulez son règlement ci-dessous : « Je l'ai rendu au client »." : ""}
           </span>
         </section>
       ) : null}
 
-      {dus.clients.length === 0 ? (
+      {dus.clients.length === 0 ? !dus.actif && dus.reglements.every((r) => r.avance) ? null : (
         <div className="vide bo-vide ec-vide">
           <span className="vide-icone"><Icone nom="billet" taille={20} /></span>
           <strong>Personne ne vous doit rien</strong>
@@ -162,7 +165,7 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
         <section className="carte" aria-labelledby="t-reglements">
           <div className="carte-tete">
             <h2 id="t-reglements" className="carte-titre-icone"><Icone nom="journal" /> Règlements reçus</h2>
-            <p className="discret">Chèques, virements, traites et espèces des clients professionnels, le plus récent d&apos;abord.</p>
+            <p className="discret">Ce que des clients ont payé avant ou après la remise, sans passer par le livreur. Le plus récent d&apos;abord.</p>
           </div>
           <JournalReglements reglements={dus.reglements} commandes={commandes} action={action} saisit={saisit} nomDe={nomDe} />
         </section>
@@ -196,7 +199,9 @@ export function JournalReglements({ reglements, commandes, action, saisit, nomDe
           <details className="ec-versement-colis">
             <summary>{r.numeros?.length ? `${r.numeros.length} commande${r.numeros.length > 1 ? "s" : ""}` : "Détail"}{r.note ? ` · ${r.note}` : ""}</summary>
             {r.numeros?.length ? <p className="ec-numeros">{r.numeros.map((n) => <Link key={n} href={`${commandes}/${encodeURIComponent(n)}`}>{n}</Link>)}</p> : null}
-            {r.annule_le ? <p className="discret">Annulé{r.annule_par ? ` par ${nomDe(r.annule_par)}` : ""}.</p> : saisit ? (
+            {r.annule_le ? <p className="discret">Annulé{r.annule_par ? ` par ${nomDe(r.annule_par)}` : ""}.</p> : saisit && r.avance && r.numeros?.length === 1 ? (
+              <p className="discret">Payé avant la remise : il se défait, ou se rend, <Link className="lien" href={`${commandes}/${encodeURIComponent(r.numeros[0])}#deja-paye`}>depuis sa commande</Link>.</p>
+            ) : saisit ? (
               <div className="ec-annuler">
                 {/* Porté, coché trop vite : seulement depuis Encaissements, où est la liste. */}
                 {r.encaisse_le && r.client !== null ? (

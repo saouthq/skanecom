@@ -424,6 +424,9 @@ describe("les devis et les règlements au journal", () => {
     expect(dit({ action: "reglement.noter", cible: "KHE-1", apres: { montant: 50_000, moyen: "cheque", reference: "0012" } })).toBe("KHE-1 · 50,000 TND par chèque (0012)");
     expect(dit({ action: "reglement.annuler", cible: "KHE-1", avant: { montant: 50_000, moyen: "virement" }, apres: { motif: "impaye" } })).toBe("KHE-1 · 50,000 TND par virement");
     expect(dit({ action: "reglement.noter", cible: "KHE-1", apres: null })).toBe("");
+    // Payée avant la remise, puis rendue (…_il_a_deja_paye).
+    expect(dit({ action: "reglement.deja_paye", cible: "DAR-12", apres: { montant: 40_000, moyen: "carte", reference: "0412" } })).toBe("DAR-12 · 40,000 TND par carte (0412)");
+    expect(dit({ action: "reglement.rendre", cible: "DAR-12", apres: { montant: 40_000, moyen: "especes" } })).toBe("DAR-12 · 40,000 TND en espèces");
   });
   test("les conditions d'un client, avant et après", () => {
     expect(dit({ action: "clients.conditions", cible: "x", avant: { moyen: null, delai: null }, apres: { moyen: "cheque", delai: 30 } })).toBe("à la livraison → par chèque, 30 jours après la livraison");

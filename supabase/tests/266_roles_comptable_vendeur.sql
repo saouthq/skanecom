@@ -41,6 +41,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'annuler_versement', 'bilan_mois', 'chiffres_periode', 'completer_versement', 'solder_versement', 'ecart_en_frais', 'encaissements', 'enregistrer_versement', 'export_commandes_periode', 'objectif', 'paiement_rembourse', 'tableau_de_bord',
     -- ce que doivent les comptes professionnels, et leurs chèques (…_paiement_a_echeance)
     'reglements_dus', 'noter_reglement', 'annuler_reglement', 'porter_en_banque',
+    -- un client qui a payé avant la remise, et ce qu'on lui rend (…_il_a_deja_paye)
+    'deja_paye', 'rendre_avance',
     -- le jour d'une livraison noté de travers : il décide du mois de la vente (…_livree_le)
     'corriger_livraison',
     -- la TVA du mois, et son détail
@@ -60,7 +62,7 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'arrivages', 'bordereaux', 'cadre', 'codes_barres', 'dernier_comptage', 'etat_stock', 'fiche_technique', 'inventaire_liste', 'inventaire_liste_lieu', 'journal_stock',
     'liste_produits', 'origine_variantes', 'paliers', 'produit', 'soldes_du_produit', 'stock_a_corriger', 'stock_lieux_produit', 'stock_tableau', 'trouver_code',
     -- vendre au comptoir, et compter sa caisse le soir (…_tiroir_du_magasin)
-    'ma_caisse', 'chiffrer_saisie', 'saisie', 'saisie_client', 'reconnaitre_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
+    'ma_caisse', 'deja_paye', 'rendre_avance', 'chiffrer_saisie', 'saisie', 'saisie_client', 'reconnaitre_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
     -- préparer, remettre, reprendre
     'annuler_retour', 'annuler_echange', 'annuler_reprise', 'envoyer_reprendre', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'echanger', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
     'noter_colis', 'noter_prevenu', 'piece_echange', 'repondre_demande', 'ecrire_au_client', 'demande_vue', 'prendre_commande', 'refuser', 'retour_client',

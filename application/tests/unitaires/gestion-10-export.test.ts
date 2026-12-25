@@ -114,10 +114,10 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
     }
   });
 
-  test("le SAV dépend de son module, la lettre et les règlements à échéance de leur réglage ; les autres sont toujours là", () => {
+  test("le SAV dépend de son module, la lettre de son réglage ; les autres sont toujours là, les règlements reçus aussi (une commande payée d'avance)", () => {
     expect(EXPORTS.sav.module).toBe("sav");
     expect(EXPORTS.lettre.reglage).toBe("vitrine.lettre");
-    expect(EXPORTS.reglements.reglage).toBe("paiement.echeance");
+    expect([EXPORTS.reglements.reglage, EXPORTS.reglements.titre]).toEqual([undefined, "Règlements reçus"]);
     for (const cle of ["commandes", "articles", "clients", "catalogue", "stock", "versements"]) {
       expect(EXPORTS[cle].module).toBeUndefined();
       expect(EXPORTS[cle].reglage).toBeUndefined();

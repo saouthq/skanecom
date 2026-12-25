@@ -66,6 +66,8 @@ export type CodeClient =
 export type ClientSaisi = {
   connu: boolean;
   telephone: string;
+  /** Où le joindre, quand il a donné un autre numéro depuis. */
+  telephone_appel?: string | null;
   id?: string;
   nom?: string | null;
   email?: string | null;

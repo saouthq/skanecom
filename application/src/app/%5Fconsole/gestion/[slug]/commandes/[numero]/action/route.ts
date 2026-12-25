@@ -1,10 +1,11 @@
 import { jourTunis } from "@/lib/console/libelles";
-import { messageReglement } from "@/lib/gestion/reglements";
+import { messageDejaPaye, messageReglement } from "@/lib/gestion/reglements";
 import { lisReglement } from "@/lib/reglement";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { messageRefus } from "@/lib/gestion/libelles";
 import { messageReprise } from "@/lib/gestion/reprise";
+import { refusDuGeste } from "@/lib/gestion/geste-en-route";
 import { millimes } from "@/lib/console/import";
 
 /** Une erreur du retour d'un client : la fiche rouvre son formulaire, le message dedans, et y descend. */
@@ -13,6 +14,8 @@ const auRetour = (fiche: string, message: string) => vers(`${fiche}?${new URLSea
 const aLaReprise = (fiche: string, message: string) => vers(`${fiche}?${new URLSearchParams({ geste: "reprendre", erreur: message, ancre: "reprendre" })}#reprendre`);
 /** La caisse choisie dans une liste : un lieu, « oui » (la seule de la boutique), ou rien (aucune). */
 const caisseDe = (choix: string | null) => ({ p_de_la_caisse: choix !== null, p_lieu: choix === "oui" ? null : choix });
+/** La somme que l'écran montrait, en millimes ; illisible : null, et la base redemande de relire. */
+const sommeVue = (x: string | null) => (x && /^\d{1,12}$/.test(x) ? Number(x) : null);
 import { envoyerApres } from "@/lib/gestion/skanfact";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
@@ -240,6 +243,51 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (erreur) return versAvecErreur(`${fiche}#t-reglement`, messageReglement(erreur.hint, erreur.message));
       break;
     }
+    case "deja-paye": {
+      // Elle se payait à la remise, et il a déjà payé (…_il_a_deja_paye) : toute la somme, celle que l'écran montrait.
+      const { data, error } = await sb.rpc("gestion_deja_paye", {
+        ...base, p_moyen: texte("paye_par"), p_montant_attendu: sommeVue(texte("montant")), p_recu_le: texte("recu_le"),
+        p_reference: texte("paye_par") === "especes" ? null : texte("paye_reference"), p_lieu: texte("caisse"), p_cle: texte("cle"),
+      });
+      if (error) return versAvecErreur(`${fiche}#deja-paye`, messageDejaPaye(error.hint, error.message));
+      fait = (data as { partie: boolean }).partie ? "deja-paye-parti" : "deja-paye";
+      break;
+    }
+    case "deja-paye-defaire": {
+      // Noté par erreur, ou rendu : tant que rien n'est livré, elle se paie de nouveau à la remise.
+      const rendu = texte("motif") === "rendu";
+      const { data, error } = await sb.rpc("gestion_annuler_reglement", {
+        p_boutique_id: boutique.boutique_id, p_reglement_id: texte("reglement"), p_motif: texte("motif"), ...(rendu ? { p_par: texte("par"), p_lieu: texte("caisse") } : {}),
+      });
+      // Défait à l'instant (un double clic, un collègue) : c'est fait, une fois.
+      if (error?.hint === "reglement") { fait = "deja-defait"; break; }
+      if (error) return versAvecErreur(`${fiche}#deja-paye`, messageDejaPaye(error.hint, error.message));
+      const r = data as { a_payer?: boolean; partie?: boolean; skanfact?: boolean };
+      return vers(`${fiche}?fait=${r.partie ? "deja-paye-defait-parti" : r.a_payer ? "deja-paye-a-la-remise" : "deja-paye-defait"}${r.skanfact ? "&skanfact=1" : ""}`);
+    }
+    case "rendre-avance": {
+      // Annulée, refusée, ou devenue moins chère : ce qu'il avait payé d'avance, rendu.
+      const { data, error } = await sb.rpc("gestion_rendre_avance", { ...base, p_montant_attendu: sommeVue(texte("montant")), p_par: texte("par"), p_lieu: texte("caisse") });
+      // Rendu à l'instant (un double clic, un collègue) : c'est fait, une fois.
+      if (error?.hint === "deja") fait = "deja-rendu";
+      else if (error) return versAvecErreur(`${fiche}#deja-paye`, messageDejaPaye(error.hint, error.message));
+      else if ((data as { reste_millimes?: number }).reste_millimes) fait = "rendre-avance-reste";
+      break;
+    }
+    case "geste-en-route": {
+      // Une remise, la livraison offerte, colis déjà parti (…_un_geste_en_route) : au total que l'écran montrait.
+      const auPrix = (raison: string | null | undefined) => vers(`${fiche}?${new URLSearchParams({ geste: "prix", erreur: refusDuGeste(raison), ancre: "geste" })}#geste`);
+      const remise = f.has("remise") ? millimes(texte("remise") ?? "") ?? 0 : null;
+      if (Number.isNaN(remise)) return auPrix("illisible");
+      const { data, error } = await sb.rpc("gestion_changer_prix_en_route", {
+        ...base, p_remise_millimes: remise, p_livraison_offerte: f.has("livraison") ? texte("offerte") === "oui" : null, p_total_vu: sommeVue(texte("total")),
+      });
+      if (error) return auPrix(error.hint);
+      const r = data as { ok: boolean; raison?: string; inchange?: boolean; livreur?: boolean; a_rendre_millimes?: number };
+      if (!r.ok) return auPrix(r.raison);
+      fait = r.inchange ? "geste-rien" : r.livreur ? "geste-livreur" : r.a_rendre_millimes ? "geste-rendre" : "geste-fait";
+      break;
+    }
     case "paiement-rembourse":
       // Payée en ligne, puis annulée ou refusée : le remboursement fait chez Konnect, noté ici.
       ({ error: erreur } = await sb.rpc("gestion_paiement_rembourse", base));
@@ -393,13 +441,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
   // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.
-  if (["lieu", "retractation", "repondre", "ecrire", "appliquer-demande", "colis-perdu", "annuler-retour"].includes(geste)) {
+  if (["lieu", "retractation", "repondre", "ecrire", "appliquer-demande", "colis-perdu", "annuler-retour", "geste-en-route"].includes(geste)) {
     enFond(envoyerCourrielsCommandes(boutique.boutique_id));
     enFond(envoyerMessagesCommandes(boutique.boutique_id));
   }
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "consigne", "note-livreur", "cadeau", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "corriger-livraison", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "ecrire", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "note-livreur", "cadeau", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "deja-paye-defaire", "rendre-avance", "geste-en-route", "piece-echange", "paye-par", "corriger-livraison", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "ecrire", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

@@ -194,6 +194,8 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
 .tunnel-case > span { display: grid; gap: .125rem; }
 .tunnel-case strong { font-weight: 500; }
 .tunnel-case .legende { margin: 0; }
+/* La seconde case d'un cadeau (« C'est moi qui paie »), détachée du mot à joindre. */
+.tunnel-case-suite { padding-block-start: 1rem; border-block-start: 1px solid var(--theme-filet); }
 .tunnel-facture { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .tunnel-facture[data-ouverte] { padding: 1rem 1.125rem 1.25rem; border: 1px solid var(--theme-filet-fort); border-radius: var(--theme-radius-doux); background: var(--theme-surface); }
 .tunnel-facture-champs { padding-inline-start: 2rem; }

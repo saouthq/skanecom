@@ -25,8 +25,8 @@ describe("la caisse du mois", () => {
   test("ce qui a été rendu se lit sous le jour ; un jour de ventes seulement ne dit rien de plus", () => {
     expect(detailDuJour(jour({ especes: 20_800 }))).toBeNull();
     expect(clair(detailDuJour(jour({ especes: 320_400, rendu: 290_900 })))).toBe("320,400 reçus et 290,900 rendus en espèces");
-    expect(clair(detailDuJour(jour({ especes: 10_000, reglements: 20_000 })))).toBe("30,000 reçus en espèces, dont 20,000 réglés par des professionnels");
-    expect(clair(detailDuJour(jour({ especes: 10_000, reglements: 20_000, rendu: 4_000, carte_rendue: 1_000 })))).toBe("30,000 reçus en espèces, dont 20,000 réglés par des professionnels ; 4,000 rendus ; 1,000 rendus sur des cartes");
+    expect(clair(detailDuJour(jour({ especes: 10_000, reglements: 20_000 })))).toBe("30,000 reçus en espèces, dont 20,000 payés avant ou après la remise");
+    expect(clair(detailDuJour(jour({ especes: 10_000, reglements: 20_000, rendu: 4_000, carte_rendue: 1_000 })))).toBe("30,000 reçus en espèces, dont 20,000 payés avant ou après la remise ; 4,000 rendus ; 1,000 rendus sur des cartes");
     expect(clair(detailDuJour(jour({ especes: 10_000, carte_rendue: 5_000 })))).toBe("5,000 rendus sur des cartes");
     // Une commande remise à un professionnel qui règle à trente jours : 0,000, sans un mot, se lisait comme un oubli.
     expect(clair(detailDuJour(jour()))).toBe("remis sans rien encaisser : déjà payé, ou à régler plus tard");

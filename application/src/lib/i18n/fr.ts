@@ -1395,7 +1395,7 @@ export const fr = {
         connexion: "Cette commande est celle d'un compte : connectez-vous pour l'annuler.",
         confirmee: "La boutique vient de la confirmer : pour l'annuler maintenant, écrivez-lui ou appelez-la.",
         reglage: "Pour l'annuler, écrivez à la boutique ou appelez-la.",
-        payee: "Payée en ligne : écrivez à la boutique pour l'annuler et être remboursé.",
+        payee: "Elle est déjà payée : écrivez à la boutique pour l'annuler et être remboursé.",
         anonyme: "Votre session a expiré : reconnectez-vous pour l'annuler.",
         introuvable: "Cette commande n'est pas trouvée.",
         essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
@@ -2304,6 +2304,15 @@ export const fr = {
     mot: "Votre mot à joindre",
     motAide: "La boutique l'imprime et le joint à votre cadeau. Pensez à signer.",
     motExemple: "Joyeux anniversaire Rim. Karim",
+    /** Payer soi-même, avant l'envoi (…_c_est_moi_qui_paie) : comment, dit avant de commander et après. */
+    jePaie: "C'est moi qui paie",
+    jePaieAide: "Sinon, le livreur fait payer la personne qui reçoit le colis.",
+    jePaieComment: (montant: string | null) => `Vous payez ${montant ?? "votre commande"} avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen. Une fois payée, le livreur ne demande rien.`,
+    jePaieCourt: "Vous payez avant l'envoi : à la boutique, ou comme convenu quand elle vous appelle.",
+    ellePaieRien: "Vous payez avant l'envoi : une fois votre paiement reçu, le livreur ne lui demande rien.",
+    suiteJePaieTitre: "Votre paiement",
+    suiteJePaie: (montant: string) => `Vous payez ${montant} avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen.`,
+    suiteJePaieRemise: "Une fois votre paiement reçu, le livreur remet le colis sans rien demander.",
     merci: "C'est un cadeau : le prix n'est écrit ni sur le colis, ni dedans.",
     merciMot: (mot: string) => `Votre mot : « ${mot} »`,
   },
@@ -2629,6 +2638,8 @@ export const fr = {
         texte: (qui: string) => `${qui} vient de commander sur la vitrine. Elle attend dans le backoffice.`,
         bouton: "L'ouvrir dans le backoffice",
         raison: "Vous recevez cet e-mail parce que votre boutique prévient son équipe à chaque commande (réglage « Prévenir l'équipe par e-mail »).",
+        /** Un cadeau, « C'est moi qui paie » coché (…_c_est_moi_qui_paie). */
+        jePaie: (total: string) => `C'est un cadeau que le client veut payer lui-même : ${total} avant l'envoi, à la boutique ou comme vous en conviendrez au téléphone. Sinon le livreur les demandera à la porte.`,
       },
       equipeAnnulee: {
         sujet: (numero: string) => `Commande ${numero} annulée par le client`,

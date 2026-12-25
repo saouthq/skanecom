@@ -1,5 +1,5 @@
 import type { Role } from "@/lib/console/session";
-import type { Moyen, Reglement } from "@/lib/reglement";
+import type { Moyen, MoyenRecu, Reglement } from "@/lib/reglement";
 import { jourLong } from "@/lib/reglement";
 import { fermetureLe, jourTunis, lisFermetures } from "@/lib/jours";
 
@@ -19,21 +19,23 @@ export type ClientQuiDoit = {
   du_millimes: number; retard_millimes: number; commandes: CommandeDue[];
 };
 export type ReglementRecu = {
-  id: string; client_id?: string | null; client?: string | null; moyen: Moyen; montant_millimes: number; recu_le: string;
+  id: string; client_id?: string | null; client?: string | null; moyen: MoyenRecu; montant_millimes: number; recu_le: string;
   reference: string | null; note: string | null; numeros?: string[]; auteur: string | null;
   annule_le: string | null; annule_motif: MotifAnnulation | null; annule_par?: string | null;
   /** Un chèque : le jour où il a été reçu ; une traite : son échéance. Et le jour où il est parti à la banque. */
   a_encaisser_le?: string | null; encaisse_le?: string | null;
+  /** « Il a déjà payé », noté avant la remise (…_il_a_deja_paye). */
+  avance?: boolean;
 };
 /** Un chèque ou une traite à porter à la banque (…_caisse_du_magasin). */
 export type APorter = {
-  id: string; moyen: Moyen; montant_millimes: number; reference: string | null; recu_le: string; a_encaisser_le: string; numeros: string[]; client: string | null;
+  id: string; moyen: MoyenRecu; montant_millimes: number; reference: string | null; recu_le: string; a_encaisser_le: string; numeros: string[]; client: string | null;
 };
 export type ReglementsDus = {
   actif: boolean; jour: string;
   du_millimes: number; retard_millimes: number; a_livrer_millimes: number; recu_trente_jours: number;
   clients: ClientQuiDoit[];
-  a_rendre: { numero: string; client: string; montant_millimes: number; statut: string }[];
+  a_rendre: { numero: string; client: string; montant_millimes: number; statut: string; avance?: boolean }[];
   a_porter?: APorter[];
   reglements: ReglementRecu[];
   jours_fermes?: JoursSansLivraison;
@@ -43,12 +45,16 @@ export type JoursSansLivraison = { feries: boolean; fermes: string | null };
 /** Le règlement d'une commande, sur sa fiche. */
 export type ReglementDeCommande = {
   actif: boolean; pro: boolean; client: Reglement | null; a_echeance: boolean;
-  moyen: Moyen | null; delai: number | null; echeance_le: string | null;
+  moyen: MoyenRecu | null; delai: number | null; echeance_le: string | null;
+  /** Payée avant la remise ; ce qui reste à payer d'avance (null : le geste n'a pas lieu d'être), ce qui est à rendre ; et les
+   *  caisses entre lesquelles choisir (null : une seule). Une base d'avant n'en dit rien. */
+  avance?: boolean; a_payer_millimes?: number | null; a_rendre_millimes?: number; caisses?: { id: string; nom: string }[] | null; lieu_id?: string | null;
   total_millimes: number;
   /** Ce qui a été déduit de sa dette ici ; et ce qui lui a été rendu, sorti de la caisse, viré ou en avoir. */
   deduit_millimes: number; rendu_millimes: number;
   regle_millimes: number; reste_millimes: number | null; retard_jours: number | null;
-  reglements: (ReglementRecu & { entier_millimes: number })[];
+  reglements: (ReglementRecu & { entier_millimes: number; de_moi?: boolean; rendu_par?: MoyenRecu | null; lieu?: string | null;
+    /** Quand il a été noté (l'heure : avant ou après le départ du colis). */ note_le?: string })[];
   /** Les e-mails qui lui ont rappelé son échéance (…_rappel_echeance). */
   rappels?: RappelEnvoye[];
   jours_fermes?: JoursSansLivraison;
@@ -164,6 +170,10 @@ const MESSAGES: Record<string, string> = {
   echeance: "L'échéance : une date à partir d'aujourd'hui, dans l'année.",
   commandes: "Cochez les commandes que ce règlement paie.",
   moyen: "Dites comment il a réglé : espèces, chèque, virement ou traite.",
+  lieu: "Cette caisse n'existe plus : choisissez-en une autre.",
+  en_ligne: "Cette commande se paie en ligne : passez-la d'abord en paiement à la livraison.",
+  echeance_avance: "Ce client règle la boutique plus tard : notez ce qu'il apporte dans « Règlement ».",
+  plusieurs: "Un de ses règlements paie plusieurs commandes : annulez-le dans Encaissements.",
   traite: "L'échéance écrite sur la traite : une date après sa réception, dans l'année.",
   banque: "Ce chèque ou cette traite n'est plus dans la liste : elle est à jour.",
   montant: "Le montant reçu est illisible : écrivez par exemple 1 250,000.",
@@ -177,6 +187,15 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function messageReglement(indice: string | undefined, message: string): string {
+  // « Il a déjà payé » : les mêmes refus, avec la phrase de la base quand elle dit mieux.
   // « trop » et « change » portent un montant ou une raison : la phrase de la base.
   return (indice && MESSAGES[indice]) || (message ? `${message}.` : "L'enregistrement a échoué.");
+}
+
+/** Les refus d'« Il a déjà payé » : la base dit mieux les moyens (la carte, jamais la traite) et ce qu'il reste ; et qui encaisse
+ *  au magasin n'est pas seulement la direction. */
+export function messageDejaPaye(indice: string | undefined, message: string): string {
+  if (indice === "role") return "Ce geste est à qui a noté ce paiement, ou à la direction.";
+  if (indice === "moyen" || indice === "deja") return messageReglement(undefined, message);
+  return messageReglement(indice === "echeance" ? "echeance_avance" : indice, message);
 }

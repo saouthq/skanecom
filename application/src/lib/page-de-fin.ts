@@ -96,7 +96,9 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
   function etapes(): Etape[] {
     // Convenu avec un client professionnel, payée ou rendue : ni le livreur ni le comptoir n'encaisse.
     const rienALaRemise = payee || Boolean(c.reglement);
-    const aLaRemise: Etape | null = rienALaRemise
+    // Un cadeau qu'il veut payer lui-même : rien n'est encore payé, et la porte ne paiera pas (…_c_est_moi_qui_paie).
+    const luiPaie = Boolean(c.cadeau_je_paie) && enCours && !enLigne && !rienALaRemise;
+    const aLaRemise: Etape | null = luiPaie ? { titre: t.commande.suiteRemise, texte: t.cadeau.suiteJePaieRemise, fait: false } : rienALaRemise
       ? { titre: retrait ? t.commande.suiteRemiseRetrait : t.commande.suiteRemise, texte: retrait ? t.commande.suitePayeeTexteRetrait : autre ? t.recoit.suitePayee : t.commande.suitePayeeTexte, fait: false }
       : retrait ? { titre: t.commande.suiteRetrait, texte: c.total_millimes === 0 ? t.commande.suiteRetraitRien : t.commande.suiteRetraitTexte(total), fait: false }
       : enLigne ? null
@@ -118,6 +120,7 @@ export function pageDeFin(c: CommandeSuivie, p: EtatPaiement | null, x: {
       c.attend_pieces && enCours ? { titre: t.precommande.suiteTitre, texte: t.precommande.merci(c.arrivage_prevu ? jourPrevu(c.arrivage_prevu) : null, enLigne), fait: false } : null,
       // Pas encore payée en ligne : le paiement attend, ou a échoué.
       enLigne && !payee && !remboursee ? { titre: t.commande.suitePaiement, texte: paiementRate, fait: false } : null,
+      luiPaie ? { titre: t.cadeau.suiteJePaieTitre, texte: t.cadeau.suiteJePaie(total), fait: false } : null,
       preparation,
       aLaRemise,
       // Un acompte noté depuis : ce qui reste, comme dans son compte.

@@ -7,6 +7,7 @@ import { Icone, type NomIcone } from "@/components/console/Icone";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
 import { resteDuStock, type ArticlesEnAlerte } from "@/lib/gestion/stock";
+import { depuis, lesPlusVieuxDabord, phraseAttente } from "@/lib/gestion/attente";
 import { LIBELLES_RESULTAT, PEUT_REPONDRE, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -66,6 +67,8 @@ type Prochaine = {
   /** Rien à payer à la remise : payée en ligne, ou réglée plus tard. */
   payee_en_ligne?: boolean;
   a_echeance?: boolean;
+  /** Elle se payait à la remise, et il a déjà payé (…_il_a_deja_paye). */
+  payee_avance?: boolean;
   /** À échéance : ce qui reste à régler, un acompte déjà ôté. */
   reste_millimes?: number | null;
   articles: number;
@@ -94,6 +97,8 @@ type Etat = {
   };
   journee: { recues: number; annulees?: number; livrees: number; refusees: number; recues_millimes: number | null; livrees_millimes: number | null };
   modules: { sav: number | null; devis: number | null; devis_finissent?: number | null; avis: number | null; comptes_pro: number | null; prix_barres?: number | null };
+  /** Depuis quand la plus ancienne attend (…_depuis_quand_il_attend). */
+  attentes?: { sav: string | null; devis: string | null; avis: string | null; comptes_pro: string | null };
   stock: {
     ruptures: number;
     bas: number;
@@ -110,12 +115,17 @@ type Tache = {
   /** Ce qui suit son cours sans geste de l'équipe (colis en route, précommandes) :
    *  compté, mais sans la couleur « à faire » tant que rien n'est anormal. */
   enCours?: boolean; alerte?: boolean;
+  /** Un client attend une réponse, depuis cette date : au-delà de trois jours, la carte remonte (lib/gestion/attente.ts). */
+  attend?: string | null;
   /** Le geste est réservé (chiffrer un devis, valider un compte pro…) : la carte ne se montre qu'à qui peut le faire. */
   roles?: Role[];
 };
 
+/** Les suites où un client attend qu'on lui réponde. */
+const ATTEND_UNE_REPONSE = new Set<string>(["non_recue", "retard", "plus_voulue", "echange", "message", "a_corriger", "a_annuler"]);
+
 /** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
-type CleSuite = "relance" | "non_recue" | "retard" | "plus_voulue" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "facture";
+type CleSuite = "relance" | "non_recue" | "retard" | "plus_voulue" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "avance_a_rendre" | "facture";
 const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, string]; detail: string; alerte?: boolean; ancre?: string }][] = [
   ["relance", { icone: "telephone", roles: PEUT_REPONDRE, alerte: true, titres: ["Client qui vous relance", "Clients qui vous relancent"], detail: "Il attend de vos nouvelles depuis des jours : appelez-le, ou répondez-lui. Sans réponse d'ici un jour, il peut annuler." }],
   ["non_recue", { icone: "camion", roles: PEUT_REPONDRE, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
@@ -130,6 +140,7 @@ const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, stri
   ["piece_attendue", { icone: "echange", roles: LIVRER, titres: ["Pièce échangée à récupérer", "Pièces échangées à récupérer"], detail: "Le client a la nouvelle : l'ancienne doit encore vous revenir." }],
   ["reprise", { icone: "camion", roles: LIVRER, ancre: "#reprise", titres: ["Pièce à reprendre chez un client", "Pièces à reprendre chez des clients"], detail: "Le livreur doit y passer : donnez-lui le bordereau, puis enregistrez le retour quand la pièce arrive." }],
   ["echange_a_regler", { icone: "echange", roles: PEUT_SAISIR, titres: ["Échange arrêté à régler", "Échanges arrêtés à régler"], detail: "La nouvelle pièce n'a pas été remise, l'ancienne est chez vous : rendez-la, ou remboursez." }],
+  ["avance_a_rendre", { icone: "billet", roles: FACTURER, alerte: true, ancre: "#deja-paye", titres: ["Client à rembourser", "Clients à rembourser"], detail: "Il avait payé d'avance, et la commande est annulée, refusée ou moins chère : rendez-lui la somme, puis « C'est rendu »." }],
   ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
 ];
 
@@ -141,15 +152,6 @@ function ouverteDepuis(iso: string, maintenant: Date): string {
   const jour = JOUR_CLE.format(new Date(iso));
   if (jour === JOUR_CLE.format(maintenant)) return "aujourd'hui";
   return jour === JOUR_CLE.format(new Date(maintenant.getTime() - 86_400_000)) ? "hier" : JOUR_SEMAINE.format(new Date(iso));
-}
-
-/** « 35 min », « 2 h », « 3 jours » : depuis quand la plus ancienne attend. */
-function depuis(iso: string, maintenant: Date): string {
-  const minutes = Math.max(1, Math.round((maintenant.getTime() - new Date(iso).getTime()) / 60000));
-  if (minutes < 60) return `${minutes}\u00a0min`;
-  const heures = Math.round(minutes / 60);
-  if (heures < 48) return `${heures}\u00a0h`;
-  return `${Math.round(heures / 24)}\u00a0jours`;
 }
 
 /** « 19 h », « demain à 9 h » : quand rappeler celle qu'on vient d'essayer. */
@@ -289,10 +291,13 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   // Une promotion finie que l'accueil ou l'annonce dit encore : les clients demandent un prix qui n'existe plus (alpha, Nadia N104).
   const perimes = PEUT_PROMOUVOIR.includes(boutique.role) && boutique.statut === "active" ? await depasses(sb, boutique.boutique_id, maintenant) : [];
   // Ce qui suit la commande : la carte mène à la plus ancienne, sur sa fiche.
-  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string }>>;
+  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string; depuis?: string | null }>>;
   const tachesSuites: Tache[] = SUITES.flatMap(([cle, x]) => {
     const s = suites[cle];
-    return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: s.nombre > 1 ? x.titres[1] : x.titres[0], detail: x.detail,
+    return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: s.nombre > 1 ? x.titres[1] : x.titres[0],
+      // Ce qu'un client a écrit porte son âge ; une pièce à récupérer ou une facture à remettre, non.
+      detail: s.depuis && ATTEND_UNE_REPONSE.has(cle) ? `${x.detail} ${phraseAttente(s.nombre, s.depuis, "une réponse", maintenant)}` : x.detail,
+      attend: ATTEND_UNE_REPONSE.has(cle) ? s.depuis : null,
       href: `${base}/commandes/${encodeURIComponent(s.numero)}${x.ancre ?? ""}` }] : [];
   });
   const taches: Tache[] = [
@@ -357,11 +362,13 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...(e.modules.sav !== null
       ? [{ cle: "sav", nombre: e.modules.sav, icone: "outil" as const, href: `${base}/sav`,
-          titre: "Demandes de SAV", detail: e.modules.sav ? "Nouvelles : le client attend un appel." : "Aucune nouvelle demande." }]
+          titre: (e.modules.sav ?? 0) > 1 ? "Demandes de SAV" : "Demande de SAV", attend: e.attentes?.sav,
+          detail: !e.modules.sav ? "Aucune nouvelle demande." : e.attentes?.sav ? phraseAttente(e.modules.sav, e.attentes.sav, "votre appel", maintenant) : "Nouvelles : le client attend un appel." }]
       : []),
     ...(e.modules.devis !== null
       ? [{ cle: "devis", nombre: e.modules.devis, icone: "fichier" as const, href: `${base}/devis`, roles: PEUT_CHIFFRER,
-          titre: "Devis à chiffrer", detail: e.modules.devis ? "Des listes de chantier attendent vos prix." : "Aucune demande de devis en attente." }]
+          titre: "Devis à chiffrer", attend: e.attentes?.devis,
+          detail: !e.modules.devis ? "Aucune demande de devis en attente." : e.attentes?.devis ? phraseAttente(e.modules.devis, e.attentes.devis, "vos prix", maintenant) : "Des listes de chantier attendent vos prix." }]
       : []),
     ...(e.modules.devis_finissent
       ? [{ cle: "devis_finissent", nombre: e.modules.devis_finissent, icone: "horloge" as const, href: `${base}/devis?filtre=envoyes`, roles: PEUT_PREPARER,
@@ -369,7 +376,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...(e.modules.avis !== null
       ? [{ cle: "avis", nombre: e.modules.avis, icone: "etoile" as const, href: `${base}/avis`, roles: PEUT_MODERER,
-          titre: "Avis à relire", detail: e.modules.avis ? "Relisez-les avant qu'ils paraissent sur la vitrine." : "Aucun avis à relire." }]
+          titre: "Avis à relire", detail: e.modules.avis ? `Relisez-les avant qu'ils paraissent sur la vitrine.${e.attentes?.avis ? ` ${e.modules.avis > 1 ? "Le plus ancien attend" : "Il attend"} depuis ${depuis(e.attentes.avis, maintenant)}.` : ""}` : "Aucun avis à relire." }]
       : []),
     ...(reassort && (reassort.actif || reassort.ouvertes)
       ? [{ cle: "reassort", nombre: reassort.a_prevenir, icone: "cloche" as const, href: `${base}/reassort`, roles: PEUT_PREVENIR,
@@ -416,7 +423,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...(e.modules.comptes_pro !== null
       ? [{ cle: "pros", nombre: e.modules.comptes_pro, icone: "personne" as const, href: `${base}/clients/pros`, roles: PEUT_DECIDER_PRO,
-          titre: "Comptes pro à valider", detail: e.modules.comptes_pro ? "Des professionnels demandent leurs prix." : "Aucune demande de compte pro." }]
+          titre: "Comptes pro à valider", attend: e.attentes?.comptes_pro,
+          detail: !e.modules.comptes_pro ? "Aucune demande de compte pro." : e.attentes?.comptes_pro ? phraseAttente(e.modules.comptes_pro, e.attentes.comptes_pro, "ses prix", maintenant) : "Des professionnels demandent leurs prix." }]
       : []),
   ];
   const COMMANDES = new Set(["a_confirmer", "a_preparer", "en_livraison"]);
@@ -426,7 +434,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const permises = taches.filter((x) => (!x.roles || x.roles.includes(boutique.role)) && mene(x.href))
     .map((x) => ({ ...x, action: mene(x.action?.href) ? x.action : undefined }));
   const montrees = vitrineSeule ? permises.filter((x) => x.nombre > 0 || !COMMANDES.has(x.cle)) : permises;
-  const aFaire = montrees.filter((x) => x.nombre > 0);
+  const aFaire = lesPlusVieuxDabord(montrees.filter((x) => x.nombre > 0), maintenant);
   const aJour = montrees.filter((x) => x.nombre === 0);
   // Un site vitrine ne vend ni ne livre : ni stock à réassortir, ni chiffres de commandes.
   // Ce qui attend un geste : pas ce qui suit son cours (les colis en route, les
@@ -642,7 +650,7 @@ function ProchainAppel({ commande: c, appel, base, boutique, maintenant }: { com
     messageConfirmation({
       prenom, boutique, numero: c.numero, totalMillimes: c.total_millimes, articles: c.articles, ville: c.ville,
       retraitA: c.mode_livraison === "retrait" ? boutique : null,
-      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.reste_millimes ?? c.total_millimes, comment: "comme convenu" } : null,
+      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.reste_millimes ?? c.total_millimes, comment: c.payee_avance ? "à la boutique" : "comme convenu" } : null,
     }),
   );
   const faits = [

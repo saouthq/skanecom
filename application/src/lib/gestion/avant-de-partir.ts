@@ -23,6 +23,13 @@ const prenomDe = (nom: string) => nom.trim().split(/\s+/)[0] || nom;
 /** Personne n'a rien fait : le bouton dit « quand même ». Un appel déjà noté est seulement rappelé. */
 export const attendEncore = (x: AvantDePartir): boolean => x.genre !== "appel" || (!x.appele_le && !x.repondu_le && !x.au_livreur);
 
+/** Celui qui prépare lit ce que le client demande, sans pouvoir lui répondre : à qui le montrer, plutôt qu'un lien qui ne
+ *  mène à rien (alpha, Mourad N105 : « Lui répondre, ou C'est vu », et ni l'un ni l'autre n'était possible à Bilel). */
+export const quiRepond = (genre: string): string => typographie(
+  genre === "a_annuler" ? "L'annuler revient à qui confirme les commandes : montrez-lui cette demande."
+    : genre === "a_corriger" ? "La corriger revient à qui confirme les commandes : montrez-lui cette demande."
+      : "Lui répondre revient à qui confirme les commandes : montrez-lui ce message.");
+
 /** Une phrase : qui, et ce qui attend. */
 export function phraseAvant(x: AvantDePartir, maintenant: Date): string {
   const p = prenomDe(x.nom);

@@ -7,7 +7,7 @@ import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand, telephoneLisible } from "@/lib/gestion/libelles";
-import { FILTRES_CLIENTS, pastilleConfiance, type ListeClients, nomOuNumero, societeACote } from "@/lib/gestion/clients";
+import { FILTRES_CLIENTS, numeroAAppeler, pastilleConfiance, type ListeClients, nomOuNumero, societeACote } from "@/lib/gestion/clients";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
@@ -134,9 +134,10 @@ export default async function Clients({
                   <span className="initiale cl-initiale" style={styleAvatar(nomOuNumero(c))} aria-hidden="true">{initiales(c.nom ?? "?")}</span>
                   <span className="cat-ligne-nom">
                     <strong>{nomOuNumero(c)}</strong>
-                    <span className="tabular-nums">{societeACote(c) ? `${societeACote(c)} · ` : ""}{c.nom ? telephoneLisible(c.telephone) : "Nom pas encore donné"}</span>
+                    <span className="tabular-nums">{societeACote(c) ? `${societeACote(c)} · ` : ""}{c.nom ? telephoneLisible(numeroAAppeler(c)) : "Nom pas encore donné"}</span>
                     {/* Sur sa ligne : à la suite de l'autre, le numéro cherché se coupait. */}
-                    {c.autre_telephone ? <span className="tabular-nums cl-autre-numero">{telephoneLisible(c.autre_telephone)} sur une commande</span> : null}
+                    {numeroAAppeler(c) !== c.telephone ? <span className="tabular-nums cl-autre-numero">{telephoneLisible(c.telephone)} sur {c.compte ? "son compte" : "sa fiche"}</span> : null}
+                    {c.autre_telephone && c.autre_telephone !== numeroAAppeler(c) ? <span className="tabular-nums cl-autre-numero">{telephoneLisible(c.autre_telephone)} sur une commande</span> : null}
                   </span>
                   <span className="cl-ligne-etat">
                     {confiance ? <span className={confiance.classe}>{confiance.texte}</span> : null}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icone } from "@/components/console/Icone";
+import { enTete } from "@/lib/gestion/libelles";
 import { typographie } from "@/lib/typographie";
 import { causesPour, ceQuIlLira, DEVENIRS, type Cause, type Colis, type Lectures } from "@/lib/gestion/annuler-partie";
 
@@ -55,7 +56,7 @@ export function AnnulerPartie({ action, statut, retrait, prenom, lues, aRendre, 
             ))}
           </fieldset>
         )}
-        {lira ? <p className="bo-lira" aria-live="polite"><b>{prenom} lira</b> « {lira} »</p> : null}
+        {lira ? <p className="bo-lira" aria-live="polite"><b>{enTete(prenom)} lira</b> « {lira} »</p> : null}
         {aRendre ? <p className="aide">{aRendre}</p> : null}
         {facture ? <p className="aide">Sa facture {facture} est faite : après l&apos;annulation, la fiche vous propose l&apos;avoir.</p> : null}
         {transporteur ? <p className="aide">Le colis est déclaré chez {transporteur} : annulez-le aussi là-bas.</p> : null}

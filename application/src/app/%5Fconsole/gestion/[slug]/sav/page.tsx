@@ -5,6 +5,7 @@ import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquill
 import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { attendTrop } from "@/lib/gestion/attente";
 import { age, lienAppel, telephoneLisible } from "@/lib/gestion/libelles";
 import { ETAPES_SAV, LIBELLES_STATUT_SAV, SOUHAITS_SAV, libelleIssue, type StatutSav } from "@/lib/gestion/sav";
 
@@ -99,7 +100,7 @@ export default async function ServiceApresVente({
                 <Link href={`/gestion/${slug}/sav/${d.numero}`} className="bo-ligne-lien">
                   <span className="bo-ligne-id">
                     <span className="bo-numero">{d.numero}</span>
-                    <span className="bo-age" title={d.cree_le}><Icone nom="horloge" taille={13} /> {age(d.cree_le, maintenant)}</span>
+                    <span className="bo-age" title={d.cree_le} data-longue={d.statut === "nouvelle" && attendTrop(d.cree_le, maintenant) ? "" : undefined}><Icone nom="horloge" taille={13} /> {age(d.cree_le, maintenant)}</span>
                   </span>
                   <span className="bo-ligne-client">
                     <span className="avatar" style={styleAvatar(d.client_nom)} aria-hidden="true">{initiales(d.client_nom)}</span>
@@ -126,7 +127,7 @@ export default async function ServiceApresVente({
                     {issue ? <span className="text-petit discret">{issue}</span> : null}
                   </span>
                 </Link>
-                {d.statut === "nouvelle" ? (
+                {d.statut === "nouvelle" && d.client_telephone ? (
                   <a className="bo-appel" href={lienAppel(d.client_telephone)} aria-label={`Appeler ${d.client_nom} au ${telephoneLisible(d.client_telephone)}`}>
                     <Icone nom="telephone" taille={18} />
                   </a>

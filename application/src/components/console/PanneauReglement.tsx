@@ -35,7 +35,9 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
   const reste = r.reste_millimes ?? 0;
   const e = r.a_echeance && reste > 0 && !close ? etatEcheance({ statut, echeance_le: r.echeance_le, delai: r.delai }, jour, r.jours_fermes) : null;
   const change = accorde && r.actif && r.pro && ["a_arbitrer", "recue", "confirmee"].includes(statut) && r.regle_millimes === 0;
-  const convenu = r.a_echeance && r.moyen ? { moyen: r.moyen, delai: r.delai, date: r.delai === null ? r.echeance_le : null } : null;
+  // (payée d'avance par carte, puis défaite : la carte ne se convient pas, elle se constate)
+  const moyen = r.moyen === "carte" ? "especes" : r.moyen;
+  const convenu = r.a_echeance && moyen ? { moyen, delai: r.delai, date: r.delai === null ? r.echeance_le : null } : null;
   if (!r.a_echeance && !change) return null;
   // Un échange sans rien à payer : trois zéros n'apprennent rien, la fiche dit déjà « rien à encaisser ».
   if (r.total_millimes === 0 && !r.reglements.length) return null;
@@ -44,7 +46,7 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
       <div className="carte-tete">
         <div>
           <h2 id="t-reglement" className="carte-titre-icone"><Icone nom="billet" /> Règlement</h2>
-          <p>{convenu ? `${direReglement(convenu).replace(/^./, (l) => l.toUpperCase())}. Rien à encaisser à la remise.` : "À la livraison, en espèces : le livreur encaisse."}</p>
+          <p>{r.avance ? "À la boutique : elle est livrée, et ce qu'il avait payé d'avance ne la couvre pas." : convenu ? `${direReglement(convenu).replace(/^./, (l) => l.toUpperCase())}. Rien à encaisser à la remise.` : "À la livraison, en espèces : le livreur encaisse."}</p>
         </div>
         {r.a_echeance && !close ? (reste <= 0 ? <span className="ui-etat ui-etat-point ui-etat-vert">{r.regle_millimes > 0 ? "Réglée" : "Rien à régler"}</span> : e ? <span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span> : null) : null}
       </div>
@@ -60,11 +62,11 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
       {e?.ferme !== undefined && r.echeance_le ? <p className="aide">{ditEcheanceFermee(r.echeance_le, e.ferme)}</p> : null}
       {r.rappels?.length ? <p className="aide">{ditRappels(r.rappels)}</p> : null}
       {r.reglements.length ? <JournalReglements reglements={r.reglements.map((x) => ({ ...x, client: null }))} commandes={commandes} action={caisse} saisit={saisit} nomDe={nomDe} /> : null}
-      {r.a_echeance && !close && reste > 0 && saisit && r.moyen ? (
+      {r.a_echeance && !close && reste > 0 && saisit && moyen ? (
         <details className="bo-pli" open={statut === "livree" ? true : undefined}>
           <summary><Icone nom="coche" /> Noter le règlement reçu <Icone nom="bas" className="bo-pli-chevron" /></summary>
           <FormReglement action={caisse} base={commandes} jour={jour} cle={cle} toutes
-            commandes={[{ numero, statut, total_millimes: r.total_millimes, regle_millimes: r.regle_millimes, reste_millimes: reste, moyen: r.moyen, delai: r.delai, echeance_le: r.echeance_le, livree_le: null, cree_le: "", mode_livraison: "", retard_jours: r.retard_jours }]} />
+            commandes={[{ numero, statut, total_millimes: r.total_millimes, regle_millimes: r.regle_millimes, reste_millimes: reste, moyen, delai: r.delai, echeance_le: r.echeance_le, livree_le: null, cree_le: "", mode_livraison: "", retard_jours: r.retard_jours }]} />
         </details>
       ) : null}
       {change ? (

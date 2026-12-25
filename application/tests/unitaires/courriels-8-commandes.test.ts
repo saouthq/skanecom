@@ -332,6 +332,17 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
     const base = du("recue").commande;
     expect(courrielCommande(maymar, du("recue", { livraison: { ...base.livraison, nom: "Zohra Mzali", telephone: "+21655310882" } }), liens).texte).toContain("À la livraison, en espèces : 274,000 TND, à régler par la personne qui reçoit le colis.");
   });
+  test("un cadeau qu'il paie lui-même : sa page de fin et son e-mail disent la même chose, jamais « à régler par la personne qui reçoit » (clients N074)", () => {
+    const livraison = { ...du("recue").commande.livraison, nom: "Zohra Mzali", telephone: "+21655310882" };
+    for (const quand of ["recue", "confirmee"] as const) {
+      const lu = courrielCommande(maymar, du(quand, { livraison, je_paie: true }), liens).texte;
+      expect(lu).toContain("Paiement :\nVous payez 274,000 TND avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen.\n");
+      expect(lu).not.toContain("la personne qui reçoit le colis");
+    }
+    expect(courrielCommande(maymar, du("equipe", { livraison, je_paie: true }), liens).texte).toContain("C'est un cadeau que le client veut payer lui-même : 274,000 TND avant l'envoi");
+    // Partie sans être payée (la base ne le dit plus) : c'est la porte.
+    expect(courrielCommande(maymar, du("expediee", { livraison, je_paie: false }), liens).texte).toContain("à régler par la personne qui reçoit le colis.");
+  });
   test("au retrait : « Au magasin, au retrait : 274,000 TND. »", () => {
     expect(courrielCommande(maymar, du("confirmee", { mode_livraison: "retrait" }), liens).texte).toContain("Paiement :\nAu magasin, au retrait : 274,000 TND.\n");
   });

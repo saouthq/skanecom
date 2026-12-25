@@ -176,6 +176,7 @@ export const ACTIONS: Record<string, string> = {
   "devis.creer": "Devis commencé", "devis.envoyer": "Devis envoyé", "devis.annuler": "Devis annulé",
   "devis.accord": "Devis accepté", "devis.refus": "Devis refusé par le client",
   "reglement.noter": "Règlement reçu noté", "reglement.annuler": "Règlement annulé", "reglement.porter": "Chèque ou traite porté à la banque",
+  "reglement.deja_paye": "Commande payée avant la remise", "reglement.rendre": "Paiement d'avance rendu au client",
   "objectif.fixer": "Objectif du mois fixé",
   "lettre.retirer": "Inscrit à la lettre retiré",
   "export.commandes": "Commandes exportées", "export.tva": "TVA du mois exportée", "export.caisse": "Caisse du mois exportée", "export.factures": "Factures exportées", "export.stock_au": "Stock à une date exporté", "export.inventaire": "Feuille d'inventaire exportée", "export.lettre": "Inscrits à la lettre exportés",
@@ -245,7 +246,7 @@ export const GENRES_JOURNAL: { cle: string; titre: string }[] = [
   { cle: "lot", titre: "Packs" },
   { cle: "arrivage", titre: "Arrivages" },
   { cle: "devis", titre: "Devis" },
-  { cle: "reglement", titre: "Règlements des professionnels" },
+  { cle: "reglement", titre: "Règlements reçus" },
   { cle: "client", titre: "Clients (création, coordonnées)" },
   { cle: "clients", titre: "Clients (compte pro, confiance)" },
   { cle: "ticket", titre: "Tickets d'assistance" },
@@ -413,8 +414,10 @@ export function changementsJournal(
       if (apres?.a) dits.push(`${l.cible ? `${l.cible} · ` : ""}à ${String(apres.a)}`);
       break;
     case "reglement.noter":
+    case "reglement.deja_paye":
+    case "reglement.rendre":
     case "reglement.annuler": {
-      const r = (l.action === "reglement.noter" ? apres : avant) as { montant?: number; moyen?: string; reference?: string | null } | null | undefined;
+      const r = (l.action === "reglement.annuler" ? avant : apres) as { montant?: number; moyen?: string; reference?: string | null } | null | undefined;
       if (typeof r?.montant === "number") dits.push(`${l.cible ?? ""} · ${formateMontant(r.montant)} TND ${parMoyen(r.moyen)}${r.reference ? ` (${r.reference})` : ""}`);
       break;
     }

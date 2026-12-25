@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { aRemettre, enChemin, etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
 import { SIGNES, TITRE_SUJET, autruiDe, dejaPrevenu, messageAppelManque, messageAvoir, messageDeReprise, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
-import { messagePrete, messageRefus } from "@/lib/gestion/libelles";
+import { dePassage, enTete, messagePrete, messageRefus, prenomDuClient } from "@/lib/gestion/libelles";
 import { messageSav } from "@/lib/gestion/sav";
 
 /* Ce qui suit la commande, au backoffice : les phrases de l'échange (l'écart de prix, la pièce rendue), ce que
@@ -102,6 +102,14 @@ describe("ce que l'écran d'échange envoie, relu", () => {
       ecart: { cadeau: true, mode: "especes" }, simuler: false, a_encaisser: 7000, a_rendre: -1 })).toEqual({
       p_cle: "c-1", p_lignes: [{ ligne_id: A, quantite: 2, remettre: true }], p_contre: [{ variante_id: B, quantite: 1 }], p_raison: "taille", p_note: null,
       p_remise: { mode: "envoi", piece: "livreur", frais: true, lieu: A }, p_ecart: { cadeau: true, mode: "especes" }, p_simuler: false, p_encaisser_attendu: 7000, p_rendre_attendu: null });
+  });
+  test("à retirer, sans numéro sur la commande : qui prévenir, ou « il n'en donne pas » (mourad N104)", () => {
+    expect(lireEchange({ remise: { mode: "retrait", telephone: "22 333 444", nom: "  Sana " } }).p_remise)
+      .toEqual({ mode: "retrait", piece: "la", frais: false, telephone: "22 333 444", nom: "Sana", sans_numero: false });
+    expect(lireEchange({ remise: { mode: "retrait", telephone: "", nom: "", sans_numero: true } }).p_remise)
+      .toEqual({ mode: "retrait", piece: "la", frais: false, telephone: "", nom: "", sans_numero: true });
+    expect(messageEchange("telephone", "")).toBe("Ce numéro n'est pas un numéro tunisien : huit chiffres.");
+    expect(messageEchange("nom", "")).toBe("Dites à quel nom garder la pièce : 2 à 80 caractères.");
   });
   test("le client garde l'ancienne (une assiette cassée) : « garde » passe, un mot inconnu non", () => {
     expect(lireEchange({ remise: { mode: "envoi", piece: "garde" } }).p_remise).toEqual({ mode: "envoi", piece: "garde", frais: false });
@@ -241,4 +249,14 @@ describe("les messages d'une reprise et d'un avoir", () => {
     expect(m).toContain("Il est valable jusqu'au 31 mars 2027.");
     expect(messageAvoir({ ...c, soldeMillimes: 45_000, code: "AVOIR-7", jusquau: null })).not.toContain("valable");
   });
+});
+
+describe("un client de passage, sans nom ni numéro (alpha, Mourad N104 : « Prévenir Client »)", () => {
+  test("il n'a pas de prénom : « le client »", () => {
+    expect(prenomDuClient({ nom: "Client comptoir", telephone: "" })).toBe("le client");
+    expect(prenomDuClient({ nom: " Sana  Mrad ", telephone: "" })).toBe("Sana");
+    expect(dePassage({ nom: "Client comptoir", telephone: "+21622333444" })).toBe(false);
+    expect(TITRE_SUJET.prete(prenomDuClient({ nom: "Client comptoir", telephone: "" }))).toBe("Prévenir le client : sa commande est prête");
+  });
+  test("en tête de phrase, une majuscule", () => expect([enTete("le client"), enTete("Sana")]).toEqual(["Le client", "Sana"]));
 });

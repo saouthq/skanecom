@@ -125,6 +125,8 @@
 .bo-ligne-id { grid-area: id; display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; min-inline-size: 0; }
 .bo-numero { font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
 .bo-age { display: inline-flex; align-items: center; gap: .25rem; font-size: .75rem; color: var(--ui-texte-3); white-space: nowrap; }
+/* Trois jours sans réponse : ça se voit (alpha, Mourad N101). */
+.bo-age[data-longue] { color: var(--ui-ambre); font-weight: 600; }
 .bo-ligne-client { grid-area: client; display: flex; align-items: center; gap: .625rem; min-inline-size: 0; }
 .bo-ligne-client .avatar { inline-size: 28px; block-size: 28px; font-size: .625rem; }
 .bo-ligne-client-texte { display: grid; min-inline-size: 0; line-height: 1.3; }
@@ -415,6 +417,7 @@
 .bo-cadeau { display: grid; gap: .375rem; background: var(--ui-survol); color: var(--ui-texte); overflow-wrap: anywhere; }
 .bo-cadeau > * { margin: 0 !important; }
 .bo-cadeau-mot { white-space: pre-line; }
+.bo-cadeau-paie a { text-decoration: underline; text-underline-offset: 2px; }
 .bo-cadeau > .lien { display: inline-flex; align-items: center; gap: .375rem; justify-self: start; min-block-size: 1.75rem; }
 /* Avant de partir : ce que le client a écrit, au-dessus du bouton qui expédie (clients N072). Calme quand un appel est déjà noté. */
 .bo-avant { display: grid; gap: .625rem; margin: .875rem 0; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; list-style: none; }
@@ -1526,7 +1529,9 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .ec-coller { display: grid; gap: .5rem; padding: .875rem var(--ec-marge); border-block-end: 1px solid var(--ui-bord); font-size: .875rem; }
 .ec-coller textarea { inline-size: 100%; padding: .625rem .75rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-s, 8px); font: inherit; resize: vertical; }
 .ec-coller-gestes { display: flex; gap: .5rem; }
-.ec-collage { margin: .75rem var(--ec-marge) 0; }
+.ec-collage { margin: .75rem var(--ec-marge); scroll-margin-block: 5rem 13rem; }
+.ec-collage > div { display: grid; gap: .25rem; min-inline-size: 0; }
+.ec-collage p { margin: 0; overflow-wrap: anywhere; }
 /* Les semaines : leur case, leur total. */
 .ec-semaine + .ec-semaine { border-block-start: 6px solid var(--ui-survol); }
 .ec-semaine-tete {
@@ -1571,6 +1576,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   .ec-colis-quand { grid-column: 2; grid-row: 2; white-space: normal; }
   .ec-colis-montant { grid-column: 3; grid-row: 1 / span 2; }
   .ec-saisie { grid-template-columns: 1fr 1fr; gap: .5rem .75rem; padding-block: .625rem; }
+  .ec-collage { scroll-margin-block: 5rem 21rem; }
   .ec-saisie .champ { gap: .25rem; }
   .ec-saisie > .ec-raison { grid-column: auto; }
   .ec-saisie label { font-size: .75rem; }
@@ -4481,6 +4487,21 @@ p.bo-retour-annuler { font-size: .8125rem; }
 .rg-faits dd { margin: 0; font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .rg-faits { grid-template-columns: minmax(0, 1fr); gap: .375rem; } .rg-faits > div { grid-template-columns: 1fr auto; align-items: baseline; } }
 
+/* « Il a déjà payé » : le geste replié, puis ce qui est reçu, ce qui manque ou ce qui est à rendre (…_il_a_deja_paye). */
+.dp-jour, .dp-caisse { max-inline-size: 22rem; }
+.pp-choix:not(:has(:is(input[value="especes"], input[value="carte"]):checked)) ~ .dp-caisse { display: none; }
+.dp-rendre:has(option:is([value="virement"], [value="cheque"]):checked) .dp-caisse + .dp-caisse { display: none; }
+.dp-rendre { display: grid; gap: .75rem; }
+.dp-rendre > * { margin: 0 !important; min-inline-size: 0; }
+.dp-recus { display: grid; margin: 0; padding: 0; list-style: none; }
+.dp-recus > li { display: grid; gap: .625rem; padding-block: .75rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.dp-recus > li:last-child { padding-block-end: 0; }
+.dp-recus > li > span > .discret { display: block; font-size: .8125rem; }
+.dp-rendre + .dp-recus { margin-block-start: 1rem; }
+.dp-defaire:not(:has(input[value="rendu"]:checked)) .dp-si-rendu { display: none; }
+.dp-si-rendu { display: grid; gap: .75rem; }
+.dp-si-rendu:has(option:is([value="virement"], [value="cheque"]):checked) .dp-caisse + .dp-caisse { display: none; }
+
 /* ---- Deux magasins (alpha, Mourad) ----
    Le comptoir : ce qui est ici, ce qui est ailleurs. */
 .sc-stock-ou { display: block; font-size: .75rem; color: var(--ui-texte-3); }
@@ -4618,6 +4639,7 @@ table.cm-table td { padding-inline-start: .75rem; }
 .bo-echange-choix label, .bo-echange-case { display: flex; align-items: baseline; gap: .5rem; padding-block: .25rem; cursor: pointer; }
 .bo-echange-choix input, .bo-echange-case input { flex: none; translate: 0 2px; }
 .bo-echange-case { font-size: .875rem; }
+.bo-echange-qui { display: grid; gap: .625rem; }
 .bo-echange-ecart { display: grid; gap: .5rem; padding: .625rem .75rem; border-radius: 10px; background: var(--ui-panneau); border: 1px solid var(--ui-bord-leger); }
 .bo-echange-ecart dl { margin: 0; }
 .bo-echange-ecart .aide { margin: 0; }
@@ -4870,3 +4892,11 @@ table.cm-table td { padding-inline-start: .75rem; }
 .sc-depart[data-demande] select { border-color: #F59E0B; }
 .sc-depart[data-demande] .aide { color: #92400E; font-weight: 500; }
 .sc-depart .aide svg { display: inline-block; vertical-align: -2px; }
+
+/* Une remise, colis en route (GesteEnRoute.tsx) : sous les totaux ; et la somme à redire au livreur, dans l'étape en cours. */
+.bo-geste-route { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.bo-geste-dire {
+  display: flex; gap: .5rem; align-items: flex-start; margin-block-start: .75rem; padding: .625rem .75rem;
+  border-radius: var(--ui-r); background: var(--ui-ambre-fond); color: #78350F; font-size: .8125rem;
+}
+.bo-geste-dire svg { flex: none; margin-block-start: .15rem; }

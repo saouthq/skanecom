@@ -1,7 +1,7 @@
 import type { DepartPropose, LieuDuPanier } from "@/lib/gestion/lieux";
 import { deduitDe, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
 import { formatePrix } from "@/lib/prix";
-import { ouEnEstSaCommande, parMoyen, resteDe, type Reglement, type ReglementConvenu } from "@/lib/reglement";
+import { ouEnEstSaCommande, commentReglee, resteDe, type Reglement, type ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
    L'ÉCHANGE D'UNE PIÈCE — ce que rendent public.gestion_echanger (chiffré ou
@@ -74,7 +74,7 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
     if (e.reglement) {
       const reste = resteDe(e.reglement, e.a_encaisser_millimes);
       return `${quoi}${dont}, ${annule ? "qu'il n'a plus à régler" : reste > 0 ? ouEnEstSaCommande(e.reglement, e.a_encaisser_millimes, formatePrix)
-        : (e.reglement.regle_millimes ?? 0) > 0 ? `réglés ${parMoyen(e.reglement.moyen)}` : "qu'il ne doit plus"}.`;
+        : (e.reglement.regle_millimes ?? 0) > 0 ? `réglés ${commentReglee(e.reglement)}` : "qu'il ne doit plus"}.`;
     }
     // Remis sur place, il avait payé : l'annulation le lui a rendu.
     if (annule) return e.sur_place ? `${quoi}${dont}, annulés : rien n'est gardé.` : `${quoi}${dont}, non encaissés.`;
@@ -124,6 +124,8 @@ const MESSAGES: Record<string, string> = {
   retrait: "Cette boutique ne propose pas le retrait au magasin.",
   paye_par: "Dites comment il paie : espèces, carte, chèque ou virement.",
   magasin: "Choisissez le magasin où le client vient chercher sa pièce.",
+  nom: "Dites à quel nom garder la pièce : 2 à 80 caractères.",
+  telephone: "Ce numéro n'est pas un numéro tunisien : huit chiffres.",
   change: "La commande a changé entre-temps : rechargez la fiche avant de recommencer.",
 };
 
@@ -159,6 +161,8 @@ export function lireEchange(corps: unknown) {
       piece: remise.piece === "livreur" || remise.piece === "garde" ? remise.piece : "la",
       frais: remise.frais === true,
       ...(typeof remise.lieu === "string" && ID.test(remise.lieu) ? { lieu: remise.lieu } : {}),
+      // Vendue sans numéro, et la pièce attend le client : qui prévenir, ou « il n'en donne pas » (alpha, Mourad N104).
+      ...(typeof remise.telephone === "string" ? { telephone: remise.telephone.slice(0, 20), nom: mot(remise.nom, 80) ?? "", sans_numero: remise.sans_numero === true } : {}),
     },
     p_ecart: {
       cadeau: ecart.cadeau === true, mode: mot(ecart.mode, 20),

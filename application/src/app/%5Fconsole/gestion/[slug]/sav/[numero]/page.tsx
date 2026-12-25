@@ -578,7 +578,7 @@ export default async function FicheSav({
                     {f.client.nb_refus > 0 ? <span className="ui-etat ui-etat-rouge">{f.client.nb_refus} refus à la livraison</span> : null}
                   </p>
                   <p className="text-petit discret mt-3 bo-client-depuis">
-                    <Link href={`/gestion/${slug}/clients/${f.client.telephone.replace(/\D/g, "")}`} className="lien">Voir sa fiche <Icone nom="droite" taille={12} /></Link>
+                    <Link href={`/gestion/${slug}/clients/${f.client.id}`} className="lien">Voir sa fiche <Icone nom="droite" taille={12} /></Link>
                   </p>
                 </>
               ) : null}

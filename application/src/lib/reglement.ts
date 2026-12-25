@@ -10,10 +10,15 @@ import { dateFr } from "@/lib/dates";
 
 export type Moyen = "especes" | "cheque" | "virement" | "traite";
 export type Reglement = { moyen: Moyen; delai?: number | null; date?: string | null };
+/** De l'argent reçu : la carte aussi, qu'on ne convient pas d'avance. */
+export type MoyenRecu = Moyen | "carte";
 /** Ce qu'une commande à échéance dit d'elle (private.reglement_convenu). */
-export type ReglementConvenu = { moyen: Moyen; delai: number | null; echeance_le: string | null; regle_millimes?: number;
+export type ReglementConvenu = { moyen: MoyenRecu; delai: number | null; echeance_le: string | null; regle_millimes?: number;
   /** Ce qu'il doit encore : ce qui lui a été déduit ou rendu en moins (private.doit_encore). */
-  reste_millimes?: number };
+  reste_millimes?: number;
+  /** « Il a déjà payé » (…_il_a_deja_paye) : elle se payait à la remise, et il est passé avant. Quand, comment (un seul
+   *  moyen), sa référence ; et ce que la boutique lui doit, si la commande est annulée ou vaut moins. */
+  avance?: boolean; a_rendre_millimes?: number; regle_le?: string; regle_par?: MoyenRecu | null; reference?: string | null };
 
 /** Une échéance qui n'est plus celle que le client connaissait (private.echeance_changee) : le jour de la livraison
  *  corrigé, ou le règlement convenu changé après coup. */
@@ -36,8 +41,8 @@ export const PAYE_PAR: { cle: string; libelle: string; par: string }[] = [
 /** « par carte (ticket 0412) » · « en espèces ». */
 export const ditPayePar = (par: string | null | undefined, reference?: string | null) =>
   `${PAYE_PAR.find((x) => x.cle === (par ?? "especes"))?.par ?? "en espèces"}${reference ? ` (${reference})` : ""}`;
-export const libelleMoyen = (m: string | null | undefined) => MOYENS.find((x) => x.cle === m)?.libelle ?? "—";
-export const parMoyen = (m: string | null | undefined) => MOYENS.find((x) => x.cle === m)?.par ?? "";
+export const libelleMoyen = (m: string | null | undefined) => (m === "carte" ? "Carte" : MOYENS.find((x) => x.cle === m)?.libelle ?? "—");
+export const parMoyen = (m: string | null | undefined) => (m === "carte" ? "par carte" : MOYENS.find((x) => x.cle === m)?.par ?? "");
 
 /** Le choix d'une échéance dans un écran ; « date » : on la donne. */
 export const ECHEANCES: { cle: string; libelle: string }[] = [
@@ -54,8 +59,15 @@ export const jourLong = (iso: string) => JOUR.format(new Date(`${iso.slice(0, 10
 /** Le paiement à la livraison, dit exprès. */
 export const aLaLivraison = (r: Reglement | null | undefined) => Boolean(r && r.moyen === "especes" && !r.date && !r.delai);
 
+/** Comment une commande réglée l'a été : « par chèque » ; payée d'avance, son jour aussi : « par virement, le 1er mars 2027 ». */
+export const commentReglee = (r: ReglementConvenu, reference = false): string =>
+  !r.avance ? parMoyen(r.moyen)
+    : `${[parMoyen(r.regle_par), r.regle_le ? `le ${jourLong(r.regle_le)}` : ""].filter(Boolean).join(", ")}${reference && r.reference ? ` (${r.reference})` : ""}`;
+
 /** « par chèque, à 30 jours » · « par virement, le 22 janvier 2027 » · « en espèces, à la livraison ». */
 export function direReglement(r: Reglement | ReglementConvenu): string {
+  // Payée d'avance, puis devenue plus chère : le livreur ne demande rien, le reste se paie à la boutique.
+  if ("avance" in r && r.avance) return "à la boutique";
   const date = "echeance_le" in r ? (r.delai === null ? r.echeance_le : null) : (r as Reglement).date;
   if (date) return `${parMoyen(r.moyen)}, le ${jourLong(date)}`;
   if (!r.delai) return r.moyen === "especes" ? "en espèces, à la livraison" : `${parMoyen(r.moyen)}, comptant à la livraison`;
@@ -65,7 +77,7 @@ export function direReglement(r: Reglement | ReglementConvenu): string {
 /** Où en est le règlement d'une commande, dit à son client : ce qu'il doit, comment et pour quand ; « réglée » quand tout est là. */
 export function ouEnEstLeReglement(r: ReglementConvenu, totalMillimes: number, prix: (millimes: number) => string): { regle: boolean; texte: string } {
   const recu = r.regle_millimes ?? 0;
-  if (recu > 0 && recu >= totalMillimes) return { regle: true, texte: `réglée ${parMoyen(r.moyen)}` };
+  if (recu > 0 && recu >= totalMillimes) return { regle: true, texte: `réglée ${commentReglee(r)}` };
   const quand = r.echeance_le ? `${parMoyen(r.moyen)}, avant le ${jourLong(r.echeance_le)}` : direReglement(r);
   return { regle: false, texte: `${recu > 0 ? `reste ${prix(totalMillimes - recu)} ` : ""}à régler ${quand}` };
 }
@@ -78,7 +90,7 @@ export function ouEnEstSaCommande(r: ReglementConvenu, totalMillimes: number, pr
   const recu = r.regle_millimes ?? 0;
   const reste = resteDe(r, totalMillimes);
   if (reste <= 0) return recu <= 0 ? "rien à régler"
-    : recu >= totalMillimes ? `réglée ${parMoyen(r.moyen)}` : `${prix(recu)} réglés ${parMoyen(r.moyen)}, le reste déduit`;
+    : recu >= totalMillimes ? `réglée ${commentReglee(r)}` : `${prix(recu)} réglés ${commentReglee(r)}, le reste déduit`;
   const { texte } = ouEnEstLeReglement({ ...r, regle_millimes: 0 }, reste, prix);
   return reste < totalMillimes ? `reste ${prix(reste)} ${texte}` : texte;
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
-import { compteDuVersement, ditFraisProposes, joursDepuis, numerosColles, refusDuVersement, ditSansEncaisser, type ColisARecevoir, type FraisProposes } from "@/lib/gestion/encaissements";
+import { compteDuVersement, ditFraisProposes, joursDepuis, lisBordereau, refusDuVersement, ditSansEncaisser, type ColisARecevoir, type FraisProposes } from "@/lib/gestion/encaissements";
+import { enNombre } from "@/lib/gestion/mots";
 import { moisFini } from "@/lib/gestion/livree-le";
 import { dateFr } from "@/lib/dates";
 
@@ -80,7 +81,10 @@ export function FormVersement({
   const [le, setLe] = useState(aujourdhui);
   const [jusquAu, setJusquAu] = useState("");
   const [coller, setColler] = useState<string | null>(null);
-  const [collage, setCollage] = useState<{ trouves: number; inconnus: string[] } | null>(null);
+  const [collage, setCollage] = useState<ReturnType<typeof lisBordereau> | null>(null);
+  // Ce qui a été lu, et surtout ce qui ne l'a pas été : au téléphone, la barre du versement, qui paraît au même moment, le couvrait.
+  const refCollage = useRef<HTMLDivElement>(null);
+  useEffect(() => { refCollage.current?.scrollIntoView({ block: "nearest" }); }, [collage]);
 
   // Les semaines, la plus ancienne d'abord (l'ordre de la liste).
   const semaines = useMemo(() => {
@@ -110,6 +114,8 @@ export function FormVersement({
   const tous = commandes.every((c) => coches.has(c.numero));
   const fini = moisFini(le, aujourdhui);
 
+  const aRevoir = Boolean(collage && (collage.inconnus.length || collage.ambigus.length || collage.perdus.length));
+
   const poser = (numeros: string[], oui: boolean) =>
     setCoches((avant) => {
       const apres = new Set(avant);
@@ -128,11 +134,9 @@ export function FormVersement({
   }
 
   function colle(texte: string) {
-    const lus = numerosColles(texte);
-    const connus = new Set([...commandes, ...sansEncaisser].map((c) => c.numero));
-    const trouves = lus.filter((x) => connus.has(x));
-    setCoches(new Set(trouves));
-    setCollage({ trouves: trouves.length, inconnus: lus.filter((x) => !connus.has(x)) });
+    const lu = lisBordereau(texte, [...commandes, ...sansEncaisser].map((c) => c.numero));
+    setCoches(new Set(lu.trouves));
+    setCollage(lu);
     setColler(null);
   }
 
@@ -162,7 +166,7 @@ export function FormVersement({
       </div>
       {coller !== null ? (
         <div className="ec-coller">
-          <label htmlFor={`${id}-coller`}>Les numéros du bordereau, tels quels : le reste du texte est ignoré.</label>
+          <label htmlFor={`${id}-coller`}>Les numéros du bordereau, tels quels, entiers ou courts (« 36 ») : les noms, les téléphones et les montants sont laissés de côté.</label>
           <textarea id={`${id}-coller`} rows={3} value={coller} onChange={(e) => setColler(e.target.value)}
                     placeholder={`${commandes[0]?.numero ?? "DWT-2026-00128"}, ${commandes[1]?.numero ?? "DWT-2026-00130"}…`} autoFocus />
           <div className="ec-coller-gestes">
@@ -172,10 +176,22 @@ export function FormVersement({
         </div>
       ) : null}
       {collage ? (
-        <p className={`message ${collage.inconnus.length ? "message-attention" : "message-succes"} ec-collage`} role="status">
-          {collage.trouves} colis coché{collage.trouves > 1 ? "s" : ""}.
-          {collage.inconnus.length ? ` Pas dans la liste de ce livreur : ${collage.inconnus.join(", ")} (déjà rapproché, ou d'un autre livreur).` : ""}
-        </p>
+        <div className={`message ${collage.trouves.length && !aRevoir ? "message-succes" : "message-attention"} ec-collage`} role="status" ref={refCollage}>
+          <div>
+            <p>
+              {collage.trouves.length === 0 && !aRevoir ? "Aucun numéro de commande lu dans ce texte." : `${enNombre(collage.trouves.length)} colis coché${collage.trouves.length > 1 ? "s" : ""}.`}
+              {collage.courts.length ? ` ${collage.courts.map(([lu, n]) => `« ${lu} » est ${n}`).join(", ")}.` : ""}
+            </p>
+            {collage.inconnus.length ? <p>Pas dans la liste de ce livreur : {collage.inconnus.join(", ")} (déjà rapproché, ou d&apos;un autre livreur).</p> : null}
+            {collage.ambigus.length ? <p>Plusieurs colis de la liste finissent par {collage.ambigus.join(", ")} : cochez le bon vous-même.</p> : null}
+            {collage.perdus.length ? (
+              <p>
+                Pas compris, à cocher vous-même : {collage.perdus.slice(0, 3).map((l) => `« ${l.length > 60 ? `${l.slice(0, 60)}…` : l} »`).join(", ")}
+                {collage.perdus.length > 3 ? `, et ${enNombre(collage.perdus.length - 3)} autre${collage.perdus.length > 4 ? "s" : ""} ligne${collage.perdus.length > 4 ? "s" : ""}` : ""}.
+              </p>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       {semaines.map((s) => {

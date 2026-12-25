@@ -19,7 +19,7 @@ function Compte({ c, dit }: { c: JourDeCaisse; dit: string }) {
       <p className="ec-caisse-fort"><span>{dit}</span><b className="tabular-nums">{formateMontant(c.dans_la_caisse)} <small>TND</small></b></p>
       <dl>
         {rang("Espèces reçues", c.especes)}
-        {c.reglements ? rang("Réglé par des professionnels", c.reglements) : null}
+        {c.reglements ? rang("Payé avant ou après la remise", c.reglements) : null}
         {c.rendu ? rang("Rendu à des clients", c.rendu, "− ") : null}
       </dl>
       {ailleurs.length || c.carte_rendue ? (

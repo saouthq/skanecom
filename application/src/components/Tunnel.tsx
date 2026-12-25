@@ -104,6 +104,8 @@ type Champs = {
   recoitTelephone: string;
   /** « oui » : un cadeau, et le mot à joindre (réglage commande.cadeau, …_cadeau). */
   cadeau: string;
+  /** « oui » : et c'est lui qui le paie, avant l'envoi (…_c_est_moi_qui_paie). */
+  jePaie: string;
   mot: string;
   note: string;
 };
@@ -114,7 +116,7 @@ type Facture = { raison: string; matricule: string; identique: boolean; ligne1: 
 const FACTURE_VIDE: Facture = { raison: "", matricule: "", identique: true, ligne1: "", ville: "", codePostal: "" };
 const ORDRE_FACTURE: (keyof Facture)[] = ["raison", "matricule", "ligne1", "ville", "codePostal"];
 
-const CHAMPS_VIDES: Champs = { telephone: "", nom: "", ligne1: "", ligne2: "", ville: "", gouvernorat: "", codePostal: "", recoit: "", recoitNom: "", recoitTelephone: "", cadeau: "", mot: "", note: "" };
+const CHAMPS_VIDES: Champs = { telephone: "", nom: "", ligne1: "", ligne2: "", ville: "", gouvernorat: "", codePostal: "", recoit: "", recoitNom: "", recoitTelephone: "", cadeau: "", jePaie: "", mot: "", note: "" };
 const ORDRE: (keyof Champs)[] = ["telephone", "nom", "ligne1", "ville", "gouvernorat", "codePostal", "recoitNom", "recoitTelephone"];
 const JOUR_DEVIS = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
@@ -274,9 +276,13 @@ export function Tunnel({
   const [choixPaiement, setPaiement] = useState<"cod" | "konnect" | null>(null);
   const enLigne = konnect && !(devisNumero && convenu) && (choixPaiement === "konnect" || (!cod && !convenu));
   // Quelqu'un d'autre reçoit, et l'on paie à la remise : c'est elle que le livreur fait payer (clients N074).
-  const autruiPaie = champs.recoit && !enRetrait && !enLigne && !convenu && devis?.total_millimes !== 0 ? t.recoit.paie(typeof devis?.total_millimes === "number" ? formatePrix(devis.total_millimes) : null) : null;
   const offert = offrir && champs.cadeau === "oui";
-  const leCadeau = offert ? { cadeau: true, cadeau_mot: champs.mot.trim() || null } : {};
+  // À la livraison, qui ouvre la porte paie : l'acheteur d'un cadeau peut vouloir payer lui-même, avant l'envoi (clients N074).
+  const peutPayerLui = offert && !enRetrait && !enLigne && !convenu && devis?.total_millimes !== 0;
+  const jePaie = peutPayerLui && champs.jePaie === "oui";
+  const montantDit = typeof devis?.total_millimes === "number" ? formatePrix(devis.total_millimes) : null;
+  const autruiPaie = champs.recoit && !jePaie && !enRetrait && !enLigne && !convenu && devis?.total_millimes !== 0 ? t.recoit.paie(montantDit) : null;
+  const leCadeau = offert ? { cadeau: true, cadeau_mot: champs.mot.trim() || null, ...(jePaie ? { je_paie: true } : {}) } : {};
   const peutPayer = cod || konnect || Boolean(convenu);
   const connecte = session !== null;
 
@@ -1232,7 +1238,8 @@ export function Tunnel({
                 />
                 <p className="legende" data-large="">{t.recoit.aide}</p>
                 {/* Payer à la remise, c'est la faire payer, elle : dit avant de commander (clients N074). */}
-                {autruiPaie ? <p className="tunnel-autrui" data-large=""><Billets taille={18} /><span>{autruiPaie}{konnect && !convenu ? ` ${t.recoit.paieEnLigne}` : ""}</span></p>
+                {jePaie ? <p className="legende" data-large="">{t.cadeau.ellePaieRien}</p>
+                  : autruiPaie ? <p className="tunnel-autrui" data-large=""><Billets taille={18} /><span>{autruiPaie}{konnect && !convenu ? ` ${t.recoit.paieEnLigne}` : ""}</span></p>
                   : enLigne && !convenu ? <p className="legende" data-large="">{t.recoit.rienAPayer}</p> : null}
               </>
             ) : null}
@@ -1249,11 +1256,22 @@ export function Tunnel({
                 </span>
               </label>
               {champs.cadeau ? (
+                <>
+                {peutPayerLui ? (
+                  <label className="tunnel-case tunnel-case-suite">
+                    <input type="checkbox" checked={champs.jePaie === "oui"} onChange={(e) => change("jePaie")(e.target.checked ? "oui" : "")} aria-describedby={`${id}-je-paie`} />
+                    <span>
+                      <strong>{t.cadeau.jePaie}</strong>
+                      <span id={`${id}-je-paie`} className="legende">{jePaie ? t.cadeau.jePaieComment(montantDit) : t.cadeau.jePaieAide}</span>
+                    </span>
+                  </label>
+                ) : null}
                 <div className="champ tunnel-facture-champs">
                   <label htmlFor={`${id}-mot`}>{t.cadeau.mot} <span className="facultatif">({t.commande.facultatif})</span></label>
                   <textarea id={`${id}-mot`} rows={2} maxLength={300} placeholder={t.cadeau.motExemple} value={champs.mot} onChange={(e) => change("mot")(e.target.value)} aria-describedby={`${id}-mot-aide`} />
                   <p id={`${id}-mot-aide`} className="legende">{t.cadeau.motAide}</p>
                 </div>
+                </>
               ) : null}
             </div>
           ) : null}
@@ -1305,7 +1323,7 @@ export function Tunnel({
               <input type="radio" name="paiement" value="cod" checked={!enLigne} onChange={() => setPaiement("cod")} disabled={!cod} />
               <span className="tunnel-mode-corps">
                 <strong>{enRetrait ? t.commande.codRetrait : t.commande.cod}</strong>
-                <span className="legende">{devis?.total_millimes === 0 && devis.code?.applique ? t.commande.rienAPayer : enRetrait ? t.commande.codTexteRetrait : autruiPaie ?? t.commande.codTexte}</span>
+                <span className="legende">{devis?.total_millimes === 0 && devis.code?.applique ? t.commande.rienAPayer : enRetrait ? t.commande.codTexteRetrait : jePaie ? t.cadeau.jePaieCourt : autruiPaie ?? t.commande.codTexte}</span>
                 {/* La réponse à « puis-je ouvrir le colis ? », là où l'on décide de payer au livreur (réglage livraison.ouvrir_colis). */}
                 {colis && !enRetrait ? <span className="legende tunnel-colis">{colis}</span> : null}
               </span>
