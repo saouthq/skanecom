@@ -10,7 +10,7 @@
 begin;
 \ir outils.psql
 
-select plan(22);
+select plan(24);
 
 insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'comptes_pro');
 update auth.users set phone = '21620000001', phone_confirmed_at = now() where id = tests.id('client_a');
@@ -55,6 +55,9 @@ create temp table orphelins as select public.gestion_image_marque(tests.id('A'),
 select is((select j -> 'orphelins' from orphelins), '[]'::jsonb, 'le logo est remplacé : le fichier de l''ancien reste, une facture le porte');
 select is((select public.gestion_image_marque(tests.id('A'), tests.version_theme(), 'logo', '{"chemin": null}') -> 'orphelins'), jsonb_build_array(tests.marque('logo-neuf.png')), 'celui qu''aucune facture ne porte s''en va');
 reset role;
+-- Le même geste depuis la console SkanEcom, qui pose aussi les logos.
+update public.themes set logo_chemin = tests.marque('logo-ancien.png') where boutique_id = tests.id('A');
+select is((public.console_image_marque(tests.id('admin_plateforme'), tests.id('A'), tests.version_theme(), 'logo', '{"chemin": null}') -> 'orphelins'), '[]'::jsonb, '… même remplacé par la console');
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'facture.timbre_millimes', '0'), (tests.id('A'), 'facture.mention', '"Autre phrase"'), (tests.id('A'), 'legal.raison_sociale', '"Autre SARL"'),
   (tests.id('A'), 'legal.adresse', '"Gabès"'), (tests.id('A'), 'legal.matricule_fiscal', '"1111111A/A/M/000"'), (tests.id('A'), 'catalogue.tva_defaut', '"7"'), (tests.id('A'), 'contact.telephone', '"+21671000009"')
   on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
@@ -89,6 +92,9 @@ reset role;
 create function pg_temp.lien(p_nom text) returns jsonb language sql as $$ select public.facture_par_lien(tests.id('A'), (tests.fac(p_nom, 'facture')).jeton) $$;
 select is((pg_temp.lien('credit') #>> '{aujourdhui,reglement,echeance_le}')::date, private.jour_tunis() + 30, 'livrée depuis : le client lit l''échéance sur son lien');
 select is(pg_temp.lien('credit') #>> '{contenu,paiement,reglement,echeance_le}', null, '… et la feuille n''a pas bougé');
+select tests.connecte('proprio_a');
+select is((public.gestion_facture(tests.id('A'), (tests.fac('credit', 'facture')).numero) #>> '{aujourdhui,reglement,echeance_le}')::date, (now() at time zone 'Africa/Tunis')::date + 30, 'la boutique aussi, au-dessus de la feuille');
+reset role;
 select is(pg_temp.lien('porte') #>> '{aujourdhui,payee}', 'true', 'payée à la porte depuis : le lien le dit');
 select is(pg_temp.lien('porte') #>> '{contenu,paiement,paye}', 'false', '… la feuille, non');
 
