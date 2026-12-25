@@ -91,7 +91,7 @@ export default async function EquipePlateforme({ searchParams }: { searchParams:
                     {!a.confirme ? "invitation en attente" : (
                       <>
                         {a.double_auth ? <span className="ep-ok"><Icone nom="bouclier" taille={12} /> double authentification</span> : <span className="ep-manque">sans double authentification</span>} ·{" "}
-                        {a.derniere_connexion ? `vu ${dateJournal(a.derniere_connexion)}` : "jamais connecté"}
+                        {a.derniere_connexion ? `dernière connexion le ${dateJournal(a.derniere_connexion)}` : "jamais connecté"}
                       </>
                     )}
                   </span>

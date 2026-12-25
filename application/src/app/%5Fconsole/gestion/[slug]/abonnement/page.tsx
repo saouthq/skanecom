@@ -305,7 +305,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                         <Icone nom={d.ouvert ? "coche" : "cle"} taille={14} />
                         <span>
                           {d.libelle}
-                          {d.ouvert ? null : <span className="ab-droit-requise">{d.requise ? `Formule ${d.requise}` : "Hors formule"}</span>}
+                          {d.ouvert ? null : <span className="ab-droit-requise">{d.requise ? `Formule ${d.requise}` : "Fermé, sur demande"}</span>}
                           {d.ouvert && d.jusqu_au ? <span className="ab-droit-requise">Offert jusqu&apos;au {jourLisible(d.jusqu_au)}</span> : null}
                         </span>
                       </li>

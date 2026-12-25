@@ -55,7 +55,10 @@ select is(jsonb_array_length(public.conditions_a_annoncer()), 1, 'un envoi raté
 -- A accepte la 1, puis la 2 paraît.
 insert into plateforme.conditions_acceptations (boutique_id, version, user_id, qui, au_nom_de) values (tests.id('A'), 1, tests.id('proprio_a'), 'Nadia', 'Essai A SARL');
 insert into plateforme.conditions_service (version, titre, texte, changements, publie_le) values (2, 'Conditions, deux', repeat('Second texte. ', 20), 'Le délai change.', now() + interval '2 seconds');
-select is((select x ->> 'changements' from jsonb_array_elements(public.conditions_a_annoncer()) x where x ->> 'slug' = 'essai-a'), 'Le délai change.', 'la version 2 s''annonce avec ce qui change');
+create temp table c2 as select public.conditions_a_annoncer() as j;
+select is((select x ->> 'changements' from c2, jsonb_array_elements(j) x where x ->> 'slug' = 'essai-a'), 'Le délai change.', 'la version 2 s''annonce avec ce qui change');
+select is((select jsonb_object_agg(x ->> 'slug', x -> 'deja_signe') from c2, jsonb_array_elements(j) x), '{"essai-a": true, "essai-b": false}'::jsonb,
+  'B n''a jamais rien signé : l''e-mail ne lui parle pas de ce qui change');
 select tests.connecte('proprio_a');
 select is(public.gestion_conditions_version(tests.id('A'), 1) ->> 'titre', 'Conditions, un', 'la version acceptée reste relisible');
 select is(public.gestion_conditions_version(tests.id('A'), 2), null, 'une version pas acceptée ne se lit pas ainsi');

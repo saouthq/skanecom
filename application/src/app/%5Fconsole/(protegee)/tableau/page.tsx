@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { colisFinis, tauxRefus } from "@/lib/console/refus";
 import { formateMontant } from "@/lib/prix";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Tableau de bord" };
 
 type LigneTableau = {
   id: string; slug: string; nom: string; statut: string; demonstration: boolean; formule: string | null;
-  recues: number; livrees: number; refusees: number; chiffre: number;
+  recues: number; livrees: number; livres_colis?: number; refusees: number; chiffre: number;
   precedent: { recues: number; chiffre: number };
 };
 type Tableau = { jours: number; du: string; au: string; boutiques: LigneTableau[]; serie: { jour: string; recues: number; chiffre: number }[] };
@@ -31,7 +32,6 @@ const PERIODES = [7, 30, 90] as const;
 const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
 
 const tnd = (millimes: number) => `${formateMontant(millimes)} TND`;
-const taux = (refusees: number, livrees: number) => (refusees + livrees > 0 ? refusees / (refusees + livrees) : null);
 
 export default async function TableauPlateforme({ searchParams }: { searchParams: Promise<{ jours?: string; demos?: string; boutique?: string }> }) {
   const { user } = await exigeAdmin();
@@ -55,7 +55,8 @@ export default async function TableauPlateforme({ searchParams }: { searchParams
   const refusees = somme("refusees");
   const chiffreAvant = clientes.reduce((n, b) => n + b.precedent.chiffre, 0);
   const recuesAvant = clientes.reduce((n, b) => n + b.precedent.recues, 0);
-  const tauxRefus = taux(refusees, livrees);
+  const livresColis = clientes.reduce((n, b) => n + (b.livres_colis ?? b.livrees), 0);
+  const refus = tauxRefus({ refusees, livrees, livres_colis: livresColis });
   const actives = clientes.filter((b) => b.recues > 0).length;
   const max = Math.max(1, ...t.serie.map((j) => j.chiffre));
   const lien = (v: { jours?: number; demos?: boolean }) =>
@@ -95,10 +96,10 @@ export default async function TableauPlateforme({ searchParams }: { searchParams
             ? <span className="tbp-evolution discret">aucune les {jours} jours d&apos;avant</span>
             : <span className="tbp-evolution" data-sens={evRecues.sens}>{evRecues.texte} <span className="discret">vs {recuesAvant}</span></span>}
         </li>
-        <li className="carte" data-alerte={tauxRefus !== null && tauxRefus >= SEUILS.refusAttention ? "" : undefined}>
+        <li className="carte" data-alerte={refus !== null && refus >= SEUILS.refusAttention ? "" : undefined}>
           <span className="tbp-libelle">Refus à la livraison</span>
-          <b className="tbp-valeur">{tauxRefus === null ? "—" : `${Math.round(tauxRefus * 100)} %`}</b>
-          <span className="tbp-evolution discret">{refusees} refusée{refusees > 1 ? "s" : ""} · {livrees} livrée{livrees > 1 ? "s" : ""}</span>
+          <b className="tbp-valeur">{refus === null ? "—" : `${Math.round(refus * 100)} %`}</b>
+          <span className="tbp-evolution discret">{refusees} refusé{refusees > 1 ? "s" : ""} sur {refusees + livresColis} colis terminé{refusees + livresColis > 1 ? "s" : ""} dans la période</span>
         </li>
         <li className="carte">
           <span className="tbp-libelle">Panier moyen</span>
@@ -131,7 +132,7 @@ export default async function TableauPlateforme({ searchParams }: { searchParams
         <div className="carte-tete">
           <div>
             <h2 id="t-par-boutique" className="carte-titre-icone"><Icone nom="boutique" /> Par boutique</h2>
-            <p>La plus grosse d&apos;abord. Un refus sur quatre ou plus est marqué.</p>
+            <p>La plus grosse d&apos;abord. Un refus sur quatre ou plus est marqué. Le refus porte sur les colis terminés dans la période, sans les ventes au comptoir ; le tableau de bord de la boutique, lui, part des commandes reçues.</p>
           </div>
           <div className="tbp-gestes">
             <Link href={lien({ demos: !avecDemos })} className="btn btn-fantome btn-petit">
@@ -152,7 +153,7 @@ export default async function TableauPlateforme({ searchParams }: { searchParams
             </thead>
             <tbody>
               {lignes.map((b) => {
-                const tx = taux(b.refusees, b.livrees);
+                const tx = tauxRefus(b);
                 const ev = evolution(b.chiffre, b.precedent.chiffre);
                 return (
                   <tr key={b.id} className="ligne-lien" data-choisie={p.boutique === b.slug ? "" : undefined}>
@@ -163,7 +164,7 @@ export default async function TableauPlateforme({ searchParams }: { searchParams
                     <td className={b.formule ? undefined : "discret"}>{b.formule ? noms.get(b.formule) ?? b.formule : SANS_FORMULE}</td>
                     <td className="tabular-nums text-end">{b.recues}</td>
                     <td className="tabular-nums text-end">{b.livrees}</td>
-                    <td className="tabular-nums text-end" data-alerte={tx !== null && b.refusees + b.livrees >= SEUILS.refusMinimum && tx >= SEUILS.refusAttention ? "" : undefined}>
+                    <td className="tabular-nums text-end" data-alerte={tx !== null && colisFinis(b) >= SEUILS.refusMinimum && tx >= SEUILS.refusAttention ? "" : undefined}>
                       {tx === null ? <span className="discret">—</span> : `${Math.round(tx * 100)} %`}
                     </td>
                     <td className="tabular-nums text-end whitespace-nowrap">{tnd(b.chiffre)}</td>

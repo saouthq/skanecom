@@ -186,6 +186,11 @@ export function phraseBilan(b: BilanImport): string {
   return `${b.deja ? "Ce fichier était déjà importé, rien n'est passé deux fois : " : "C'est importé : "}${faits.join(", ") || "rien à changer"}.${reste}`;
 }
 
+/** Le choix « En vitrine tout de suite » : une boutique qui n'a pas ouvert n'a pas encore de clients (alpha, console N103). */
+export const enVitrineDit = (ouverte: boolean): string => (ouverte
+  ? "Vos clients les voient et les commandent dès maintenant, même sans photo."
+  : "Vos clients les verront à l'ouverture de votre boutique, même sans photo.");
+
 /** « 52 articles retirés, 3 références remises comme avant ; 2 gardés. » */
 export function phraseAnnulation(a: AnnulationImport): string {
   const faits = [

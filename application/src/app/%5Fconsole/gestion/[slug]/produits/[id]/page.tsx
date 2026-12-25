@@ -92,8 +92,8 @@ export default async function FicheProduitBackoffice({
   // « Prix barré » hors formule : la vitrine ne le montrera pas (null : ouvert ; « » : aucune formule ne l'ouvre).
   const barreFerme = "catalogue.afficher_prix_barres" in fermes ? (fermes["catalogue.afficher_prix_barres"]?.nom ?? "") : null;
   const cleBarre = barreFerme === null ? null : (
-    <span className="ui-etat fp-cle" title={`La vitrine n'affiche pas les prix barrés avec votre formule${barreFerme ? ` : ils viennent avec la formule ${barreFerme}` : ""}`}>
-      <Icone nom="cle" taille={11} /> {barreFerme ? `Formule ${barreFerme}` : "Hors formule"}
+    <span className="ui-etat fp-cle" title={barreFerme ? `La vitrine n'affiche pas les prix barrés avec votre formule : ils viennent avec la formule ${barreFerme}` : "SkanEcom n'a pas ouvert les prix barrés à votre boutique : demandez-le dans Assistance"}>
+      <Icone nom="cle" taille={11} /> {barreFerme ? `Formule ${barreFerme}` : "Fermé"}
     </span>
   );
   // Le studio photo (module studio_photo) : une photo du téléphone devient une photo de catalogue.

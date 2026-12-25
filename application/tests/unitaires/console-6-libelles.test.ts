@@ -24,7 +24,7 @@ describe("les libellés", () => {
     expect(LIBELLES_STATUT).toEqual({ en_preparation: "En préparation", active: "Ouverte", suspendue: "Suspendue", fermee: "Fermée" });
   });
   test("chaque motif de suspension a sa phrase", () => {
-    expect(Object.keys(MOTIFS_SUSPENSION)).toEqual(["impaye", "demande", "contenu", "securite", "autre"]);
+    expect(Object.keys(MOTIFS_SUSPENSION)).toEqual(["impaye", "demande", "commandes", "contenu", "securite", "autre"]);
   });
   test("chaque structure de vitrine a son nom", () => {
     for (const s of STRUCTURES) expect(LIBELLES_THEME[s]).toBeTruthy();

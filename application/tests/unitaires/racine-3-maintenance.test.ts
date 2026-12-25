@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test 
 const ENV = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "NEXT_PUBLIC_FICHIERS_URL"] as const;
 const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 process.env.NEXT_PUBLIC_FICHIERS_URL ??= "https://fichiers.skanecom.tn/";
-const { MOT_OUVERTURE, apercuValide, attendOuverture, etatMaintenance, oublierMaintenance, pageMaintenance, pagePanne } = await import("@/lib/maintenance");
+const { MOT_OUVERTURE, apercuValide, attendOuverture, etatMaintenance, oublierMaintenance, pageMaintenance, pagePanne, pasEncoreOuverte } = await import("@/lib/maintenance");
 
 type Appel = { url: string; init: RequestInit };
 let appels: Appel[] = [];
@@ -46,6 +46,21 @@ const ETAT = {
   plateforme: null,
   boutiques: { maymar: { nom: "Maymar", message: "Inventaire", depuis: "2026-11-02T09:00:00Z" } },
 };
+
+describe("pasEncoreOuverte — ses visiteurs ne la voient pas encore", () => {
+  test("en préparation, ou ouverte à son équipe seulement ; pas pour une simple pause, ni une boutique arrêtée", async () => {
+    const pause = (message: string) => ({ plateforme: null, boutiques: { maymar: { nom: "Maymar", message, depuis: "2026-11-02T09:00:00Z" } } });
+    reponse = async () => Response.json(pause(MOT_OUVERTURE));
+    expect(await pasEncoreOuverte("en_preparation", "maymar")).toBe(true);
+    expect(appels).toHaveLength(0);
+    expect(await pasEncoreOuverte("active", "maymar")).toBe(true);
+    expect(await pasEncoreOuverte("active", "une-autre")).toBe(false);
+    expect(await pasEncoreOuverte("suspendue", "maymar")).toBe(false);
+    oublierMaintenance();
+    reponse = async () => Response.json(pause("Inventaire"));
+    expect(await pasEncoreOuverte("active", "maymar")).toBe(false);
+  });
+});
 
 describe("etatMaintenance — l'état lu en base, gardé vingt secondes", () => {
   test("l'état est demandé à la fonction maintenance_etat, avec la clé publique", async () => {

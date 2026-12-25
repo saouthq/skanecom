@@ -27,7 +27,8 @@ import { titreBoutique } from "@/lib/console/titre-boutique";
 import { DepannageBoutique, type DonneesMaintenance } from "@/components/console/Depannage";
 import { BranchementDomaine } from "@/components/console/BranchementDomaine";
 import { configDomaines, hotePlateforme, type Branchement } from "@/lib/console/domaines-cloudflare";
-import { depuis, vigilances, type ConditionsLues, type ErreursLues, type LignePilotage, type Quotas, type Sante, type SurveillanceLue } from "@/lib/console/pilotage";
+import { colisFinis, tauxRefus } from "@/lib/console/refus";
+import { SEUILS, depuis, vigilances, type ConditionsLues, type ErreursLues, type LignePilotage, type Quotas, type Sante, type SurveillanceLue } from "@/lib/console/pilotage";
 import { CANAUX, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 import { Mesure } from "@/components/console/JaugeEnvois";
 import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
@@ -37,7 +38,7 @@ import type { Piece } from "@/lib/identite";
 import { enCoursDit, enumere, type DepartLu, type EnCours } from "@/lib/console/depart";
 
 /** Ce que rend public.console_tableau pour une boutique, sur la période. */
-type Activite = { id: string; recues: number; livrees: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
+type Activite = { id: string; recues: number; livrees: number; livres_colis?: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
 
 type Fiche = {
   boutique: { id: string; slug: string; nom: string; statut: string; langue_defaut: string; created_at: string; demonstration: boolean };
@@ -140,7 +141,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   const enPause = maintenance.boutiques.find((x) => x.id === b.id) ?? null;
   const erreurs = ((Array.isArray(der) ? der : []) as ErreursLues).filter((x) => x.boutique_id === b.id);
   const signaux = ligne ? vigilances([ligne], maintenant, { skanfact: configSkanFact() !== null, sante: sante ? [sante] : [], quotas, surveillance, conditions, erreurs, maintenance, departs: sonDepart ? [sonDepart] : [] }) : [];
-  const clos = activite ? activite.livrees + activite.refusees : 0;
+  const refus = activite ? tauxRefus(activite) : null;
   const suspension = (dsu ?? null) as { motif: string | null; message: string | null; le: string } | null;
   const contact = (dc ?? null) as Contact | null;
   const enCours = dec ? enCoursDit(dec as EnCours) : [];
@@ -223,8 +224,8 @@ export default async function FicheBoutique({ params, searchParams }: {
             <dl className="bt-activite">
               <div><dt>Reçues</dt><dd className="tabular-nums">{activite.recues}</dd></div>
               <div><dt>Livrées</dt><dd className="tabular-nums">{activite.livrees}</dd></div>
-              <div data-alerte={clos >= 5 && activite.refusees / clos >= 0.25 ? "" : undefined}>
-                <dt>Refus</dt><dd className="tabular-nums">{clos ? `${Math.round((activite.refusees / clos) * 100)} %` : "—"}</dd>
+              <div data-alerte={refus !== null && colisFinis(activite) >= SEUILS.refusMinimum && refus >= SEUILS.refusAttention ? "" : undefined}>
+                <dt>Refus</dt><dd className="tabular-nums">{refus === null ? "—" : `${Math.round(refus * 100)} %`}{refus === null ? null : <small> sur {colisFinis(activite)} colis terminés</small>}</dd>
               </div>
               <div><dt>Chiffre livré</dt><dd className="tabular-nums">{formateMontant(activite.chiffre)} <small>TND</small></dd></div>
             </dl>

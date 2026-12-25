@@ -42,7 +42,7 @@ export default async function Boutique({ children, params }: {
   const enPreparation = b.statut === "en_preparation";
   // Ouverte « pour l'équipe seulement » : active, mais ses visiteurs voient la page « Ouverture prochaine ».
   const equipeSeule = b.statut === "active" && attendOuverture((await etatMaintenance()).boutiques[b.slug]?.message);
-  const [equipe, { data: modules }, { data: mep }, { data: reste }, { data: departs }] = await Promise.all([
+  const [equipe, { data: modules }, { data: mep }, { data: reste }, { data: departs }, { data: facturation }] = await Promise.all([
     equipeDe(b.id),
     clientService().rpc("console_modules", { p_boutique_id: b.id }),
     // Ouvrir pour la première fois, ou au public après l'équipe : ce qui manque encore, dit avant
@@ -51,7 +51,10 @@ export default async function Boutique({ children, params }: {
     // Avant de suspendre : ce qui attend encore quelqu'un (alpha, N066).
     role === "super_admin" && b.statut === "active" ? clientService().rpc("console_en_cours", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
     b.statut === "fermee" ? clientService().rpc("console_departs") : Promise.resolve({ data: null }),
+    // Un contrat court-il chez SkanFact ? Sans lui, il n'y a pas d'abonnement à suspendre.
+    role === "super_admin" && b.statut === "active" && !b.demonstration ? clientService().rpc("console_facturation", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
   ]);
+  const contrat = Boolean((facturation as { lien?: { contrat?: string | null } | null } | null)?.lien?.contrat);
   const enCours = reste ? enCoursDit(reste as EnCours) : [];
   // Fermée : son départ a une page. Effacée : il ne reste d'elle que ce départ, son contrat et le journal.
   const effacee = Boolean(((departs ?? []) as DepartLu[]).find((d) => d.id === b.id)?.efface_le);
@@ -142,8 +145,8 @@ export default async function Boutique({ children, params }: {
                     <p>Sa vitrine cesse d&apos;être servie aux visiteurs. Les commandes déjà passées restent à traiter au backoffice ; la boutique se rouvre d&apos;un geste.</p>
                     {/* Des clients attendent encore : le dire avant, avec les comptes (alpha, N066). */}
                     {enCours.length ? <p className="message message-attention">En ce moment : {enumere(enCours)}. Son équipe devra les finir, vitrine fermée.</p> : null}
-                    {/* La vitrine et l'abonnement sont deux gestes : le dire avant, pas à la facture suivante (alpha). */}
-                    {b.demonstration ? null : <p className="aide">Son abonnement SkanFact, lui, continue : pour ne plus la facturer, suspendez-le aussi dans <Link href={`${base}/facturation`}>Facturation</Link>.</p>}
+                    {/* La vitrine et l'abonnement sont deux gestes : le dire avant, pas à la facture suivante (alpha) ; rien à dire sans contrat (N103). */}
+                    {contrat ? <p className="aide">Son abonnement SkanFact, lui, continue : pour ne plus la facturer, suspendez-le aussi dans <Link href={`${base}/facturation`}>Facturation</Link>.</p> : null}
                     <input type="hidden" name="confirme" value="1" />
                     <div className="champ">
                       <label htmlFor="su-motif">Pourquoi</label>

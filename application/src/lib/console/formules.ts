@@ -98,5 +98,15 @@ export const GROUPES_DROITS: { cle: string; titre: string; aide: string }[] = [
   { cle: "modules", titre: "Modules", aide: "Activés par la console, dans la limite de la formule." },
 ];
 
+/** Un module fermé à une boutique, dit à la console : hors de sa formule (et la première qui l'ouvre), ou dans sa
+ *  formule mais retiré à elle seule. On disait « Hors formule, vient avec Pro » d'une boutique en Pro (alpha, N103). */
+export function pourquoiFerme(droit: string, sienne: { nom: string; droits: string[] } | null, formules: { nom: string; droits: string[] }[]): { titre: string; aide: string; geste: string } {
+  if (!sienne || sienne.droits.includes(droit)) {
+    return { titre: "Retiré à cette boutique", aide: sienne ? `La formule ${sienne.nom} l'ouvre` : "« Sur mesure » l'ouvre", geste: "Lui rendre et activer" };
+  }
+  const autre = formules.find((f) => f.droits.includes(droit));
+  return { titre: "Hors formule", aide: autre ? `Vient avec ${autre.nom}` : "Aucune formule ne l'ouvre", geste: "Lui ouvrir et activer" };
+}
+
 /** « Sur mesure » : une boutique sans formule, où tout est ouvert. */
 export const SANS_FORMULE = "Sur mesure";

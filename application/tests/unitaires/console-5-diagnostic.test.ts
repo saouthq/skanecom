@@ -186,6 +186,13 @@ describe("constats — le statut et les conditions de service", () => {
     expect(c).toMatchObject({ niveau: "panne", vu: "Fermée : sa vitrine n'est pas servie.", faire: "La rouvrir depuis l'en-tête de sa fiche, si le motif est levé." });
   });
 
+  test("une boutique fermée ne « traite plus » rien : ce qu'il lui reste à finir (alpha, console N102)", () => {
+    const vieux = new Date(MAINTENANT - 9 * 86_400_000).toISOString();
+    const avec = (commandes: object) => point(constats(donnees({ boutique: { ...donnees().boutique, statut: "fermee" }, commandes: { ...donnees().commandes, ...commandes } }), essai(), MAINTENANT), "commandes")!;
+    expect(avec({ a_confirmer: 2, attente_depuis: vieux, dernier_geste: null })).toMatchObject({ niveau: "attention", vu: "Fermée, avec 2 commandes à confirmer." });
+    expect(avec({ a_confirmer: 0, attente_depuis: null, a_preparer: 0 }).vu).not.toContain("ne les traite plus");
+  });
+
   test("une démonstration ouverte le dit", () => {
     expect(point(constats(donnees({ boutique: { ...donnees().boutique, demonstration: true } }), essai(), MAINTENANT), "statut")!.vu).toBe("Ouverte (boutique de démonstration).");
   });

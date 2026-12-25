@@ -144,10 +144,10 @@ function Verrou({ titre, aide, formule, element = "li" }: { titre: string; aide:
     <Balise className="rg-inter rg-verrou">
       <div className="rg-inter-rang">
         <span className="rg-inter-texte">
-          <b>{titre} <span className="ui-etat rg-verrou-etat"><Icone nom="cle" taille={12} /> {formule ? `Formule ${formule}` : "Hors formule"}</span></b>
+          <b>{titre} <span className="ui-etat rg-verrou-etat"><Icone nom="cle" taille={12} /> {formule ? `Formule ${formule}` : "Fermé"}</span></b>
           <span className="aide">{typographie(aide)}</span>
           <span className="aide rg-verrou-aide">
-            {formule ? `Vient avec la formule ${formule} : demandez-la à SkanEcom.` : "Pas dans votre formule : demandez-la à SkanEcom."}
+            {formule ? `Vient avec la formule ${formule} : demandez-la à SkanEcom.` : "SkanEcom ne l'a pas ouvert à votre boutique : demandez-le dans Assistance."}
           </span>
         </span>
         <span className="rg-bascule" aria-hidden="true">

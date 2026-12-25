@@ -178,7 +178,9 @@ export default async function TableauDeBord({
               <p className="tb-libelle">Refus à la livraison</p>
               <p className="tb-valeur">{c.taux_refus != null ? <Compteur valeur={c.taux_refus} format="pourcent" /> : pourcent(null)}</p>
               <p className="tb-detail tb-detail-lignes">
-                {c.refusees ? <><span>{c.refusees} colis revenu{(c.refusees ?? 0) > 1 ? "s" : ""}</span><span>{formateMontant(c.perdu_millimes ?? 0)} TND non encaissés</span></> : "aucun colis revenu"}
+                {c.refusees ? <><span>{c.refusees} colis revenu{(c.refusees ?? 0) > 1 ? "s" : ""}</span><span>{formateMontant(c.perdu_millimes ?? 0)} TND non encaissés</span></> : <span>aucun colis revenu</span>}
+                {/* La console, elle, part des colis terminés dans la période : dire sur quoi porte le chiffre (console N103). */}
+                {c.taux_refus != null ? <span>parmi les commandes reçues dans la période</span> : null}
               </p>
               <Evolution maintenant={c.taux_refus} avant={p.taux_refus} inverse points />
             </article>

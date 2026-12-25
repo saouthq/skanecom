@@ -18,7 +18,7 @@ export default async function ImportEnCours({ params, searchParams }: { params: 
   return (
     <div className="imp">
       <p className="page-avant"><Link href={`/boutiques/${slug}/import`}><Icone nom="retour" taille={14} /> Importer un autre fichier</Link></p>
-      {await PageImport({ porte: porteConsole(slug, user.id, boutique.id), id, recherche })}
+      {await PageImport({ porte: porteConsole(slug, user.id, boutique.id), id, recherche, boutique: { slug, statut: boutique.statut } })}
     </div>
   );
 }

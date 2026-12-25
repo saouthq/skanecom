@@ -58,6 +58,13 @@ describe("les conditions de service", () => {
     expect(porte(c, C.lien) && porte(c, "Le préavis passe à 30 jours.")).toBe(true);
     expect(c.texte).toContain("La version que vous aviez acceptée reste à relire");
   });
+  test("elle n'a jamais rien signé : la version 2 est sa première, rien n'a changé pour elle (alpha, console N103)", () => {
+    const c = m.courrielConditions({ ...C, deja_signe: false }, CONTACT);
+    expect(c.sujet).toBe("Les conditions de service de SkanEcom sont à lire");
+    expect(c.texte).not.toContain("préavis");
+    expect(c.texte).not.toContain("aviez acceptée");
+    expect(m.courrielConditions({ ...C, deja_signe: true }, CONTACT).sujet).toContain("changent");
+  });
   test("la première : rien n'a « changé »", () => {
     const c = m.courrielConditions({ ...C, version: 1, changements: null }, AUCUN);
     expect(c.sujet).toContain("sont à lire");
