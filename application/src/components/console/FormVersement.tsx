@@ -206,7 +206,7 @@ export function FormVersement({
                       <span className="ec-colis-qui">
                         <b className="tabular-nums">{c.numero}</b>
                         <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
-                        {c.rendu_millimes ? <span className="ec-colis-rendu">Échange : {formatePrix(c.rendu_millimes)} rendus au client</span> : null}
+                        {c.rendu_millimes ? <span className="ec-colis-entier">Échange : {formatePrix(c.rendu_millimes)} rendus au client</span> : null}
                       </span>
                       <span className="ec-colis-quand" data-ancien={j >= 14 && c.total_millimes > 0 ? "" : undefined}>
                         {c.livree_le ? `livré le ${JOUR.format(new Date(c.livree_le))}` : "livré"}

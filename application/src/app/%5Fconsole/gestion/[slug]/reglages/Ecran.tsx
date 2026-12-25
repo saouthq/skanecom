@@ -1200,7 +1200,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             <Section id="paiement" titre="Les moyens de paiement" description="Toujours au moins un moyen de paiement actif.">
               <form action={action} method="post">
                 <input type="hidden" name="section" value="paiement" />
-                <fieldset className="rg-corps" disabled={!modifie}>
+                <fieldset className="pile rg-corps" disabled={!modifie}>
                   <legend className="sr-only">Moyens de paiement</legend>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="paiement.cod_actif" valeur={Boolean(v("paiement.cod_actif"))} titre="Paiement à la livraison"

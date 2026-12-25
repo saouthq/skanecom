@@ -237,9 +237,10 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
         </div>
       ) : achat && entrees.length ? (
         <div className="pm-gestes">
-          <details className="pm-pli ar-pli">
+          {/* Un prix corrigé : le volet revient fermé, ses cases aux nouveaux prix. */}
+          <details key={corrections.length} className="pm-pli ar-pli">
             <summary className="btn btn-second"><Icone nom="crayon" taille={14} /> Corriger un prix</summary>
-            <CorrigePrixArrivage key={corrections.length} action={action} arrivageId={a.id} lignes={entrees} achats={{ prix: achat.prix, couts, ventes, sans_tva: horsTva }} />
+            <CorrigePrixArrivage action={action} arrivageId={a.id} lignes={entrees} achats={{ prix: achat.prix, couts, ventes, sans_tva: horsTva }} />
           </details>
         </div>
       ) : null}

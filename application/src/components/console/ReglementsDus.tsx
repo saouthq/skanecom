@@ -76,7 +76,7 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
                   <li key={c.numero} className="ec-colis-ligne">
                     <span className="ec-colis-qui">
                       <span className="ec-qui-tete"><b>{c.client.nom}</b> <Link className="tabular-nums" href={`${commandes}/${encodeURIComponent(c.numero)}`}>{c.numero}</Link></span>
-                      <span><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span>{e.ferme !== undefined ? <span className="discret"> · {ditFerme(e.ferme)}</span> : null}</span>
+                      <span className="ec-colis-entier"><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span>{e.ferme !== undefined ? <> · {ditFerme(e.ferme)}</> : null}</span>
                     </span>
                     <span className="ec-colis-montant"><Montant m={c.reste_millimes} /></span>
                   </li>
@@ -113,7 +113,7 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
                     const e = etatEcheance(x, dus.jour, dus.jours_fermes);
                     return (
                       <li key={x.numero} className="ec-colis-ligne">
-                        <span className="ec-colis-qui"><b>{x.numero}</b><span><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span>{e.ferme !== undefined ? <span className="discret"> · {ditFerme(e.ferme)}</span> : null}</span></span>
+                        <span className="ec-colis-qui"><b>{x.numero}</b><span className="ec-colis-entier"><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span>{e.ferme !== undefined ? <> · {ditFerme(e.ferme)}</> : null}</span></span>
                         <span className="ec-colis-montant"><Montant m={x.reste_millimes} /></span>
                       </li>
                     );

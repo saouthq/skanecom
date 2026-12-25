@@ -112,7 +112,7 @@ select is(pg_temp.sujet('prete', 'hichem'), null, 'pas encore prête : rien à d
 select public.gestion_expedier(tests.id('A'), pg_temp.num('hichem'), 'confirmee');
 reset role; select tests.service(); select public.courriels_commandes_file(tests.id('A'), 50);
 reset role; select tests.connecte('proprio_a');
-select is(public.gestion_prevenir(tests.id('A'), pg_temp.num('hichem')) - 'sujets' - 'changements' - 'arrivee' - 'reponse_par', '{"courriels": true, "adresse": false, "messages": "aucun"}'::jsonb, 'la boutique envoie des e-mails, lui n''a pas d''adresse');
+select is(public.gestion_prevenir(tests.id('A'), pg_temp.num('hichem')) - 'sujets' - 'changements' - 'arrivee' - 'reponse_par' - 'echeance', '{"courriels": true, "adresse": false, "messages": "aucun"}'::jsonb, 'la boutique envoie des e-mails, lui n''a pas d''adresse');
 select is(pg_temp.sujet('prete', 'hichem') ->> 'reste', 'true', 'personne ne l''a prévenu');
 select is(public.gestion_suites(tests.id('A')) #>> '{a_prevenir,numero}', pg_temp.num('hichem'), '« Aujourd''hui » le rappelle');
 select public.gestion_noter_prevenu(tests.id('A'), pg_temp.num('hichem'), 'prete', 'appel');

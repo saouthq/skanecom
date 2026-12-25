@@ -1505,8 +1505,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .ec-colis-ligne input[type="checkbox"], .ec-tout input { inline-size: 18px; block-size: 18px; accent-color: var(--ui-texte); }
 .ec-colis-qui { display: grid; min-inline-size: 0; font-size: .875rem; }
 .ec-colis-qui > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-texte-2); }
-/* Un échange où il a rendu de l'argent : la somme se lit en entier, même au téléphone. */
-.ec-colis-qui > .ec-colis-rendu { white-space: normal; }
+/* Un échange où il a rendu de l'argent, une échéance qui tombe un jour sans livraison : lus en entier, même au téléphone. */
+.ec-colis-qui > .ec-colis-entier { white-space: normal; }
 .ec-colis-quand { font-size: .8125rem; color: var(--ui-texte-2); white-space: nowrap; }
 .ec-colis-quand[data-ancien] { color: #B45309; }
 /* Les outils : tout, jusqu'au…, coller les numéros. */
@@ -4410,6 +4410,8 @@ p.bo-retour-annuler { font-size: .8125rem; }
 .rg-form:not([data-actif]) .ec-saisie { display: none; }
 .rg-saisie { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
 .rg-saisie .champ label { white-space: nowrap; }
+/* Au téléphone, la date débordait sur le champ d'à côté : sa largeur naturelle dépasse la demi-ligne. */
+.rg-saisie .champ, .rg-saisie .champ input { min-inline-size: 0; }
 .ec-vues a { padding: .3125rem .75rem; border-radius: 6px; font-size: .875rem; font-weight: 500; color: var(--ui-texte-2); }
 .ec-vues a[aria-current] { background: var(--ui-panneau); color: var(--ui-texte); box-shadow: var(--ui-ombre-s); }
 @media (max-width: 760px) { .rg-saisie { grid-template-columns: 1fr 1fr; } .ec-vues a { padding-block: .5625rem; } }
@@ -4466,7 +4468,7 @@ p.bo-retour-annuler { font-size: .8125rem; }
 /* Le règlement convenu, sur la fiche d'une commande : ce qu'il doit, ce qui est reçu, ce qui reste. */
 .rg-faits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1rem; }
 .rg-faits > div { display: grid; gap: .125rem; }
-.rg-panneau .bo-pli + .bo-pli { margin-block-start: .75rem; }
+.rg-panneau :is(.bo-pli, .aide) + .bo-pli { margin-block-start: .75rem; }
 .rg-panneau .rg-form { --ec-marge: .875rem; margin-block-start: .875rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r); overflow: clip; }
 .rg-panneau .bo-formulaire { margin-block-start: .875rem; }
 .rg-faits dt { font-size: .8125rem; color: var(--ui-texte-2); }

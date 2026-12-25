@@ -63,7 +63,8 @@ export function FormReglement({ action, commandes, base, jour, fermes, cle, tout
                   <input type="checkbox" name="numeros" value={c.numero} checked={coches.has(c.numero)} onChange={() => pose(c.numero)} />
                   <span className="ec-colis-qui">
                     <Link className="tabular-nums" href={`${base}/${encodeURIComponent(c.numero)}`}>{c.numero}</Link>
-                    <span>{parMoyen(c.moyen)}{c.regle_millimes ? ` · ${formateMontant(c.regle_millimes)} déjà reçus` : ""}{e.ferme !== undefined ? ` · ${ditFerme(e.ferme)}` : ""}</span>
+                    <span>{parMoyen(c.moyen)}{c.regle_millimes ? ` · ${formateMontant(c.regle_millimes)} déjà reçus` : ""}</span>
+                    {e.ferme !== undefined ? <span className="ec-colis-entier">{ditFerme(e.ferme).replace(/^./, (l) => l.toUpperCase())}</span> : null}
                   </span>
                   <span className="ec-colis-quand"><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span></span>
                   <span className="ec-colis-montant tabular-nums">{formateMontant(c.reste_millimes)} <span className="discret">TND</span></span>

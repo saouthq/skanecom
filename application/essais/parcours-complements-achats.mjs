@@ -622,6 +622,7 @@ await etape("le bon disait un autre prix : il se corrige après la réception, a
   const dit = espaces(await message(page));
   verifie(dit.includes(`« ${ARRIVAGE} » : prix corrigé.`) && dit.includes("Le prix d'achat moyen et la marge suivent."), `corrigé (« ${dit} »)`);
   const trace = espaces(await carte(page, ARRIVAGE).locator(".ar-corrections").innerText());
+  verifie(!(await carte(page, ARRIVAGE).locator("form.ar-corriger").isVisible()), "le volet se referme, le prix corrigé");
   verifie(trace.includes(`${montant(S.achat + 2_000)} au lieu de ${montant(S.achat)}`) && trace.includes("corrigé aujourd'hui à"), `la carte garde la trace (« ${trace} »)`);
   verifie(await corrige(S.achat) === S.achat + 2_000 && await carte(page, ARRIVAGE).locator(".ar-corrections li").count() === 2, "et se corrige encore : deux traces, le premier prix revient");
 });
