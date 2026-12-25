@@ -42,7 +42,7 @@ insert into plateforme.reglages_catalogue (cle, type_valeur, defaut, groupe, pub
   ('commande.prevenir_echec', 'booleen', 'false', 'commande', false, 10, 'Prévenir quand ça n''a pas marché',
    'Oui = le client reçoit un message quand son colis revient sans avoir été livré (sauf s''il l''a refusé lui-même), quand le livreur l''a perdu, et, par e-mail, quand un remboursement déjà annoncé est annulé. Non = rien ne part : c''est à vous de le lui dire.'),
   ('commande.messages_reponse', 'booleen', 'false', 'commande', false, 11, 'Vos réponses sur son téléphone',
-   'Oui = quand vous répondez à un client qui n''a pas donné d''adresse e-mail, votre réponse part aussi par SMS ou WhatsApp, selon la voie choisie au-dessus. Une réponse compte un à quatre SMS. Non = il la lit dans son compte, ou vous l''appelez.');
+   'Oui = quand vous répondez à un client qui n''a pas donné d''adresse e-mail, votre réponse part aussi par SMS ou WhatsApp, selon la voie choisie au-dessus. Au-delà de 200 caractères, elle est coupée. Non = il la lit dans son compte, ou vous l''appelez.');
 
 -- ---------------------------------------------------------------------
 -- 1. Les files

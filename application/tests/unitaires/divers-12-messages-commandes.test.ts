@@ -409,3 +409,26 @@ describe("un échange, une commande changée", () => {
     expect(texteMessage(message({ evenement: "modifiee", boutique: { id: "b", slug: "m", nom: "Maymar", hote: null } }))).toContain("Une question ? Répondez-nous.");
   });
 });
+
+/* Trois réglages éteints d'office (…_messages_en_plus ; alpha, clients N063, N071). */
+describe("ce que le téléphone n'apprenait pas : un retard, un colis revenu, une réponse", () => {
+  const an = new Date().getUTCFullYear();
+  const avecTel = { id: "b-maymar", slug: "maymar", nom: "Maymar", hote: "maymar.tn", telephone: "+21671000000" };
+  const lit = (p: Parameters<typeof message>[0]) => texteMessage(message(p)).replace(/[\u00a0\u202f]/g, " ");
+  test("en retard : la date annoncée, où joindre la boutique, et rien à craindre s'il l'a déjà", () => {
+    expect(lit({ evenement: "retard", detail: { arrivee: `${an}-01-22` }, boutique: avecTel })).toBe("Maymar : votre colis CMD-2026-00042, prévu le 22 janvier, est en retard. Nous joindre : +216 71 000 000. Déjà reçu ? Oubliez ce message.");
+    expect(lit({ evenement: "retard" })).toBe("Maymar : votre colis CMD-2026-00042 est en retard. Déjà reçu ? Oubliez ce message.");
+  });
+  test("revenu sans avoir été livré, ou perdu", () => {
+    expect(lit({ evenement: "refusee", boutique: avecTel })).toBe("Maymar : votre colis CMD-2026-00042 n'a pas pu être livré, il revient chez nous. Appelez-nous au +216 71 000 000 pour la suite.");
+    expect(lit({ evenement: "refusee", commande: { colis_perdu: true } })).toBe("Maymar : le livreur a perdu votre colis CMD-2026-00042. Une question ? Répondez-nous.");
+  });
+  test("la réponse, telle qu'écrite ; trop longue, coupée, et où entendre la suite", () => {
+    expect(lit({ evenement: "reponse", detail: { reponse: "Il passe demain.\nMerci de votre patience." }, boutique: avecTel })).toBe("Maymar, commande CMD-2026-00042 : Il passe demain. Merci de votre patience.");
+    const long = lit({ evenement: "reponse", detail: { reponse: "Bonjour, ".repeat(60) }, boutique: avecTel });
+    expect(long).toEndWith("… La suite au +216 71 000 000.");
+    expect(long.length).toBeLessThan(270);
+    expect(lit({ evenement: "reponse", detail: { reponse: "Bonjour, ".repeat(60) } })).toEndWith("…");
+    expect(lit({ evenement: "reponse" })).toBe("Maymar, commande CMD-2026-00042 : ");
+  });
+});

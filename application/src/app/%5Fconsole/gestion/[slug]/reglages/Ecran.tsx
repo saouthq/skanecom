@@ -9,6 +9,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
 import { quand, telephoneLisible } from "@/lib/gestion/libelles";
+import { compteSms, type SmsDuMois } from "@/lib/gestion/sms";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { lieuxDe } from "@/lib/gestion/stock";
 import { DIRECTION } from "@/lib/gestion/tableau";
@@ -254,6 +255,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   // Le compte Konnect de la boutique (migration …_konnect) : lu par qui peut le brancher.
   const k = groupe === "paiement" && konnect?.module_actif
     ? ((await sb.rpc("gestion_konnect", { p_boutique_id: boutique.boutique_id })).data as EtatKonnect | null)
+    : null;
+  // Les SMS partis ce mois-ci, ceux qui sont compris, et leur prix : avant d'allumer les messages au client.
+  const sms = groupe === "commandes" && ["proprietaire", "admin"].includes(boutique.role)
+    ? ((await sb.rpc("gestion_abonnement", { p_boutique_id: boutique.boutique_id })).data as { envois?: { sms?: SmsDuMois } } | null)?.envois?.sms ?? null
     : null;
   // Le transporteur connecté (migration 125700) : lu par qui peut le brancher.
   const tr = groupe === "livraison" && ["proprietaire", "admin"].includes(boutique.role)
@@ -584,6 +589,16 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "whatsapp", titre: "Un message WhatsApp à chaque étape", aide: "Les mêmes étapes, sur WhatsApp. Il faut un compte WhatsApp Business relié (clé de la boutique) et des modèles de messages validés par Meta : écrivez-nous pour le mettre en place." },
                     ]}
                   />
+                  {sms ? <p className="aide" id="compte-sms"><Icone nom="message" taille={14} /> {typographie(`${compteSms(sms)} Une commande livrée en envoie quatre.`)}</p> : null}
+                  <ul className="rg-inters" role="list" id="messages-en-plus">
+                    <Interrupteur cle="commande.prevenir_retard" ferme={ferme("commande.prevenir_retard")} valeur={Boolean(v("commande.prevenir_retard"))} titre="Prévenir d'un retard"
+                      aide="Le lendemain du dernier jour annoncé, si le colis est encore « En route » : un message dit le retard et la date, une seule fois, entre 9 h et 18 h. Notez « Livrée » le jour même : un client déjà servi le recevrait aussi." />
+                    <Interrupteur cle="commande.prevenir_echec" ferme={ferme("commande.prevenir_echec")} valeur={Boolean(v("commande.prevenir_echec"))} titre="Prévenir quand ça n'a pas marché"
+                      aide="Le colis revient sans avoir été livré (sauf s'il l'a refusé lui-même), ou le livreur l'a perdu. Et, par e-mail, un remboursement annoncé que vous annulez ensuite." />
+                    <Interrupteur cle="commande.messages_reponse" ferme={ferme("commande.messages_reponse")} valeur={Boolean(v("commande.messages_reponse"))} titre="Vos réponses sur son téléphone"
+                      aide="Vous répondez à un client qui n'a pas donné d'adresse e-mail : votre réponse part aussi par SMS ou WhatsApp. Au-delà de 200 caractères, elle est coupée et l'invite à vous appeler." />
+                  </ul>
+                  <p className="aide">Ces trois-là suivent les voies choisies au-dessus : sans e-mail, ni SMS, ni WhatsApp, rien ne part. La fiche de la commande vous prépare alors le message à envoyer vous-même.</p>
                   {/* Ce qu'on règle une fois, ou jamais : replié, chacun disant où il en est. L'écran faisait sept hauteurs de téléphone (alpha, 23/12). */}
                   <Pli titre={"Le site et l'achat"} etat={[v("vitrine.site_vitrine") ? "Site vitrine" : "Boutique en ligne", v("commande.achat_express") ? "achat express" : null, v("commande.relance_paniers") ? "paniers relancés" : null, v("commande.facture_societe") ? "facture société" : null].filter(Boolean).join(", ")}>
                       <Alternative

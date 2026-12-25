@@ -1,5 +1,5 @@
 import { Icone } from "@/components/console/Icone";
-import { lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
+import { lienAppel, lienSms, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { effetDit, ouLaReponse, phraseAnnulation, type EffetCorrection } from "@/lib/gestion/demandes-suivi";
 import { TITRE_SUJET, dejaPrevenu, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 
@@ -12,7 +12,8 @@ import { TITRE_SUJET, dejaPrevenu, pourquoiRien, recoitDesMessages, type EtatSuj
 type NomDe = (qui: string | null | undefined) => string | null | undefined;
 
 /** Prévenir ce client-là : ce qui est parti tout seul, sinon le geste qui
- *  l'atteint (WhatsApp s'il a un mobile, l'appel sinon), et « c'est fait ». */
+ *  l'atteint (WhatsApp ou SMS s'il a un mobile, l'appel sinon), et « c'est fait ».
+ *  Le SMS ne s'écrit que depuis un téléphone : ailleurs, son bouton s'efface. */
 export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, maintenant, peutAgir }: {
   p: Prevenir; s: EtatSujet; action: string; prenom: string; telephone: string; texte: string; nomDe: NomDe; maintenant: Date; peutAgir: boolean;
 }) {
@@ -39,6 +40,7 @@ export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, 
           <>
             <div className="bo-boutons">
               {mobile ? whatsapp("btn btn-primaire btn-petit bo-whatsapp", <><Icone nom="message" taille={14} /> Lui écrire sur WhatsApp</>) : null}
+              {mobile ? <a className="btn btn-second btn-petit bo-sms" href={lienSms(telephone, texte)}><Icone nom="message" taille={14} /> Par SMS</a> : null}
               {appeler(mobile ? "btn btn-second btn-petit" : "btn btn-primaire btn-petit")}
             </div>
             <form action={action} method="post" className="bo-prevenir-note">
@@ -46,6 +48,7 @@ export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, 
               <input type="hidden" name="sujet" value={s.sujet} />
               <span className="discret">C&apos;est fait ? Notez-le :</span>
               {mobile ? <button type="submit" name="canal" value="whatsapp" className="btn-lien">prévenu sur WhatsApp</button> : null}
+              {mobile ? <button type="submit" name="canal" value="sms" className="btn-lien">prévenu par SMS</button> : null}
               <button type="submit" name="canal" value="appel" className="btn-lien">prévenu au téléphone</button>
             </form>
           </>

@@ -63,5 +63,8 @@ export const arriveePrevue = (p: LivraisonPrevue): string => fenetrePrevue(p).au
 /** « 22 janvier » : le dernier jour annoncé, quand il est passé (alpha, clients N071). null : pas en retard, ou rien d'annoncé. */
 export function retardDe(p: LivraisonPrevue | null | undefined, maintenant = new Date()): string | null {
   const jour = p ? arriveePrevue(p) : null;
-  return jour && jour < jourTunis(maintenant) ? jourLisible(jour, maintenant).replace(/^1 /, "1er ") : null;
+  return jour && jour < jourTunis(maintenant) ? jourAnnonce(jour, maintenant) : null;
 }
+
+/** « 2027-01-22 » en « 22 janvier », « 1er février ». */
+export const jourAnnonce = (jour: string, maintenant = new Date()): string => jourLisible(jour, maintenant).replace(/^1 /, "1er ");

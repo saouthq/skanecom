@@ -152,7 +152,7 @@ select pg_temp.commande('p2', 'expediee');
 insert into q values ('p1', pg_temp.demande('p1')), ('p2', pg_temp.demande('p2'));
 select tests.connecte('proprio_a');
 select public.gestion_repondre_demande(tests.id('A'), (select id from q where nom = 'p1'), 'Il passe demain matin.');
-select is(pg_temp.messages('p1', 'reponse'), 0, 'éteint : rien');
+select is(pg_temp.messages('p1', 'reponse'), 0, 'réponse, éteint : rien sur son téléphone');
 reset role;
 select pg_temp.regle('commande.messages_reponse', 'true');
 insert into q values ('p1b', pg_temp.demande('p1')), ('p1c', pg_temp.demande('p1', 'message'));

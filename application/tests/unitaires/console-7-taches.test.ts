@@ -106,6 +106,9 @@ let erreurDemos = false;
 let droits: unknown = null;
 let erreurDroits = false;
 let duJour: unknown = null;
+let retards: unknown = 0;
+let erreurRetards = false;
+let messagesDus: unknown[][] = [];
 let erreurDuJour = false;
 
 beforeEach(() => {
@@ -123,6 +126,9 @@ beforeEach(() => {
   droits = null;
   erreurDroits = false;
   duJour = null;
+  retards = 0;
+  erreurRetards = false;
+  messagesDus = [];
   erreurDuJour = false;
   vitrines = [];
   toursCourriels = [];
@@ -148,6 +154,10 @@ beforeEach(() => {
     if (fn === "demonstrations_rafraichir") {
       return erreurDemos ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(demos);
     }
+    if (fn === "commandes_retards_prevenir") {
+      return erreurRetards ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(retards);
+    }
+    if (fn === "messages_commandes_file") return Response.json(messagesDus.shift() ?? []);
     if (fn === "commandes_expirer") {
       return erreurExpirer ? Response.json({ code: "P0001", message: erreurExpirer, details: null, hint: null }, { status: 400 }) : Response.json(expirees);
     }
@@ -220,6 +230,18 @@ describe("les démonstrations restent fraîches", () => {
     expect(erreurs).toHaveBeenCalledWith("vitrines du jour :", expect.stringContaining("verrou"));
     expect(vitrines).toEqual(["chez-nadia"]);
   });
+  test("des colis en retard à dire : leurs SMS partent dans le même tour ; un raté n'arrête rien (alpha, clients N071)", async () => {
+    retards = 2;
+    await viderFiles("heure");
+    expect(rpcs.filter((r) => r.fn === "messages_commandes_file").map((r) => r.args)).toEqual([{ p_boutique_id: null, p_limite: 10 }]);
+    erreurRetards = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalledWith("colis en retard :", expect.stringContaining("verrou"));
+    expect(notes("courriels")).toHaveLength(2);
+  });
   test("un raté n'arrête pas les autres files", async () => {
     erreurDemos = true;
     const erreurs = mock(() => {});
@@ -243,7 +265,7 @@ describe("viderFiles — rien de dû", () => {
       indexnow: { faits: 0, echecs: 0, raison: null },
       search_console: { faits: 0, echecs: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "demonstrations_rafraichir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "demonstrations_rafraichir", "commandes_retards_prevenir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 

@@ -756,3 +756,43 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(lit("confirmee", { total_millimes: 7000 }).texte).not.toContain("rien à payer");
   });
 });
+
+/* Le retard, le colis revenu, le remboursement annoncé puis annulé (…_messages_en_plus ; alpha, clients N071, point 8). */
+describe("les nouvelles qui n'arrivaient pas", () => {
+  const an = new Date().getUTCFullYear();
+  test("en retard : la date annoncée, le colis, et rien à craindre s'il l'a déjà", () => {
+    const c = courrielCommande(maymar, du("retard", { statut: "expediee", transporteur: "Aramex", numero_suivi: "TN123" }, { detail: [{ arrivee: `${an}-01-22` }] }), liens);
+    expect(c.sujet).toBe("Commande CMD-2026-00042 en retard — Maymar");
+    expect(c.texte).toContain("Votre commande CMD-2026-00042 devait arriver le 22 janvier : elle est en retard, et nous nous en excusons.");
+    expect(c.texte).toContain("Vous l'avez déjà reçue ? Ne tenez pas compte de cet e-mail.");
+    expect(c.texte).toContain("TN123");
+    expect(c.texte).not.toContain("Sous-total");
+    expect(courrielCommande(maymar, du("retard"), liens).texte).not.toContain("Aramex");
+  });
+  test("pas livrée : pourquoi, où est le colis, et comment la ravoir", () => {
+    const lit = (x: object, p: object = {}) => courrielCommande(maymar, du("refusee", { statut: "refusee", ...x }, p), liens).texte.replace(/[\u00a0\u202f]/g, " ");
+    expect(lit({ refus_origine: "injoignable" })).toContain("Le livreur n'a pas pu vous joindre. Le colis retourne à la boutique. Vous ne devez rien.");
+    expect(lit({ refus_origine: "injoignable" })).toContain("Vous la voulez toujours ? Écrivez-nous depuis votre commande.");
+    expect(lit({ refus_origine: "livreur", colis_perdu: true }, { boutique: { id: "b", slug: "maymar", nom: "Maymar", telephone: "+21671000000" } })).toContain("Vous la voulez toujours ? Appelez-nous au +216 71 000 000");
+  });
+  test("un remboursement annoncé, puis annulé : une erreur, dite comme telle", () => {
+    const lit = (d: object) => courrielCommande(maymar, du("retour_annule", { statut: "livree" }, { detail: [d] }), liens);
+    expect(lit({ montant_millimes: 35000, mode: "especes" }).sujet).toBe("Une erreur sur votre commande CMD-2026-00042 — Maymar");
+    expect(lit({ montant_millimes: 35000, mode: "especes" }).texte).toContain("que 35,000 TND vous étaient rendus. Le retour avait été noté par erreur : il est annulé.");
+    expect(lit({ montant_millimes: 35000, mode: "avoir", code: "AV-7K2" }).texte).toContain("un avoir de 35,000 TND. Son code, AV-7K2, ne marche plus.");
+    expect(lit({ montant_millimes: 0, deduit_millimes: 12000, mode: "deduit" }).texte).toContain("que 12,000 TND étaient déduits de ce que vous nous devez.");
+    expect(courrielCommande(maymar, du("retour_annule"), liens).texte).toContain("Le retour avait été noté par erreur");
+  });
+  test("annulée après son départ, payée en ligne : remboursée, et le colis à refuser s'il arrive", () => {
+    const t = courrielCommande(maymar, du("annulee", { payee_en_ligne: true, annulation: { par: "boutique", partie: true, cause: "jamais_arrivee", motif: null } }), liens).texte;
+    expect(t).toContain("nous vous remboursons");
+    expect(t).toContain("Si le colis arrive quand même, refusez-le.");
+  });
+});
+
+test("la facture faite dans la boutique s'ouvre depuis l'e-mail, par son lien", () => {
+  const facture = { societe: null, numero: "F-2026-0007", remise_le: null, documents: [{ genre: "facture", numero: "F-2026-0007", jeton: "f".repeat(32), annulee: false, le: "2026-10-12" }] };
+  const { texte } = courrielCommande(maymar, du("livree", { facture } as unknown as Partial<Commande>), liens);
+  expect(texte).toContain("F-2026-0007");
+  expect(texte).toContain("f".repeat(32));
+});

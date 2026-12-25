@@ -28,7 +28,7 @@ export type DemandeDite = {
 export type SuitesClient = {
   /** Au suivi seulement : la commande d'un compte ; où la réponse de la boutique se lit. */
   compte?: boolean;
-  reponse_ou?: "compte" | "courriel" | "boutique";
+  reponse_ou?: "compte" | "courriel" | "telephone" | "boutique";
   facture?: FactureDite | null;
   changements?: Changement[];
   demandes?: DemandeDite[];

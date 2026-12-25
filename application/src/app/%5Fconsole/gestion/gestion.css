@@ -4604,6 +4604,8 @@ label.em-ligne { cursor: pointer; }
 .bo-prevenir p { margin: 0; line-height: 1.45; }
 .bo-prevenir-corps { display: grid; gap: .625rem; min-inline-size: 0; }
 .bo-prevenir-note { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .8125rem; }
+/* « Par SMS » ouvre l'application Messages : sur un ordinateur, le bouton ne ferait rien. */
+@media (hover: hover) and (pointer: fine) { .bo-prevenir .bo-sms { display: none; } }
 /* Ce que le client a dit de sa commande, et la réponse. */
 .bo-demande .bo-retractation-icone { color: var(--ui-ambre, #B45309); }
 .bo-demande[data-traitee] .bo-retractation-icone, .bo-retractation[data-traitee] .bo-retractation-icone { color: var(--ui-vert, #15803D); }
@@ -4621,6 +4623,8 @@ label.em-ligne { cursor: pointer; }
 .bo-option-fermee .bo-boutons { margin-block-start: .625rem; align-items: center; }
 /* La note du client, avant le bouton « Appeler ». */
 .bo-note-appel { margin-block: .75rem; font-size: .875rem; overflow-wrap: anywhere; }
+.bo-note-appel p { margin: 0; }
+.bo-note-appel p.discret { margin-block-start: .25rem; color: inherit; }
 .jd-prochain-qui .jd-prochain-note { display: flex; gap: .375rem; align-items: baseline; font-size: .875rem; color: var(--ui-texte); font-style: italic; overflow-wrap: anywhere; }
 .jd-prochain-note > svg { flex: none; translate: 0 2px; }
 .bo-facture-remise { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .75rem; }

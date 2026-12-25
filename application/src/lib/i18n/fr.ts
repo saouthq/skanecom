@@ -2569,6 +2569,35 @@ export const fr = {
         vousDisiez: "Vous nous disiez",
         nous: (marque: string) => `La réponse ${deNom(marque)}`,
       },
+      /** Le lendemain du dernier jour annoncé, le colis toujours en route (réglage commande.prevenir_retard ; alpha, clients N071). */
+      retard: {
+        sujet: (numero: string, marque: string) => `Commande ${numero} en retard — ${marque}`,
+        apercu: (jour: string) => `Elle devait arriver le ${jour}.`,
+        titre: "Votre colis est en retard",
+        texte: (numero: string, jour: string) => `Votre commande ${numero} devait arriver le ${jour} : elle est en retard, et nous nous en excusons.`,
+        suite: "Vous pouvez nous écrire depuis votre commande, nous vous répondons.",
+        dejaRecu: "Vous l'avez déjà reçue ? Ne tenez pas compte de cet e-mail.",
+      },
+      /** Revenue sans avoir été livrée, ou perdue (réglage commande.prevenir_echec). */
+      nonLivree: {
+        sujet: (numero: string, marque: string) => `Commande ${numero} non livrée — ${marque}`,
+        apercu: "Voici ce qui s'est passé, et la suite.",
+        titre: "Votre commande n'a pas été livrée",
+        suite: (telephone: string | null) => (telephone ? `Vous la voulez toujours ? Appelez-nous au ${telephone}, ou écrivez-nous depuis votre commande.` : "Vous la voulez toujours ? Écrivez-nous depuis votre commande."),
+      },
+      /** L'e-mail d'un remboursement était parti, puis le retour a été annulé (réglage commande.prevenir_echec). */
+      retourAnnule: {
+        sujet: (numero: string, marque: string) => `Une erreur sur votre commande ${numero} — ${marque}`,
+        apercu: "Notre dernier e-mail était une erreur.",
+        titre: "Notre dernier e-mail était une erreur",
+        texte: (numero: string, quoi: string) => `Nous vous avons écrit, pour votre commande ${numero}, ${quoi}. Le retour avait été noté par erreur : il est annulé.`,
+        quoi: {
+          argent: (montant: string) => `que ${montant} vous étaient rendus`,
+          deduit: (montant: string) => `que ${montant} étaient déduits de ce que vous nous devez`,
+          avoir: (montant: string, code: string) => `que vous aviez un avoir de ${montant}. Son code, ${code}, ne marche plus`,
+        },
+        suite: "Vous n'avez rien à faire. Un doute ? Appelez-nous, ou écrivez-nous depuis votre commande.",
+      },
       /** Un avoir rendu sur un retour (…_avoir_au_bout) : son code, ce qu'il vaut, où le dépenser. */
       avoir: {
         sujet: (montant: string, marque: string) => `Votre avoir de ${montant} chez ${marque}`,
@@ -2840,6 +2869,7 @@ export const fr = {
       repondue: {
         compte: "La boutique vous a répondu : connectez-vous pour lire sa réponse.",
         courriel: "La boutique vous a répondu par e-mail.",
+        telephone: "La boutique vous a répondu par message, sur votre téléphone.",
         boutique: "La boutique a répondu : appelez-la pour l'entendre.",
       },
       attend: "La boutique ne vous a pas encore répondu.",
@@ -2860,14 +2890,16 @@ export const fr = {
         relance: {
           compte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond dans votre compte.",
           courriel: "Elle voit votre relance tout de suite, et vous appelle ou vous répond par e-mail.",
+          telephone: "Elle voit votre relance tout de suite, et vous appelle ou vous répond par message.",
           boutique: "Elle voit votre relance tout de suite, et vous appelle au numéro de la commande.",
         },
         message: {
           compte: "Elle le lit avec votre commande, et vous répond dans votre compte s'il le faut.",
           courriel: "Elle le lit avec votre commande, et vous répond par e-mail s'il le faut.",
+          telephone: "Elle le lit avec votre commande, et vous répond par message s'il le faut.",
           boutique: "Elle le lit avec votre commande, et vous appelle s'il le faut.",
         },
-      } as Record<string, Record<"compte" | "courriel" | "boutique", string>>,
+      } as Record<string, Record<"compte" | "courriel" | "telephone" | "boutique", string>>,
       message: { bouton: "Laisser un message à la boutique", titre: "Votre message à la boutique", texte: "Elle le lit avec votre commande, et vous répond ici s'il le faut.", mot: "Votre message", exemple: "Appelez-moi avant de venir, je descends…", envoyer: "Envoyer" },
       facultatif: "(facultatif)",
       echange: {

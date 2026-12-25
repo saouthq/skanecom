@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ETAPES, LIBELLES_CANAL, LIBELLES_ORIGINE_NON_RETRAIT, LIBELLES_ORIGINE_REFUS, LIBELLES_RESULTAT, LIBELLES_ROLE, LIBELLES_STATUT, PEUT_CONFIRMER, PEUT_REPONDRE,
-  age, libelleStatut, lienAppel, lienWhatsApp, messageConfirmation, messagePrete, messageRefus, quand, telephoneLisible, messageDernierEssai, sansPoint } from "@/lib/gestion/libelles";
+  age, libelleStatut, lienAppel, lienSms, lienWhatsApp, messageConfirmation, messagePrete, messageRefus, quand, telephoneLisible, messageDernierEssai, sansPoint } from "@/lib/gestion/libelles";
 
 /* Les mots du backoffice et ses petits outils : statuts, dates à l'heure de
    Tunis, âge d'une commande, téléphones tunisiens, messages WhatsApp. */
@@ -179,6 +179,9 @@ describe("lienAppel et lienWhatsApp — un geste au téléphone", () => {
     expect(lienAppel("(+216) 55-666-777")).toBe("tel:+21655666777");
   });
 
+  test("lienSms : l'application Messages, le texte encodé (alpha, clients N063)", () => {
+    expect(lienSms("+216 55 666 777", "Votre colis est parti & arrive")).toBe("sms:+21655666777?body=Votre%20colis%20est%20parti%20%26%20arrive");
+  });
   test("lienWhatsApp : wa.me suivi des chiffres, le texte encodé", () => {
     expect(lienWhatsApp("+216 55 666 777", "Bonjour Amel, ici Maymar ? Merci & à bientôt"))
       .toBe("https://wa.me/21655666777?text=Bonjour%20Amel%2C%20ici%20Maymar%20%3F%20Merci%20%26%20%C3%A0%20bient%C3%B4t");

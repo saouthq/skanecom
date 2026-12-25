@@ -135,6 +135,11 @@ export function lienWhatsApp(numero: string, texte: string): string {
   return `https://wa.me/${numero.replace(/\D/g, "")}?text=${encodeURIComponent(texte)}`;
 }
 
+/** Le même message par SMS, dans l'application Messages du téléphone (qui n'a pas WhatsApp n'a que ça). */
+export function lienSms(numero: string, texte: string): string {
+  return `sms:${numero.replace(/[^\d+]/g, "")}?body=${encodeURIComponent(texte)}`;
+}
+
 /** « … notre retard. » : ce qu'on cite dans une phrase laisse son point à la phrase. */
 export const sansPoint = (texte: string) => texte.trim().replace(/(?<!\.)\.$/, "");
 
