@@ -2,7 +2,7 @@ import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
 import { adresseGestion } from "@/lib/console/portes";
 import { boutiqueDe } from "@/lib/console/equipe-serveur";
-import { MOTIFS_SUSPENSION } from "@/lib/console/libelles";
+import { motifPourLui } from "@/lib/console/libelles";
 import { jourEntier, type EnCours } from "@/lib/console/depart";
 import { ecrireAuxProprietaires } from "@/lib/console/depart-serveur";
 import { courrielFermee, courrielOuverte, courrielRouverte, courrielSuspendue } from "@/lib/courriels/plateforme";
@@ -99,7 +99,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         clientService(ip).rpc("console_en_cours", { p_boutique_id: boutiqueId }),
       ]);
       ecrit = ` ${(await ecrireAuxProprietaires((qui ?? []) as string[], (k) => (suspend
-        ? courrielSuspendue({ nom, motif: MOTIFS_SUSPENSION[motif] ?? motif, message: mot.trim() || null, enCours: reste as EnCours, lien: backoffice }, k)
+        ? courrielSuspendue({ nom, motif: motifPourLui(motif), message: mot.trim() || null, enCours: reste as EnCours, lien: backoffice }, k)
         : courrielRouverte({ nom, lien: backoffice }, k)))).phrase}`;
     }
     // Rappelé seulement à une boutique dont un contrat court chez SkanFact : les autres n'ont rien à y arrêter (alpha, console).

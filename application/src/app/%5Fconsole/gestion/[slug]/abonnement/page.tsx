@@ -11,7 +11,10 @@ import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
-import { ribLisible, timbreDit, toutCompris, type Paiement } from "@/lib/console/payer";
+import { prochaineFactureDite, ribLisible, timbreDit, toutCompris, type Paiement } from "@/lib/console/payer";
+import { auSoir, demandeArret, SUJET_ARRET } from "@/lib/console/depart";
+import { consigneDite, type Consigne } from "@/lib/console/relance";
+import type { EtatArret } from "@/components/console/BandeauSuspension";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
 import { PIECES, pieceDite, type GenrePiece, type Piece } from "@/lib/identite";
@@ -37,13 +40,16 @@ type Abonnement = {
     soldes: { devise: string; reste: string; echu: string; facturesAPayer: number; facturesEchues: number }[];
     retard: { depuis: string; jours: number; numero: string | null } | null;
     dernier_reglement: { date: string; montant: string; devise: string; facture: string | null } | null;
-    factures: { numero: string | null; date: string; echeance: string | null; devise: string; net: string; reste: string; objet: string | null }[];
+    factures: { numero: string | null; date: string; echeance: string | null; devise: string; net: string; reste: string; objet: string | null;
+      /** Ce que SkanEcom a dit d'en faire (« ne la payez pas »), et le nom de son PDF, s'il est là. */
+      consigne?: Consigne | null; pdf?: string | null }[];
   } | null;
   envois: { mois: string; email: { envoyes: number; quota: number | null }; sms: { envoyes: number; quota: number | null } };
 };
 
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
 const LE = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR_TUNIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 const nombre = (n: number) => n.toLocaleString("fr-FR");
 
 /* ============================================================================
@@ -66,11 +72,15 @@ export default async function PageAbonnement({ params, searchParams }: {
   const sb = await clientSession();
   // Sa pièce d'identité, s'il n'a pas de matricule : le propriétaire seul la donne et la voit.
   const proprietaire = boutique.role === "proprietaire" && !boutique.support_jusqu_a;
-  const [{ data, error }, { data: di }, contact] = await Promise.all([
+  const [{ data, error }, { data: di }, contact, { data: arret }, { data: tickets }] = await Promise.all([
     sb.rpc("gestion_abonnement", { p_boutique_id: boutique.boutique_id }),
     proprietaire ? sb.rpc("gestion_identite", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
     contactSkanEcom(),
+    sb.rpc("gestion_suspension", { p_boutique_id: boutique.boutique_id }),
+    sb.rpc("gestion_tickets", { p_boutique_id: boutique.boutique_id, p_vue: "en_cours", p_limite: 200, p_decalage: 0 }),
   ]);
+  const fermeLe = (arret as EtatArret | null)?.ferme_le ?? null;
+  const demande = ((tickets as { tickets?: { numero: number; sujet: string }[] } | null)?.tickets ?? []).find((t) => t.sujet === SUJET_ARRET) ?? null;
   const identite = di as { matricule: string | null; piece: Piece | null } | null;
   if (error) throw new Error(`Abonnement illisible : ${error.message}`);
   const a = data as Abonnement;
@@ -134,7 +144,9 @@ export default async function PageAbonnement({ params, searchParams }: {
                 {f.factures.length ? (
                   <ul className="ab-factures" role="list" aria-label="Factures à payer">
                     {f.factures.map((x, k) => {
-                      const j = x.echeance ? joursDepuis(x.echeance, maintenant.getTime()) : null;
+                      // « Ne la payez pas » : elle n'est plus en retard, quoi que dise son échéance (alpha, mourad N066).
+                      const j = x.echeance && x.consigne?.genre !== "ne_pas_payer" ? joursDepuis(x.echeance, maintenant.getTime()) : null;
+                      const consigne = consigneDite(x.consigne, x.echeance);
                       return (
                         <li key={`${x.numero ?? "sans"}-${k}`} className="ab-facture">
                           <span className="ab-facture-tete">
@@ -155,6 +167,12 @@ export default async function PageAbonnement({ params, searchParams }: {
                               <span className="discret">dans {-j} j</span>
                             )}
                           </span>
+                          {consigne ? <span className="ab-facture-consigne"><Icone nom="message" taille={14} /> <span>{consigne}</span></span> : null}
+                          {x.pdf && x.numero ? (
+                            <a className="btn-lien ab-facture-pdf" href={`/gestion/${slug}/abonnement/facture?${new URLSearchParams({ numero: x.numero })}`} download>
+                              <Icone nom="telecharger" taille={14} /> Télécharger la facture en PDF
+                            </a>
+                          ) : null}
                         </li>
                       );
                     })}
@@ -292,7 +310,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
               {a.demonstration ? null : (
                 <p className="aide">
-                  {a.offre?.prochaine_le ? <>{a.offre.convenue ? "Première" : "Prochaine"} facture le <b>{jourLisible(a.offre.prochaine_le)}</b>.</> : "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant."}{" "}
+                  {prochaineFactureDite(a.offre, JOUR_TUNIS.format(maintenant))}{" "}
                   Les règles de paiement et d&apos;arrêt sont dans les <Link href={`/gestion/${slug}/conditions`}>conditions de service</Link>.
                 </p>
               )}
@@ -325,6 +343,18 @@ export default async function PageAbonnement({ params, searchParams }: {
               ) : null}
               <BoutonsAppeler contact={contact} />
             </div>
+            {a.demonstration ? null : (
+              <div className="carte-pied ab-arret" id="arreter">
+                {fermeLe ? <p>Votre boutique ferme <b>{auSoir(fermeLe)}</b>. D&apos;ici là, elle marche comme d&apos;habitude.</p>
+                  : demande ? <p>Votre demande d&apos;arrêt est chez SkanEcom : <Link href={`/gestion/${slug}/assistance/${demande.numero}`} className="btn-lien">la suivre</Link>. D&apos;ici là, rien ne change.</p>
+                  : (
+                    <>
+                      <p className="aide">Vous voulez vous arrêter ? Dites-nous votre dernier jour : SkanEcom vous répond, et vous gardez vos données. Rien ne s&apos;arrête sans votre accord.</p>
+                      {boutique.support_jusqu_a ? null : <Link href={demandeArret(slug, boutique.nom)} className="btn btn-fantome btn-petit">Arrêter mon abonnement</Link>}
+                    </>
+                  )}
+              </div>
+            )}
           </section>
 
           {a.formules.length ? (

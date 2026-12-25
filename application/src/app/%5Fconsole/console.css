@@ -1377,6 +1377,22 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .mt-gabarit { d
   .console .fa-factures th:last-child, .console .fa-factures td:last-child { padding-inline-end: 1.25rem; }
   .fa-factures th.fa-num { white-space: normal; }
 }
+.console .fa-factures tr[data-suite] > td { border-block-end: 0; padding-block-end: .25rem; }
+.console .fa-factures .fa-suite > td { padding-block-start: 0; white-space: normal; }
+.fa-consigne { display: grid; gap: .375rem; font-size: .8125rem; }
+.fa-consigne p { margin: 0; overflow-wrap: anywhere; }
+.fa-consigne > .fa-pli { margin-block-start: 0; }
+.fa-consigne > .fa-pli > summary { margin-inline-start: -.625rem; }
+.fa-pli > summary { inline-size: fit-content; }
+.fa-pli > form, .fa-consigne-forms { padding: 1rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r); }
+.fa-consigne-forms { display: grid; gap: 1.25rem; margin-block-end: .5rem; }
+.fa-consigne-forms > form + form { padding-block-start: 1.25rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.fa-relances { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
+.fa-relances > li { display: grid; grid-template-columns: auto 1fr; gap: .5rem; overflow-wrap: anywhere; }
+.fa-relances svg { margin-block-start: .1875rem; color: var(--ui-vert); }
+.fa-relancer { display: grid; gap: .75rem; margin-block-start: 1rem; }
+.fa-relancer > .fa-pli { margin-block-start: 0; }
+.fa-geste { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .fa-detail { display: block; margin-block-start: .25rem; font-size: .75rem; }
 .fa-num { text-align: end; }
 .fa-numero { display: inline-flex; align-items: center; gap: .3125rem; font-weight: 600; white-space: nowrap; }
@@ -1800,6 +1816,8 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
 /* Le bandeau de suspension, au backoffice : il ne se ferme pas. */
 .console .ann.ann-suspension[data-niveau] { border-color: var(--ui-rouge-bord); background: var(--ui-rouge-fond); color: #7F1D1D; box-shadow: inset 3px 0 0 var(--ui-rouge); }
 .console .ann.ann-suspension[data-niveau] > .icone { color: var(--ui-rouge); }
+.console .ann.ann-fermeture { border-color: var(--ui-ambre-bord); background: var(--ui-ambre-fond); box-shadow: inset 3px 0 0 var(--ui-ambre); }
+.console .ann.ann-fermeture > .icone { color: var(--ui-ambre); }
 
 .bt-activite { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin: 0 0 1rem; }
 .bt-activite > div { display: grid; gap: .125rem; align-content: start; }

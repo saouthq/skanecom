@@ -1,8 +1,10 @@
 import { themeDeLaBoutique } from "@/lib/theme";
 import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
-import { arretDeLEquipe, relancesDites, resteAFinir, type Attente } from "./attente";
-import { echeance, jourEntier, type DepartLu } from "./depart";
+import { arretDeLEquipe, colisQuiDorment, relancesDites, resteAFinir, type Attente } from "./attente";
+import { auSoir, echeance, jourEntier, type DepartLu } from "./depart";
+import { relanceDite, type RelanceLue } from "./relance";
+import { formateMontant } from "@/lib/prix";
 import { SEUIL_RETARD_JOURS, jourLisible, joursDepuis, type SituationSkanFact } from "./skanfact";
 import { dateFr } from "@/lib/dates";
 
@@ -44,6 +46,11 @@ export type LignePilotage = {
   support: { jusqua: string; role: "lecture" | "admin" } | null;
   /** Son ticket « Demander l'ouverture », encore à traiter (private.ouverture_demandee) ; absent d'une réponse d'avant. */
   ouverture_demandee?: { numero: number; le: string } | null;
+  /** Elle ferme ce soir-là ; et son ticket « Arrêter mon abonnement », encore ouvert (…_fermer_a_une_date). */
+  ferme_le?: string | null;
+  arret_demande?: { numero: number; le: string } | null;
+  /** La première facture convenue avec elle, passée sans que rien ne parte. */
+  premiere_passee?: string | null;
   /** Son client SkanFact et la dernière situation lue (cadrage 06, migration 79) ;
    *  `echeance` : la plus ancienne des factures qui restaient à payer, et sa facture. */
   facturation: {
@@ -55,6 +62,9 @@ export type LignePilotage = {
     numero: string | null;
     /** Après combien de jours de retard on le signale : réglé sur Revenus (alpha, console N095). */
     seuil_retard?: number;
+    /** La dernière relance notée, et s'il y a quelqu'un à relancer. */
+    relance?: RelanceLue | null;
+    joignable?: boolean;
   } | null;
 };
 
@@ -250,8 +260,8 @@ export function vigilances(
       const jours = joursDepuis(fa.echeance, maintenant);
       if (jours > (fa.seuil_retard ?? SEUIL_RETARD_JOURS)) {
         out.push({
-          cle: `${b.id}:facturation`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation`,
-          texte: `facture${fa.numero ? ` ${fa.numero}` : ""} échue depuis ${jours} jours, non réglée dans SkanFact`,
+          cle: `${b.id}:facturation`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation#relancer`,
+          texte: `facture${fa.numero ? ` ${fa.numero}` : ""} échue depuis ${jours} jours, non réglée dans SkanFact. ${fa.relance ? relanceDite(fa.relance, maintenant) : "Personne ne l'a encore relancée"}${fa.joignable === false ? " ; sa fiche n'a ni propriétaire, ni téléphone, ni e-mail : trouvez-en un d'abord" : ""}`,
         });
       }
     } else if (options.skanfact && !fa && !b.demonstration && b.statut === "active") {
@@ -260,7 +270,28 @@ export function vigilances(
         texte: "ouverte sans client SkanFact : ses factures ne se suivent pas ici",
       });
     }
+    // La date convenue est passée, et rien n'est parti : la boutique doute, et l'argent ne rentre pas (alpha, console N112).
+    if (b.premiere_passee && !b.demonstration) {
+      out.push({
+        cle: `${b.id}:premiere-facture`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/facturation`,
+        texte: `sa première facture était convenue pour le ${jourEntier(b.premiere_passee)}, et rien n'est parti : créez son abonnement, ou convenez d'une autre date`, court: "première facture passée",
+      });
+    }
     const c = b.commandes;
+    const dorment = b.demonstration ? null : colisQuiDorment(c, maintenant);
+    if (dorment) out.push({ cle: `${b.id}:colis`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: dorment });
+    if (b.ferme_le && !b.demonstration) {
+      const jours = -joursDepuis(b.ferme_le, maintenant);
+      out.push({
+        cle: `${b.id}:fermeture`, niveau: jours <= 7 ? "attention" : "info", boutique: b, href: `/boutiques/${b.slug}/depart`,
+        texte: `ferme ${auSoir(b.ferme_le)}, ${echeance(jours)}${c.en_route_millimes ? `, avec ${formateMontant(c.en_route_millimes)} TND encore en route` : ""}`, court: echeance(jours),
+      });
+    } else if (b.arret_demande && b.statut !== "fermee") {
+      out.push({
+        cle: `${b.id}:arret-demande`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/depart`,
+        texte: `demande à arrêter son abonnement depuis ${depuis(b.arret_demande.le, maintenant)}`, court: "veut arrêter",
+      });
+    }
     // Trois jours que rien n'avance : ce n'est plus une commande à confirmer, c'est une boutique à appeler.
     const arret = b.demonstration ? null : arretDeLEquipe(c, maintenant);
     const aFinir = b.statut === "fermee" ? resteAFinir(c) : null;
@@ -365,7 +396,7 @@ function signesDeDepart(d: DepartLu, b: LignePilotage | undefined): Omit<Vigilan
 function signesDeSante(b: LignePilotage, sa: Sante, maintenant: number): Omit<Vigilance, "type">[] {
   const out: Omit<Vigilance, "type">[] = [];
   // Une boutique fermée, suspendue ou en préparation ne vend pas : ses signaux d'activité n'en sont pas.
-  if (b.statut !== "active") return out;
+  if (b.statut !== "active" || b.pour_equipe) return out;
   const pousse = (cle: string, niveau: Vigilance["niveau"], texte: string, href = `/boutiques/${b.slug}`, court?: string) =>
     out.push({ cle: `${b.id}:${cle}`, niveau, boutique: b, texte, href, court });
   const clos = sa.livrees_30j + sa.refusees_30j;
@@ -378,10 +409,12 @@ function signesDeSante(b: LignePilotage, sa: Sante, maintenant: number): Omit<Vi
   }
   {
     const derniere = sa.derniere_commande ? new Date(sa.derniere_commande).getTime() : null;
-    const jours = derniere === null ? null : Math.floor((maintenant - derniere) / 86_400_000);
+    // Suspendue puis rouverte, elle ne pouvait pas vendre entre-temps : le silence se compte depuis sa réouverture (alpha, console N118).
+    const rouverte = derniere !== null && sa.ouverte_le && new Date(sa.ouverte_le).getTime() > derniere ? new Date(sa.ouverte_le).getTime() : null;
+    const jours = derniere === null ? null : Math.floor((maintenant - (rouverte ?? derniere)) / 86_400_000);
     // Depuis l'ouverture, pas la création : une boutique préparée trois semaines n'est pas « silencieuse » le jour où elle ouvre.
     const ouverteDepuis = Math.floor((maintenant - new Date(sa.ouverte_le ?? b.creee_le).getTime()) / 86_400_000);
-    if (jours !== null && jours >= SEUILS.joursSansCommande) pousse("silence", "attention", `aucune commande depuis ${jours} jours`);
+    if (jours !== null && jours >= SEUILS.joursSansCommande) pousse("silence", "attention", rouverte ? `aucune commande depuis sa réouverture, il y a ${jours} jours` : `aucune commande depuis ${jours} jours`);
     else if (jours === null && ouverteDepuis >= SEUILS.joursSansCommande) pousse("silence", "attention", `ouverte depuis ${ouverteDepuis} jours, aucune commande encore`);
     if (sa.formule === null) pousse("formule", "info", "ouverte sans formule : tout lui est ouvert", `/boutiques/${b.slug}#t-formule`);
   }

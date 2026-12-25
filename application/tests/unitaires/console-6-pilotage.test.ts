@@ -369,12 +369,28 @@ describe("vigilances — facturation SkanFact", () => {
   test("une facture échue depuis plus de 15 jours, non réglée", () => {
     const v = vigilances([ligne({ facturation: facturation("2026-11-15") })], MAINTENANT);
     expect(v).toEqual([{
-      cle: "b1:facturation", niveau: "attention", type: "facturation", boutique: expect.anything(), href: "/boutiques/maymar/facturation",
-      texte: "facture F-2026-001 échue depuis 20 jours, non réglée dans SkanFact",
+      cle: "b1:facturation", niveau: "attention", type: "facturation", boutique: expect.anything(), href: "/boutiques/maymar/facturation#relancer",
+      texte: "facture F-2026-001 échue depuis 20 jours, non réglée dans SkanFact. Personne ne l'a encore relancée",
     }]);
   });
   test("sans numéro connu : « facture échue depuis … »", () => {
-    expect(vigilances([ligne({ facturation: facturation("2026-11-15", null) })], MAINTENANT)[0].texte).toBe("facture échue depuis 20 jours, non réglée dans SkanFact");
+    expect(vigilances([ligne({ facturation: facturation("2026-11-15", null) })], MAINTENANT)[0].texte).toBe("facture échue depuis 20 jours, non réglée dans SkanFact. Personne ne l'a encore relancée");
+  });
+  test("la dernière relance se lit ; sans personne à joindre, elle le dit (alpha, console N108)", () => {
+    const dit = (x: object) => vigilances([ligne({ facturation: { ...facturation("2026-11-15"), ...x } })], MAINTENANT)[0].texte;
+    expect(dit({ relance: { le: "2026-12-03T10:00:00Z", canal: "whatsapp", par: "Skander" } })).toBe("facture F-2026-001 échue depuis 20 jours, non réglée dans SkanFact. Relancée le 3 décembre par WhatsApp (Skander)");
+    expect(dit({ joignable: false })).toEndWith("Personne ne l'a encore relancée ; sa fiche n'a ni propriétaire, ni téléphone, ni e-mail : trouvez-en un d'abord");
+  });
+  test("première facture passée, colis qui dorment, fermeture prévue, arrêt demandé (alpha, console N112, N116, N117)", () => {
+    const vu = (x: Partial<LignePilotage>) => vigilances([ligne(x)], MAINTENANT).map((v) => [v.type, v.niveau, v.texte]);
+    expect(vu({ premiere_passee: "2026-12-01" })).toEqual([["premiere-facture", "attention", "sa première facture était convenue pour le 1er décembre 2026, et rien n'est parti : créez son abonnement, ou convenez d'une autre date"]]);
+    expect(vu({ premiere_passee: "2026-12-01", demonstration: true })).toEqual([]);
+    const commandes = { a_confirmer: 0, attente_depuis: null, semaine: 0, encaisse_semaine: 0, colis_en_retard: 12, colis_en_retard_millimes: 405700, colis_depuis: ilYaJ(21), en_route_millimes: 405700 };
+    expect(vu({ commandes })).toEqual([["colis", "attention", "12 colis partis depuis plus de 5 jours, le plus ancien depuis 21 jours, 405,700 TND à encaisser : un appel au transporteur"]]);
+    expect(vu({ commandes, demonstration: true })).toEqual([]);
+    expect(vu({ commandes: { ...commandes, colis_en_retard: 0 }, ferme_le: "2026-12-10" })).toEqual([["fermeture", "attention", "ferme le 10 décembre 2026 au soir, dans 5 jours, avec 405,700 TND encore en route"]]);
+    expect(vu({ ferme_le: "2027-01-31" })).toEqual([["fermeture", "info", "ferme le 31 janvier 2027 au soir, dans 57 jours"]]);
+    expect(vu({ arret_demande: { numero: 4, le: ilYaJ(3) } })).toEqual([["arret-demande", "attention", "demande à arrêter son abonnement depuis 3\u00a0j"]]);
   });
   test(`${15} jours tout juste : pas encore`, () => {
     expect(vigilances([ligne({ facturation: facturation("2026-11-20") })], MAINTENANT)).toEqual([]);

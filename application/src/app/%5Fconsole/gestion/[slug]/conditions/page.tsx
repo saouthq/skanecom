@@ -6,8 +6,7 @@ import { TexteConditions } from "@/components/TexteConditions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { aDejaSigne } from "@/lib/console/conditions-serveur";
 import { phraseOffre, type Offre } from "@/lib/console/formules";
-import { timbreDit } from "@/lib/console/payer";
-import { jourLisible } from "@/lib/console/skanfact";
+import { prochaineFactureDite, timbreDit } from "@/lib/console/payer";
 import { quand } from "@/lib/gestion/libelles";
 
 export const metadata: Metadata = { title: "Conditions de service" };
@@ -101,7 +100,7 @@ export default async function PageConditions({ params, searchParams }: { params:
                 <div className="message cdt-offre">
                   <Icone nom="billet" taille={16} />
                   <span>
-                    {offre ? <><b>Votre abonnement</b> : {offre}. {timbreDit(d.offre)}{d.offre?.prochaine_le ? ` ${d.offre.convenue ? "Première" : "Prochaine"} facture le ${jourLisible(d.offre.prochaine_le)}.` : " Aucune facture n'est encore programmée : SkanEcom vous dira la date avant."}</>
+                    {offre ? <><b>Votre abonnement</b> : {offre}. {timbreDit(d.offre)} {prochaineFactureDite(d.offre, new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date()))}</>
                       : <><b>Votre prix n&apos;est pas encore fixé.</b> Demandez-le à SkanEcom avant d&apos;accepter : <Link href={`/gestion/${slug}/assistance/nouveau`}>écrire à l&apos;assistance</Link>.</>}
                   </span>
                 </div>

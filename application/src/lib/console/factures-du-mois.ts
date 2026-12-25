@@ -18,13 +18,17 @@ import { jourLisible, totauxContrat, type ContratSkanFact } from "./skanfact";
    ========================================================================== */
 
 /** Une facture que SkanFact a dite, et qui reste à payer (plateforme.facturation_situations). */
-export type FactureLue = { numero: string | null; date: string; echeance: string | null; devise: string | null; net: string; reste: string };
+export type FactureLue = { numero: string | null; date: string; echeance: string | null; devise: string | null; net: string; reste: string;
+  /** Ce que SkanEcom a dit au client (…_vendu_facture_encaisse_relance) : « ne_pas_payer », « repoussee ». */
+  consigne?: string | null };
 
 export type Echeance = {
   id: string; slug: string; nom: string; statut: string; offre: Offre | null;
   /** Le mot de sa page d'attente, si sa vitrine en montre une. */
   attente: string | null;
   premiere_le: string | null;
+  /** La première facture convenue, passée sans que rien ne parte (alpha, console N112). */
+  premiere_passee?: string | null;
   client: string | null; raison_sociale: string | null; contrat: string | null;
   prochaine_le: string | null; periode: Offre["periode"];
   /** Ses factures encore à payer, et quand SkanFact les a dites. */
@@ -93,18 +97,21 @@ const enMillimes = (texte: string) => Math.round(Number(texte) * 1000);
 export function dejaParties(b: Echeance, contrats: ContratSkanFact[] | null, mois: string): LigneFacture[] {
   const k = contratSuivi(b, contrats);
   const t = k ? totauxContrat(k) : duParMois(b);
-  const parties = (b.factures ?? []).filter((f) => f.date.slice(0, 7) === mois && (f.devise ?? "TND") === "TND").map((f) => {
+  const duMois = (b.factures ?? []).filter((f) => f.date.slice(0, 7) === mois && (f.devise ?? "TND") === "TND");
+  // Ce que la facture demande fait foi ; son détail ne se lit que si elle est au prix du contrat (les premières n'avaient pas de timbre).
+  const timbreDe = (f: FactureLue) => { const x = enMillimes(f.net) - (t?.ttc ?? NaN); return x === 0 || x === TIMBRE ? x : null; };
+  const parties = duMois.map((f) => {
+    // On lui a dit de ne pas la payer : ni facturée, ni attendue.
+    if (f.consigne === "ne_pas_payer") return ligneDe(b, { genre: "rien", le: f.date, etat: `${f.numero ?? "Facture"} : à ne pas payer`, detail: "Vous l'avez écrit au client : elle ne se compte ni ici, ni dans ses retards." });
     const [net, reste] = [enMillimes(f.net), enMillimes(f.reste)];
-    // Ce que la facture demande fait foi ; son détail ne se lit que si elle est au prix du contrat (les premières n'avaient pas de timbre).
-    const timbre = net - (t?.ttc ?? net);
-    const auPrix = t !== null && (timbre === 0 || timbre === TIMBRE);
+    const timbre = timbreDe(f);
     return ligneDe(b, {
-      genre: "partie", le: f.date, montant: auPrix ? t : null, timbre: auPrix ? timbre : 0, a_payer: net, reste, etat: `Partie${f.numero ? ` : ${f.numero}` : ""}`,
+      genre: "partie", le: f.date, montant: timbre === null ? null : t, timbre: timbre ?? 0, a_payer: net, reste, etat: `Partie${f.numero ? ` : ${f.numero}` : ""}`,
       detail: `Reste ${formateMontant(reste)} TND à payer${f.echeance ? `, échéance le ${jourLisible(f.echeance)}` : ""}.`,
     });
   });
   const derniere = k?.derniere?.slice(0, 10) ?? null;
-  if (!k || !derniere || derniere.slice(0, 7) !== mois || parties.some((p) => p.montant)) return parties;
+  if (!k || !derniere || derniere.slice(0, 7) !== mois || parties.some((p) => p.montant) || duMois.some((f) => f.consigne === "ne_pas_payer" && timbreDe(f) !== null)) return parties;
   if (!k.emettreSeul) return [...parties, ligneDe(b, { genre: "brouillon", le: derniere, montant: t, etat: "Brouillon à émettre dans SkanFact", detail: "S'il n'est pas déjà émis." })];
   const relue = Boolean(b.lue_le && JOUR_TUNIS.format(new Date(b.lue_le)) > derniere);
   return [...parties, ligneDe(b, { genre: "partie", le: derniere, montant: t, reste: relue ? 0 : null, etat: "Partie", detail: `${relue ? "Plus rien à payer dessus." : "Payée ou non : SkanFact ne l'a pas encore dit."} Montant d'après son contrat.` })];
@@ -143,7 +150,8 @@ export function factureDuMois(b: Echeance, contrats: ContratSkanFact[] | null, m
   if (!b.offre || b.offre.prix === null) return ligne({ genre: "manque", etat: "Aucun prix fixé", souci: "Ouverte sans prix : fixez-le, ou choisissez sa formule.", href: `/boutiques/${b.slug}/droits` });
   if (!du) return ligne({ genre: "rien", etat: "Gratuite" });
   if (plusTard) return ligne({ genre: "rien", le: b.premiere_le, etat: "Première facture convenue plus tard" });
-  if (b.contrat) return ligne({ genre: "manque", montant: du, etat: "Contrat suspendu", souci: "Ouverte et payante, mais son contrat est suspendu : reprenez-le." });
+  if (b.contrat) return ligne({ genre: "manque", montant: du, etat: "Contrat suspendu", souci: "Ouverte, à un prix convenu, mais son contrat est suspendu : reprenez-le." });
+  if (b.premiere_passee) return ligne({ genre: "manque", montant: du, le: b.premiere_passee, etat: "Première facture pas partie", souci: `Convenue avec elle le ${jourLisible(b.premiere_passee)}, et rien n'est parti : créez son abonnement, ou convenez d'une autre date sur sa fiche.` });
   if (!b.client) return ligne({ genre: "manque", montant: du, etat: "Aucun client relié", souci: "Rien ne partira : reliez-la à son client SkanFact, puis créez son abonnement." });
   return ligne({ genre: "manque", montant: du, etat: "Aucun contrat", souci: "Rien ne partira : créez son abonnement dans Facturation." });
 }

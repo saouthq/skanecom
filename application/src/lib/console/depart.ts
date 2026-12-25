@@ -1,5 +1,7 @@
 import { enNombre } from "@/lib/gestion/mots";
 import { dateFr } from "@/lib/dates";
+import { formateMontant } from "@/lib/prix";
+import type { Colis } from "./attente";
 
 /* ============================================================================
    LE DÉPART D'UNE BOUTIQUE, EN MOTS — ce qui est en cours avant de fermer, ce
@@ -8,7 +10,10 @@ import { dateFr } from "@/lib/dates";
    console disent ainsi la même chose.
    ========================================================================== */
 
-export type EnCours = { a_confirmer: number; a_preparer: number; en_route: number; total: number; plus_ancienne: string | null; sav: number; devis: number };
+export type EnCours = { a_confirmer: number; a_preparer: number; en_route: number; total: number; plus_ancienne: string | null; sav: number; devis: number } & Colis;
+
+/** La fermeture notée d'avance (…_fermer_a_une_date) : `le`, son dernier jour servi. */
+export type FermeturePrevue = { le: string; message: string | null; prevenir: boolean; par: string | null; notee_le: string };
 
 export type Contenu = { commandes: number; clients: number; produits: number; photos: number; equipe: number; tickets: number; comptes: number; ventes: number; domaines: string[] };
 
@@ -20,6 +25,10 @@ export type Depart = {
   attente: number;
   en_cours: EnCours;
   courriels: string[];
+  /** Elle ferme à cette date ; null : rien de prévu. */
+  prevue?: FermeturePrevue | null;
+  /** Le ticket « Arrêter mon abonnement » du commerçant, encore ouvert. */
+  demande?: { numero: number; le: string } | null;
   depart: {
     fermee_le: string; fermee_par: string | null; message: string | null;
     effacer_avant: string; jours: number; effacable_le: string; effacable: boolean;
@@ -44,7 +53,7 @@ export function enCoursDit(e: EnCours): string[] {
   return [
     e.a_confirmer ? `${enNombre(e.a_confirmer)} commande${s(e.a_confirmer)} à confirmer` : null,
     e.a_preparer ? `${enNombre(e.a_preparer)} commande${s(e.a_preparer)} à préparer` : null,
-    e.en_route ? `${enNombre(e.en_route)} colis en route` : null,
+    e.en_route ? `${enNombre(e.en_route)} colis en route${e.en_route_millimes ? ` (${formateMontant(e.en_route_millimes)} TND à encaisser)` : ""}` : null,
     e.sav ? `${enNombre(e.sav)} demande${s(e.sav)} de service après-vente` : null,
     e.devis ? `${enNombre(e.devis)} devis en attente` : null,
   ].filter((x) => x !== null);
@@ -57,6 +66,24 @@ export const enumere = (x: string[]): string => (x.length < 2 ? x.join("") : `${
 export function jourEntier(jour: string): string {
   return dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(`${jour.slice(0, 10)}T00:00:00Z`)).replace(/^1 /, "1er ");
+}
+
+/** « le 28 février 2027 au soir ». */
+export const auSoir = (jour: string): string => `le ${jourEntier(jour)} au soir`;
+
+/** Le sujet du ticket « Arrêter mon abonnement », que la console reconnaît (private.arret_demande porte le même texte). */
+export const SUJET_ARRET = "Arrêter mon abonnement";
+
+/** Le ticket que le bouton « Arrêter mon abonnement » ouvre : ce qu'il faut savoir est demandé d'avance (alpha, console N116). */
+export const demandeArret = (slug: string, nom: string): string => `/gestion/${slug}/assistance/nouveau?${new URLSearchParams({
+  categorie: "abonnement", sujet: SUJET_ARRET,
+  texte: `Bonjour, je voudrais arrêter mon abonnement pour ${nom}.\n\nMon dernier jour : \nCe qui m'a fait décider (si vous voulez bien nous le dire) : `,
+  depuis: `/gestion/${slug}/abonnement`,
+})}`;
+
+/** Après avoir noté la date : ce qui va se passer, et ce qui reste en route. */
+export function prevueDite(le: string, enCours: string[]): string {
+  return `C'est noté : elle ferme ${auSoir(le)}. Son équipe le lit en tête de son backoffice ; d'ici là, elle vend comme d'habitude, et vous pouvez annuler.${enCours.length ? ` En ce moment : ${enumere(enCours)}.` : ""}`;
 }
 
 /** « dans 12 jours », « demain », « aujourd'hui », « dépassé de 3 jours ». */

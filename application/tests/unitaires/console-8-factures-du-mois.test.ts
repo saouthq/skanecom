@@ -172,4 +172,13 @@ describe("ce qui est déjà parti ce mois-ci", () => {
     expect(mois({ contrat: null, factures: [facture()] }).lignes.map((l) => l.genre)).toEqual(["partie"]);
     expect(mois({ contrat: null, factures: [facture({ net: "20.000" })] }).lignes.map((l) => l.genre)).toEqual(["manque", "partie"]);
   });
+  test("à ne pas payer : ni facturée, ni attendue ; elle se lit quand même (alpha, mourad N066)", () => {
+    const r = mois({ factures: [facture({ consigne: "ne_pas_payer" })] });
+    expect(r.lignes).toMatchObject([{ genre: "rien", detail: "Vous l'avez écrit au client : elle ne se compte ni ici, ni dans ses retards." }]);
+    expect(r.parties).toMatchObject({ n: 0, reste: 0 });
+  });
+  test("la première facture convenue est passée, et rien n'est parti (alpha, console N112)", () => {
+    expect(mois({ contrat: null, prochaine_le: null, premiere_passee: "2027-01-05" }).lignes).toMatchObject([{ genre: "manque", le: "2027-01-05", etat: "Première facture pas partie",
+      souci: "Convenue avec elle le 5 janv. 2027, et rien n'est parti : créez son abonnement, ou convenez d'une autre date sur sa fiche." }]);
+  });
 });

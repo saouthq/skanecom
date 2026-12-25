@@ -21,6 +21,9 @@ export const MOTIFS_SUSPENSION: Record<string, string> = {
   autre: "Autre raison",
 };
 
+/** Le motif tel que le commerçant le lit : « Autre raison » ne lui apprend rien, il se tait (alpha, console N118). */
+export const motifPourLui = (motif: string | null | undefined): string | null => (motif && motif !== "autre" ? MOTIFS_SUSPENSION[motif] ?? motif : null);
+
 /** Les noms des modules (plateforme.modules), pour le journal et les messages. */
 export const LIBELLES_MODULES: Record<string, string> = {
   paiement_en_ligne: "Paiement en ligne",

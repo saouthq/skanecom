@@ -1,11 +1,17 @@
 import { attendOuverture } from "@/lib/maintenance";
+import { jourLisible } from "./skanfact";
 
 /* ============================================================================
    LES REVENUS DE SKANECOM — ce que rend public.console_revenus, et les
    totaux que la page en tire. Une boutique « ouverte pour l'équipe
    seulement » est active en base, mais ses visiteurs voient « Ouverture
-   prochaine » : elle ne rapporte encore rien, elle compte à l'ouverture
-   (alpha, 23/12 : 447 TND annoncés au lieu de 248).
+   prochaine » (alpha, 23/12 : 447 TND annoncés au lieu de 248).
+
+   Trois nombres, jamais mêlés (alpha, console N107 : « 6 boutiques payantes
+   sur 6 », une seule avait un contrat, aucune n'avait payé) :
+   · vendu : un contrat d'abonnement qui court, au prix de la boutique ;
+   · facturé ce mois : les factures que SkanFact a datées de ce mois ;
+   · encaissé ce mois : les règlements datés de ce mois.
    ========================================================================== */
 
 /** Quand un client en retard passe dans « À surveiller » : dit à côté du compte des retards (alpha, console N095 :
@@ -20,8 +26,14 @@ export type BoutiqueRevenus = {
   prix: number | null; prix_propre?: boolean; personnalisee?: boolean;
   /** Ouverte pour son équipe seulement (posé par bilanRevenus). */
   pour_equipe?: boolean;
+  /** Elle ferme ce soir-là (…_fermer_a_une_date). */
+  ferme_le?: string | null;
+  /** La première facture convenue avec elle, tant qu'elle n'a pas de contrat. */
+  premiere_le?: string | null;
+  /** Pourquoi elle ne compte pas dans le vendu ; null : elle compte (posé par bilanRevenus). */
+  pas_vendue?: string | null;
   /** L'échu et les jours de retard sont ceux d'aujourd'hui, comptés par la base (private.situation_du_jour). */
-  skanfact: { raison_sociale: string; contrat: boolean; lue_le: string | null; reste: string | null; echu: string | null; retard: number | null } | null;
+  skanfact: { raison_sociale: string; contrat: boolean; suspendu?: boolean; lue_le: string | null; reste: string | null; echu: string | null; retard: number | null } | null;
 };
 export type DonneesRevenus = {
   formules: FormuleRevenus[];
@@ -29,6 +41,8 @@ export type DonneesRevenus = {
   skanfact: { reliees: number; lues: number; reste: string; echu: string; en_retard: number; lue_le: string | null };
   /** Après combien de jours un retard se signale (…_seuil_de_retard). */
   seuil_retard?: number;
+  /** Le mois en cours, d'après le livre des factures (…_vendu_facture_encaisse_relance), en millimes, tout compris. */
+  mois?: { mois: string; facture: number; factures: number; encaisse: number; reglements: number; annulees: number };
 };
 
 /** Les boutiques (slug) qui n'attendent que leur ouverture au public. */
@@ -36,25 +50,36 @@ export function slugsPourEquipe(boutiques: { slug: string; message: string | nul
   return new Set((boutiques ?? []).filter((b) => attendOuverture(b.message)).map((b) => b.slug));
 }
 
-export function bilanRevenus(r: DonneesRevenus, pourEquipe: Set<string>) {
-  const boutiques = r.boutiques.map((b): BoutiqueRevenus => (b.statut === "active" && pourEquipe.has(b.slug) ? { ...b, pour_equipe: true } : b));
+/** Pourquoi une boutique ne compte pas dans le vendu, en quelques mots ; null : son contrat court, à un prix, et rien ne l'arrête. */
+export function pourquoiPasVendue(b: BoutiqueRevenus, aujourdhui: string): string | null {
+  if (b.ferme_le) return `Ferme le ${jourLisible(b.ferme_le)}`;
+  if (b.statut === "suspendue") return "Suspendue";
+  if (!b.formule && b.prix === null) return "Sans formule";
+  if (b.prix === null) return "Prix à fixer";
+  if (b.prix === 0) return "Offerte";
+  if (!b.skanfact?.contrat) return b.premiere_le && b.premiere_le >= aujourdhui ? `Pas encore de contrat : première facture convenue le ${jourLisible(b.premiere_le)}` : "Sans contrat";
+  return b.skanfact.suspendu ? "Contrat suspendu" : null;
+}
+
+export function bilanRevenus(r: DonneesRevenus, pourEquipe: Set<string>, aujourdhui: string) {
+  const boutiques = r.boutiques.map((b): BoutiqueRevenus => ({ ...b, ...(b.statut === "active" && pourEquipe.has(b.slug) ? { pour_equipe: true } : {}), pas_vendue: pourquoiPasVendue(b, aujourdhui) }));
   const somme = (l: BoutiqueRevenus[]) => l.reduce((n, b) => n + (b.prix ?? 0), 0);
   const ouvertes = boutiques.filter((b) => b.statut === "active" && !b.pour_equipe);
   const aOuvrir = boutiques.filter((b) => b.statut === "en_preparation" || b.pour_equipe);
   const suspendues = boutiques.filter((b) => b.statut === "suspendue");
-  const payantes = ouvertes.filter((b) => b.prix !== null);
+  const vendues = boutiques.filter((b) => !b.pas_vendue);
+  // Un prix convenu, mais aucun contrat : ce que rapporteraient ces boutiques, si elles signaient.
+  const aSigner = boutiques.filter((b) => b.pas_vendue && b.prix && b.statut !== "suspendue" && !b.ferme_le && !b.skanfact?.contrat);
   const formules = r.formules.map((f) => {
     const de = (l: BoutiqueRevenus[]) => l.filter((b) => b.formule === f.code);
-    return { ...f, actives: de(ouvertes).length, en_preparation: de(aOuvrir).length, suspendues: de(suspendues).length, revenu: somme(de(ouvertes)) };
+    return { ...f, actives: de(ouvertes).length, en_preparation: de(aOuvrir).length, suspendues: de(suspendues).length, vendues: de(vendues).length, revenu: somme(de(vendues)) };
   });
-  const total = (cle: "actives" | "en_preparation" | "suspendues") => formules.reduce((n, f) => n + f[cle], 0);
+  const total = (cle: "actives" | "en_preparation" | "suspendues" | "vendues") => formules.reduce((n, f) => n + f[cle], 0);
   return {
-    boutiques, formules, ouvertes: ouvertes.length, payantes: payantes.length,
-    mensuel: somme(payantes), aVenir: somme(aOuvrir), aOuvrir: aOuvrir.length, enPause: somme(suspendues),
-    aFixer: ouvertes.filter((b) => b.formule && b.prix === null).length,
-    sansFormule: ouvertes.filter((b) => !b.formule).length,
+    boutiques, formules, clientes: boutiques.length, vendues: vendues.length,
+    mensuel: somme(vendues), aSigner: aSigner.length, aSignerMensuel: somme(aSigner),
     // Une boutique à son propre prix compte, même quand aucune formule n'a encore le sien.
-    aucunPrix: !payantes.length && r.formules.every((f) => f.prix === null),
-    totaux: { actives: total("actives"), en_preparation: total("en_preparation"), suspendues: total("suspendues") },
+    aucunPrix: !vendues.length && !aSigner.length && r.formules.every((f) => f.prix === null),
+    totaux: { actives: total("actives"), en_preparation: total("en_preparation"), suspendues: total("suspendues"), vendues: total("vendues") },
   };
 }

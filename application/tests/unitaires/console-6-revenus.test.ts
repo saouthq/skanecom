@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { bilanRevenus, retardDit, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
 
-/* Les revenus : ce que comptent les boutiques ouvertes au public, ce qui
-   viendra à l'ouverture, ce qui est en pause. */
+/* Les revenus : ce qui est vendu (un contrat qui court), ce qui ne l'est pas
+   et pourquoi. Facturé et encaissé viennent de la base (test 402). */
 
-const boutique = (slug: string, statut: string, formule: string | null, prix: number | null): BoutiqueRevenus =>
-  ({ slug, nom: slug, statut, formule, formule_nom: formule, prix, skanfact: null });
+const AUJ = "2027-02-08";
+const contrat = (x: Partial<NonNullable<BoutiqueRevenus["skanfact"]>> = {}): BoutiqueRevenus["skanfact"] => ({ raison_sociale: "SARL", contrat: true, lue_le: null, reste: null, echu: null, retard: null, ...x });
+const boutique = (slug: string, statut: string, formule: string | null, prix: number | null, x: Partial<BoutiqueRevenus> = {}): BoutiqueRevenus =>
+  ({ slug, nom: slug, statut, formule, formule_nom: formule, prix, skanfact: null, ...x });
 const donnees = (boutiques: BoutiqueRevenus[], prix: (number | null)[] = [49000, 199000]): DonneesRevenus => ({
   formules: [
     { code: "essentiel", nom: "Essentiel", prix: prix[0], actives: 9, en_preparation: 9, suspendues: 9 },
@@ -15,24 +17,41 @@ const donnees = (boutiques: BoutiqueRevenus[], prix: (number | null)[] = [49000,
   boutiques, skanfact: { reliees: 0, lues: 0, reste: "0", echu: "0", en_retard: 0, lue_le: null },
 });
 
-describe("bilanRevenus", () => {
-  test("une boutique ouverte pour l'équipe seulement compte à l'ouverture, pas au revenu du mois", () => {
+describe("bilanRevenus : vendu, c'est un contrat qui court (alpha, console N107)", () => {
+  test("ouverte ne veut pas dire vendue : sans contrat, suspendue, sur le départ, offerte, elle ne compte pas", () => {
     const v = bilanRevenus(donnees([
-      boutique("maymar", "active", "complete", 199000), boutique("chez-nadia", "active", "essentiel", 49000),
-      boutique("khelil", "active", "complete", 199000), boutique("menuiserie", "suspendue", "essentiel", 42500),
-    ]), new Set(["khelil", "menuiserie"]));
-    expect(v).toMatchObject({ ouvertes: 2, payantes: 2, mensuel: 248000, aVenir: 199000, aOuvrir: 1, enPause: 42500, aFixer: 0, sansFormule: 0, aucunPrix: false,
-      totaux: { actives: 2, en_preparation: 1, suspendues: 1 } });
-    expect(v.formules.map((f) => [f.code, f.actives, f.en_preparation, f.suspendues, f.revenu])).toEqual([["essentiel", 1, 0, 1, 49000], ["complete", 1, 1, 0, 199000]]);
+      boutique("signee", "active", "complete", 199000, { skanfact: contrat() }),
+      boutique("signee-bientot-ouverte", "en_preparation", "essentiel", 49000, { skanfact: contrat() }),
+      boutique("sans-contrat", "active", "essentiel", 49000),
+      boutique("reliee-sans-contrat", "active", "essentiel", 49000, { skanfact: contrat({ contrat: false }) }),
+      boutique("promise", "active", "essentiel", 49000, { premiere_le: "2027-03-01" }),
+      boutique("contrat-suspendu", "active", "essentiel", 49000, { skanfact: contrat({ suspendu: true }) }),
+      boutique("suspendue", "suspendue", "essentiel", 49000, { skanfact: contrat() }),
+      boutique("part", "active", "complete", 199000, { skanfact: contrat(), ferme_le: "2027-02-28" }),
+      boutique("pretee", "active", "complete", 0, { skanfact: contrat() }),
+    ]), new Set(), AUJ);
+    expect(v).toMatchObject({ clientes: 9, vendues: 2, mensuel: 248000, aSigner: 3, aSignerMensuel: 147000, aucunPrix: false,
+      totaux: { actives: 7, en_preparation: 1, suspendues: 1, vendues: 2 } });
+    expect(Object.fromEntries(v.boutiques.map((b) => [b.slug, b.pas_vendue]))).toEqual({
+      signee: null, "signee-bientot-ouverte": null, "sans-contrat": "Sans contrat", "reliee-sans-contrat": "Sans contrat",
+      promise: "Pas encore de contrat : première facture convenue le 1er mars 2027", "contrat-suspendu": "Contrat suspendu",
+      suspendue: "Suspendue", part: "Ferme le 28 févr. 2027", pretee: "Offerte",
+    });
+    expect(v.formules.map((f) => [f.code, f.actives, f.en_preparation, f.suspendues, f.vendues, f.revenu])).toEqual([["essentiel", 4, 1, 1, 1, 49000], ["complete", 3, 0, 0, 1, 199000]]);
+  });
+  test("ouverte pour l'équipe seulement : elle se range avec celles qui vont ouvrir", () => {
+    const v = bilanRevenus(donnees([boutique("maymar", "active", "complete", 199000), boutique("khelil", "active", "complete", 199000), boutique("menuiserie", "suspendue", "essentiel", 42500)]), new Set(["khelil", "menuiserie"]), AUJ);
+    expect(v.totaux).toMatchObject({ actives: 1, en_preparation: 1, suspendues: 1, vendues: 0 });
     expect(v.boutiques.filter((b) => b.pour_equipe).map((b) => b.slug)).toEqual(["khelil"]);
   });
   test("des prix à fixer, une boutique sans formule : dits, pas comptés", () => {
-    const v = bilanRevenus(donnees([boutique("a", "active", "essentiel", null), boutique("b", "active", null, null), boutique("c", "en_preparation", null, null)], [null, null]), new Set());
-    expect(v).toMatchObject({ ouvertes: 2, payantes: 0, mensuel: 0, aVenir: 0, aOuvrir: 1, aFixer: 1, sansFormule: 1, aucunPrix: true });
+    const v = bilanRevenus(donnees([boutique("a", "active", "essentiel", null), boutique("b", "active", null, null), boutique("c", "en_preparation", null, null)], [null, null]), new Set(), AUJ);
+    expect(v).toMatchObject({ vendues: 0, mensuel: 0, aSigner: 0, aucunPrix: true });
+    expect(v.boutiques.map((b) => b.pas_vendue)).toEqual(["Prix à fixer", "Sans formule", "Sans formule"]);
   });
   test("aucune formule n'a de prix, mais une boutique a le sien : son montant, pas « Prix à fixer »", () => {
-    const v = bilanRevenus(donnees([boutique("maymar", "active", "essentiel", 99000)], [null, null]), new Set());
-    expect(v).toMatchObject({ payantes: 1, mensuel: 99000, aucunPrix: false });
+    const v = bilanRevenus(donnees([boutique("maymar", "active", "essentiel", 99000, { skanfact: contrat() })], [null, null]), new Set(), AUJ);
+    expect(v).toMatchObject({ vendues: 1, mensuel: 99000, aucunPrix: false });
   });
 });
 

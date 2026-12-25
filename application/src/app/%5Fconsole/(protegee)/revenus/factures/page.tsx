@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Factures du mois" };
 /* ============================================================================
    LES FACTURES DU MOIS (public.console_echeances, et les contrats lus dans
    SkanFact à l'ouverture) — qui sera facturé, combien, hors taxe, TVA, tout
-   compris ; et ce qui cloche : une boutique payante que rien ne facture, une
+   compris ; et ce qui cloche : une boutique ouverte que rien ne facture, une
    boutique suspendue ou fermée dont le contrat court toujours, un contrat qui
    n'est pas au prix convenu. Ce qui cloche passe devant. Le mois en cours dit
    aussi ce qui est déjà parti ; un mois passé se lit dans SkanFact, et la page
@@ -102,7 +102,7 @@ export default async function FacturesDuMois({ searchParams }: { searchParams: P
         <li className="carte" data-niveau={f.manquent.n ? "attention" : undefined}>
           <span className="tbp-libelle">Ne partira pas</span>
           <b className="tbp-valeur">{f.manquent.n ? <>{tnd(f.manquent.a_payer)} <small>TND à payer</small></> : "—"}</b>
-          <span className="aide">{f.manquent.n ? `${pluriel(f.manquent.n, "boutique payante que rien ne facture", "boutiques payantes que rien ne facture")}` : "Chaque boutique payante a sa facture."}</span>
+          <span className="aide">{f.manquent.n ? `${pluriel(f.manquent.n, "boutique ouverte que rien ne facture", "boutiques ouvertes que rien ne facture")}` : "Chaque boutique ouverte a sa facture."}</span>
         </li>
         <li className="carte" data-niveau={f.soucis ? "attention" : undefined}>
           <span className="tbp-libelle">À régler avant</span>

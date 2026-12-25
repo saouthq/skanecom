@@ -3052,6 +3052,11 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .ab-facture { display: grid; gap: .25rem; padding-block: .75rem; border-block-end: 1px solid var(--ui-bord-leger); }
 .ab-facture-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; }
 .ab-facture-detail { font-size: .8125rem; }
+.ab-facture-consigne { display: grid; grid-template-columns: auto 1fr; gap: .5rem; padding: .5rem .625rem; border-radius: var(--ui-r); background: var(--ui-bleu-fond); font-size: .875rem; overflow-wrap: anywhere; }
+.ab-facture-consigne > svg { margin-block-start: .1875rem; color: var(--ui-bleu); }
+.ab-facture-pdf { justify-self: start; display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2rem; font-size: .8125rem; }
+.ab-arret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.ab-arret p { margin: 0; flex: 1 1 16rem; }
 .ab-facture-echeance { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-size: .8125rem; }
 /* Les factures d'abord dans la page (téléphone, lecture) ; sur grand écran, la formule à gauche, les factures à droite. */
 @media (min-width: 1100px) {
