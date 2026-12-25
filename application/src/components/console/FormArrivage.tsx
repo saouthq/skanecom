@@ -32,7 +32,7 @@ import { Liste } from "@/components/console/Liste";
  *  au téléphone, c'était des dizaines d'écrans à faire défiler avant le bouton. */
 const GROS_CATALOGUE = 20;
 
-export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, achats, initiales }: {
+export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, achats, initiales, precommandes = false }: {
   action: string;
   produits: ProduitReception[];
   /** Changer un arrivage attendu : ses champs et ses quantités partent de là. */
@@ -40,6 +40,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   /** AAAA-MM-JJ à Tunis : une annonce ne se fait pas pour hier. */
   aujourdhui: string;
   suffixe: string;
+  /** La vitrine propose de précommander : le dire sur les lignes épuisées. */
+  precommandes?: boolean;
   /** Des quantités déjà connues (le bon de commande du Stock) : { déclinaison: quantité }. */
   initiales?: Record<string, string>;
   /** Le suivi des achats (réglage achats.suivi) : le fournisseur, et un prix d'achat par ligne. */
@@ -239,7 +241,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
                     </label>
                     <span className={`rc-stock tabular-nums${epuisee ? " rc-stock-bas" : ""}`}>
                       {epuisee ? "Épuisée" : `${v.stock} en stock`}
-                      {lisible && epuisee ? <span className="rc-apres"> · se précommande</span> : null}
+                      {lisible && epuisee && precommandes ? <span className="rc-apres"> · se précommande</span> : null}
                     </span>
                     {achats ? (
                       <input

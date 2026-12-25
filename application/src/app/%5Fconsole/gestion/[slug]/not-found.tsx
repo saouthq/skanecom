@@ -19,8 +19,9 @@ import { Icone, type NomIcone } from "@/components/console/Icone";
 
 type Raison = { titre: string; texte: string; icone: NomIcone; lien?: { libelle: string; chemin: string } };
 
-const PAR_REGLAGE = (fonction: string, groupe: string, ou: string): Pick<Raison, "texte" | "lien"> => ({
-  texte: `Cet écran montre « ${fonction} », coupé pour votre boutique. Il s'allume dans Réglages → ${ou} ; l'écran revient aussitôt.`,
+/** `formule` : une fonction que toutes les formules n'ouvrent pas. Cette page ne connaît pas celle de la boutique ; le réglage, si, et il la dit. */
+const PAR_REGLAGE = (fonction: string, groupe: string, ou: string, formule = false): Pick<Raison, "texte" | "lien"> => ({
+  texte: `Cet écran montre « ${fonction} », coupé pour votre boutique. ${formule ? `Si votre formule l'ouvre, il s'allume dans Réglages → ${ou} ; sinon, la même page dit laquelle l'ouvre.` : `Il s'allume dans Réglages → ${ou} ; l'écran revient aussitôt.`}`,
   lien: { libelle: `Réglages → ${ou}`, chemin: `reglages/${groupe}` },
 });
 const PAR_MODULE = (module: string): Pick<Raison, "texte"> => ({
@@ -28,11 +29,11 @@ const PAR_MODULE = (module: string): Pick<Raison, "texte"> => ({
 });
 
 const ECRANS: Record<string, Raison> = {
-  reassort: { titre: "Réassort : fonction coupée", icone: "cloche", ...PAR_REGLAGE("Prévenir du retour d'une pièce épuisée", "vitrine", "Fonctions de la vitrine") },
+  reassort: { titre: "Réassort : fonction coupée", icone: "cloche", ...PAR_REGLAGE("Prévenir du retour d'une pièce épuisée", "vitrine", "Fonctions de la vitrine", true) },
   visites: { titre: "Visites : fonction coupée", icone: "graphique", ...PAR_REGLAGE("Mesure d'audience", "vitrine", "Fonctions de la vitrine") },
-  lettre: { titre: "Lettre d'information : fonction coupée", icone: "courriel", ...PAR_REGLAGE("Lettre d'information", "vitrine", "Fonctions de la vitrine") },
+  lettre: { titre: "Lettre d'information : fonction coupée", icone: "courriel", ...PAR_REGLAGE("Lettre d'information", "vitrine", "Fonctions de la vitrine", true) },
   marges: { titre: "Marges : fonction coupée", icone: "graphique", ...PAR_REGLAGE("Prix d'achat, marges et fournisseurs", "stock", "Stock et achats") },
-  paniers: { titre: "Paniers : fonction coupée", icone: "panier", ...PAR_REGLAGE("Relance des paniers", "commandes", "Commandes") },
+  paniers: { titre: "Paniers : fonction coupée", icone: "panier", ...PAR_REGLAGE("Relance des paniers", "commandes", "Commandes", true) },
   demandes: { titre: "Demandes : fonction coupée", icone: "message", ...PAR_REGLAGE("Formulaire de contact", "contact", "Contact et réseaux") },
   promotions: { titre: "Promotions : module fermé", icone: "etiquette", ...PAR_MODULE("Promotions") },
   devis: { titre: "Devis : module fermé", icone: "fichier", ...PAR_MODULE("Devis") },

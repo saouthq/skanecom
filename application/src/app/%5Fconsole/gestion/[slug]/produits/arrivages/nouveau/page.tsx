@@ -6,6 +6,7 @@ import { FormArrivage } from "@/components/console/FormArrivage";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
+import type { EcranArrivages } from "@/lib/gestion/arrivages";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import { achatsPourArrivage } from "@/lib/gestion/achats";
 
@@ -29,9 +30,14 @@ export default async function NouvelArrivage({
   const catalogue = `/gestion/${slug}/produits`;
   if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${catalogue}?reserve=arrivages`);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id });
+  const [{ data, error }, { data: lusArrivages }] = await Promise.all([
+    sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id }),
+    sb.rpc("gestion_arrivages", { p_boutique_id: boutique.boutique_id }),
+  ]);
   if (error) throw new Error(`Catalogue illisible : ${error.message}`);
   const produits = data as ProduitReception[];
+  // « Se précommande », seulement si la vitrine le propose : une formule qui ne l'ouvre pas ne se le fait pas promettre.
+  const precommandes = (lusArrivages as EcranArrivages | null)?.actif ?? false;
   const achats = await achatsPourArrivage(sb, boutique.boutique_id);
   // Venu du bon de commande du Stock (?l=<déclinaison>:<quantité>,…) : ses quantités sont reprises.
   const initiales = Object.fromEntries((messages.l ?? "").split(",").map((x) => x.split(":"))
@@ -43,7 +49,7 @@ export default async function NouvelArrivage({
       <EnTetePage
         avant={<Link href={`${catalogue}/arrivages`}><Icone nom="retour" taille={14} /> Arrivages</Link>}
         titre="Annoncer un arrivage"
-        description="Ce que le conteneur apporte, version par version, et quand. Les pièces épuisées se précommandent dès l'annonce, si le réglage est allumé."
+        description={`Ce que le conteneur apporte, version par version, et quand.${precommandes ? " Les pièces épuisées se précommandent dès l'annonce." : ""}`}
       />
       <div className="pile">
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
@@ -54,7 +60,7 @@ export default async function NouvelArrivage({
             <p>Aucune version en vente pour le moment : créez d&apos;abord un produit.</p>
           </div>
         ) : (
-          <FormArrivage action={`${catalogue}/arrivages/action`} produits={produits} aujourdhui={aujourdhui} suffixe="nouveau" achats={achats} initiales={initiales} />
+          <FormArrivage action={`${catalogue}/arrivages/action`} produits={produits} aujourdhui={aujourdhui} suffixe="nouveau" achats={achats} initiales={initiales} precommandes={precommandes} />
         )}
       </div>
     </>

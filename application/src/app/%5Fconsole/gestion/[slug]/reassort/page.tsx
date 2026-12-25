@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { AllumerOption, fermesDe } from "@/components/console/AllumerOption";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { adresseVitrine } from "@/lib/console/libelles";
@@ -42,6 +43,7 @@ export default async function Reassort({
   if (error) throw new Error(`Réassort illisible : ${error.message}`);
   const ecran = data as EcranReassort;
   if (!ecran.actif && ecran.pieces.length === 0) notFound();
+  const fermes = ecran.actif ? {} : await fermesDe(sb, boutique.boutique_id);
   // Un arrivage déjà annoncé pour une pièce attendue : le dire, au lieu de proposer d'en recevoir un (revue de Luna).
   const { data: lus } = ecran.pieces.length
     ? await sb.from("arrivage_lignes").select("variante_id, quantite, arrivages!inner(id, nom, date_prevue, statut)")
@@ -73,8 +75,8 @@ export default async function Reassort({
       {!ecran.actif ? (
         <p className="message mb-4">
           <span>
-            Le réglage est coupé : les fiches ne proposent plus l&apos;alerte. Les demandes déjà faites restent ici.{" "}
-            <Link href={`/gestion/${slug}/reglages/vitrine`}>Réglages, Fonctions de la vitrine</Link>
+            Les fiches ne proposent plus l&apos;alerte. Les demandes déjà faites restent ici.{" "}
+            <AllumerOption slug={slug} role={boutique.role} fermes={fermes} droit="catalogue.prevenir_retour" reglages="vitrine" texte="La rallumer" />
           </span>
         </p>
       ) : null}

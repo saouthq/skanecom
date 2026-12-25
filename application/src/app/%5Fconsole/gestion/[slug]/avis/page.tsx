@@ -65,11 +65,11 @@ export default async function Avis({
               : "Chaque avis attend votre relecture avant de paraître sur la fiche du produit. Seul un client livré peut noter l'article reçu."
             : "Le module est coupé : la vitrine ne montre plus d'avis. Ils restent ici, tels quels."
         }
-        actions={
+        actions={liste.actif ? (
           <Link className="btn btn-second" href={`/gestion/${slug}/reglages/service#t-avis`}>
             <Icone nom="reglages" /> {liste.moderation === "automatique" ? "Publication automatique" : "Relecture avant publication"}
           </Link>
-        }
+        ) : undefined}
       />
 
       {recherche.ok ? <p className="message message-succes" role="status">{recherche.ok}</p> : null}

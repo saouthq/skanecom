@@ -56,7 +56,7 @@ export default async function ChangerArrivage({
       <div className="pile">
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         <FormArrivage action={`${catalogue}/arrivages/action`} produits={cat.data as ProduitReception[]} arrivage={arrivage}
-          aujourdhui={aujourdhui} suffixe={arrivage.id} achats={achats} />
+          aujourdhui={aujourdhui} suffixe={arrivage.id} achats={achats} precommandes={(ecran.data as EcranArrivages).actif} />
       </div>
     </>
   );

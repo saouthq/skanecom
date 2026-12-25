@@ -710,7 +710,7 @@ await etape("le reliquat ne viendra pas : annulé", async () => {
   await clic(page, r.locator("summary", { hasText: "Annuler l'arrivage" }));
   verifie((await r.locator("form.ar-annuler").innerText()).includes("Rien n'est encore précommandé."), "annuler dit d'abord ce que ça change");
   await envoie(r.getByRole("button", { name: "Oui, il ne viendra pas" }));
-  verifie((await message(page)).includes(`« ${RELIQUAT} » annulé : plus rien ne s'y précommande.`), `le reliquat est annulé (« ${espaces(await message(page))} »)`);
+  verifie((await message(page)).includes(`« ${RELIQUAT} » annulé.`), `le reliquat est annulé (« ${espaces(await message(page))} »)`);
   const passe = carte(page, RELIQUAT);
   verifie((await passe.getAttribute("data-etat")) === "annule" && await passe.locator("summary").count() === 0, "il passe aux « annulés », sans plus de geste");
   verifie(espaces(await carte(page, ARRIVAGE).innerText()).includes(`« ${RELIQUAT} » : annulé.`), "le conteneur le dit : son reliquat est annulé");

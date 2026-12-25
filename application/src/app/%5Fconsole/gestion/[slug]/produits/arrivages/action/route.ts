@@ -85,9 +85,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (e) return retour(`« ${r.nom} » enregistré, mais pas ses prix d'achat : ${messageAchats(e.hint, e.message)}`, false, `${base}/${r.id}`);
     }
     rafraichirVitrine(slug);
+    // « Se précommandent dès maintenant » : seulement si la vitrine le propose (réglage, et formule).
+    const { data: ecran } = id ? { data: null } : await sb.rpc("gestion_arrivages", { p_boutique_id: boutique.boutique_id });
     return retour(
       id ? `« ${r.nom} » enregistré, prévu le ${jourArrivage(date)}.`
-         : `« ${r.nom} » est annoncé pour le ${jourArrivage(date)}. Ses pièces épuisées se précommandent dès maintenant, si le réglage est allumé.`,
+         : `« ${r.nom} » est annoncé pour le ${jourArrivage(date)}.${(ecran as { actif: boolean } | null)?.actif ? " Ses pièces épuisées se précommandent dès maintenant." : ""}`,
       true, base, `arrivage-${r.id}`);
   }
 
@@ -124,7 +126,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const r = data as { nom: string; en_attente: number };
     rafraichirVitrine(slug);
     return retour(
-      `« ${r.nom} » annulé : plus rien ne s'y précommande.${r.en_attente ? ` ${r.en_attente} commande${r.en_attente > 1 ? "s l'attendaient" : " l'attendait"} : prévenez les clients.` : ""}`,
+      `« ${r.nom} » annulé.${r.en_attente ? ` ${r.en_attente} commande${r.en_attente > 1 ? "s l'attendaient" : " l'attendait"} : prévenez les clients.` : ""}`,
       true);
   }
 

@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Compteur } from "@/components/console/Compteur";
 import { Icone } from "@/components/console/Icone";
+import { AllumerOption, fermesDe } from "@/components/console/AllumerOption";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Pagination } from "@/components/console/Pagination";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
@@ -97,6 +98,7 @@ export default async function PageLettre({
   const l = data as EcranLettre;
   const c = l.compteurs;
   if (!l.actif && c.inscrits === 0) notFound();
+  const fermes = l.actif ? {} : await fermesDe(sb, boutique.boutique_id);
   const peutRetirer = PEUT_RETIRER.includes(boutique.role);
   const base = `/gestion/${slug}/lettre`;
   const action = `${base}/action`;
@@ -128,7 +130,7 @@ export default async function PageLettre({
       {!l.actif ? (
         <p className="message mb-4">
           La lettre est coupée : le pied de page ne propose plus l&apos;inscription. Les inscrits restent ici.{" "}
-          <Link href={`/gestion/${slug}/reglages/vitrine`}>La rallumer</Link>
+          <AllumerOption slug={slug} role={boutique.role} fermes={fermes} droit="vitrine.lettre" reglages="vitrine" texte="La rallumer" />
         </p>
       ) : null}
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { AllumerOption, fermesDe } from "@/components/console/AllumerOption";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivage, joursAvant, type Arrivage, type EcranArrivages } from "@/lib/gestion/arrivages";
@@ -48,6 +49,7 @@ export default async function Arrivages({
   const { data, error } = await sb.rpc("gestion_arrivages", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Arrivages illisibles : ${error.message}`);
   const ecran = data as EcranArrivages;
+  const fermes = ecran.actif ? {} : await fermesDe(sb, boutique.boutique_id);
   // Le suivi des achats (réglage achats.suivi) : fournisseur, montant et reliquat de chaque arrivage.
   const etat = await etatAchats(sb, boutique.boutique_id);
   const [{ data: lusAchats }, { data: lusCouts }, horsTva] = etat.lisible
@@ -68,7 +70,7 @@ export default async function Arrivages({
       <EnTetePage
         avant={<Link href={catalogue}><Icone nom="retour" taille={14} /> Catalogue</Link>}
         titre="Arrivages"
-        description="Le conteneur commandé, avant qu'il n'arrive : ce qu'il apporte et quand. Ses pièces épuisées se précommandent sur la vitrine ; à la réception, les précommandes sont servies d'abord."
+        description={`Le conteneur commandé, avant qu'il n'arrive : ce qu'il apporte et quand.${ecran.actif ? " Ses pièces épuisées se précommandent sur la vitrine ; à la réception, les précommandes sont servies d'abord." : " À la réception, il ne reste qu'à pointer."}`}
         actions={<>
           {achats ? <Link href={`${catalogue}/fournisseurs`} className="btn btn-second"><Icone nom="equipe" /> Fournisseurs</Link> : null}
           <Link href={`${base}/nouveau`} className="btn btn-primaire"><Icone nom="calendrier" /> Annoncer un arrivage</Link>
@@ -80,10 +82,8 @@ export default async function Arrivages({
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         {!ecran.actif ? (
           <p className="message ar-coupe">
-            Les précommandes sont coupées : la vitrine ne propose rien de ces arrivages. Ils servent quand même à préparer la réception.{" "}
-            {boutique.role === "proprietaire" || boutique.role === "admin" ? (
-              <Link href={`/gestion/${slug}/reglages/vitrine`}>Allumer « Précommandes sur arrivage »</Link>
-            ) : null}
+            La vitrine ne propose pas de précommander ces arrivages : ils servent à préparer la réception.{" "}
+            <AllumerOption slug={slug} role={boutique.role} fermes={fermes} droit="catalogue.precommandes" reglages="vitrine" texte="Allumer « Précommandes sur arrivage »" />
           </p>
         ) : null}
         {ecran.en_attente > 0 ? (
@@ -101,11 +101,11 @@ export default async function Arrivages({
             <div className="vide bo-vide">
               <span className="vide-icone"><Icone nom="calendrier" taille={20} /></span>
               <strong>Aucun arrivage annoncé</strong>
-              <p>Annoncez le prochain conteneur : ses pièces épuisées se précommandent dès l&apos;annonce, la réception sera prête à remplir.</p>
+              <p>Annoncez le prochain conteneur : {ecran.actif ? "ses pièces épuisées se précommandent dès l'annonce, " : ""}la réception sera prête à remplir.</p>
             </div>
           ) : (
             <ul className="pm-liste ar-liste" role="list">
-              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} />)}
+              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} precommandes={ecran.actif} />)}
             </ul>
           )}
         </section>
@@ -114,7 +114,7 @@ export default async function Arrivages({
           <section aria-labelledby="t-passes" className="pm-section">
             <h2 id="t-passes" className="pm-titre">Reçus et annulés, ces 60 derniers jours <span className="compte-onglet">{passes.length}</span></h2>
             <ul className="pm-liste ar-liste" role="list">
-              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} />)}
+              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} suivi={etat.actif} couts={couts} precommandes={ecran.actif} />)}
             </ul>
           </section>
         ) : null}
@@ -124,7 +124,9 @@ export default async function Arrivages({
 }
 
 /** Un arrivage : sa date, ce qu'il apporte, ce qui en est précommandé, ses gestes. */
-function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, suivi, couts }: {
+function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, suivi, couts, precommandes }: {
+  /** La vitrine propose de précommander : sinon, rien n'en parle. */
+  precommandes: boolean;
   lieux: Lieu[];
   /** Le suivi des achats est allumé : ce qui manque à la réception reste attendu. */
   suivi: boolean;
@@ -188,7 +190,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
             <span><b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""}</span>
             {precommandees > 0 ? (
               <span><b className="tabular-nums">{precommandees}</b> précommandée{precommandees > 1 ? "s" : ""} par <b className="tabular-nums">{a.commandes}</b> commande{a.commandes > 1 ? "s" : ""}</span>
-            ) : attendu ? <span>Rien de précommandé pour le moment</span> : null}
+            ) : attendu && precommandes ? <span>Rien de précommandé pour le moment</span> : null}
           </span>
         </p>
       </div>
@@ -209,7 +211,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux, sui
               <p className="aide">
                 {a.commandes > 0
                   ? `${a.commandes} commande${a.commandes > 1 ? "s l'attendent" : " l'attend"} : elle${a.commandes > 1 ? "s" : ""} attendr${a.commandes > 1 ? "ont" : "a"} le prochain stock. Prévenez les clients, ou annulez leur commande.`
-                  : "Plus rien ne s'y précommandera. Rien n'est encore précommandé."}
+                  : precommandes ? "Plus rien ne s'y précommandera. Rien n'est encore précommandé." : "Personne ne l'attend : il sort de la liste des arrivages attendus."}
               </p>
               <button type="submit" className="btn btn-danger">Oui, il ne viendra pas</button>
             </form>

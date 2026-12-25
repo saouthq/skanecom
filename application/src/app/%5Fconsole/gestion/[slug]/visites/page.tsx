@@ -6,6 +6,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Compteur } from "@/components/console/Compteur";
 import { AxeJours, BulleJour, bordDe } from "@/components/console/JourParJour";
 import { Icone } from "@/components/console/Icone";
+import { AllumerOption, fermesDe } from "@/components/console/AllumerOption";
 import { VitessePages, type Vitesse } from "@/components/console/VitessePages";
 import { LienCampagne } from "@/components/console/LienCampagne";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -94,6 +95,7 @@ export default async function PageVisites({
   const p = v.comparable ? v.precedente : { visiteurs: null, vues: null, commandes: null, conversion: null };
   const depuis = v.depuis && v.depuis > v.du ? v.depuis : null;
   if (!v.actif && c.visiteurs === 0 && v.precedente.visiteurs === 0) notFound();
+  const fermes = v.actif ? {} : await fermesDe(sb, boutique.boutique_id);
   const max = Math.max(1, ...v.par_jour.map((j) => j.visiteurs));
   // Les sources, par nom (google.com et google.tn : Google), les plus nombreuses d'abord.
   const sources = [...v.sources.reduce((m, s) => m.set(nomSource(s.source), (m.get(nomSource(s.source)) ?? 0) + s.visiteurs), new Map<string, number>())]
@@ -121,7 +123,7 @@ export default async function PageVisites({
       {!v.actif ? (
         <p className="message">
           La mesure d&apos;audience est coupée : plus rien n&apos;est compté. Les chiffres d&apos;avant restent ici.{" "}
-          <Link href={`/gestion/${slug}/reglages/vitrine`}>La rallumer</Link>
+          <AllumerOption slug={slug} role={boutique.role} fermes={fermes} droit="vitrine.statistiques" reglages="vitrine" texte="La rallumer" />
         </p>
       ) : null}
 
