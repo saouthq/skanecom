@@ -103,9 +103,11 @@ export function joursDepuis(iso: string | null, maintenant = Date.now()): number
 export const numerosColles = (texte: string): string[] => [...new Set(texte.toUpperCase().match(/[A-Z0-9]{2,6}-\d{4}-\d{3,}/g) ?? [])];
 
 /** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais, ce qu'il doit rendre, l'écart.
- *  Un attendu négatif (un échange où il a rendu plus qu'il n'a touché) n'est pas un versement : pas d'écart à lire. */
+ *  Un attendu négatif (un échange où il a rendu plus qu'il n'a touché) n'est pas un versement : pas d'écart à lire, et
+ *  ses frais s'ajoutent à ce qu'on lui doit (« avec ses 5 dinars, c'est −29,900 » : alpha, Nadia N102). */
 export function compteDuVersement(attendu: number, colis: number, fraisColis: number | null, recu: number | null) {
-  const frais = Math.min((fraisColis ?? 0) * colis, Math.max(attendu, 0));
+  const siens = (fraisColis ?? 0) * colis;
+  const frais = attendu < 0 ? siens : Math.min(siens, attendu);
   const aRendre = attendu - frais;
   return { frais, aRendre, ecart: recu === null || attendu < 0 ? null : recu - aRendre };
 }

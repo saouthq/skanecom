@@ -14,7 +14,7 @@ import { formateMontant } from "@/lib/prix";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
-import { joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
+import { compteDuVersement, joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
 import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Encaissements" };
@@ -90,6 +90,8 @@ export default async function EncaissementsPage({
   const maintenant = new Date();
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(maintenant);
 
+  // Ses frais par colis, connus de son dernier versement : ce qu'il rend après eux (négatif, ce qu'on lui doit).
+  const aRendre = (g: Encaissements["a_recevoir"][number]) => compteDuVersement(g.total_millimes, g.nombre, g.frais_colis_millimes ?? null, null).aRendre;
   const chez = e.a_recevoir.reduce((s, g) => s + g.total_millimes, 0);
   const colis = e.a_recevoir.reduce((s, g) => s + g.nombre, 0);
   const plusAncien = e.a_recevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant.getTime())), 0);
@@ -224,7 +226,7 @@ export default async function EncaissementsPage({
                   </p>
                 </div>
                 <p className="ec-groupe-total tabular-nums"><small>{g.total_millimes < 0 ? "vous lui devez" : "à reverser"}</small><span>{formateMontant(Math.abs(g.total_millimes))} <span className="discret">TND</span></span>
-                  {g.total_millimes < 0 ? <small>à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{formateMontant(g.total_millimes - Math.min(g.frais_colis_millimes * g.nombre, g.total_millimes))} après ses frais</small> : null}</p>
+                  {g.total_millimes < 0 ? <small>{g.frais_colis_millimes ? `${formateMontant(-aRendre(g))} avec ses frais, ` : ""}à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{formateMontant(aRendre(g))} après ses frais</small> : null}</p>
               </div>
               {saisit ? (
                 <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />

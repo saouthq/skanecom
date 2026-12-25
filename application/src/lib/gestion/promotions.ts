@@ -145,6 +145,9 @@ export type OperationPrix = {
   gardees: number;
   vendues: number;
   ventes_millimes: number;
+  /** Dans ces ventes, ce que le client n'a pas encore reçu (…_vendu_apres_un_echange). */
+  en_route: number;
+  en_route_millimes: number;
 };
 
 export type EcranPrixBarres = {

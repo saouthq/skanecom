@@ -243,6 +243,10 @@ export default async function PrixBarres({
           </ul>
         </section>
       ) : null}
+      {/* Dit en toutes lettres : une bulle au survol ne se lit pas au téléphone. */}
+      {ecran.soldes.some((s) => s.vendues > 0) ? (
+        <p className="aide">Les ventes se comptent sans les colis refusés ni les articles rendus. Un échange ne compte pas deux fois : la première vente reste, à son prix.</p>
+      ) : null}
     </>
   );
 }
@@ -328,10 +332,12 @@ function CarteOperation({ s, vitrine, maintenant, termine, action, actif }: {
       ) : null}
       <div className="pm-chiffres">
         {s.vendues > 0 ? (
-          <p title="Ce que vos clients ont gardé : un colis refusé, un article remboursé ou la pièce d'un échange n'y ajoutent rien.">
+          <p>
             <span className="ligne-points">
               <span><b className="tabular-nums">{s.vendues}</b> pièce{s.vendues > 1 ? "s" : ""} vendue{s.vendues > 1 ? "s" : ""}</span>
               <span><b className="tabular-nums">{formateMontant(s.ventes_millimes)}</b> TND de ventes</span>
+              {/* Pas encore reçu : le colis peut être refusé, et sortir des ventes (alpha, Nadia N100). */}
+              {s.en_route > 0 ? <span>dont <b className="tabular-nums">{formateMontant(s.en_route_millimes)}</b> TND pas encore livrés</span> : null}
             </span>
           </p>
         ) : (

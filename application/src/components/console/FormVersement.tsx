@@ -224,7 +224,7 @@ export function FormVersement({
         <div className="ec-pied">
           <p id={`${id}-bilan`} className="ec-bilan" aria-live="polite">
             {jeLuiDois ? (
-              <span className="ec-du">Vous lui devez <b className="tabular-nums">{formateMontant(-attendu)} TND</b> : cochez {n > 1 ? "ces colis" : "ce colis"} avec ses prochains, la somme s&apos;en déduit.</span>
+              <span className="ec-du">Vous lui devez <b className="tabular-nums">{formateMontant(-attendu)} TND</b>{frais ? <>, <b className="tabular-nums">{formateMontant(-aRendre)} TND</b> avec ses frais</> : null} : cochez {n > 1 ? "ces colis" : "ce colis"} avec ses prochains, la somme s&apos;en déduit.</span>
             ) : (<>
             <span>{n} colis · attendu <b className="tabular-nums">{formateMontant(attendu)}</b></span>
             {frais ? <span>ses frais <b className="tabular-nums">−{formateMontant(frais)}</b> · à rendre <b className="tabular-nums">{formateMontant(aRendre)}</b></span> : null}
