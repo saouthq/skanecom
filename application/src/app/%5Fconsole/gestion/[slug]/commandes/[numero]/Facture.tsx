@@ -216,7 +216,7 @@ function ChampAdresse({ adresse }: { adresse: string | null }) {
 function Empechee({ s, slug, regler }: { s: FactureDeCommande; slug: string; regler: boolean }) {
   const vers = (section: string, texte: string) => (regler ? <> <Link className="lien" href={lienReglages(slug, section)}>{texte}</Link></> : " Demandez à la direction.");
   switch (s.empechee) {
-    case "vendeur": { const { phrase, lien } = ceQuiManque(s.manque); return <p className="message message-attention bo-facture-a-faire"><span>{phrase}{vers("legal", lien)}</span></p>; }
+    case "vendeur": { const { phrase, lien } = ceQuiManque(s.manque); return <p className="message message-attention bo-facture-a-faire"><span>{typographie(phrase)}{vers("legal", lien)}</span></p>; }
     case "tva": return <p className="message message-attention bo-facture-a-faire"><span>Un article de la commande, ou la livraison, n&apos;a pas de taux de TVA : la facture serait fausse.{vers("tva", "Indiquer les taux")}</span></p>;
     case "statut": return <p className="aide mt-2">Elle se fait ici, une fois la commande confirmée.</p>;
     case "echange": return <p className="aide mt-2">{typographie("Rien n'a été payé en plus sur cet échange : il ne se facture pas. Tout se lit sur la première commande.")}</p>;

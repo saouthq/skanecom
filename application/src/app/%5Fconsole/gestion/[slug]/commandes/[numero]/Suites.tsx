@@ -153,7 +153,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
             {["message", "retard", "relance"].includes(d.genre) && d.message && auLivreur ? (
               <label className="bo-echange-case">
                 {colisParti ? <input type="hidden" name="parti" value="1" /> : null}
-                <input type="checkbox" name="au_livreur" value="1" /> Le dire aussi au livreur : {colisParti ? "dans la tournée. Le colis est parti, appelez-le aussi" : "imprimé sur le bordereau"}
+                <input type="checkbox" name="au_livreur" value="1" /> Le dire aussi au livreur{colisParti ? ". Le colis est parti : appelez-le aussi." : " : imprimé sur le bordereau"}
               </label>
             ) : null}
             <div className="bo-boutons">

@@ -41,7 +41,9 @@ $b$  -- (déjà répondu : il ne reste qu'à le dire au livreur)
 $a$  if coalesce(p_au_livreur, false) and v_d.genre = 'message' and position($a$,
 $b$  if coalesce(p_au_livreur, false) and v_d.genre in ('message', 'retard', 'relance') and position($b$,
 $a$concat_ws(' ', v_c.consigne_livreur, v_d.message)$a$,
-$b$concat_ws(' ', coalesce(v_c.consigne_livreur, v_c.note_client), v_d.message)$b$);
+$b$coalesce(btrim(coalesce(v_c.consigne_livreur, v_c.note_client))
+      -- (une note sans point final ne se colle pas à la phrase d'après)
+      || case when btrim(coalesce(v_c.consigne_livreur, v_c.note_client)) ~ '[.!?…]$' then ' ' else ' · ' end, '') || v_d.message$b$);
 
 -- Les commandes en cours qui ont les deux : le bordereau imprimait la note du
 -- client, la boutique comptait dessus. Elle rejoint la consigne, une fois.

@@ -209,7 +209,7 @@ export function FormVersement({
           <div className="champ">
             <label htmlFor={`${id}-recu`}>Montant reçu <span className="facultatif">TND</span></label>
             <input id={`${id}-recu`} className="tabular-nums" name="recu" inputMode="decimal" autoComplete="off" required
-                   placeholder={jeLuiDois ? "avec ses prochains colis" : attendu ? `à rendre : ${formateMontant(aRendre)}` : "cochez d'abord les colis"}
+                   placeholder={jeLuiDois ? "rien à recevoir" : attendu ? `à rendre : ${formateMontant(aRendre)}` : "cochez d'abord les colis"}
                    value={saisi} onChange={(e) => setSaisi(e.target.value)} aria-describedby={`${id}-bilan`} />
           </div>
           <div className="champ">

@@ -541,7 +541,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Confirmée, il faut vous appeler." },
                     ]}
                   />
-                  <div className="champ">
+                  <div className="champ rg-cible" id="echange-en-ligne">
                     <label htmlFor="echange_client_jours">Un échange demandé en ligne <span className="facultatif">jours après la livraison</span></label>
                     <input id="echange_client_jours" name="commande.echange_client_jours" type="number" min={0} max={60} data-unite="jours" inputMode="numeric" defaultValue={Number(v("commande.echange_client_jours") ?? 0)} />
                     <span className="aide">
@@ -1660,7 +1660,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       Ce que vous acceptez en plus de la rétractation, avec vos mots. Au pied de page, sur les fiches, dans les conditions de vente et dans les pages composées pour vous. Vide : la vitrine ne promet rien.
                       {echanges && !echangesEcrits ? " Cette phrase vient du modèle de départ : gardez-la si c'est votre règle, sinon changez-la ou effacez-la." : ""}
                       {/* Le réglage est dans une autre page : qui écrit sa règle ici ne savait pas qu'il existe (alpha, Nadia N085). */}
-                      {Number(v("commande.echange_client_jours") ?? 0) ? null : <> Vos clients peuvent aussi demander l&apos;échange en ligne : <a className="lien" href={`${lien("commandes")}#echange_client_jours`}>l&apos;allumer</a>.</>}
+                      {Number(v("commande.echange_client_jours") ?? 0) ? null : <> Vos clients peuvent aussi demander l&apos;échange en ligne : <a className="lien" href={`${lien("commandes")}#echange-en-ligne`}>l&apos;allumer</a>.</>}
                     </span>
                   </div>
                   <div className="champ">

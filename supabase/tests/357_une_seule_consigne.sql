@@ -17,7 +17,7 @@ begin
 end $$;
 
 -- Le client a laissé une note en commandant ; la boutique n'a encore rien dit.
-update public.commandes set note_client = 'Code porte 2580B.', consigne_livreur = null, statut = 'confirmee' where id = tests.id('commande_a');
+update public.commandes set note_client = 'Code porte 2580B', consigne_livreur = null, statut = 'confirmee' where id = tests.id('commande_a');
 create temp table demandes as
   select g.genre, pg_temp.demande(g.genre, g.mot) as id
     from (values ('message', 'Appelez avant de venir.'), ('retard', 'Je suis malvoyante, appelez avant de monter.'),
@@ -27,13 +27,13 @@ create function pg_temp.d(p_genre text) returns uuid language sql as $$ select i
 
 select tests.connecte('proprio_a');
 select lives_ok($$ select public.gestion_demande_vue(tests.id('A'), pg_temp.d('message'), true) $$, 'un message, à dire au livreur');
-select is(pg_temp.consigne(), 'Code porte 2580B. Appelez avant de venir.',
+select is(pg_temp.consigne(), 'Code porte 2580B · Appelez avant de venir.',
   'la première consigne part de la note du client : le bordereau n''imprime plus qu''elle, et le code de la porte y reste');
 
 -- Une relance se recopie aussi, une fois répondue (le départ du colis la classe, plus bas).
 select is(public.gestion_repondre_demande(tests.id('A'), pg_temp.d('relance'), 'Entendu.') ->> 'ok', 'true', 'une relance, on y répond');
 select public.gestion_demande_vue(tests.id('A'), pg_temp.d('relance'), true);
-select is(pg_temp.consigne(), 'Code porte 2580B. Appelez avant de venir. Livrez le matin.', 'et on la dit au livreur');
+select is(pg_temp.consigne(), 'Code porte 2580B · Appelez avant de venir. Livrez le matin.', 'et on la dit au livreur');
 
 -- Le colis est parti, et tarde.
 reset role;
@@ -43,9 +43,9 @@ select throws_ok($$ select public.gestion_demande_vue(tests.id('A'), pg_temp.d('
 select throws_ok($$ select public.gestion_demande_vue(tests.id('A'), pg_temp.d('retard')) $$, '23514', null, '« C''est vu » ne lui suffit pas');
 select is(public.gestion_repondre_demande(tests.id('A'), pg_temp.d('retard'), 'Il vous appellera.') ->> 'ok', 'true', 'on lui répond');
 select lives_ok($$ select public.gestion_demande_vue(tests.id('A'), pg_temp.d('retard'), true) $$, 'puis on le dit au livreur');
-select is(pg_temp.consigne(), 'Code porte 2580B. Appelez avant de venir. Livrez le matin. Je suis malvoyante, appelez avant de monter.', 'la consigne suit, même en route');
+select is(pg_temp.consigne(), 'Code porte 2580B · Appelez avant de venir. Livrez le matin. Je suis malvoyante, appelez avant de monter.', 'la consigne suit, même en route');
 select lives_ok($$ select public.gestion_demande_vue(tests.id('A'), pg_temp.d('retard'), true) $$, 'deux clics');
-select is(pg_temp.consigne(), 'Code porte 2580B. Appelez avant de venir. Livrez le matin. Je suis malvoyante, appelez avant de monter.', 'une seule fois');
+select is(pg_temp.consigne(), 'Code porte 2580B · Appelez avant de venir. Livrez le matin. Je suis malvoyante, appelez avant de monter.', 'une seule fois');
 select throws_ok($$ select public.gestion_demande_vue(tests.id('A'), pg_temp.d('retard')) $$, '23514', null, 'répondu : « C''est vu » n''a toujours pas de sens');
 -- La boutique réécrit : ce qu'elle écrit remplace tout, la note du client comprise.
 select public.gestion_consigne(tests.id('A'), pg_temp.num(), 'Livrer le matin, code 2580B.', pg_temp.consigne());

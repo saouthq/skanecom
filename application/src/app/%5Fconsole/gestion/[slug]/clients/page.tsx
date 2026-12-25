@@ -134,7 +134,9 @@ export default async function Clients({
                   <span className="initiale cl-initiale" style={styleAvatar(nomOuNumero(c))} aria-hidden="true">{initiales(c.nom ?? "?")}</span>
                   <span className="cat-ligne-nom">
                     <strong>{nomOuNumero(c)}</strong>
-                    <span className="tabular-nums">{societeACote(c) ? `${societeACote(c)} · ` : ""}{c.nom ? telephoneLisible(c.telephone) : "Nom pas encore donné"}{c.autre_telephone ? ` · ${telephoneLisible(c.autre_telephone)} sur sa commande` : ""}</span>
+                    <span className="tabular-nums">{societeACote(c) ? `${societeACote(c)} · ` : ""}{c.nom ? telephoneLisible(c.telephone) : "Nom pas encore donné"}</span>
+                    {/* Sur sa ligne : à la suite de l'autre, le numéro cherché se coupait. */}
+                    {c.autre_telephone ? <span className="tabular-nums">{telephoneLisible(c.autre_telephone)}, sa commande</span> : null}
                   </span>
                   <span className="cl-ligne-etat">
                     {confiance ? <span className={confiance.classe}>{confiance.texte}</span> : null}
