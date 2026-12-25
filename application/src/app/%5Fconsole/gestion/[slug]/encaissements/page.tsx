@@ -205,7 +205,7 @@ export default async function EncaissementsPage({
                 <div>
                   <h2 id={`ec-groupe-${i}`} className="carte-titre-icone"><Icone nom="camion" /> {nomTransporteur(g.transporteur)}</h2>
                   <p className="discret">
-                    {g.nombre} colis à reverser · livré{g.nombre > 1 ? "s" : ""} depuis le {JOUR.format(g.plus_ancienne ? new Date(g.plus_ancienne) : maintenant)}
+                    {g.nombre} colis à {g.total_millimes < 0 ? "déduire" : "reverser"} · livré{g.nombre > 1 ? "s" : ""} depuis le {JOUR.format(g.plus_ancienne ? new Date(g.plus_ancienne) : maintenant)}
                   </p>
                 </div>
                 <p className="ec-groupe-total tabular-nums"><small>{g.total_millimes < 0 ? "vous lui devez" : "à reverser"}</small><span>{formateMontant(Math.abs(g.total_millimes))} <span className="discret">TND</span></span>

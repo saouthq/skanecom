@@ -70,7 +70,7 @@ export default async function CaisseDuMois({ params, searchParams }: {
           </div>
         ) : p.caisses.map((c) => {
           const colonnes = colonnesDeCaisse(c);
-          const quoi = [ventesEtRetraits(c), detailDuJour(c)].filter(Boolean).join(". ");
+          const quoi = [ventesEtRetraits(c), detailDuJour(c)].filter(Boolean).join(" ; ");
           return (
             <section key={c.id ?? "la"} className="carte" aria-labelledby={`t-caisse-${c.id ?? "la"}`}>
               <div className="carte-tete">

@@ -85,7 +85,11 @@
 .jl-mois svg { flex: none; margin-block-start: .1875rem; }
 .bo-lot .jl { flex: 0 1 auto; margin-inline-start: auto; }
 .bo-lot:has(.jl) .btn { margin-inline-start: 0; }
-.bo-lot .jl:has(.jl-mois) { flex: 1 1 100%; order: 1; }
+.bo-lot .jl:has(.jl-mois) { flex: 1 1 100%; }
+.console .bo-lot .jl-champ { display: flex; flex-flow: row nowrap; align-items: center; }
+.bo-lot .jl-champ label { margin: 0; white-space: nowrap; }
+@media (max-width: 639px) { .bo-lot .jl { flex: 1 1 100%; } .console .bo-lot .jl-champ input[type="date"] { flex: 1; } }
+@media (min-width: 640px) { .bo-lot .jl-champ input[type="date"] { max-inline-size: 12rem; } }
 .bo-lot[data-vide] .jl { display: none; }
 @media screen and (max-width: 1023px) { .bo-lot { inset-block-end: calc(4.5rem + env(safe-area-inset-bottom)); } }
 @media (max-width: 639px) { .bo-lot .btn { inline-size: 100%; } }
@@ -1521,7 +1525,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 @media (max-width: 699px) {
   .console .carte.ec-groupe { --ec-marge: 1rem; }
   .ec-colis-ligne { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .ec-colis-quand { grid-column: 2; grid-row: 2; }
+  .ec-colis-quand { grid-column: 2; grid-row: 2; white-space: normal; }
   .ec-colis-montant { grid-column: 3; grid-row: 1 / span 2; }
   .ec-saisie { grid-template-columns: 1fr 1fr; gap: .5rem .75rem; padding-block: .625rem; }
   .ec-saisie .champ { gap: .25rem; }
@@ -4366,7 +4370,7 @@ p.bo-retour-annuler { font-size: .8125rem; }
 @media (max-width: 760px) { .rg-saisie { grid-template-columns: 1fr 1fr; } .ec-vues a { padding-block: .5625rem; } }
 
 @media (min-width: 40rem) { .ec-chiffres-quatre { grid-template-columns: 1fr 1fr; } }
-.bo-action .bo-pli-paye { margin-block-end: 1rem; }
+.bo-action :is(.bo-pli-paye, #jour-livraison) { margin-block-end: 1rem; }
 /* La caisse du magasin, ce soir ; et ce qui part à la banque (…_caisse_du_magasin). */
 .ec-caisses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
 .ec-caisse { display: grid; align-content: start; gap: .75rem; padding: 1.125rem 1.25rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l); }
@@ -4520,6 +4524,7 @@ label.em-ligne { cursor: pointer; }
 .tva-question { margin: 1rem 0 0; }
 /* La caisse du mois : sous le jour, ce qui fait ses espèces quand on a rendu de l'argent. */
 .cm-table tbody th { white-space: normal; text-transform: none; letter-spacing: 0; color: var(--ui-texte); }
+table.cm-table td { padding-inline-start: .75rem; }
 .cm-table tbody th .discret { display: block; font-size: .8125rem; font-weight: 400; }
 .tva-calcul { margin-block-start: 1rem; font-size: .8125rem; color: var(--ui-texte-2); }
 .tva-calcul > summary { cursor: pointer; inline-size: fit-content; text-decoration: underline; text-underline-offset: 3px; }
@@ -4652,6 +4657,7 @@ label.em-ligne { cursor: pointer; }
 .bo-facture-docs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem .75rem; align-items: baseline; padding-block: .625rem; }
 .bo-facture-docs li + li { border-block-start: 1px solid var(--ui-bord-leger); }
 .bo-facture-docs .lien { font-weight: 600; }
+@media (max-width: 639px) { #hors-du-mois .bo-facture-docs li { grid-template-columns: minmax(0, 1fr); } }
 .bo-facture-dit { grid-column: 1 / -1; font-size: .8125rem; color: var(--ui-texte-2); overflow-wrap: anywhere; }
 .dit-numero { white-space: nowrap; }
 .console .bo-facture-a-faire { flex-wrap: wrap; gap: .625rem .5rem; margin-block-start: .75rem; font-size: .8125rem; }

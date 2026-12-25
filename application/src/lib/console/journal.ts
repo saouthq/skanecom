@@ -171,7 +171,7 @@ export const ACTIONS: Record<string, string> = {
   "reglement.noter": "Règlement reçu noté", "reglement.annuler": "Règlement annulé", "reglement.porter": "Chèque ou traite porté à la banque",
   "objectif.fixer": "Objectif du mois fixé",
   "lettre.retirer": "Inscrit à la lettre retiré",
-  "export.commandes": "Commandes exportées", "export.tva": "TVA du mois exportée", "export.factures": "Factures exportées", "export.stock_au": "Stock à une date exporté", "export.inventaire": "Feuille d'inventaire exportée", "export.lettre": "Inscrits à la lettre exportés",
+  "export.commandes": "Commandes exportées", "export.tva": "TVA du mois exportée", "export.caisse": "Caisse du mois exportée", "export.factures": "Factures exportées", "export.stock_au": "Stock à une date exporté", "export.inventaire": "Feuille d'inventaire exportée", "export.lettre": "Inscrits à la lettre exportés",
   "export.articles": "Articles des commandes exportés", "export.clients": "Clients exportés",
   "export.catalogue": "Catalogue exporté", "export.stock": "Journal du stock exporté",
   "export.complet": "Toutes les données exportées", "export.photos": "Photos exportées",

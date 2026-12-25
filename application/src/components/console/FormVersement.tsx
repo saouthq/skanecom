@@ -174,7 +174,8 @@ export function FormVersement({
       {semaines.map((s) => {
         const numeros = s.colis.map((c) => c.numero);
         const nCoches = numeros.filter((x) => coches.has(x)).length;
-        const ancien = joursDepuis(s.colis[0]?.livree_le ?? null, maintenant) >= 14;
+        // Ce que la boutique doit au livreur (un échange rendu) n'est pas un reversement en retard (alpha, Nadia N111).
+        const ancien = s.total > 0 && joursDepuis(s.colis[0]?.livree_le ?? null, maintenant) >= 14;
         const nom = `Semaine du ${JOUR_LONG.format(new Date(`${s.debut}T12:00:00Z`))}`;
         return (
           <section key={s.debut} className="ec-semaine" aria-label={nom}>
@@ -200,7 +201,7 @@ export function FormVersement({
                         <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
                         {c.rendu_millimes ? <span className="ec-colis-rendu">Échange : {formatePrix(c.rendu_millimes)} rendus au client</span> : null}
                       </span>
-                      <span className="ec-colis-quand" data-ancien={j >= 14 ? "" : undefined}>
+                      <span className="ec-colis-quand" data-ancien={j >= 14 && c.total_millimes > 0 ? "" : undefined}>
                         {c.livree_le ? `livré le ${JOUR.format(new Date(c.livree_le))}` : "livré"}
                         {j >= 1 ? <span className="discret"> · il y a {j} j</span> : null}
                       </span>

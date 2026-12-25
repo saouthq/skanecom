@@ -20,15 +20,18 @@ const MOYENS: { cle: CleMoyen; titre: string }[] = [
 /** Les colonnes d'un magasin : les espèces toujours ; la carte, le chèque, le virement quand il s'en est servi. */
 export const colonnesDeCaisse = (c: Pick<Sommes, CleMoyen>): { cle: CleMoyen; titre: string }[] => MOYENS.filter((m) => m.cle === "dans_la_caisse" || c[m.cle] > 0);
 
-/** Ce qui fait les espèces d'un jour quand ce n'est pas tout simple : « 320,400 reçus, 290,900 rendus » ; et ce qui est
- *  ressorti sur des cartes. Un jour où l'on n'a fait que vendre : rien à ajouter. */
-export function detailDuJour(j: Omit<Sommes, "dans_la_caisse" | "carte" | "cheque" | "virement">): string | null {
+/** Ce qui fait les espèces d'un jour quand ce n'est pas tout simple : « 320,400 reçus et 290,900 rendus en espèces » ; ce qui
+ *  est ressorti sur des cartes ; et un jour à 0,000, une commande remise à un professionnel qui règle plus tard, dit
+ *  pourquoi. Un jour où l'on n'a fait que vendre : rien à ajouter. */
+export function detailDuJour(j: Omit<Sommes, "dans_la_caisse">): string | null {
+  if (!(j.especes || j.reglements || j.rendu || j.carte || j.carte_rendue || j.cheque || j.virement)) return "remis sans rien encaisser : déjà payé, ou à régler plus tard";
+  const recus = `${formateMontant(j.especes + j.reglements)} reçus`;
   const dits = [
-    j.rendu || j.reglements ? `${formateMontant(j.especes + j.reglements)} reçus${j.reglements ? `, dont ${formateMontant(j.reglements)} réglés par des professionnels` : ""}` : "",
-    j.rendu ? `${formateMontant(j.rendu)} rendus` : "",
+    j.reglements ? `${recus} en espèces, dont ${formateMontant(j.reglements)} réglés par des professionnels${j.rendu ? ` ; ${formateMontant(j.rendu)} rendus` : ""}`
+      : j.rendu ? `${recus} et ${formateMontant(j.rendu)} rendus en espèces` : "",
     j.carte_rendue ? `${formateMontant(j.carte_rendue)} rendus sur des cartes` : "",
   ].filter(Boolean);
-  return dits.length ? dits.join(", ") : null;
+  return dits.length ? dits.join(" ; ") : null;
 }
 
 /** « 5 ventes et 2 retraits » ; rien vendu ni retiré (un argent rendu, seulement) : null. */

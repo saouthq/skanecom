@@ -484,6 +484,10 @@ if (section("2")) {
     await page.waitForURL(/fait=expedier/);
     verifie((await statut(page)) === "Expédiée", "la commande est expédiée");
     verifie((await page.locator(".bo-action").innerText()).includes("suivi TN77001"), "le numéro de suivi est gardé");
+    const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+    const jour = page.locator(".bo-action input[name=livree_le]");
+    verifie(await jour.inputValue() === aujourdhui && await jour.getAttribute("max") === aujourdhui && await jour.getAttribute("min") === aujourdhui,
+      "« Livrée le » : aujourd'hui proposé ; ni demain, ni avant le départ du colis (alpha, Mourad N088)");
     await capture(page, "gestion-fiche-expediee");
     await envoie(page.getByRole("button", { name: /Livrée, le livreur a encaissé/ }));
     await page.waitForURL(/fait=livrer/);
@@ -507,6 +511,29 @@ if (section("2")) {
     await envoie(page.getByRole("button", { name: /Livrée, le livreur a encaissé/ }));
     await page.waitForURL(/fait=livrer/);
     verifie((await statut(page)) === "Livrée", "livrée de nouveau, comme il fallait");
+  });
+
+  await etape("notée livrée le mauvais jour : le patron le corrige, l'historique garde l'ancien (alpha, Mourad N088)", async () => {
+    const ouvreLe = async () => {
+      await ouvre(page, 1);
+      await clic(page, page.locator("#jour-livraison > summary"));
+      return page.locator("#jour-livraison input[name=livree_le]");
+    };
+    let champ = await ouvreLe();
+    const avant = await champ.inputValue(), plusTot = await champ.getAttribute("min");
+    verifie(plusTot < avant, `livrée le ${avant}, partie le ${plusTot} : le jour peut reculer jusque-là`);
+    await champ.fill(plusTot);
+    await capture(page, "gestion-jour-livraison", true);
+    const taille = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "au téléphone, rien ne déborde");
+    await capture(page, "gestion-jour-livraison-mobile", true);
+    await page.setViewportSize(taille);
+    await envoie(page.getByRole("button", { name: "Corriger le jour" }));
+    champ = await ouvreLe();
+    verifie(await champ.inputValue() === plusTot && /et non le .+\s:\sjour corrigé/.test(await page.locator("main").innerText()), "le jour est corrigé, et l'historique dit les deux");
+    await champ.fill(avant);
+    await envoie(page.getByRole("button", { name: "Corriger le jour" }));
   });
 
   await etape("refusée à la livraison, avec son origine", async () => {
@@ -2000,7 +2027,7 @@ if (section("2")) {
     verifie((await page.locator(".message-succes").innerText()).includes("écart de −5,000 TND"), "le versement est enregistré, son écart annoncé");
     const saisi = page.locator(".ec-versement", { hasText: "VIR-PARCOURS" });
     verifie((await saisi.innerText()).includes("−5,000 TND") && (await saisi.innerText()).includes("gerant@maymar.test"), "il entre au journal, avec son auteur");
-    await clic(page, saisi.locator("summary"));
+    await clic(page, saisi.locator("summary", { hasText: "attendu" }));
     // Un geste lourd : il demande d'abord (la même confirmation que tous les retraits).
     await clic(page, saisi.getByRole("button", { name: "Annuler ce versement" }));
     verifie(await saisi.getByRole("dialog").isVisible() && (await saisi.getByRole("dialog").innerText()).includes("Annuler ce versement ?"), "annuler un versement demande d'abord");
@@ -2013,20 +2040,30 @@ if (section("2")) {
   await etape("ce que garde le livreur, ce qui manque, et le mois en argent (bêta, Slim S013, S025, S035)", async () => {
     await page.goto(`${C}/gestion/maymar/encaissements`, { waitUntil: "networkidle" });
     const groupe = page.locator(".ec-groupe").first();
-    const colis = await groupe.locator(".ec-colis-ligne").count();
+    // Les colis portés sans rien à encaisser sont dessous : « Tout cocher » ne les prend pas, il faut le vouloir.
+    const colis = await groupe.locator(".ec-semaine:not(.ec-sans-rien) .ec-colis-ligne").count();
     const total = Number((await groupe.locator(".ec-groupe-total").innerText()).replace(/[^\d,]/g, "").replace(",", "."));
     const dinars = (n) => n.toFixed(3).replace(".", ",");
     await clic(page, groupe.locator(".ec-tout"));
     await groupe.locator("input[name=frais_colis]").fill("7");
-    await groupe.locator("input[name=recu]").fill(dinars(total - 7 * colis - 9));
-    verifie((await groupe.locator(".ec-bilan").innerText()).includes("Il manque 9,000 TND"), "ses 7 dinars par colis dits, il ne reste que l'argent qui manque");
+    await clic(page, groupe.getByRole("button", { name: /Il garde autre chose/ }));
+    await groupe.locator("input[name=autres_frais]").fill("3");
+    await groupe.locator("input[name=autres_raison]").fill("retour d'un colis refusé");
+    await groupe.locator("input[name=recu]").fill(dinars(total - 7 * colis - 3 - 11));
+    verifie((await groupe.locator(".ec-bilan").innerText()).includes("Il manque 11,000 TND"), "ses 7 dinars par colis et 3 pour un retour, dits : il ne reste que l'argent qui manque (alpha, Nadia N109)");
     await groupe.locator("input[name=reference]").fill("VIR-INCOMPLET");
     await capture(page, "gestion-encaissements-frais", true);
     await envoie(groupe.getByRole("button", { name: /Enregistrer le versement/ }));
     await page.waitForURL(/fait=verse/);
     const saisi = page.locator(".ec-versement", { hasText: "VIR-INCOMPLET" });
-    verifie((await saisi.innerText()).includes("Il manque 9,000 TND"), "au journal, le versement dit ce qui manque");
+    verifie((await saisi.innerText()).includes("Il manque 11,000 TND") && (await saisi.innerText()).includes("dont 3,000 : retour d'un colis refusé"), "au journal, le versement dit ce qui manque, et pour quoi il garde 3 dinars de plus");
     await capture(page, "gestion-versement-incomplet", true);
+    await clic(page, saisi.locator("summary", { hasText: "C'étaient des frais ?" }));
+    await saisi.locator(".ec-en-frais input[name=montant]").fill("2");
+    await saisi.locator(".ec-en-frais input[name=raison]").fill("péage");
+    await envoie(saisi.getByRole("button", { name: "Compter en frais" }));
+    await page.waitForURL(/fait=en_frais/);
+    verifie((await saisi.innerText()).includes("Il manque 9,000 TND"), "2 dinars étaient ses frais, dit après coup : il n'en manque plus que 9 (alpha, Mourad N096)");
     await page.goto(`${C}/gestion/maymar/aujourdhui`, { waitUntil: "networkidle" });
     verifie((await page.locator("main").innerText()).includes("Versement incomplet"), "et Aujourd'hui le rappelle");
     await page.goto(`${C}/gestion/maymar/encaissements`, { waitUntil: "networkidle" });
@@ -2038,16 +2075,16 @@ if (section("2")) {
     const valeurs = (await page.locator(".bm-table tbody td").allInnerTexts()).map((x) => Number(x.replace(/[\s\u202f\u00a0]/g, "").replace("−", "-").replace(",", ".")));
     const reste = Number((await page.locator(".bm-table tfoot td").innerText()).replace(/[^\d,−]/g, "").replace("−", "-").replace(",", "."));
     verifie(valeurs.length >= 2 && Math.abs(valeurs.reduce((n, x) => n + x, 0) - reste) < 0.001, `le mois, ligne par ligne : la somme fait ce qu'il reste (${reste} TND)`);
-    verifie((await page.locator(".bm-table").innerText()).includes("Ce que gardent les livreurs"), "ce que gardent les livreurs en est déduit");
+    verifie((await page.locator(".bm-table").innerText()).includes("Ce que les livreurs ont gardé"), "ce que les livreurs ont gardé en est déduit");
     verifie(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "rien ne déborde en largeur");
     await capture(page, "gestion-mois-en-argent", true);
     // Tout remettre comme avant : la suite compte ces colis.
     await page.goto(`${C}/gestion/maymar/encaissements`, { waitUntil: "networkidle" });
-    await clic(page, saisi.locator("summary"));
+    await clic(page, saisi.locator("summary", { hasText: "attendu" }));
     await clic(page, saisi.getByRole("button", { name: "Annuler ce versement" }));
     await envoie(saisi.getByRole("button", { name: "Oui, annuler le versement" }));
     await page.waitForURL(/fait=annule/);
-    verifie((await page.locator(".ec-groupe").first().locator(".ec-colis-ligne").count()) === colis, "annulé, ses colis redeviennent à recevoir");
+    verifie((await page.locator(".ec-groupe").first().locator(".ec-semaine:not(.ec-sans-rien) .ec-colis-ligne").count()) === colis, "annulé, ses colis redeviennent à recevoir");
   });
 
   await etape("les données de la boutique, dans un tableur", async () => {
@@ -4808,6 +4845,7 @@ if (section("9")) {
     const du = await page.locator(".bo-lot-du").innerText().catch(() => "");
     verifie(du.includes("à encaisser") && Number(du.replace(/\D/g, "")) === attendu,
       `la barre dit ce que le livreur doit pour ${coches.length > 1 ? `les ${coches.length} colis cochés` : "le colis coché"} (${du.trim() || "rien"})`);
+    verifie(await page.locator(".bo-lot input[name=livree_le]").inputValue() === new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date()), "« Livrées le » : aujourd'hui, à changer si Sami les a remises samedi (alpha, Mourad N088)");
     const livrer = page.getByRole("button", { name: /Marquer livrées, payées/ });
     await t.envoie(page, livrer);
     verifie(await attend(async () => (await message(page)).includes(`${m - 1} colis livré`)), `le point du livreur : ${m - 1} colis livrés d'un geste`);
@@ -5668,6 +5706,22 @@ if (section("12")) {
     await pm.goto(`${G}/encaissements/tva`, { waitUntil: "networkidle" });
     verifie(await pm.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "au téléphone, le tableau tient dans la largeur");
     await capture(pm, "gestion-magasins-tva-mobile", true);
+    // La caisse du mois, magasin par magasin, jour par jour : l'écran et le fichier disent la même chose (alpha, Mourad N093).
+    await p.goto(`${G}/encaissements`, { waitUntil: "networkidle" });
+    await clic(p, p.getByRole("link", { name: "Le mois, jour par jour" }));
+    await p.waitForURL(/encaissements\/caisse/);
+    await p.waitForLoadState("networkidle");
+    const deGabes = p.locator("section", { has: p.locator("h2", { hasText: "Magasin Gabès" }) });
+    const mois = enMillimes(await deGabes.locator(".cm-table tfoot td").first().innerText());
+    const jours = (await deGabes.locator(".cm-table tbody tr td:first-of-type").allInnerTexts()).map(enMillimes);
+    const caisse = (await p.evaluate(async (u) => (await fetch(u)).text(), await p.getByRole("link", { name: "Dans un tableur" }).getAttribute("href"))).replace(/^\uFEFF/, "").trim().split("\r\n").map((l) => l.split(";"));
+    const [ou, dedans] = [caisse[0].indexOf("Magasin"), caisse[0].indexOf("Espèces dans la caisse")];
+    verifie(jours.length > 0 && jours.reduce((a, b) => a + b, 0) === mois && caisse.slice(1).filter((l) => l[ou] === "Magasin Gabès").reduce((a, l) => a + enMillimes(l[dedans]), 0) === mois,
+      `la caisse de Gabès ce mois-ci : ${mois} millimes en espèces, la somme de ses jours et celle du fichier`);
+    await capture(p, "gestion-caisse-du-mois", true);
+    await pm.goto(p.url(), { waitUntil: "networkidle" });
+    verifie(await pm.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "au téléphone, la caisse du mois tient dans la largeur");
+    await capture(pm, "gestion-caisse-du-mois-mobile", true);
     await cm.close();
     verifie((await litBrut(c, "/gestion/quincaillerie-demo/export/clients")) !== 200, "pas le fichier clients");
     await c.close();
@@ -5713,6 +5767,23 @@ if (section("12")) {
     await page.goto(`${G}/stock/journal`, { waitUntil: "networkidle" });
     verifie((await page.locator(".jr-lieu").allInnerTexts()).some((x) => x.includes("Magasin Gabès")), "une colonne pour le lieu de chaque mouvement");
     await capture(page, "gestion-magasins-journal");
+    // Une facture faite avant la livraison : la TVA du mois la nomme, sans la compter (alpha, Nadia N110).
+    const identite = { "legal.raison_sociale": "Quincaillerie d'essai SARL", "legal.adresse": "Route de Gabès, Sfax", "legal.matricule_fiscal": "0000000A/A/M/000" };
+    const deja = await lit(`reglages?select=cle,valeur&boutique_id=eq.${SUD}&cle=like.legal.*`);
+    for (const [c, v] of Object.entries(identite)) await regle(c, v);
+    await page.goto(`${G}/commandes/${encodeURIComponent(colis)}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#facture").getByRole("button", { name: "Faire la facture" }).first());
+    await envoie(page.locator("#facture-faire").getByRole("button", { name: "Faire la facture" }));
+    const faite = new URL(page.url()).pathname.split("/").pop();
+    await page.goto(`${G}/encaissements/tva`, { waitUntil: "networkidle" });
+    const hors = await texte(page.locator("#hors-du-mois"));
+    verifie(hors.includes(`Facture ${faite}`) && hors.includes("de TVA") && /pas encore livré/.test(hors) && /votre comptable/.test(hors), `la TVA du mois dit ce qui est facturé et pas compté (${hors.slice(0, 200)})`);
+    await capture(page, "gestion-tva-facture-pas-comptee", true);
+    for (const c of Object.keys(identite)) {
+      const ancien = deja.find((x) => x.cle === c);
+      if (ancien) await regle(c, ancien.valeur);
+      else await fetch(`${SUPA}/rest/v1/reglages?boutique_id=eq.${SUD}&cle=eq.${c}`, { method: "DELETE", headers: entetes });
+    }
     // Les commandes de ce passage sont rangées (annulées à l'écran par l'équipe, d'ordinaire), et les deux personnes s'en vont.
     for (const n of [colis, servie]) if (n) await change(`commandes?boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(n)}`, { statut: "annulee", motif_annulation: "Fin du parcours" });
     await page.goto(`${G}/equipe`, { waitUntil: "networkidle" });

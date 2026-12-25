@@ -43,6 +43,7 @@ select tests.connecte('proprio_a');
 select public.mouvement_stock(tests.id('A'), tests.id('variante_a'), 100, 'reception', 'Pour le jeu d''essai');
 reset role;
 select pg_temp.partie('a', 10), pg_temp.partie('b', 10), pg_temp.partie('c', 10), pg_temp.partie('d', 2), pg_temp.partie('pro', 10, 'domicile', 30), pg_temp.partie('retrait', 10, 'retrait'), pg_temp.partie('e', 10), pg_temp.partie('f', 10);
+create function tests.aujourdhui_dit() returns text language sql security definer as $$ select private.jour_dit(private.jour_tunis()) $$;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------
@@ -58,7 +59,7 @@ select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'exped
 select is(tests.le('a'), tests.jour(5), 'elle porte le jour de la livraison');
 select is((tests.cmd('a')).cloturee_at, (tests.cmd('a')).livree_at, '… sa clôture aussi : le stock d''un soir passé s''appuie dessus');
 select is((tests.cmd('a')).statut_paiement::text, 'paye', '… encaissée par le livreur, comme avant');
-select matches(tests.mot('a'), '^Livrée le \d+(er)? \S+ \d{4}, notée aujourd''hui$', 'l''historique garde les deux : le jour, et qu''on l''a noté aujourd''hui');
+select matches(tests.mot('a'), '^Livrée le \d+(er)? \S+ \d{4}, notée le ' || tests.aujourdhui_dit() || '$', 'l''historique garde les deux jours, en toutes lettres : relu demain, « aujourd''hui » mentirait');
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('b'), tests.jour(10)), 'livrée le jour même du départ');
 select is((tests.cmd('b')).livree_at, (tests.cmd('b')).expediee_at, 'partie à 15 h : jamais livrée avant d''être partie');
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee') $$, tests.num('c')), 'sans rien dire : aujourd''hui');

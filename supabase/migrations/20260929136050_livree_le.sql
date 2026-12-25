@@ -85,7 +85,7 @@ select pg_temp.retouche('private.trace_statut_commande()',
   $a$coalesce(new.refus_commentaire, new.motif_annulation), private.auteur());$a$,
   $b$coalesce(new.refus_commentaire, new.motif_annulation,
               case when new.statut = 'livree' and private.jour_tunis(new.livree_at) < private.jour_tunis()
-                   then case when new.mode_livraison = 'retrait' then 'Retirée le ' else 'Livrée le ' end || private.jour_dit(private.jour_tunis(new.livree_at)) || ', notée aujourd''hui' end),
+                   then case when new.mode_livraison = 'retrait' then 'Retirée le ' else 'Livrée le ' end || private.jour_dit(private.jour_tunis(new.livree_at)) || ', notée le ' || private.jour_dit(private.jour_tunis()) end),
             private.auteur());$b$,
   $a$      new.cloturee_at := now();$a$,
   $b$      new.cloturee_at := case when new.statut = 'livree' then new.livree_at else now() end;$b$);
