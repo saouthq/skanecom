@@ -16,7 +16,7 @@ export type Groupe =
 export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description: string }[] = [
   { cle: "commandes", titre: "Commandes", icone: "commandes", description: "Qui peut commander, le code de connexion, la confirmation." },
   { cle: "stock", titre: "Stock et achats", icone: "colis", description: "Lieux de stock, colis refusés, prix d'achat, marges et TVA." },
-  { cle: "equipe", titre: "Équipe", icone: "equipe", description: "Ce que voit le rôle Préparation, l'écran d'arrivée." },
+  { cle: "equipe", titre: "Équipe", icone: "equipe", description: "Ce que voit chaque rôle, l'écran d'arrivée." },
   { cle: "livraison", titre: "Livraison", icone: "camion", description: "Tarifs, zones, gouvernorats, poids, retrait en magasin." },
   { cle: "paiement", titre: "Paiement", icone: "billet", description: "Comment l'acheteur règle sa commande." },
   { cle: "vitrine", titre: "Fonctions de la vitrine", icone: "boutique", description: "Prix barrés, favoris, précommandes, lettre, partage…" },

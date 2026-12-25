@@ -158,11 +158,15 @@ function VersLaTva({ r, f, mois, slug, document }: { r: Rapprochement; f: Regist
   const PLACE = 8;
   return (
     <section className="carte" id="rapprochement" aria-labelledby="t-rapprochement">
-      <h2 id="t-rapprochement" className="carte-titre-icone"><Icone nom="billet" /> Des factures à la TVA</h2>
-      <p>
-        {r.lignes.length ? `Une facture compte le jour où elle est faite, la TVA le jour où la vente est livrée. Voici ce qui les sépare ${duMois(mois.nom)}, en dinars.`
-          : `Vos factures et votre TVA ${duMois(mois.nom)} disent la même chose, au millime.`}
-      </p>
+      <div className="carte-tete">
+        <div>
+          <h2 id="t-rapprochement" className="carte-titre-icone"><Icone nom="billet" /> Des factures à la TVA</h2>
+          <p>
+            {r.lignes.length ? `Une facture compte le jour où elle est faite, la TVA le jour où la vente est livrée. Voici ce qui les sépare ${duMois(mois.nom)}, en dinars.`
+              : `Vos factures et votre TVA ${duMois(mois.nom)} disent la même chose, au millime.`}
+          </p>
+        </div>
+      </div>
       <table className="tb-table tva-table fc-tva">
         <caption className="sr-only">Des factures {duMois(mois.nom)} à la TVA du même mois</caption>
         <thead><tr><th scope="col"><span className="sr-only">Ce qui les sépare</span></th><th scope="col">TTC</th><th scope="col">Dont TVA</th></tr></thead>
