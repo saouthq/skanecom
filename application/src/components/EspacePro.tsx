@@ -144,10 +144,10 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
           <input id="pro-siege" name="siege_ligne1" maxLength={200} autoComplete="work street-address" defaultValue={compte?.adresse?.ligne1 ?? ""}
                  placeholder={t.pro.siegeExemple} aria-invalid={erreur?.indice === "siege_ligne1" || erreur?.indice === "adresse" ? true : undefined}
                  aria-describedby="pro-siege-aide pro-erreur" />
-          <p id="pro-siege-aide" className="aide">{t.pro.siegeAide}</p>
+          <p id="pro-siege-aide" className="legende">{t.pro.siegeAide}</p>
         </div>
         <div className="champ">
-          <label htmlFor="pro-siege-ville">{t.pro.siegeVille}</label>
+          <label htmlFor="pro-siege-ville">{t.pro.siegeVille} <span className="facultatif">{t.commande.facultatif}</span></label>
           <input id="pro-siege-ville" name="siege_ville" maxLength={80} autoComplete="work address-level2" defaultValue={compte?.adresse?.ville ?? ""}
                  aria-invalid={erreur?.indice === "siege_ville" ? true : undefined} aria-describedby="pro-erreur" />
         </div>
