@@ -75,6 +75,18 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
     expect(deux[titres.indexOf("Montant de TVA")]).toBe("");
   });
 
+  test("chaque montant qui change un mois a sa date (alpha, Mourad N098)", () => {
+    const c = { numero: "KHE-2027-00009", deduit: 398_000, deduit_le: "2027-01-18T08:20:10Z", rendu: null, rendu_le: null, regle: 3_250_000, regle_le: "2027-01-18" };
+    expect(["deduit", "deduit_le", "rendu_le", "regle_le"].map((cle) => cellule("commandes", c, cle))).toEqual(["398,000", "18/01/2027 09:20", "", "18/01/2027"]);
+    const rendus = [{ le: "2027-01-28T09:00:00Z", quoi: "rendu", montant: 80_000 }, { le: "2027-02-02T09:00:00Z", quoi: "deduit", montant: 20_000 }];
+    expect(cellule("commandes", { ...c, rendus }, "rendus")).toBe("80,000 rendus le 28/01/2027 ; 20,000 déduits le 02/02/2027");
+    expect(versCsv("commandes", [{ numero: "K-1" }])).not.toMatch(/Déduit le|En plusieurs fois|Dernier règlement/);
+    expect(["rendues_le", "livree_le"].map((cle) => cellule("articles", { rendues_le: "2027-01-28T09:00:00Z", livree_le: "2027-01-04T09:00:00Z" }, cle))).toEqual(["28/01/2027 10:00", "04/01/2027 10:00"]);
+    const v = { recu: 240_000, complements: [{ le: "2027-02-08", montant: 40_000 }], frais: 18_000, autres_frais: 8_000, autres_frais_raison: "Retour d'un colis refusé", solde_le: "2027-02-09T09:00:00Z" };
+    expect(["complements", "autres_frais", "autres_frais_raison", "solde_le"].map((cle) => cellule("versements", v, cle))).toEqual(["40,000 reçus le 08/02/2027", "8,000", "Retour d'un colis refusé", "09/02/2027 10:00"]);
+    expect(versCsv("versements", [{ recu: 1 }])).not.toMatch(/plus tard|autres frais|plus attendu/i);
+  });
+
   test("un règlement reçu : son moyen et le motif de son annulation, en mots", () => {
     const csv = versCsv("reglements", [{ recu_le: "2026-12-23", client: "Bâtiplus SARL", moyen: "cheque", reference: "0012345", commande: "K-1", montant: 56000, recu_en_tout: 100000, annule_motif: "impaye" }]);
     expect(csv).toContain("23/12/2026;Bâtiplus SARL;;Chèque;0012345;K-1;56,000;100,000;");

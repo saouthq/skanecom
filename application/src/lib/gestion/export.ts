@@ -32,6 +32,10 @@ const SOCIETE: Colonne[] = [{ cle: "societe", titre: "Société", si_remplie: tr
 /** Le jour où une facture compte dans la TVA ; sinon, pourquoi elle n'y est pas. */
 const compteeLe = (le: unknown, pourquoi: unknown) => (le ? valeur(le, "jour") : pourquoi === "annulee" ? "jamais : commande annulée" : pourquoi ? "pas encore livrée" : "");
 
+/** « 80,000 rendus le 28/01/2026 ; 20,000 rendus le 02/02/2026 » : plusieurs mouvements dans une case, chacun avec son jour (alpha, Mourad N098). */
+const chacunSonJour = (l: unknown) => ((l ?? []) as { le: string; montant: number; quoi?: "rendu" | "deduit" }[])
+  .map((x) => `${valeur(x.montant, "montant")} ${x.quoi === "deduit" ? "déduits" : x.quoi ? "rendus" : "reçus"} le ${/T/.test(x.le) ? DATE.format(new Date(x.le)).slice(0, 10) : valeur(x.le, "jour")}`).join(" ; ");
+
 const ORIGINES: Record<string, string> = { vitrine: "Vitrine", differee: "Vitrine", manuelle: "Saisie par l'équipe", import: "Import" };
 const CANAUX: Record<string, string> = {
   telephone: "Téléphone", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", magasin: "Magasin", autre: "Autre",
@@ -66,15 +70,16 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "base_13", titre: "HT à 13 %", format: "montant", si_remplie: true }, { cle: "tva_13", titre: "TVA 13 %", format: "montant", si_remplie: true },
       { cle: "base_7", titre: "HT à 7 %", format: "montant", si_remplie: true }, { cle: "tva_7", titre: "TVA 7 %", format: "montant", si_remplie: true },
       { cle: "base_0", titre: "Exonéré (0 %)", format: "montant", si_remplie: true }, { cle: "sans_taux", titre: "Sans taux de TVA (TTC)", format: "montant", si_remplie: true },
-      { cle: "deduit", titre: "Déduit de ce qu'il devait", format: "montant", si_remplie: true },
-      { cle: "rendu", titre: "Rendu au client", format: "montant" }, { cle: "rendu_le", titre: "Rendu le", format: "date" }, { cle: "reste", titre: "Total, retours en moins", format: "montant" },
+      { cle: "deduit", titre: "Déduit de ce qu'il devait", format: "montant", si_remplie: true }, { cle: "deduit_le", titre: "Déduit le", format: "date", si_remplie: true },
+      { cle: "rendu", titre: "Rendu au client", format: "montant" }, { cle: "rendu_le", titre: "Rendu le", format: "date" },
+      { cle: "rendus", titre: "En plusieurs fois", de: (l) => chacunSonJour(l.rendus), si_remplie: true }, { cle: "reste", titre: "Total, retours en moins", format: "montant" },
       { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
       // Au magasin : en espèces, par carte, par chèque ou par virement (…_caisse_du_magasin).
       { cle: "paye_par", titre: "Payée au magasin", mots: PAYEES_PAR, si_remplie: true }, { cle: "paye_reference", titre: "Référence du paiement", si_remplie: true },
       { cle: "statut_paiement", titre: "Statut du paiement", mots: STATUTS_PAIEMENT },
       // Un client professionnel qui règle à échéance (paiement.echeance) ; vide pour toutes les autres.
       { cle: "reglement_moyen", titre: "Règlement convenu", mots: MOYENS_REGLEMENT }, { cle: "echeance_le", titre: "Échéance", format: "jour" },
-      { cle: "regle", titre: "Réglé", format: "montant" }, { cle: "transporteur", titre: "Transporteur" },
+      { cle: "regle", titre: "Réglé", format: "montant" }, { cle: "regle_le", titre: "Dernier règlement le", format: "jour", si_remplie: true }, { cle: "transporteur", titre: "Transporteur" },
       { cle: "suivi", titre: "Numéro de suivi" }, { cle: "refus_origine", titre: "Refus : origine", mots: LIBELLES_ORIGINE_REFUS },
       { cle: "refus_commentaire", titre: "Refus : commentaire" }, { cle: "motif_annulation", titre: "Motif d'annulation" },
       { cle: "note_client", titre: "Note du client" }, { cle: "confirmee_le", titre: "Confirmée le", format: "date" },
@@ -92,7 +97,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "total", titre: "Total", format: "montant" }, { cle: "net", titre: "Payé, remise déduite", format: "montant" },
       { cle: "taux", titre: "TVA (%)", format: "nombre", si_remplie: true }, { cle: "ht", titre: "HT", format: "montant", si_remplie: true },
       { cle: "tva", titre: "Montant de TVA", format: "montant", si_remplie: true }, { cle: "rendues", titre: "Pièces rendues", format: "nombre", si_remplie: true },
-      { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
+      // Une vente compte le jour de la livraison, pas celui de la commande.
+      { cle: "rendues_le", titre: "Rendues le", format: "date", si_remplie: true }, { cle: "livree_le", titre: "Livrée le", format: "date", si_remplie: true }, { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
     ],
   },
   // Pas dans Réglages → Données : il se télécharge d'un mois à la fois, depuis « TVA du mois ».
@@ -224,7 +230,9 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     colonnes: [
       { cle: "recu_le", titre: "Reçu le", format: "jour" }, { cle: "transporteur", titre: "Transporteur" },
       { cle: "recu", titre: "Reçu", format: "montant" }, { cle: "attendu", titre: "Attendu", format: "montant" },
-      { cle: "frais", titre: "Frais du livreur", format: "montant" }, { cle: "ecart", titre: "Écart", format: "montant" }, { cle: "colis", titre: "Colis", format: "nombre" },
+      { cle: "complements", titre: "Dont reçu plus tard", de: (l) => chacunSonJour(l.complements), si_remplie: true },
+      { cle: "frais", titre: "Frais du livreur", format: "montant" }, { cle: "autres_frais", titre: "Dont autres frais", format: "montant", si_remplie: true }, { cle: "autres_frais_raison", titre: "Autres frais : pour quoi", si_remplie: true },
+      { cle: "ecart", titre: "Écart", format: "montant" }, { cle: "solde_le", titre: "Écart plus attendu depuis le", format: "date", si_remplie: true }, { cle: "colis", titre: "Colis", format: "nombre" },
       { cle: "commandes", titre: "Commandes" }, { cle: "reference", titre: "Référence" }, { cle: "note", titre: "Note" },
       { cle: "auteur", titre: "Saisi par" }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
       { cle: "annule_le", titre: "Annulé le", format: "date" },
