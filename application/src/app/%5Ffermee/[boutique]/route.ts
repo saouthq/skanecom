@@ -1,3 +1,4 @@
+import { numeroLisible } from "@/lib/legal";
 import { echappe, htmlSobre } from "@/lib/page-sobre";
 import { contactSkanEcom } from "@/lib/console/joindre";
 import { moyensDeJoindre } from "@/lib/joindre-skanecom";
@@ -55,7 +56,7 @@ async function contacts(b: Boutique): Promise<string> {
     return bloc(x.joindreSkanecom, liens, x.sansContactFraude);
   }
   return bloc(x.joindre(b.nom), [
-    b.telephone ? { href: `tel:${lienTel(b.telephone)}`, texte: x.appeler(b.telephone) } : null,
+    b.telephone ? { href: `tel:${lienTel(b.telephone)}`, texte: x.appeler(numeroLisible(b.telephone)) } : null,
     b.whatsapp ? { href: `https://wa.me/${b.whatsapp.replace(/\D/g, "")}`, texte: x.whatsapp } : null,
     b.email ? { href: `mailto:${b.email}`, texte: b.email } : null,
   ].filter((l) => l !== null), x.sansContact);

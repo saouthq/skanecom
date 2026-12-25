@@ -142,7 +142,7 @@ describe("prévenir le client", () => {
     expect(pourquoiRien(p(), s({ message: { etat: "refuse", canal: "sms", le } }))).toContain("message n'est pas parti");
     expect(pourquoiRien(p({ adresse: false }), s())).toContain("n'a pas donné d'adresse e-mail");
     expect(pourquoiRien(p({ courriels: false }), s())).toContain("n'envoie pas d'e-mail aux clients");
-    expect(pourquoiRien(p(), s())).toBe("Aucun message n'est parti : c'est à vous de lui dire.");
+    expect(pourquoiRien(p(), s())).toBe("Aucun message n'est parti : c'est à vous de le lui dire.");
   });
   test("chaque sujet a son titre, chaque signe de la liste son mot", () => {
     expect(TITRE_SUJET.prete("Ines")).toBe("Prévenir Ines : sa commande est prête");

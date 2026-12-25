@@ -589,7 +589,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "whatsapp", titre: "Un message WhatsApp à chaque étape", aide: "Les mêmes étapes, sur WhatsApp. Il faut un compte WhatsApp Business relié (clé de la boutique) et des modèles de messages validés par Meta : écrivez-nous pour le mettre en place." },
                     ]}
                   />
-                  {sms ? <p className="aide" id="compte-sms"><Icone nom="message" taille={14} /> {typographie(`${compteSms(sms)} Une commande livrée en envoie quatre.`)}</p> : null}
+                  {sms ? <p className="aide" id="compte-sms">{typographie(`${compteSms(sms)} Une commande livrée en envoie quatre.`)}</p> : null}
                   <ul className="rg-inters" role="list" id="messages-en-plus">
                     <Interrupteur cle="commande.prevenir_retard" ferme={ferme("commande.prevenir_retard")} valeur={Boolean(v("commande.prevenir_retard"))} titre="Prévenir d'un retard"
                       aide="Le lendemain du dernier jour annoncé, si le colis est encore « En route » : un message dit le retard et la date, une seule fois, entre 9 h et 18 h. Notez « Livrée » le jour même : un client déjà servi le recevrait aussi." />

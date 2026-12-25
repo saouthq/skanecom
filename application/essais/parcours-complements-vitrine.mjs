@@ -1017,7 +1017,7 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     verifie((await page.locator("h1").innerText()) === "Atelier Nour a fermé", `le titre : « ${await page.locator("h1").innerText()} »`);
     verifie((await page.locator("main").innerText()).includes("Vos commandes déjà passées restent ici"), "ses commandes restent, c'est dit");
     const contacts = page.locator("section .contacts a");
-    verifie((await contacts.allInnerTexts()).join(" | ") === "Appeler le 71 340 200 | WhatsApp | bonjour@atelier-nour.exemple.tn", `de quoi la joindre : ${(await contacts.allInnerTexts()).join(" · ")}`);
+    verifie((await contacts.allInnerTexts()).join(" | ") === "Appeler le +216 71 340 200 | WhatsApp | bonjour@atelier-nour.exemple.tn", `de quoi la joindre : ${(await contacts.allInnerTexts()).join(" · ")}`);
     verifie(await page.locator('a[href="tel:+21671340200"]').count() === 1 && await page.locator('a[href="https://wa.me/21671340200"]').count() === 1,
       "le téléphone s'appelle d'un geste, le WhatsApp s'ouvre");
     await capture(page, "cv-boutique-fermee");

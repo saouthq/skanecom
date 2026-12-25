@@ -63,11 +63,11 @@ export function dejaPrevenu(s: EtatSujet, nomDe: (qui: string | null) => string 
 
 /** Rien n'est parti tout seul : pourquoi, en une phrase. */
 export function pourquoiRien(p: Prevenir, s: EtatSujet): string {
-  if (s.courriel?.etat === "refuse") return "Notre e-mail n'est pas parti : c'est à vous de lui dire.";
-  if (s.message?.etat === "refuse") return "Le message n'est pas parti : c'est à vous de lui dire.";
-  if (!p.adresse) return "Ce client n'a pas donné d'adresse e-mail : aucun message n'est parti, c'est à vous de lui dire.";
-  if (!p.courriels) return "Votre boutique n'envoie pas d'e-mail aux clients : c'est à vous de lui dire.";
-  return "Aucun message n'est parti : c'est à vous de lui dire.";
+  if (s.courriel?.etat === "refuse") return "Notre e-mail n'est pas parti : c'est à vous de le lui dire.";
+  if (s.message?.etat === "refuse") return "Le message n'est pas parti : c'est à vous de le lui dire.";
+  if (!p.adresse) return "Ce client n'a pas donné d'adresse e-mail : aucun message n'est parti, c'est à vous de le lui dire.";
+  if (!p.courriels) return "Votre boutique n'envoie pas d'e-mail aux clients : c'est à vous de le lui dire.";
+  return "Aucun message n'est parti : c'est à vous de le lui dire.";
 }
 
 const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", contact: "le nom ou le téléphone de ", articles: "les articles de ", magasin: "le magasin de retrait de ", livraison: "", prix: "le prix de " };
