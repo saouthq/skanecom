@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  FILTRES_CLIENTS, LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, lisClient, messageClients, nomOuNumero, pastilleConfiance, prenomDe, societeACote, tauxRefus, verdictClient,
+  FILTRES_CLIENTS, LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, lisClient, messageClients, nomOuNumero, numeroDuClient, pastilleConfiance, prenomDe, societeACote, tauxRefus, verdictClient,
   type FicheClient,
 } from "@/lib/gestion/clients";
 
@@ -171,5 +174,32 @@ describe("lisClient : un client du fichier, ou créé sur place", () => {
   test("rien, ou une adresse seule : personne", () => {
     expect(lisClient(f({}))).toBeNull();
     expect(lisClient(f({ client_email: "a@b.tn" }))).toBeNull();
+  });
+});
+
+describe("le numéro d'un client ne passe pas dans une adresse (N074)", () => {
+  const ID = "3691d163-fb58-4651-bfea-3bfacde408b6";
+  const base = (ligne: { telephone: string | null } | null, vus: unknown[][] = []) => {
+    const q = { select: () => q, eq: (...a: unknown[]) => { vus.push(a); return q; }, maybeSingle: async () => ({ data: ligne }) };
+    return { from: (t: string) => { vus.push([t]); return q; } } as unknown as SupabaseClient;
+  };
+  test("lu par sa fiche, dans cette boutique", async () => {
+    const vus: unknown[][] = [];
+    expect(await numeroDuClient(base({ telephone: "+21620111222" }, vus), "b", ID)).toBe("+21620111222");
+    expect(vus).toEqual([["clients"], ["boutique_id", "b"], ["id", ID]]);
+  });
+  test("un inconnu, une fiche sans numéro, ou autre chose qu'une fiche : rien, sans même demander", async () => {
+    const vus: unknown[][] = [];
+    expect(await numeroDuClient(base(null), "b", ID)).toBeNull();
+    expect(await numeroDuClient(base({ telephone: null }), "b", ID)).toBeNull();
+    expect(await numeroDuClient(base({ telephone: "x" }, vus), "b", "20111222")).toBeNull();
+    expect(await numeroDuClient(base({ telephone: "x" }, vus), "b", undefined)).toBeNull();
+    expect(vus).toEqual([]);
+  });
+  test("aucun lien du backoffice n'en porte un", () => {
+    const racine = join(import.meta.dir, "../../src/app/%5Fconsole/gestion");
+    const fautifs = (readdirSync(racine, { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx"))
+      .filter((f) => /href=\{[^}\n]*\$\{[^\n]*[?&](tel|telephone|email)=/.test(readFileSync(join(racine, f), "utf8")));
+    expect(fautifs).toEqual([]);
   });
 });

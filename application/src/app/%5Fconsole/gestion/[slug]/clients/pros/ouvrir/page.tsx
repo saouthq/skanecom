@@ -6,12 +6,11 @@ import { ChampsSiege } from "@/components/console/ChampsSiege";
 import { ChoixClient } from "@/components/console/ChoixClient";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { numeroDuClient } from "@/lib/gestion/clients";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import type { ClientTrouve } from "@/lib/gestion/devis";
 
 export const metadata: Metadata = { title: "Ouvrir un compte professionnel" };
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /* ============================================================================
    OUVRIR UN COMPTE PROFESSIONNEL — à un client que la boutique connaît, sans
@@ -35,12 +34,10 @@ export default async function OuvrirComptePro({ params, searchParams }: {
   ]);
   if (!(etat as { actif: boolean } | null)?.actif) notFound();
   let client: ClientTrouve | null = null;
-  if (v.client && UUID.test(v.client)) {
-    const { data: fiche } = await sb.from("clients").select("telephone").eq("boutique_id", boutique.boutique_id).eq("id", v.client).maybeSingle();
-    if (fiche) {
-      const { data: trouves } = await sb.rpc("gestion_chercher_client", { p_boutique_id: boutique.boutique_id, p_recherche: fiche.telephone });
-      client = ((trouves ?? []) as ClientTrouve[]).find((c) => c.id === v.client) ?? null;
-    }
+  const numero = await numeroDuClient(sb, boutique.boutique_id, v.client);
+  if (numero) {
+    const { data: trouves } = await sb.rpc("gestion_chercher_client", { p_boutique_id: boutique.boutique_id, p_recherche: numero });
+    client = ((trouves ?? []) as ClientTrouve[]).find((c) => c.id === v.client) ?? null;
   }
   return (
     <>
