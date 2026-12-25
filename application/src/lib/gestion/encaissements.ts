@@ -119,6 +119,27 @@ export function joursDepuis(iso: string | null, maintenant = Date.now()): number
   return Math.max(0, Math.round((minuit(maintenant) - minuit(new Date(iso).getTime())) / 86_400_000));
 }
 
+/** « Argent chez les livreurs » sur Aujourd'hui. Un seul échange peut faire pencher le compte : le livreur a rendu plus qu'il
+ *  n'a touché, et la ligne disait « −24,900 TND, réclamez le versement » (alpha, Nadia N111). Ce qu'on doit à l'un ne se
+ *  retire pas de ce que l'autre doit : chacun son compte, et seul l'argent à recevoir se réclame. */
+export function argentDesLivreurs(groupes: Pick<GroupeARecevoir, "nombre" | "total_millimes" | "plus_ancienne">[], montant: (m: number) => string, maintenant = Date.now()): { nombre: number; titre: string; detail: string; alerte: boolean } | null {
+  const nombre = groupes.reduce((n, g) => n + g.nombre, 0);
+  if (!nombre) return null;
+  const somme = (de: typeof groupes) => de.reduce((s, g) => s + g.total_millimes, 0);
+  const aRecevoir = groupes.filter((g) => g.total_millimes >= 0), dus = groupes.filter((g) => g.total_millimes < 0);
+  const aRendre = -somme(dus);
+  const colis = aRecevoir.reduce((n, g) => n + g.nombre, 0);
+  if (!colis) return { nombre, titre: "Compte avec les livreurs", detail: `Vous leur devez ${montant(aRendre)} TND, à déduire de leurs prochains colis.`, alerte: false };
+  const jours = aRecevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant)), 0);
+  const alerte = jours > 10;
+  return {
+    nombre, titre: "Argent chez les livreurs", alerte,
+    detail: `${montant(somme(aRecevoir))} TND pour ${colis} colis livré${colis > 1 ? "s" : ""}`
+      + (alerte ? ` · le plus ancien attend depuis ${jours} jours : réclamez le versement.` : " : à rapprocher au prochain versement.")
+      + (aRendre ? ` Et vous devez ${montant(aRendre)} TND à ${dus.length > 1 ? "d'autres livreurs, à déduire de leurs" : "un autre livreur, à déduire de ses"} prochains colis.` : ""),
+  };
+}
+
 /** Les numéros de commande d'un bordereau collé, une fois chacun ; un rang garde tous ses chiffres (« 1000000 »). */
 export const numerosColles = (texte: string): string[] => [...new Set(texte.toUpperCase().match(/[A-Z0-9]{2,6}-\d{4}-\d{3,}/g) ?? [])];
 

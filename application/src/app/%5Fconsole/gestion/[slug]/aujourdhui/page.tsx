@@ -24,7 +24,7 @@ import { PEUT_RELANCER } from "@/lib/gestion/paniers";
 import { duMois, enTnd, PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages";
-import { joursDepuis, type Encaissements, type MaCaisse } from "@/lib/gestion/encaissements";
+import { argentDesLivreurs, type Encaissements, type MaCaisse } from "@/lib/gestion/encaissements";
 import { VotreCaisse } from "@/components/console/CaisseDuSoir";
 import { formateMontant } from "@/lib/prix";
 
@@ -242,10 +242,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const c = e.commandes;
 
   const en = enc as Encaissements | null;
-  const encaisse = en ? (() => {
-    const jours = en.a_recevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, Date.now())), 0);
-    return { colis: en.a_recevoir.reduce((n, g) => n + g.nombre, 0), montant: en.a_recevoir.reduce((n, g) => n + g.total_millimes, 0), jours, enRetard: jours > 10 };
-  })() : null;
+  const livreurs = en ? argentDesLivreurs(en.a_recevoir, formateMontant) : null;
   const demandes = dem as { actif: boolean; site_vitrine: boolean; nouvelles: number; total: number } | null;
   const tacheDemandes: Tache[] = demandes?.actif || demandes?.total
     ? [{ cle: "demandes", nombre: demandes.nouvelles, icone: "message", href: `${base}/demandes`,
@@ -354,13 +351,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
           titre: en.manque.nombre > 1 ? "Versements incomplets" : "Versement incomplet",
           detail: `Il manque ${formateMontant(en.manque.millimes)} TND : réclamez-les au livreur, puis notez ce qui arrive.` }]
       : []),
-    ...(encaisse && encaisse.colis
-      ? [{ cle: "encaissements", nombre: encaisse.colis, icone: "billet" as NomIcone, href: `${base}/encaissements`, enCours: true, alerte: encaisse.enRetard,
-          titre: "Argent chez les livreurs",
-          // Un seul échange peut faire pencher le compte : le livreur a rendu plus qu'il n'a touché.
-          detail: encaisse.montant < 0 ? `Vous leur devez ${formateMontant(-encaisse.montant)} TND, à déduire de leurs prochains colis.`
-            : `${formateMontant(encaisse.montant)} TND pour ${encaisse.colis} colis livré${encaisse.colis > 1 ? "s" : ""}`
-            + (encaisse.enRetard ? ` · le plus ancien attend depuis ${encaisse.jours} jours : réclamez le versement.` : " : à rapprocher au prochain versement.") }]
+    ...(livreurs
+      ? [{ cle: "encaissements", icone: "billet" as NomIcone, href: `${base}/encaissements`, enCours: true, ...livreurs }]
       : []),
     ...(e.modules.sav !== null
       ? [{ cle: "sav", nombre: e.modules.sav, icone: "outil" as const, href: `${base}/sav`,

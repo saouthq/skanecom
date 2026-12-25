@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Prix } from "./Prix";
 import { Vendeur, type VendeurDevis } from "./FeuilleDevis";
 import { montantEnLettres } from "@/lib/en-lettres";
-import { jourFacture, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type DocumentFacture } from "@/lib/factures";
+import { jourFacture, mentionDite, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type DocumentFacture } from "@/lib/factures";
 import { t } from "@/lib/i18n";
 import { nomJuridique, numeroLisible } from "@/lib/legal";
 import { formateMontant } from "@/lib/prix";
@@ -25,6 +25,7 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
   const nu = sansTva(d.contenu);
   // Un avoir partiel : une ligne par taux, sans quantité ni prix.
   const detaille = lignes.some((l) => l.genre !== "avoir");
+  const mention = mentionDite(d);
   const paiement = avoir ? phraseRendu(d.contenu.rendu, d.total_millimes) : phrasePaiement(d);
   return (
     <article className="fd ff" aria-label={x.titreNumero(d.genre, d.numero)} data-detaille={detaille ? "" : undefined}>
@@ -104,9 +105,7 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
         {paiement ? <p className="ff-paiement">{paiement}</p> : null}
         {!avoir && c.echange_de ? <p>{x.echange(c.echange_de)}</p> : null}
         {!avoir && c.code_promo ? <p>{x.code(c.code_promo)}</p> : null}
-        {/* Elle sert souvent à dire comment régler (un RIB, un délai) : sur un avoir, le client n'a rien à payer (alpha, Mourad
-            R2). Sans TVA, c'est la mention d'exonération, que l'avoir doit porter comme la facture. */}
-        {d.contenu.mention && (!avoir || nu) ? <p className="fd-note-texte">{d.contenu.mention}</p> : null}
+        {mention ? <p className="fd-note-texte">{mention}</p> : null}
         <p>{x.enDinars}</p>
       </div>
       <div className="fd-signature ff-cachet"><p className="fd-signature-place">{x.cachet}</p></div>

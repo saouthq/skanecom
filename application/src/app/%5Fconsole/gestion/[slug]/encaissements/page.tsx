@@ -67,12 +67,16 @@ export default async function EncaissementsPage({
 
   // Ses frais par colis, connus de son dernier versement : ce qu'il rend après eux (négatif, ce qu'on lui doit).
   const aRendre = (g: Encaissements["a_recevoir"][number]) => compteDuVersement(g.total_millimes, g.nombre, g.frais_colis_millimes ?? null, null).aRendre;
-  const chez = e.a_recevoir.reduce((s, g) => s + g.total_millimes, 0);
-  const colis = e.a_recevoir.reduce((s, g) => s + g.nombre, 0);
-  const plusAncien = e.a_recevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant.getTime())), 0);
+  // Ce qu'on doit à l'un (un échange rendu) ne se retire pas de ce que l'autre doit : la ligne d'Aujourd'hui dit pareil (argentDesLivreurs).
+  const doivent = e.a_recevoir.filter((g) => g.total_millimes >= 0);
+  const chez = doivent.reduce((s, g) => s + g.total_millimes, 0);
+  const onDoit = chez - e.a_recevoir.reduce((s, g) => s + g.total_millimes, 0);
+  const colis = doivent.reduce((s, g) => s + g.nombre, 0);
+  const plusAncien = doivent.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant.getTime())), 0);
   const ecartFait = Number(messages.ecart ?? 0);
   // Un versement incomplet : cet argent-là aussi est encore chez eux (bêta, Slim S025).
   const manque = e.manque?.millimes ?? 0;
+  const seulOnDoit = onDoit > 0 && !colis && !manque;
   const ecart30 = ecartTrenteJours(e.trente_jours, formateMontant);
   const versement = (v: Versement) => <VersementRecu key={v.id} v={v} slug={slug} action={action} saisit={saisit} aujourdhui={aujourdhui} nomDe={nomDe} />;
 
@@ -156,11 +160,12 @@ export default async function EncaissementsPage({
 
         <section className={`tb-chiffres${pros ? " ec-chiffres-quatre" : ""}`} aria-label="L'argent en un coup d'œil">
           <article className="carte tb-chiffre tb-chiffre-fort">
-            <p className="tb-libelle">{chez + manque < 0 ? "Vous devez aux livreurs" : "Chez les livreurs"}</p>
-            <p className="tb-valeur"><Compteur valeur={Math.abs(chez + manque)} format="montant" /> <span>TND</span></p>
+            <p className="tb-libelle">{seulOnDoit ? "Vous devez aux livreurs" : "Chez les livreurs"}</p>
+            <p className="tb-valeur"><Compteur valeur={seulOnDoit ? onDoit : chez + manque} format="montant" /> <span>TND</span></p>
             <p className="tb-detail">
-              {colis ? `${colis} colis livré${colis > 1 ? "s" : ""}, pas encore reversé${colis > 1 ? "s" : ""}` : manque ? "tous les colis sont reversés" : "tout est reversé"}
+              {seulOnDoit ? "à déduire de leurs prochains colis" : colis ? `${colis} colis livré${colis > 1 ? "s" : ""}, pas encore reversé${colis > 1 ? "s" : ""}` : manque ? "tous les colis sont reversés" : "tout est reversé"}
               {colis && plusAncien >= 1 ? ` · le plus ancien il y a ${plusAncien} j` : ""}
+              {onDoit && !seulOnDoit ? <><br />et vous devez {formateMontant(onDoit)} à un autre livreur</> : null}
               {manque ? <><br /><b className="ec-retard"><a href="#t-versements">{colis ? "dont " : ""}{formateMontant(manque)}{colis ? " qui manquent" : " manquent"} sur {e.manque!.nombre > 1 ? `${e.manque!.nombre} versements` : "un versement"}</a></b></> : null}
             </p>
           </article>

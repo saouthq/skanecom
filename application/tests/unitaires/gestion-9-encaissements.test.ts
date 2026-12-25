@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
+import { TRESORERIE, argentDesLivreurs, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -46,6 +46,25 @@ describe("joursDepuis : les jours écoulés, jamais négatifs", () => {
 
   test("sans « maintenant », la date du jour sert", () => {
     expect(joursDepuis(new Date(Date.now() - 3 * 86_400_000 - 1000).toISOString())).toBe(3);
+  });
+});
+
+describe("argentDesLivreurs : la ligne d'Aujourd'hui", () => {
+  const maintenant = Date.parse("2027-02-05T12:00:00Z");
+  const g = (nombre: number, total_millimes: number, jour: string | null) => ({ nombre, total_millimes, plus_ancienne: jour && `2027-${jour}T10:00:00Z` });
+  const dit = (...groupes: ReturnType<typeof g>[]) => argentDesLivreurs(groupes, (m) => (m / 1000).toFixed(3).replace(".", ","), maintenant);
+  test("rien chez eux : pas de ligne", () => expect(dit()).toBeNull());
+  test("ce qu'ils doivent, et ce qui traîne", () => {
+    expect(dit(g(1, 64_000, "02-01"))).toEqual({ nombre: 1, titre: "Argent chez les livreurs", alerte: false, detail: "64,000 TND pour 1 colis livré : à rapprocher au prochain versement." });
+    expect(dit(g(2, 64_000, "01-10"), g(1, 10_000, "02-01"))).toEqual({ nombre: 3, titre: "Argent chez les livreurs", alerte: true, detail: "74,000 TND pour 3 colis livrés · le plus ancien attend depuis 26 jours : réclamez le versement." });
+  });
+  // Un échange rendu, livré il y a trois semaines : elle disait « −24,900 TND, réclamez le versement » (alpha, Nadia N111).
+  test("quand c'est la boutique qui doit, rien ne se réclame", () => {
+    expect(dit(g(1, -24_900, "01-10"))).toEqual({ nombre: 1, titre: "Compte avec les livreurs", alerte: false, detail: "Vous leur devez 24,900 TND, à déduire de leurs prochains colis." });
+  });
+  test("l'un doit, à l'autre on doit : chacun son compte", () => {
+    expect(dit(g(1, 100_000, "02-01"), g(1, -24_900, "01-10"))).toMatchObject({ nombre: 2, alerte: false, detail: "100,000 TND pour 1 colis livré : à rapprocher au prochain versement. Et vous devez 24,900 TND à un autre livreur, à déduire de ses prochains colis." });
+    expect(dit(g(1, 100_000, "02-01"), g(1, -20_000, null), g(1, -4_900, null))?.detail).toEndWith("Et vous devez 24,900 TND à d'autres livreurs, à déduire de leurs prochains colis.");
   });
 });
 

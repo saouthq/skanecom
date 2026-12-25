@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FeuilleFacture } from "@/components/FeuilleFacture";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
-import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type DocumentFacture, type PaiementFacture } from "@/lib/factures";
+import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, mentionDite, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type DocumentFacture, type PaiementFacture } from "@/lib/factures";
 import { ceQuiManque, messageFacture } from "@/lib/gestion/factures";
 import { t } from "@/lib/i18n";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
@@ -34,7 +34,8 @@ describe("la feuille imprimée", () => {
 /* Le RIB et le délai de paiement s'imprimaient sur l'avoir, où le client n'a rien à payer (mourad R2) ; et la pièce
    rendue d'un échange s'y lisait « remise » (nadia N101). */
 describe("la feuille d'une facture, et de son avoir", () => {
-  const MENTION = "Règlement par virement, RIB 08 000 0000000000000 00";
+  const EXONEREE = "TVA non applicable, régime forfaitaire.";
+  const MENTION = `${EXONEREE} Règlement par virement, RIB 08 000 0000000000000 00`;
   const feuille = (genre: "facture" | "avoir", taux: number | null, echange_de: string | null = null) => clair(renderToStaticMarkup(createElement(FeuilleFacture, { d: {
     numero: "FA-2026-0001", genre, emise_le: "2026-12-24T10:00:00Z", total_millimes: 24_900, ht_millimes: 20_924, timbre_millimes: 0, client: "Ines", motif: null, jeton: JETON, annulee_par: null, facture: null,
     commande: "DAR-2", avoirs: [], jeton_facture: null,
@@ -48,7 +49,10 @@ describe("la feuille d'une facture, et de son avoir", () => {
     expect(feuille("facture", 19)).toContain(MENTION);
     expect(feuille("avoir", 19)).not.toContain("RIB");
   });
-  test("sauf sans TVA : elle dit pourquoi, et l'avoir le dit aussi", () => expect(feuille("avoir", null)).toContain(MENTION));
+  test("sauf sans TVA : elle dit pourquoi, et l'avoir le dit aussi, sans le RIB", () => {
+    expect(feuille("avoir", null)).toContain(EXONEREE);
+    expect(feuille("avoir", null)).not.toContain("RIB");
+  });
   test("un échange : la pièce rendue est déduite, ce n'est pas une remise", () => {
     expect(feuille("facture", 19, "DAR-1")).toContain("pièce rendue déduite 68,000");
     expect(feuille("facture", 19, "DAR-1")).not.toContain("remise 68,000");
@@ -94,6 +98,23 @@ describe("ce que la facture dit du paiement", () => {
     expect(paie({ paye: true, paye_par: "especes" }, { sur_place: true, mode_livraison: "retrait" })).toStartWith("Payée au magasin, ");
     expect(paie({ mode: "konnect", paye: true })).toBe("Payée en ligne.");
     expect(paie({ mode: "konnect" })).toBe("À payer en ligne.");
+  });
+  // La facture de l'école disait « Payée à la livraison » et, dessous, « Règlement par chèque ou virement » (alpha, clients N078).
+  test("la phrase au bas ne redit pas comment la payer quand elle l'est", () => {
+    const RIB = "Règlement par chèque ou virement à Khelil Matériaux S.A.R.L. BIAT Sfax, RIB 08 700 0001 (essai).";
+    const bas = (mention: string | null, ...a: Parameters<typeof contenu>) => mentionDite({ genre: "facture", total_millimes: 67_000, contenu: { ...contenu(...a), mention } });
+    const reglement = { moyen: "virement" as const, delai: 30, echeance_le: "2027-01-20" };
+    // Reste à payer : elle dit comment.
+    for (const p of [{}, { mode: "konnect" }, { reglement }, { reglement: { ...reglement, reste_millimes: 7_000 } }, null]) expect(bas(RIB, p)).toBe(RIB);
+    // Payée, soldée, ou vendue au magasin.
+    for (const p of [{ paye: true }, { mode: "konnect", paye: true }, { reglement, paye: true }, { reglement: { ...reglement, reste_millimes: 0 } }, { par_avoir_millimes: 67_000, avoir: "AV12" }]) expect(bas(RIB, p)).toBeNull();
+    expect(bas(RIB, {}, { sur_place: true })).toBeNull();
+    // Le reste s'y lit toujours : un merci, un régime fiscal, une pénalité, et le M. d'un nom ne coupe pas sa phrase.
+    expect(bas(`Merci de votre confiance. ${RIB}`, { paye: true })).toBe("Merci de votre confiance.");
+    expect(bas("Exonérée de TVA. Paiement à 30 jours.\nÀ régler à M. Khelil.\nÀ bientôt !", { paye: true })).toBe("Exonérée de TVA. À bientôt !");
+    for (const x of ["TVA payée par virement au Trésor.", "Tout retard de paiement par chèque est facturé.", "Nos conditions de paiement sont affichées au magasin.", "Paiements comptants acceptés."]) expect(bas(x, { paye: true })).toBe(x);
+    expect(bas("  ", { paye: true })).toBeNull();
+    expect(bas(null, {})).toBeNull();
   });
   test("à échéance ; réglée depuis", () => {
     const reglement = { moyen: "virement" as const, delai: 30, echeance_le: "2027-01-20" };
