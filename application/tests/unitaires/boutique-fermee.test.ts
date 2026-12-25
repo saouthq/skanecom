@@ -11,8 +11,11 @@ describe("adresseDuClient", () => {
     }
     for (const p of ["/", "/catalogue", "/panier", "/commande", "/commande/merci", "/produit/x", "/suivi/x", "/facture", "/contact"]) expect(adresseDuClient(p, "GET")).toBe(false);
   });
+  test("la page de fin d'une commande passée juste avant : la vraie quand la boutique n'est qu'en pause", () => {
+    expect([adresseDuClient("/commande/merci", "GET", true), adresseDuClient("/commande/merci", "GET"), adresseDuClient("/commande", "GET", true)]).toEqual([true, false, false]);
+  });
   test("les gestes de ses commandes ; commander, jamais", () => {
-    for (const p of ["/suivi/chercher", "/commande/annuler", "/commande/dire", "/commande/corriger", "/commande/oublier", "/compte/code-sms", "/compte/code-email", "/compte/prevenir", "/compte/sav/photos", "/erreur"]) expect(adresseDuClient(p, "POST")).toBe(true);
+    for (const p of ["/suivi/chercher", "/commande/annuler", "/commande/dire", "/commande/corriger", "/commande/oublier", "/commande/retrouver", "/compte/code-sms", "/compte/code-email", "/compte/prevenir", "/compte/sav/photos", "/erreur"]) expect(adresseDuClient(p, "POST")).toBe(true);
     for (const p of ["/commande/passer", "/panier", "/suivi", "/compte", "/paiement/konnect"]) expect(adresseDuClient(p, "POST")).toBe(false);
     expect(adresseDuClient("/suivi", "PUT")).toBe(false);
   });

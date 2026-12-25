@@ -2375,6 +2375,14 @@ export const fr = {
     rienCommande: "Rien n'a été commandé, et rien ne vous sera demandé.",
     /** Suspendue pour fraude : les liens qui suivent mènent à SkanEcom, pas à la boutique. */
     skanecomRepond: "Une question ? SkanEcom, qui héberge cette boutique, vous répond :",
+    /** Elle réessaie après une réponse perdue, et l'on ne peut pas encore savoir si le premier envoi est passé. */
+    peutEtrePassee: "La boutique ne prend pas de commandes en ce moment. Votre premier envoi est peut-être arrivé, et nous ne pouvons pas encore le vérifier. Revenez ici un peu plus tard : s'il est passé, cette page vous le dira.",
+    /** La page de fin d'une commande passée juste avant la fermeture. */
+    passee: (numero: string) => `Votre commande ${numero} est bien enregistrée`,
+    passeeTexte: {
+      suspendue: (nom: string) => `Il n'y a rien à renvoyer. ${nom} est fermée en ce moment : vous suivez votre commande ici, et vous lui écrivez.`,
+      fermee: (nom: string) => `Il n'y a rien à renvoyer. ${nom} a fermé depuis : vous suivez votre commande ici, et vous pouvez encore l'annuler tant qu'elle n'est pas partie.`,
+    },
     gesteImpossible: "Votre demande n'est pas partie.",
     reste: "Vos commandes déjà passées restent ici : vous les suivez, vous lui écrivez, et vous annulez ce qui peut encore l'être.",
     /** Les sept derniers jours d'une boutique qui ferme à une date (alpha, console N128). */

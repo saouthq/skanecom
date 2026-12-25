@@ -132,8 +132,8 @@ export default async function RacineBoutique({ children, params }: Props) {
             <a href="/?apercu=fin">{t.apercu.quitter}</a>
           </p>
         ) : null}
-        {/* La commande partie dont la réponse s'est perdue : retrouvée au retour, sur toutes les pages. */}
-        {cadre.siteVitrine || cadre.apercu || cadre.fermee ? null : <CommandeRetrouvee boutique={cadre.boutique.slug} />}
+        {/* La commande partie dont la réponse s'est perdue : retrouvée au retour, sur toutes les pages, même si elle a fermé depuis. */}
+        {cadre.siteVitrine || cadre.apercu ? null : <CommandeRetrouvee boutique={cadre.boutique.slug} />}
         {cadre.fermee ? (
           <FournisseurCommande ouverte={false}>
             <EnteteFermee cadre={cadre} />

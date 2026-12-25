@@ -21,12 +21,16 @@ export type Fermee = { etat: EtatFermee; fraude: boolean };
 export const SEGMENT_FERMEE = "ferme";
 
 const PAGES = /^\/(suivi|compte|compte\/recu|facture\/[^/]+|conditions-de-vente|garantie-et-sav|mentions-legales|confidentialite)$/;
-const GESTES = /^\/(suivi\/chercher|commande\/(annuler|dire|corriger|oublier)|compte\/(code-email|code-sms|prevenir|sav\/photos)|erreur)$/;
+const GESTES = /^\/(suivi\/chercher|commande\/(annuler|dire|corriger|oublier|retrouver)|compte\/(code-email|code-sms|prevenir|sav\/photos)|erreur)$/;
+
+/** La page de fin d'une commande passée juste avant. En pause, la boutique travaille : la vraie. Suspendue ou fermée, elle promettrait
+ *  pour elle (« la boutique vous appelle ») : app/_fermee dit que la commande est enregistrée, et où la suivre. */
+export const PAGE_DE_FIN = "/commande/merci";
 
 /** Cette adresse reste-t-elle au client quand la vitrine est fermée ? Lire, puis les gestes de ses commandes. Jamais acheter. */
-export function adresseDuClient(chemin: string, methode: string): boolean {
+export function adresseDuClient(chemin: string, methode: string, pause = false): boolean {
   const propre = chemin.length > 1 ? chemin.replace(/\/+$/, "") : chemin;
-  return methode === "GET" || methode === "HEAD" ? PAGES.test(propre) : methode === "POST" && GESTES.test(propre);
+  return methode === "GET" || methode === "HEAD" ? PAGES.test(propre) || (pause && propre === PAGE_DE_FIN) : methode === "POST" && GESTES.test(propre);
 }
 
 /** Un geste envoyé par le code d'une page (fetch, en JSON), et pas par un formulaire : il attend une réponse qu'il sait lire,

@@ -1,5 +1,7 @@
 import { envoiSansReponse, gardeCode, noteCommandePassee, oublieCleDeCommande } from "./commande";
+import { t } from "./i18n";
 import { videPanier } from "./panier";
+import { typographie } from "./typographie";
 
 /** La commande est passée (la réponse l'a dit, ou on l'a retrouvée au retour) : tout se range d'un bloc, sans
  *  attendre la page de fin. Fermée juste après « Confirmer », elle ne s'ouvrait jamais, le panier restait plein, et
@@ -32,4 +34,12 @@ export async function retrouveCommande(boutique: string): Promise<{ numero: stri
   if (!r.ok || !r.numero) return "rien";
   rangeCommandePassee(boutique, r.numero, envoi.express);
   return { numero: r.numero };
+}
+
+/** « Elle ne prend plus de commandes, rien n'a été commandé » : faux si un envoi d'avant, resté sans réponse, était passé.
+ *  On le cherche d'abord. Retrouvé : son numéro ; introuvable : la phrase du serveur ; impossible à vérifier : on le dit. */
+export async function retrouveAvantDeDire(boutique: string, phrase: string): Promise<{ numero: string } | { phrase: string }> {
+  const passee = await retrouveCommande(boutique);
+  if (passee === "rien") return { phrase };
+  return passee === "injoignable" ? { phrase: typographie(t.fermee.peutEtrePassee) } : passee;
 }

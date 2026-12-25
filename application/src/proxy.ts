@@ -3,7 +3,7 @@ import { EN_TETE_CHEMIN, EN_TETE_GESTE } from "@/lib/console/suite";
 import { EN_TETE_PORTE, HOTE_CONSOLE, HOTE_GESTION, PORTES_SEPAREES, cheminDeGestion, type Porte } from "@/lib/console/portes";
 import { createServerClient } from "@supabase/ssr";
 import { hoteDe, resoudre } from "@/lib/annuaire";
-import { SEGMENT_FERMEE, adresseDuClient, gesteDePage, phraseFermee } from "@/lib/boutique-fermee";
+import { PAGE_DE_FIN, SEGMENT_FERMEE, adresseDuClient, gesteDePage, phraseFermee } from "@/lib/boutique-fermee";
 import type { RefusFermee } from "@/lib/boutique-non-servie";
 import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenance";
 import { pagePrivee } from "@/lib/page-privee";
@@ -231,7 +231,7 @@ async function aiguiller(request: NextRequest): Promise<Response> {
         if ((b || m.plateforme) && !(jeton && (await apercuValide(resolution.slug, jeton)))) {
           // Cette boutique seule est en pause, et elle avait ouvert : ses clients gardent leurs commandes.
           const garde = Boolean(b?.ouverte) && !m.plateforme;
-          if (garde && adresseDuClient(pathname, request.method)) return pagesDuClient(request, resolution.slug);
+          if (garde && adresseDuClient(pathname, request.method, true)) return pagesDuClient(request, resolution.slug);
           // Une page restée ouverte : sa réponse, qu'elle sait lire, pas la page d'attente.
           if (gesteDePage(request.method, request.headers.get("content-type"))) {
             const refus: RefusFermee = { ok: false, raison: "fermee", message: phraseFermee("pause", b?.nom ?? m.noms?.[resolution.slug] ?? null, pathname.startsWith("/commande/")), joindre: [] };
@@ -283,7 +283,8 @@ async function aiguiller(request: NextRequest): Promise<Response> {
       }
       if (resolution.slug && (resolution.statut === "suspendue" || resolution.statut === "fermee")
           && (request.method === "GET" || request.method === "HEAD" || gesteDePage(request.method, request.headers.get("content-type")))) {
-        const r = NextResponse.rewrite(new URL(`/_fermee/${resolution.slug}${request.method === "POST" && pathname.startsWith("/commande/") ? "?commande" : ""}`, request.url));
+        const quoi = request.method === "POST" ? (pathname.startsWith("/commande/") ? "?commande" : "") : pathname === PAGE_DE_FIN ? "?merci" : "";
+        const r = NextResponse.rewrite(new URL(`/_fermee/${resolution.slug}${quoi}`, request.url));
         r.headers.set("x-robots-tag", "noindex, nofollow");
         r.headers.set("content-security-policy", "frame-ancestors 'none'");
         r.headers.set("referrer-policy", "same-origin");
