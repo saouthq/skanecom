@@ -365,8 +365,9 @@ await etape("les boutiques de démonstration à part : la synthèse ne compte qu
   verifie((await page.getByRole("status").first().innerText()).includes("Boutique cliente, en préparation"), "« C'est une boutique cliente » : dit, enregistré");
   verifie((await page.locator(".page-tete .statut").innerText()) === "En préparation", "elle repasse « en préparation » : elle s'ouvrira comme une boutique neuve");
   const fermee = await ctx.newPage();
-  const rf = await attendsVitrine(fermee, t.adresse("maison.localhost") + "/", 503);
-  verifie(rf.status() === 503, `sa vitrine est fermée au public (HTTP ${rf.status()})`);
+  const rf = await attendsVitrine(fermee, t.adresse("maison.localhost") + "/", 404);
+  const dit = (await fermee.locator("h1").innerText()).trim();
+  verifie(rf.status() === 404 && dit === "Dar Alia ouvre bientôt", `sa vitrine est fermée au public (HTTP ${rf.status()}, « ${dit} »)`);
   await fermee.close();
   verifie(!(await page.locator("h1").first().innerText()).includes("Démonstration"), "l'étiquette quitte l'en-tête");
   verifie((await page.locator("section:has(#t-journal)").innerText()).includes("Cliente ou démonstration"), "le journal de la boutique trace le geste");
@@ -378,7 +379,7 @@ await etape("les boutiques de démonstration à part : la synthèse ne compte qu
   verifie((await page.locator("h1").first().innerText()).includes("Démonstration"), "et redevient une démonstration");
   await clic(page, page.locator(".page-actions summary", { hasText: "Ouvrir la boutique" }));
   await envoie(page, page.locator(".page-actions").getByRole("button", { name: /^Ouvrir au public/ }));
-  verifie((await page.locator(".page-tete .statut").innerText()) === "Active", "rouverte, comme avant");
+  verifie((await page.locator(".page-tete .statut").innerText()) === "Ouverte", "rouverte, comme avant");
 });
 
 await etape("« À surveiller » rangé : ce qui presse, à plus tard d'un geste ; les informations repliées", async () => {
@@ -2819,8 +2820,8 @@ await etape("la galerie des e-mails, aux couleurs de la boutique choisie", async
   await pause(600);
   const liste = page.getByRole("navigation", { name: "E-mails", exact: true });
   const noms = await liste.getByRole("link").allInnerTexts();
-  verifie(noms.length === 10 && ["Commande reçue", "En route", "Livrée", "Nouvelle commande (équipe)"].every((n) => noms.some((x) => x.includes(n))),
-    "dix e-mails dans la liste : le code, la nouvelle adresse, la lettre (confirmer, déjà inscrit), l'invitation, le mot de passe, et les quatre de la commande");
+  verifie(noms.length === 13 && ["Commande reçue", "Confirmée", "En route", "Livrée", "Annulée", "Nouvelle commande (équipe)", "Sa facture SkanEcom"].every((n) => noms.some((x) => x.includes(n))),
+    "treize e-mails dans la liste : le code, la nouvelle adresse, la lettre (confirmer, déjà inscrit), l'invitation, le mot de passe, la facture SkanEcom, et les six de la commande");
   verifie(await page.locator(".crl-cadre").count() === 1, "un seul aperçu à la fois, pas dix empilés");
   const sujet = await page.locator(".crl-sujet").first().innerText();
   verifie(/^Votre code de connexion — .+/.test(sujet), `le sujet dit qui écrit : « ${sujet} »`);
