@@ -74,8 +74,8 @@ export type DocumentFacture = Omit<FactureLue, "envoyee_le" | "envoyee_a"> & {
   avoirs: { numero: string; emise_le: string; total_millimes: number; jeton: string }[];
   /** Un avoir : le lien de sa facture. */
   jeton_facture: string | null;
-  /** Où en est le règlement AUJOURD'HUI (private.reglement_du_jour) : jamais sur la feuille, à côté. */
-  aujourdhui?: { reglement: ReglementConvenu | null; payee: boolean };
+  /** Où en est le règlement AUJOURD'HUI (private.reglement_du_jour) : jamais sur la feuille, à côté. `close`, `a_regler` : depuis …136295. */
+  aujourdhui?: { reglement: ReglementConvenu | null; payee: boolean; close?: "annulee" | "refusee" | null; /** Son argent est encore attendu. */ a_regler?: boolean };
 };
 
 const JOUR = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
@@ -147,15 +147,23 @@ const POUR_PAYER = /\b(?:RIB|IBAN)\b|virement|ch[èe]que|^(?:r[èe]glement|paiem
 /** Ce que la loi, ou le contrat, demande d'y lire même payée ; et comment la boutique rend l'argent, qui ne sert qu'une fois payée. */
 const A_GARDER = /(?<!\p{L})(?:TVA|taxes?|exon[ée]r|r[ée]gime|article|retenue|p[ée]nalit|retard|escompte|rembours|rendu|garanti)/iu;
 
-/** Ce qui a changé depuis la feuille : payée, un règlement reçu, une échéance déplacée ; null quand elle dit encore vrai. La
- *  feuille dit « À régler par chèque » pour toujours, et le client qui la rouvrait n'avait pas d'autre réponse. */
-export function reglementDepuis(d: Pick<DocumentFacture, "genre" | "annulee_par" | "contenu" | "total_millimes" | "aujourdhui">): string | null {
-  const p = d.contenu.paiement, a = d.aujourdhui;
+/** Ce qui a changé depuis la feuille : payée, un règlement reçu ou repris, une échéance déplacée, la commande annulée ; null
+ *  quand elle dit encore vrai. La feuille dit « À régler par chèque » pour toujours, et le client qui la rouvrait n'avait pas
+ *  d'autre réponse ; à l'inverse, « Réglée par chèque » y reste écrit quand le chèque revient impayé (alpha, Nadia N112 et N113).
+ *  Une ancienne ajoute son timbre au total, que la commande ne demande pas : tant qu'il reste à régler, on dit combien. */
+export function reglementDepuis(d: Pick<DocumentFacture, "genre" | "annulee_par" | "contenu" | "total_millimes" | "timbre_millimes" | "aujourdhui">): string | null {
+  const p = d.contenu.paiement, a = d.aujourdhui, x = t.lienFacture.depuis;
   if (d.genre === "avoir" || d.annulee_par || !p || !a) return null;
+  if (a.close) return x.close[a.close];
   const du = d.total_millimes - p.par_avoir_millimes;
-  if (!a.reglement) return a.payee && !p.paye && !p.reglement && du > 0 && !d.contenu.commande.sur_place ? "payée" : null;
-  const [avant, maintenant] = [p.reglement, a.reglement].map((r) => r && ouEnEstSaCommande(r, du, formatePrix));
-  return maintenant === avant || p.paye ? null : maintenant;
+  const { sur_place, mode_livraison } = d.contenu.commande;
+  const attendu = x.aRegler(mode_livraison === "retrait");
+  const avant = p.reglement ? ouEnEstSaCommande(p.reglement, du, formatePrix) : p.paye || sur_place ? x.payee : attendu;
+  const maintenant = a.reglement ? ouEnEstSaCommande(a.reglement, du, formatePrix) : a.a_regler ? attendu : a.payee ? x.payee : avant;
+  const reste = a.reglement ? resteDe(a.reglement, du) : a.a_regler ? du : 0;
+  if (reste > 0 && timbreEnPlus(d)) return x.sansTimbre(maintenant, formatePrix(reste), formatePrix(d.timbre_millimes));
+  // Payée ce jour-là, et encore : rien de neuf.
+  return maintenant === avant || du <= 0 || (p.paye && reste <= 0) ? null : maintenant;
 }
 
 /** La phrase au bas (réglage facture.mention), telle qu'on l'imprime. La facture de l'école disait « Payée à la livraison »

@@ -2079,6 +2079,13 @@ export const fr = {
     chapoAvoir: "Il corrige une facture : gardez-les ensemble.",
     annulee: (numero: string) => `Cette facture est annulée par l'avoir ${numero}.`,
     aujourdhui: (dit: string) => `Où en est son règlement aujourd'hui : ${dit}. La feuille garde ce qui était vrai le jour de la facture.`,
+    /** Ce qui a changé depuis la feuille (reglementDepuis). */
+    depuis: {
+      payee: "payée",
+      aRegler: (retrait: boolean) => (retrait ? "à régler au retrait" : "à régler à la livraison"),
+      close: { annulee: "rien à régler, la commande est annulée", refusee: "rien à régler, la commande a été refusée" },
+      sansTimbre: (dit: string, reste: string, timbre: string) => `${dit}, ${reste} sans le timbre de ${timbre} (il reste à la charge de la boutique)`,
+    },
     voirAvoir: (numero: string) => `Lire l'avoir ${numero}`,
     voirFacture: (numero: string) => `Lire la facture ${numero}`,
     imprimer: "Imprimer",

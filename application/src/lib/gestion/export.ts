@@ -125,7 +125,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "facture", titre: "Sur la facture", si_remplie: true }, { cle: "commande", titre: "Commande" }, { cle: "nom", titre: "Client" }, { cle: "matricule_fiscal", titre: "Matricule fiscal" },
       { cle: "taux", titre: "TVA (%)", format: "nombre", si_remplie: true }, { cle: "ht", titre: "HT", format: "montant" }, { cle: "tva", titre: "Montant de TVA", format: "montant" },
       { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "timbre", titre: "Timbre fiscal", format: "montant", si_remplie: true },
-      { cle: "timbre_par", titre: "Timbre payé par", mots: { boutique: "La boutique", client: "Le client, en plus du TTC" }, si_remplie: true }, { cle: "motif", titre: "Motif", si_remplie: true },
+      { cle: "timbre_par", titre: "Timbre, pour qui", mots: { boutique: "À la charge de la boutique", client: "Demandé au client, en plus du TTC" }, si_remplie: true }, { cle: "motif", titre: "Motif", si_remplie: true },
       // Le jour qui la fait entrer dans la TVA, ou pourquoi elle n'y est pas encore (…_factures_hors_du_mois).
       { cle: "tva_le", titre: "Livrée ou rendue le (TVA)", de: (l) => compteeLe(l.tva_le, l.pourquoi) },
     ],

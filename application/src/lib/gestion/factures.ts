@@ -70,7 +70,7 @@ export type Rapprochement = { ttc: number; tva: number; lignes: EcartTva[] };
 
 export type RegistreFactures = {
   nombre: number; factures: number; avoirs: number; ht_millimes: number; total_millimes: number; timbre_millimes: number;
-  /** Dont ceux des factures d'avant …136200, que le client payait en plus. */
+  /** Dont ceux des factures d'avant …136200, demandés au client en plus du total. */
   timbre_en_plus_millimes?: number;
   documents: LigneRegistre[];
   /** Pour un mois entier seulement ; null aussi quand la boutique ne compte pas de TVA. */
@@ -89,17 +89,23 @@ export function sansTvaDit(s: Pick<FactureDeCommande, "sans_tva" | "tva_dite" | 
   return { attention: false, phrase: "Sans TVA : votre boutique n'en facture pas.", geste: "Changer" };
 }
 
-/** Les timbres du mois, et qui les paie : une facture d'avant le demandait au client, et elle le demande toujours. */
+/** Les timbres du mois, et à qui ils sont écrits. Une facture d'avant le demandait au client en plus du total : elle le demande
+ *  toujours, mais rien ne dit qu'il l'a payé, le livreur encaisse le total de la commande (alpha, dernier tour). */
 export function ditTimbres(f: Pick<RegistreFactures, "timbre_millimes" | "timbre_en_plus_millimes">): string | null {
   const enPlus = f.timbre_en_plus_millimes ?? 0, aCharge = f.timbre_millimes - enPlus;
   if (!f.timbre_millimes) return null;
   if (!enPlus) return `Timbres fiscaux, à votre charge : ${formatePrix(aCharge)}.`;
-  if (!aCharge) return `Timbres payés en plus par vos clients : ${formatePrix(enPlus)}.`;
-  return `Timbres fiscaux : ${formatePrix(aCharge)} à votre charge, ${formatePrix(enPlus)} payés en plus par vos clients.`;
+  if (!aCharge) return `Timbres demandés en plus à vos clients : ${formatePrix(enPlus)}.`;
+  return `Timbres fiscaux : ${formatePrix(aCharge)} à votre charge, ${formatePrix(enPlus)} demandés en plus à vos clients.`;
 }
 /** Le timbre d'une ligne du journal, à côté d'un total qui ne le compte pas. */
 export const ditTimbre = (d: Pick<FactureLue, "timbre_millimes" | "regles">): string | null =>
   !d.timbre_millimes ? null : timbreEnPlus(d) ? `+ ${formatePrix(d.timbre_millimes)} de timbre` : `timbre ${formatePrix(d.timbre_millimes)}`;
+
+/** Le timbre compris dans le total d'une ancienne facture : la carte de la commande montrait 339,000 à côté de « À encaisser
+ *  338,000 », sans dire d'où venait le dinar (alpha, Nadia N112). */
+export const timbreCompris = (d: Pick<FactureLue, "genre" | "total_millimes" | "timbre_millimes" | "regles">): string | null =>
+  d.genre === "avoir" || !timbreEnPlus(d) ? null : `dont ${formatePrix(timbreEnPlus(d))} de timbre`;
 
 /** Le message WhatsApp : ce que c'est, combien, et le lien. */
 export function messageFacture(d: DocumentFacture & Pick<DocumentGere, "reglement">, boutique: string, lien: string): string {
