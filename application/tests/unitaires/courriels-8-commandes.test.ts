@@ -147,6 +147,25 @@ describe("adresseHote — l'adresse d'un hôte", () => {
   });
 });
 
+describe("courrielCommande — un appel manqué (clients N063b)", () => {
+  const b = { id: "id-maymar", slug: "maymar", nom: "Maymar" };
+  test("qui a appelé, où rappeler, et le numéro qu'elle a composé", () => {
+    const c = courrielCommande(maymar, du("appel_manque", {}, { boutique: { ...b, telephone: "+21671234567" } }), liens);
+    expect(c.sujet).toBe("Nous vous avons appelé pour la commande CMD-2026-00042 — Maymar");
+    expect(c.texte).toContain("Maymar vous a appelé pour confirmer votre commande CMD-2026-00042, sans vous joindre. Rien n'est perdu : elle vous attend, et nous réessaierons.");
+    expect(c.texte).toContain("Pour aller plus vite, rappelez-nous au +216 71 234 567.");
+    expect(c.texte).toContain("Le numéro que nous avons appelé :\n+216 20 123 456\nCe n'est pas le bon ? Dites-le-nous.");
+    expect(c.texte).toContain("https://maymar.tn/compte");
+    expect(c.texte).not.toContain("Total :");
+  });
+  test("sans téléphone dans ses réglages, et pour un échange", () => {
+    const c = courrielCommande(maymar, du("appel_manque", { echange_de: "CMD-2026-00012" }, { boutique: b }), liens);
+    expect(c.texte).toContain("Gardez votre téléphone près de vous.");
+    expect(c.texte).toContain("votre échange CMD-2026-00042, sans vous joindre. Rien n'est perdu : il vous attend");
+    expect(c.html).not.toContain("rappelez-nous au");
+  });
+});
+
 describe("courrielCommande — le récapitulatif en dinars", () => {
   test("les lignes : « 2 × Valise cabine 55 cm (Noir) — 178,000 TND »", () => {
     const { texte } = courrielCommande(maymar, du("recue"), liens);

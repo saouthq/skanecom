@@ -43,6 +43,8 @@ export type SuitesClient = {
   annulable_apres_relance?: boolean;
   /** La boutique a essayé de l'appeler pour confirmer, sans le joindre. */
   appel_manque?: string | null;
+  /** Elle a noté de le rappeler : le jour de la note (…_appel_manque_ecrit). */
+  appel_prevu?: string | null;
   /** L'échange, s'il se demande encore : jusqu'à quand, et les autres versions en stock de chaque ligne. */
   echange_possible?: { jusqu_a: string; versions: Record<string, { id: string; libelle: string; /** Sa différence de prix avec la pièce achetée, par pièce. */ ecart_millimes?: number }[]>;
     /** Combien de pièces de chaque ligne il peut encore échanger. */ restes?: Record<string, number> } | null;

@@ -90,7 +90,7 @@ select ok(pg_temp.jusqu_a() < now(), 'le lendemain : plus de bouton');
 select tests.connecte('client_a');
 select is(public.demander_retractation(tests.id('A'), (select c ->> 'numero' from jsonb_array_elements(public.mes_commandes(tests.id('A'))) c where c ->> 'retractation_jusqu_a' is not null)) ->> 'raison', 'delai', 'et la base dit non');
 reset role;
-update public.commandes set sur_place = true, origine = 'manuelle', frais_livraison_millimes = 0, total_millimes = sous_total_millimes, mode_livraison = 'retrait' where id = tests.id('livree');
+update public.commandes set sur_place = true, origine = 'manuelle', canal = 'magasin', frais_livraison_millimes = 0, total_millimes = sous_total_millimes, mode_livraison = 'retrait' where id = tests.id('livree');
 select is(pg_temp.jusqu_a(), null, 'vendue au comptoir : pas une vente à distance');
 
 select * from finish();

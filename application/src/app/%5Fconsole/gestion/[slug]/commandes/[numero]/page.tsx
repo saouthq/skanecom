@@ -427,6 +427,7 @@ export async function generateMetadata({ params }: { params: Promise<{ numero: s
 
 const LIBELLES_EVENEMENT_MESSAGE: Record<string, string> = {
   recue: "commande reçue", confirmee: "confirmée", expediee: "remise au livreur", livree: "livrée", annulee: "annulée",
+  modifiee: "modifiée", appel_manque: "appelé, sans vous joindre",
 };
 
 export default async function FicheCommande({

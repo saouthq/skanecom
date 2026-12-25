@@ -28,7 +28,7 @@ import { dateFr } from "@/lib/dates";
    boutique ; un envoi manqué est retenté.
    ========================================================================== */
 
-export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande";
+export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "appel_manque" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande";
 
 /** Ce qu'un e-mail raconte en plus de la commande : un changement, une réponse, une demande (courriels_commandes.detail). */
 export type DetailCourriel = {
@@ -44,7 +44,7 @@ export type CourrielDu = {
   id: number;
   evenement: EvenementCommande;
   a: string[];
-  boutique: { id: string; slug: string; nom: string };
+  boutique: { id: string; slug: string; nom: string; /** Où la rappeler (contact.telephone). */ telephone?: string | null };
   commande: {
     numero: string; statut: string; origine: string; mode_paiement: string; payee_en_ligne?: boolean; reglement?: ReglementConvenu | null; mode_livraison: string | null;
     contact_nom: string; contact_telephone: string;
@@ -231,6 +231,15 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     raison: tc().raison(marque),
     propulse: t.courriels.propulse,
   };
+  if (e.evenement === "appel_manque") {
+    // Le numéro appelé : s'il s'est trompé en commandant, il le voit ici, et nulle part ailleurs.
+    const x = tc().appelManque;
+    const ou = e.boutique.telephone ? numeroLisible(e.boutique.telephone) : null;
+    return rendre(m, {
+      sujet: x.sujet(n, marque), apercu: x.apercu(ou), titre: x.titre, paragraphes: [x.texte(n, marque, Boolean(c.echange_de)), x.rappeler(ou)], ...commun, recapitulatif: undefined,
+      encarts: [{ titre: x.encart, lignes: [numeroLisible(c.contact_telephone), x.autreNumero] }],
+    });
+  }
   if (e.evenement === "modifiee") {
     const x = tc().modifiee;
     // Plusieurs changements avant l'envoi : le total du premier « avant » au dernier « après ».

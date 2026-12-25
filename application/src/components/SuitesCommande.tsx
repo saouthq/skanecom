@@ -26,7 +26,7 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
   // Arrivée, ou annulée : où elle allait et à qui ne se redit plus ; les articles et le total, si.
   const changements = (s.changements ?? []).filter((c) => !finie || c.quoi === "articles");
   const demandes = s.demandes ?? [];
-  if (!changements.length && !demandes.length && !s.facture && !s.appel_manque) return null;
+  if (!changements.length && !demandes.length && !s.facture && !s.appel_manque && !s.appel_prevu) return null;
   return (
     <div className="compte-suites">
       {changements.map((c, i) => <p key={`c${i}`} className="compte-suite" data-genre="changement">{phraseChangement(c)}</p>)}
@@ -40,6 +40,7 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
         </div>
       ))}
       {s.appel_manque ? <p className="compte-suite" data-genre="changement">{t.suites.appelManque(momentDit(s.appel_manque))}</p> : null}
+      {s.appel_prevu ? <p className="compte-suite" data-genre="changement">{t.suites.appelPrevu(jourDit(s.appel_prevu))}</p> : null}
     </div>
   );
 }

@@ -561,14 +561,14 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="commande.courriels_client" legende="Les e-mails au client" valeur={v("commande.courriels_client") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Pas d'e-mail", aide: "Le client suit sa commande sur la vitrine (« Mes commandes », « Suivre ma commande ») ; l'équipe l'appelle." },
-                      { valeur: "1", titre: "Un e-mail à chaque étape", aide: "Reçue, confirmée, expédiée (le transporteur, le numéro de suivi), livrée, annulée : aux couleurs de la boutique, s'il a une adresse — celle de son compte, celle qu'il a donnée dans « Mes informations » (un client connecté par SMS), ou celle de la commande. Jamais pour une vente au comptoir." },
+                      { valeur: "1", titre: "Un e-mail à chaque étape", aide: "Reçue, confirmée, expédiée (le transporteur, le numéro de suivi), livrée, annulée, et quand vous l'avez appelé sans le joindre : aux couleurs de la boutique, s'il a une adresse — celle de son compte, celle qu'il a donnée dans « Mes informations » (un client connecté par SMS), ou celle de la commande. Jamais pour une vente au comptoir." },
                     ]}
                   />
                   <Alternative
                     nom="commande.messages_client" legende="Les messages au client (SMS, WhatsApp)" valeur={String(v("commande.messages_client") ?? "aucun")}
                     options={[
                       { valeur: "aucun", titre: "Aucun message", aide: "Le client suit sa commande sur la vitrine (et par e-mail, si les e-mails sont allumés)." },
-                      { valeur: "sms", titre: "Un SMS à chaque étape", aide: "Reçue, confirmée, remise au livreur (avec le montant à préparer), livrée, annulée. Un SMS court, au numéro de la commande ; jamais pour une vente au comptoir." },
+                      { valeur: "sms", titre: "Un SMS à chaque étape", aide: "Reçue, confirmée, remise au livreur (avec le montant à préparer), livrée, annulée, et quand vous l'avez appelé sans le joindre. Un SMS court, au numéro de la commande ; jamais pour une vente au comptoir." },
                       { valeur: "whatsapp", titre: "Un message WhatsApp à chaque étape", aide: "Les mêmes étapes, sur WhatsApp. Il faut un compte WhatsApp Business relié (clé de la boutique) et des modèles de messages validés par Meta : écrivez-nous pour le mettre en place." },
                     ]}
                   />

@@ -2414,6 +2414,16 @@ export const fr = {
         change: (quoi: string, avant: string | null | undefined, apres: string | null | undefined) => `${quoi} : ${avant ? `${avant} → ` : ""}${apres ?? ""}`,
         total: (avant: string, apres: string) => `Total : ${avant} → ${apres}`,
       },
+      /** Un appel resté sans réponse (…_appel_manque_ecrit) : il croyait à un silence. */
+      appelManque: {
+        sujet: (numero: string, marque: string) => `Nous vous avons appelé pour la commande ${numero} — ${marque}`,
+        apercu: (telephone: string | null) => (telephone ? `Rappelez-nous au ${telephone}.` : "Gardez votre téléphone près de vous : nous réessaierons."),
+        titre: "Nous n'avons pas pu vous joindre",
+        texte: (numero: string, marque: string, echange: boolean) => `${marque} vous a appelé pour confirmer votre ${echange ? "échange" : "commande"} ${numero}, sans vous joindre. Rien n'est perdu : ${echange ? "il" : "elle"} vous attend, et nous réessaierons.`,
+        rappeler: (telephone: string | null) => (telephone ? `Pour aller plus vite, rappelez-nous au ${telephone}.` : "Gardez votre téléphone près de vous."),
+        encart: "Le numéro que nous avons appelé",
+        autreNumero: "Ce n'est pas le bon ? Dites-le-nous.",
+      },
       /** La boutique répond à ce que le client a dit de sa commande (…_demandes_client). */
       reponse: {
         sujet: (numero: string, marque: string) => `${marque} vous répond — commande ${numero}`,
@@ -2642,6 +2652,8 @@ export const fr = {
     moment: (jour: string, heure: string) => `${jour} à ${heure}`,
     /** Elle a essayé de l'appeler pour confirmer : il croyait à un silence. */
     appelManque: (le: string) => `La boutique vous a appelé le ${le}, sans vous joindre. Gardez votre téléphone près de vous.`,
+    /** Elle a noté de le rappeler, sans l'avoir encore fait (clients N069) : le jour, jamais le mot de l'équipe. */
+    appelPrevu: (jour: string) => `Le ${jour}, la boutique a noté de vous rappeler.`,
     demande: {
       relance: (le: string) => `Le ${le}, vous avez relancé la boutique.`,
       annulableDes: (moment: string) => `Sans réponse de sa part, vous pourrez annuler vous-même à partir du ${moment}.`,

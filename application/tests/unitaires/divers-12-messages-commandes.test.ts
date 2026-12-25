@@ -125,6 +125,16 @@ describe("detailMessage — ce que le client doit savoir de plus", () => {
 });
 
 describe("texteMessage — le SMS de chaque étape", () => {
+  test("un appel manqué (clients N063b) : qui a appelé, pour quoi, où rappeler", () => {
+    const boutique = { id: "b", slug: "khelil", nom: "Khelil Électricité", hote: null };
+    const m = message({ evenement: "appel_manque", boutique: { ...boutique, telephone: "+21671234567" } });
+    expect(detailMessage(m)).toBe("+216 71 234 567");
+    expect(texteMessage(m)).toBe("Khelil Électricité vous a appelé pour la commande CMD-2026-00042, sans vous joindre. Rappelez-nous au +216 71 234 567.");
+    expect(texteMessage(m).length).toBeLessThanOrEqual(134);
+    // Sans téléphone dans ses réglages : on n'invente pas de numéro.
+    expect(texteMessage(message({ evenement: "appel_manque", boutique }))).toBe("Khelil Électricité vous a appelé pour la commande CMD-2026-00042, sans vous joindre. Gardez votre téléphone près de vous.");
+    expect(texteMessage(message({ evenement: "appel_manque", boutique, commande: { echange: true } }))).toContain("pour votre échange CMD-2026-00042");
+  });
   test("reçue : le montant entre parenthèses et l'appel de confirmation annoncé", () => {
     expect(texteMessage(message())).toBe("Maymar : commande CMD-2026-00042 reçue (189,000 TND). Nous vous appelons pour la confirmer.");
   });
