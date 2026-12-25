@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(52);
+select plan(59);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -43,7 +43,9 @@ select tests.connecte('proprio_a');
 select public.mouvement_stock(tests.id('A'), tests.id('variante_a'), 100, 'reception', 'Pour le jeu d''essai');
 reset role;
 select pg_temp.partie('a', 10), pg_temp.partie('b', 10), pg_temp.partie('c', 10), pg_temp.partie('d', 2), pg_temp.partie('pro', 10, 'domicile', 30), pg_temp.partie('retrait', 10, 'retrait'), pg_temp.partie('e', 10), pg_temp.partie('f', 10),
-  pg_temp.partie('tard', 6), pg_temp.partie('tard2', 6), pg_temp.partie('comptoir', 6, 'retrait');
+  pg_temp.partie('tard', 6), pg_temp.partie('tard2', 6), pg_temp.partie('comptoir', 6, 'retrait'), pg_temp.partie('repris', 6);
+update public.commandes set statut = 'confirmee', expediee_at = null where id = tests.id('repris');
+delete from public.commande_evenements where commande_id = tests.id('repris');
 create function tests.aujourdhui_dit() returns text language sql security definer as $$ select private.jour_dit(private.jour_tunis()) $$;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
@@ -80,6 +82,17 @@ select is((select count(*)::integer from public.commande_evenements where comman
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('comptoir'), tests.jour(7)), 'au comptoir : retirée le jour même de la commande, confirmée et prête notées aujourd''hui');
 select is((tests.cmd('comptoir')).livree_at, (tests.cmd('comptoir')).created_at, '… commandée à 15 h : jamais retirée avant');
 
+-- Un mauvais jour tapé, puis repris : le départ revient au clic, ou recule jusqu'au bon jour, sans rester au mauvais.
+reset role; select tests.connecte('proprio_a');
+select lives_ok(format($$ select public.gestion_expedier(tests.id('A'), %L, 'confirmee', 'Slah', null) $$, tests.num('repris')), 'un départ noté à l''instant');
+select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('repris'), tests.jour(7)), '… livrée au mauvais jour, il y a sept jours');
+select lives_ok(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('repris'), tests.jour(1)), '… corrigée : c''était hier');
+select ok((select c.expediee_at = c.livree_at and (c.expediee_at at time zone 'Africa/Tunis')::date = tests.jour(1) from tests.cmd('repris') c), 'le départ n''est pas resté au mauvais jour');
+select is((tests.cmd('repris')).confirmee_at, (tests.cmd('repris')).created_at, '… et la confirmation, qui n''avait pas bougé, reste où elle est');
+select is(public.gestion_defaire_geste(tests.id('A'), tests.num('repris'), 'livree'), 'expediee', '« Livrée » défaite');
+select ok((tests.cmd('repris')).expediee_at >= now(), '… le départ revient à l''heure de son clic');
+reset role; select tests.connecte('prepa_a');
+
 -- L'échéance du compte pro se compte du jour de la livraison.
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('pro'), tests.jour(4)), 'un compte pro à 30 jours, livré il y a quatre jours');
 select is((tests.cmd('pro')).echeance_le, tests.jour(-26), 'échéance : trente jours après la livraison, pas après le clic');
@@ -109,7 +122,7 @@ select lives_ok(format($$ select public.gestion_corriger_livraison(tests.id('A')
 select ok(tests.le('pro') = tests.jour(8) and (tests.cmd('pro')).echeance_le = tests.jour(-22) and (tests.cmd('pro')).cloturee_at = (tests.cmd('pro')).livree_at, 'le jour, la clôture et l''échéance suivent');
 select matches(tests.mot('pro'), '^Livrée le .+, et non le .+ : jour corrigé$', 'l''historique dit le nouveau jour et l''ancien');
 reset role;
-select results_eq($$ select avant, apres from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'commande.jour_livraison' $$,
+select results_eq($$ select avant, apres from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'commande.jour_livraison' and cible = tests.num('pro') $$,
   $$ values (jsonb_build_object('livree_le', tests.jour(4)), jsonb_build_object('livree_le', tests.jour(8))) $$, '… et le journal de la boutique garde qui l''a changé');
 select tests.connecte('proprio_a');
 select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(12))), 'jour', 'pas avant la commande');
