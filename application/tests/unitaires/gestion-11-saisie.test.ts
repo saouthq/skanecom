@@ -124,6 +124,8 @@ describe("lisLivraison : comment la commande part", () => {
   const f = (o: Record<string, string>) => ({ get: (c: string) => o[c] ?? null });
   test("chez le client : une adresse, ce qui est vide reste vide", () => {
     expect(lisLivraison(f({ mode: "domicile", ligne1: " 1 rue ", ville: "Sfax", gouvernorat: "sfax" }))).toEqual({ mode: "domicile", ligne1: "1 rue", ligne2: null, ville: "Sfax", gouvernorat: "sfax", code_postal: null });
+    // À plusieurs lieux, d'où elle part, si l'équipe l'a choisi (alpha, Mourad N094).
+    expect(lisLivraison(f({ ligne1: "1 rue", ville: "Zarzis", depart: " d1 " }))).toMatchObject({ mode: "domicile", depart: "d1" });
     expect(lisLivraison(f({ ligne2: "2e", code_postal: "3000" }))).toEqual({ mode: "domicile", ligne1: "", ligne2: "2e", ville: "", gouvernorat: null, code_postal: "3000" });
   });
   test("quelqu'un d'autre reçoit le colis : son nom et son numéro, seulement si la case est cochée (bêta, Slim S015)", () => {

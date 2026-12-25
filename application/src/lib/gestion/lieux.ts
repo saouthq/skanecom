@@ -40,3 +40,42 @@ export function sommePrises(listes: (Prise[] | null | undefined)[]): Prise[] {
   }
   return [...m.values()];
 }
+
+/** Avant d'enregistrer une livraison (private.depart_propose) : le lieu qui a tout, s'il y en a un ; celui qui dessert le gouvernorat. */
+export type DepartPropose = { lieu: string | null; dessert: string | null; habituel: string | null };
+/** Ce qu'il manque à chaque lieu pour cette commande. */
+export type LieuDuPanier = ChoixLieu & { manquent: number };
+
+const articles = (n: number) => `${n} article${n > 1 ? "s" : ""}`;
+
+/** « Magasin Sfax · tout y est », « Magasin Gabès · il y manque 2 articles ». */
+export const libelleDepart = (l: LieuDuPanier): string => `${l.nom} · ${l.manquent === 0 ? "tout y est" : `il y manque ${articles(l.manquent)}`}`;
+
+/** D'où part la livraison, et pourquoi (alpha, Mourad N094). `choisi` : ce que l'équipe a pris elle-même, « » sinon.
+ *  `demande` : personne n'a tout et personne n'a choisi, la question se pose. */
+export function direDepart(p: DepartPropose, lieux: LieuDuPanier[], choisi: string): { valeur: string; demande: boolean; phrase: string } {
+  const de = (id: string | null) => lieux.find((l) => l.id === id);
+  const ici = de(choisi) ?? de(p.lieu);
+  if (!ici) return { valeur: "", demande: true, phrase: "Aucun lieu n'a tout. D'où part-elle ? Ce qui manque s'y fera envoyer." };
+  const sien = de(p.dessert);
+  return {
+    valeur: ici.id, demande: false,
+    // (une pièce en précommande manque partout : le lieu que la base donne pour complet l'est)
+    phrase: ici.manquent > 0 && ici.id !== p.lieu ? `${ici.nom} n'a pas tout : ${articles(ici.manquent)} à y faire venir.`
+      : sien && sien.id !== ici.id && sien.manquent > 0 ? `${ici.nom} a tout. ${sien.nom}, qui dessert ce gouvernorat, n'a pas tout.`
+      : `${ici.nom} a tout.`,
+  };
+}
+
+/** La même chose sur la fiche d'une commande pas encore partie : pourquoi ce lieu, et le mieux placé s'il n'a pas tout.
+ *  Null : rien à en dire. */
+export function departDeLaFiche(lieu: ChoixLieu & { dessert?: string | null }, lieux: LieuPossible[]): { phrase: string; proposer: ChoixLieu | null } | null {
+  const aTout = (l: LieuPossible) => l.articles > 0 && l.complets >= l.articles;
+  const ici = lieux.find((l) => l.id === lieu.id);
+  if (!ici || ici.articles === 0 || lieux.length < 2) return null;
+  const sien = lieux.find((l) => l.id === lieu.dessert);
+  if (aTout(ici)) return sien && sien.id !== ici.id && !aTout(sien) ? { phrase: `${ici.nom} a tout. ${sien.nom}, qui dessert ce gouvernorat, n'a pas tout.`, proposer: null } : null;
+  const mieux = sien && aTout(sien) ? sien : lieux.find(aTout);
+  return mieux ? { phrase: `${ici.nom} n'a pas tout, ${mieux.nom} si.`, proposer: { id: mieux.id, nom: mieux.nom } }
+    : { phrase: "Aucun lieu n'a tout. Gardez celui-ci, ou choisissez d'où elle part : ce qui manque s'y fera envoyer.", proposer: null };
+}

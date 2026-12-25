@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { libelleLieuPossible, lieuDemande, ouPrendre, sommePrises, type Prise } from "@/lib/gestion/lieux";
+import { departDeLaFiche, direDepart, libelleDepart, libelleLieuPossible, lieuDemande, ouPrendre, sommePrises, type Prise } from "@/lib/gestion/lieux";
 import { sansLieu, type ParLieu } from "@/lib/gestion/tableau";
 import { versCsv } from "@/lib/gestion/export";
 
@@ -47,5 +47,42 @@ describe("voir par magasin", () => {
     expect(tete("stock", [{ reference: "FC-4", lieu: "Magasin Gabès" }])[0]).toContain(";Stock après;Lieu;Commande;");
     expect(tete("stock", [{ reference: "FC-4", lieu: null }])[0]).toContain(";Stock après;Commande;");
     expect(tete("commandes", [{ numero: "QS-1" }])[0]).not.toContain("Lieu");
+  });
+});
+
+/* Le lieu qui a tout, proposé et expliqué ; la question quand personne n'a tout (alpha, Mourad N094 ; test 393). */
+describe("d'où part une livraison", () => {
+  const lieux = (...m: number[]) => ["Magasin Sfax", "Magasin Gabès", "Dépôt"].map((nom, i) => ({ id: nom[8] ?? "d", nom, manquent: m[i] }));
+  const S = "S", G = "G";
+  test("Sfax a tout, Gabès qui dessert Zarzis n'a rien : Sfax, et on dit pourquoi", () => {
+    expect(direDepart({ lieu: S, dessert: G, habituel: G }, lieux(0, 105, 40), "")).toEqual({ valeur: S, demande: false, phrase: "Magasin Sfax a tout. Magasin Gabès, qui dessert ce gouvernorat, n'a pas tout." });
+  });
+  test("celui du gouvernorat a tout, ou personne ne dessert : rien à expliquer", () => {
+    expect(direDepart({ lieu: G, dessert: G, habituel: G }, lieux(0, 0, 0), "").phrase).toBe("Magasin Gabès a tout.");
+    expect(direDepart({ lieu: S, dessert: null, habituel: S }, lieux(0, 1, 0), "").phrase).toBe("Magasin Sfax a tout.");
+  });
+  test("personne n'a tout : la question, sans réponse d'office ; puis le choix, et ce qu'il coûte", () => {
+    const p = { lieu: null, dessert: G, habituel: G };
+    expect(direDepart(p, lieux(2, 1, 3), "")).toEqual({ valeur: "", demande: true, phrase: "Aucun lieu n'a tout. D'où part-elle ? Ce qui manque s'y fera envoyer." });
+    expect(direDepart(p, lieux(2, 1, 3), G)).toEqual({ valeur: G, demande: false, phrase: "Magasin Gabès n'a pas tout : 1 article à y faire venir." });
+    expect(direDepart(p, lieux(2, 1, 3), S).phrase).toBe("Magasin Sfax n'a pas tout : 2 articles à y faire venir.");
+  });
+  test("les choix disent ce qu'il manque à chacun", () => {
+    expect(lieux(0, 1, 40).map(libelleDepart)).toEqual(["Magasin Sfax · tout y est", "Magasin Gabès · il y manque 1 article", "Dépôt · il y manque 40 articles"]);
+  });
+
+  const possibles = (...c: number[]) => ["Magasin Sfax", "Magasin Gabès", "Dépôt"].map((nom, i) => ({ id: nom[8] ?? "d", nom, articles: 3, complets: c[i] }));
+  test("la fiche : le mieux placé est proposé d'un geste, celui du gouvernorat d'abord", () => {
+    expect(departDeLaFiche({ id: G, nom: "Magasin Gabès", dessert: G }, possibles(3, 0, 3))).toEqual({ phrase: "Magasin Gabès n'a pas tout, Magasin Sfax si.", proposer: { id: S, nom: "Magasin Sfax" } });
+    expect(departDeLaFiche({ id: S, nom: "Magasin Sfax", dessert: G }, possibles(2, 3, 3))?.proposer?.id).toBe(G);
+  });
+  test("la fiche : elle est bien partie de là, et on dit pourquoi ; ou il n'y a rien à dire", () => {
+    expect(departDeLaFiche({ id: S, nom: "Magasin Sfax", dessert: G }, possibles(3, 1, 0))).toEqual({ phrase: "Magasin Sfax a tout. Magasin Gabès, qui dessert ce gouvernorat, n'a pas tout.", proposer: null });
+    expect(departDeLaFiche({ id: S, nom: "Magasin Sfax", dessert: null }, possibles(3, 1, 0))).toBeNull();
+    expect(departDeLaFiche({ id: "ailleurs", nom: "Fermé" }, possibles(3, 1, 0))).toBeNull();
+    expect(departDeLaFiche({ id: S, nom: "Magasin Sfax" }, possibles(3).slice(0, 1))).toBeNull();
+  });
+  test("la fiche : personne n'a tout, la question est posée", () => {
+    expect(departDeLaFiche({ id: G, nom: "Magasin Gabès", dessert: G }, possibles(1, 2, 0))).toEqual({ phrase: "Aucun lieu n'a tout. Gardez celui-ci, ou choisissez d'où elle part : ce qui manque s'y fera envoyer.", proposer: null });
   });
 });

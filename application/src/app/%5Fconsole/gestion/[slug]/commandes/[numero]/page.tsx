@@ -21,7 +21,7 @@ import { RetourAppel } from "@/components/console/Raccourcis";
 import { Icone } from "@/components/console/Icone";
 import { FactureSkanFact, type EtatFactureSkanFact } from "@/components/console/FactureSkanFact";
 import { PanneauReglement } from "@/components/console/PanneauReglement";
-import { jourTunis } from "@/lib/console/libelles";
+import { deNom, jourTunis } from "@/lib/console/libelles";
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
 import { direReglement, ditPayePar, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
@@ -47,7 +47,7 @@ import {
   PEUT_CONFIRMER,
 } from "@/lib/gestion/libelles";
 import { ceQuiManque, type PieceAttendue } from "@/lib/gestion/envois";
-import { libelleLieuPossible, ouPrendre, type ChoixLieu, type LieuPossible, type Prise } from "@/lib/gestion/lieux";
+import { departDeLaFiche, libelleLieuPossible, ouPrendre, type ChoixLieu, type LieuPossible, type Prise } from "@/lib/gestion/lieux";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { partsEchange } from "@/lib/rendu";
@@ -105,7 +105,7 @@ type Fiche = {
   mode_livraison: "domicile" | "retrait";
   retrait: Magasin | null;
   /** D'où elle part, et d'où elle pourrait partir tant qu'elle n'est pas partie ; null à un seul lieu (…_lieu_des_commandes). */
-  lieu: ChoixLieu | null;
+  lieu: (ChoixLieu & { /** Celui qui dessert son gouvernorat, tant qu'elle n'est pas partie. */ dessert?: string | null }) | null;
   lieux: LieuPossible[] | null;
   /** Des pièces sont dans un autre lieu, ou en route : elle n'est pas prête (…_envois_entre_magasins) ; null, tout est là. */
   attend: PieceAttendue[] | null;
@@ -580,6 +580,8 @@ export default async function FicheCommande({
   const ailleurs = f.lignes.flatMap((l) => l.prises ?? []).reduce((n, p) => n + (p.ici ? 0 : p.quantite), 0);
   const monLieu = f.lieux?.find((l) => l.id === f.lieu?.id);
   const toutEstIci = ailleurs > 0 && Boolean(monLieu && monLieu.articles > 0 && monLieu.complets >= monLieu.articles);
+  // Pourquoi ce lieu-là, ou lequel serait mieux (alpha, Mourad N094). Un retrait garde le magasin où le client vient.
+  const depart = f.lieu && f.lieux && f.mode_livraison === "domicile" && !f.sur_place && !toutEstIci ? departDeLaFiche(f.lieu, f.lieux) : null;
   const echangeEgal = estEchange !== null && f.total_millimes === 0;
   // Tout a été rendu avant d'être facturé : il n'y a plus rien à envoyer à SkanFact.
   const toutRendu = Boolean(factureSimple?.tout_rendu);
@@ -1418,6 +1420,19 @@ export default async function FicheCommande({
                         {f.lieux.map((l) => <option key={l.id} value={l.id}>{libelleLieuPossible(l)}</option>)}
                       </Liste>
                       <button type="submit" className="btn btn-second btn-petit">{f.retrait?.id ? "Changer de magasin" : "Changer le lieu"}</button>
+                    </form>
+                  ) : null}
+                  {depart ? (
+                    <form action={action} method="post" className="bo-lieu-ici">
+                      <p>{depart.phrase}</p>
+                      {depart.proposer && peut(role, LIVRER) ? (
+                        <>
+                          <input type="hidden" name="action" value="lieu" />
+                          <input type="hidden" name="statut" value={f.statut} />
+                          <input type="hidden" name="lieu" value={depart.proposer.id} />
+                          <button type="submit" className="btn btn-second btn-petit">Faire partir {deNom(depart.proposer.nom)}</button>
+                        </>
+                      ) : null}
                     </form>
                   ) : null}
                   {toutEstIci && peut(role, LIVRER) ? (

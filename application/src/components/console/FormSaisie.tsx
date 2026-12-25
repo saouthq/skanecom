@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icone } from "./Icone";
+import { DepartLivraison } from "./DepartLivraison";
+import { direDepart } from "@/lib/gestion/lieux";
 import { ChoixPayePar } from "./ChoixPayePar";
 import { ChoixReglement } from "./ChoixReglement";
 import { RechercheArticle, Vignette, type StockDit } from "./RechercheArticle";
@@ -99,6 +101,8 @@ export function FormSaisie({
   // Vendre au comptoir : dans lequel de ses lieux (…_lieu_des_commandes) ; les pièces sortent de là.
   // Quelqu'un qui ne travaille qu'à un lieu n'a que le sien : rien à choisir.
   const [lieu, setLieu] = useState(saisie.lieux?.length === 1 ? saisie.lieux[0].id : "");
+  // Une livraison, à plusieurs lieux : d'où elle part, quand l'équipe l'a choisi ; sinon, celui qui a tout.
+  const [depart, setDepart] = useState("");
   const [adresse, setAdresse] = useState({ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" });
   // Un cadeau, un colis pour sa mère : le livreur l'appelle, elle (…_a_qui_on_livre).
   const [autre, setAutre] = useState(false);
@@ -259,6 +263,8 @@ export function FormSaisie({
   const lignesChiffrees = new Map((chiffrage?.lignes ?? []).map((l) => [l.variante_id, l]));
   const manque: string[] = [];
   if (!canal) manque.push("d'où vient la commande");
+  // (le lieu proposé suit les articles et le gouvernorat ; celui qu'on a choisi reste)
+  const partDe = mode === "domicile" && chiffrage?.depart && chiffrage.complet && chiffrage.lieux && chiffrage.lieux.length > 1 ? direDepart(chiffrage.depart, chiffrage.lieux, depart) : null;
   // Au comptoir, un client de passage ne laisse ni numéro ni nom ; un numéro commencé se finit, et veut un nom.
   const dePassage = mode === "comptoir" && !telephone.trim();
   if (!dePassage && !numeroComplet(telephone)) manque.push("le numéro du client");
@@ -268,6 +274,7 @@ export function FormSaisie({
     if (adresse.ligne1.trim().length < 3) manque.push("l'adresse");
     if (adresse.ville.trim().length < 2) manque.push("la ville");
     if (!adresse.gouvernorat) manque.push("le gouvernorat");
+    if (partDe?.demande) manque.push("d'où part la commande");
     if (autre && recoit.nom.trim().length < 2) manque.push("qui reçoit le colis");
     if (autre && recoit.telephone.trim() && !numeroComplet(recoit.telephone)) manque.push("le numéro de qui reçoit");
   }
@@ -616,6 +623,7 @@ export function FormSaisie({
                 <input id={`${id}-cp`} name="code_postal" inputMode="numeric" autoComplete="off" maxLength={4}
                        value={adresse.code_postal} onChange={(e) => setAdresse((a) => ({ ...a, code_postal: chiffres(e.target.value).slice(0, 4) }))} />
               </div>
+              {partDe ? <DepartLivraison id={`${id}-depart`} nom="depart" depart={chiffrage!.depart!} lieux={chiffrage!.lieux!} choisi={depart} onChoix={setDepart} /> : null}
               <label className="opt sc-large">
                 <input type="checkbox" name="autre_recoit" value="1" checked={autre} onChange={(e) => setAutre(e.target.checked)} />
                 <span>Quelqu&apos;un d&apos;autre reçoit le colis</span>

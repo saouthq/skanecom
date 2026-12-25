@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icone } from "@/components/console/Icone";
 import { useArticleDuCode } from "@/components/console/CodesBarres";
+import { DepartLivraison } from "@/components/console/DepartLivraison";
+import { direDepart } from "@/lib/gestion/lieux";
 import { ScanCode, type Lecture } from "@/components/console/ScanCode";
 import type { ChiffreEchange, EtatEchange } from "@/lib/gestion/echange";
 import { compteDuRendu, libelleRendre, modesDeRendre } from "@/lib/gestion/rendre";
@@ -54,6 +56,8 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   const [cadeau, setCadeau] = useState(false);
   const [rendreMode, setRendreMode] = useState("");
   const [lieu, setLieu] = useState(etat.lieu ?? "");
+  // Envoyée au client, elle part du lieu qui l'a, pas de celui d'où était partie la première (alpha, Mourad N094).
+  const [depart, setDepart] = useState("");
   const [chiffre, setChiffre] = useState<ChiffreEchange | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -133,9 +137,9 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   const corps = useMemo(() => ({
     rendues: Object.entries(rendues).filter(([, r]) => r.quantite > 0).map(([ligne_id, r]) => ({ ligne_id, ...r })),
     contre: contre.map(({ variante_id, quantite }) => ({ variante_id, quantite })),
-    remise: { mode, piece: mode === "place" ? "la" : piece, frais: mode === "envoi" && frais, ...(lieu ? { lieu } : {}) },
+    remise: { mode, piece: mode === "place" ? "la" : piece, frais: mode === "envoi" && frais, ...((mode === "envoi" ? depart : lieu) ? { lieu: mode === "envoi" ? depart : lieu } : {}) },
     ecart: { cadeau, mode: rendreMode },
-  }), [rendues, contre, mode, piece, frais, lieu, cadeau, rendreMode]);
+  }), [rendues, contre, mode, piece, frais, lieu, depart, cadeau, rendreMode]);
   /** Cassée, il ne la rend pas : on remplace, sans rien reprendre. */
   const gardee = mode !== "place" && piece === "garde";
   const complet = corps.rendues.length > 0 && corps.contre.length > 0;
@@ -157,6 +161,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     // eslint-disable-next-line react-hooks/exhaustive-deps -- le contenu (enPartie), pas l'identité de `corps`
   }, [ouvert, complet, enPartie, slug, numero]);
   const vu = complet ? chiffre : null;
+  const partDe = mode === "envoi" && vu?.complet && vu.depart && (vu.lieux?.length ?? 0) > 1 ? direDepart(vu.depart, vu.lieux!, depart) : null;
   const aRendre = vu?.a_rendre_millimes ?? 0;
   const rendreChoix = modesDeRendre(doit, aRendre);
   // Un seul choix possible (déduit) : il est fait.
@@ -169,6 +174,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     if (!corps.rendues.length) { setMessage("Indiquez au moins une pièce qui revient."); return; }
     if (!corps.contre.length) { setMessage("Choisissez la pièce donnée à la place."); return; }
     if (!raison) { setMessage("Dites pourquoi la pièce revient."); return; }
+    if (partDe?.demande) { setMessage("Aucun lieu n'a tout : dites d'où part la nouvelle pièce."); return; }
     if (vu && vu.a_rendre_millimes > 0 && !rendu) { setMessage(compte?.refuse ? compte.texte : "Dites comment vous rendez l'écart au client."); return; }
     setEnvoi(true);
     setMessage(null);
@@ -310,11 +316,12 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
           {etat.retrait ? <label><input type="radio" name="echange-mode" checked={mode === "retrait"} onChange={() => { change(); setMode("retrait"); }} /> <span><b>À retirer au magasin</b> : le client viendra la chercher</span></label> : null}
         </div>
         {mode === "envoi" ? <label className="bo-echange-case"><input type="checkbox" checked={frais} onChange={(e) => { change(); setFrais(e.target.checked); }} /> Le client paie cette livraison{vu && vu.livraison_millimes > 0 ? ` (${formatePrix(vu.livraison_millimes)})` : ""}</label> : null}
-        {(mode === "retrait" ? etat.magasins : etat.lieux)?.length ? (
+        {mode === "envoi" ? (partDe ? <DepartLivraison id={`depart-${numero}`} depart={vu!.depart!} lieux={vu!.lieux!} choisi={depart} onChoix={(l) => { change(); setDepart(l); }} /> : null)
+          : (mode === "retrait" ? etat.magasins : etat.lieux)?.length ? (
           <label className="champ">
-            <span>{mode === "retrait" ? "Magasin" : mode === "place" ? "Vous êtes à" : "Elle part de"}</span>
+            <span>{mode === "retrait" ? "Magasin" : "Vous êtes à"}</span>
             <select className="entree" value={lieu} onChange={(e) => { change(); setLieu(e.target.value); }}>
-              <option value="">{mode === "envoi" ? "Comme d'habitude" : "Choisir…"}</option>
+              <option value="">Choisir…</option>
               {(mode === "retrait" ? etat.magasins! : etat.lieux!).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
             </select>
           </label>

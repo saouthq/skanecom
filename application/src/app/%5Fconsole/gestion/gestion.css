@@ -4722,3 +4722,8 @@ label.em-ligne { cursor: pointer; }
   .ar-entetes span { inline-size: 5.75rem; }
   .ar-entetes span:last-child { inline-size: 4rem; }
 }
+
+/* ---- D'où part une livraison : le lieu qui a tout, ou la question ---- */
+.sc-depart[data-demande] select { border-color: #F59E0B; }
+.sc-depart[data-demande] .aide { color: #92400E; font-weight: 500; }
+.sc-depart .aide svg { vertical-align: -2px; }
