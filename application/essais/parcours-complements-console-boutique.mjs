@@ -991,6 +991,25 @@ await etape("la console la lit d'un geste, et le propriétaire le voit", async (
   verifie((await tel.locator("section:has(#t-ab-identite)").innerText()).includes("SkanEcom l'a lue le"), "le propriétaire voit que SkanEcom l'a lue");
 });
 
+// SkanFact ne donne le PDF d'une facture qu'à SkanEcom : le commerçant le demande d'un geste, son ticket est déjà écrit.
+await etape("sa facture en PDF : elle se demande depuis son Abonnement (alpha, mourad N066)", async () => {
+  const jour = (n) => sql(`select ((now() at time zone 'Africa/Tunis')::date + ${n})::text`);
+  sql(`insert into plateforme.facturation_liens (boutique_id, client, raison_sociale) values ('${boutiqueId}', gen_random_uuid(), 'Hela Ben Salah')`);
+  sql(`insert into plateforme.facturation_situations (boutique_id, situation, factures) values ('${boutiqueId}',
+    jsonb_build_object('client', jsonb_build_object('id', 'c', 'raisonSociale', 'Hela Ben Salah', 'identifiant', null, 'ecran', null), 'au', '${jour(0)}', 'retard', null, 'dernierReglement', null,
+      'soldes', '[{"devise":"TND","reste":"59.310","echu":"0.000","facturesAPayer":1,"facturesEchues":0}]'::jsonb),
+    '[{"id":"f1","numero":"FAC-ESSAI-7","objet":"Abonnement SkanEcom","datePiece":"${jour(-3)}","echeance":"${jour(12)}","devise":"TND","netAPayer":"59.310","reste":"59.310","ecran":null}]')`);
+  await tel.goto(`${GESTION}/gestion/${SLUG}/abonnement`, { waitUntil: "networkidle" });
+  verifie((await tel.locator("main").innerText()).includes("Le PDF d'une facture n'arrive pas encore tout seul"), "la page le dit : le PDF n'arrive pas tout seul");
+  await capture(tel, "cb-tel-facture-pdf");
+  await touche(tel, tel.getByRole("link", { name: "Demander cette facture en PDF" }));
+  await tel.waitForURL(/\/assistance\/nouveau/);
+  verifie((await tel.locator("#tk-sujet").inputValue()) === "Ma facture FAC-ESSAI-7 en PDF" && (await tel.locator("#tk-texte").inputValue()).includes("FAC-ESSAI-7 en PDF pour ma comptabilité")
+    && (await tel.locator('input[name="categorie"][value="abonnement"]').isChecked()), "le ticket est déjà écrit, avec son numéro : il n'a qu'à l'envoyer");
+  await capture(tel, "cb-tel-facture-pdf-ticket");
+  sql(`delete from plateforme.facturation_situations where boutique_id = '${boutiqueId}'; delete from plateforme.facturation_liens where boutique_id = '${boutiqueId}'`);
+});
+
 let numeroTicket = "";
 await etape("un ticket avec son tarif en CSV ; un programme renommé est refusé", async () => {
   await tel.goto(`${GESTION}/gestion/${SLUG}/assistance/nouveau`, { waitUntil: "networkidle" });
@@ -1099,7 +1118,12 @@ await etape("SkanEcom peut les prendre aussi, par un accès support que l'équip
 await etape("sept jours passés : la date approche, l'accueil le rappelle", async () => {
   sql(`update plateforme.departs set fermee_le = now() - interval '86 days', effacer_avant = current_date + 4 where boutique_id = '${boutiqueId}'`);
   await page.goto(CONSOLE, { waitUntil: "networkidle" });
-  verifie((await page.locator(".pl-vigilance").innerText()).includes(`${NOM} : partie : ses données sont à effacer`), "« À surveiller » le dit, avec le jour");
+  // Une boutique, une ligne : ses commandes à finir d'abord, puisqu'elles pèsent de l'argent ; la date promise dessous.
+  const ligne = page.locator(".pl-vigilance-liste > li", { hasText: NOM });
+  const pli = ligne.locator(".pl-autres > summary");
+  if (await pli.count()) await clic(page, pli);
+  verifie((await ligne.count()) === 1 && /artie : ses données sont à effacer au plus tard le/.test(await ligne.innerText()), "« À surveiller » le dit, avec le jour, sur la seule ligne de cette boutique");
+  await capture(page, "cb-depart-a-surveiller");
 });
 
 await etape("un nom approchant n'efface rien ; ni une demande forgée", async () => {

@@ -7,7 +7,7 @@ import { enumere, jourEntier } from "@/lib/console/depart";
 import { numeroFixe, numeroLisible } from "@/lib/legal";
 import { formateMontant } from "@/lib/prix";
 import { montant } from "@/lib/console/skanfact";
-import { echues, messageConsigne, messageRelance, MOYENS, payeeDite, relanceDite, type Canal, type Consigne, type FactureSuivie, type RelanceLue } from "@/lib/console/relance";
+import { commentPayee, echues, messageConsigne, messageRelance, MOYENS, payeeDite, relanceDite, type Canal, type Consigne, type FactureSuivie, type RelanceLue } from "@/lib/console/relance";
 import type { Paiement } from "@/lib/console/payer";
 
 /* ============================================================================
@@ -130,7 +130,7 @@ export function SuiviFacture({ base, nom, contact, facture: f, aujourdhui, peutC
       {d ? (
         <form action={`${base}/paye`} method="post" className="fa-dite">
           <input type="hidden" name="numero" value={f.numero} />
-          <p><span className="ui-etat ui-etat-point ui-etat-ambre">Il dit l&apos;avoir {payeeDite(d)}</span> <span className="aide">Plus de relance. Elle reste due jusqu&apos;au règlement saisi dans SkanFact{d.par ? ` (noté par ${d.par})` : ""}.</span></p>
+          <p><span className="ui-etat ui-etat-point ui-etat-ambre">Il dit l&apos;avoir payée</span> <span>{commentPayee(d)}.</span> <span className="aide">Plus de relance. Elle reste due jusqu&apos;au règlement saisi dans SkanFact{d.par ? ` (noté par ${d.par})` : ""}.</span></p>
           <button type="submit" name="annuler" value="1" className="btn btn-fantome btn-petit">Finalement, il n&apos;a pas payé</button>
         </form>
       ) : null}
@@ -138,7 +138,7 @@ export function SuiviFacture({ base, nom, contact, facture: f, aujourdhui, peutC
       {aRelire && peutConsigner ? <MotARelire base={base} nom={nom} contact={contact} facture={f} courriels={courriels} m={aRelire} id={id} /> : null}
       <div className="fa-suites">
         {c?.genre === "ne_pas_payer" ? null : (
-          <details className="mt-appliquer fa-pli" data-reste-ouvert>
+          <details className="mt-appliquer fa-pli">
             <summary className="btn btn-fantome btn-petit">{d ? "Corriger ce qu'il dit avoir payé…" : "Il dit avoir payé…"}</summary>
             <form action={`${base}/paye`} method="post" className="formulaire" aria-label={`Il dit avoir payé ${f.numero}`}>
               <input type="hidden" name="numero" value={f.numero} />
@@ -162,7 +162,7 @@ export function SuiviFacture({ base, nom, contact, facture: f, aujourdhui, peutC
           </details>
         )}
         {peutConsigner ? (
-          <details className="mt-appliquer fa-pli" data-reste-ouvert>
+          <details className="mt-appliquer fa-pli">
             <summary className="btn btn-fantome btn-petit">{c || f.pdf ? "Changer…" : "Ne pas payer, repousser, joindre le PDF…"}</summary>
             <div className="fa-consigne-forms">
               <form action={`${base}/consigne`} method="post" className="formulaire" aria-label={`Ce que le client doit faire de ${f.numero}`}>

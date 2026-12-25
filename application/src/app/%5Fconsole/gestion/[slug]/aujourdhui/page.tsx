@@ -470,7 +470,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
             Voulez-vous un rappel par e-mail, une fois par jour, quand des commandes attendent depuis plus de 2 jours ouvrés ?
           </span>
           <span className="jd-option-gestes">
-            <button className="btn btn-petit" name="rappel" value="oui">Oui, me le rappeler</button>
+            <button className="btn btn-second btn-petit" name="rappel" value="oui">Oui, me le rappeler</button>
             <button className="btn btn-petit btn-fantome" name="rappel" value="non">Non merci</button>
           </span>
         </form>

@@ -67,7 +67,7 @@ export type LivreDesMois = {
 /** D'où viennent ces nombres, et ce qu'ils ne savent pas : SkanFact ne montre que les factures à payer et le dernier règlement. */
 export function limitesDuLivre(l: LivreDesMois): string {
   const inconnues = l.mois[0]?.inconnues ?? 0;
-  return `Tout compris, TVA et timbre. D'après ce que SkanFact a montré à la console depuis ${nomMois(l.depuis)} ; avant, c'est dans SkanFact.${inconnues
+  return `En TND, TVA et timbre compris. D'après ce que SkanFact a montré à la console depuis ${nomMois(l.depuis)} ; avant, c'est dans SkanFact.${inconnues
     ? ` ${inconnues > 1 ? `${inconnues} factures sont sorties` : "Une facture est sortie"} de SkanFact sans que la console ait vu ${inconnues > 1 ? "leur" : "son"} règlement : ${inconnues > 1 ? "elles ne comptent" : "elle ne compte"} pas dans le reste dû.` : ""}`;
 }
 

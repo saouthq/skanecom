@@ -1676,6 +1676,19 @@ if (section("2")) {
     verifie(j.includes("gerant@maymar.test"), "avec son auteur");
   });
 
+  await etape("les commandes qui attendent : un rappel par jour à l'équipe, réglé par la boutique (alpha, console N121)", async () => {
+    const rappel = section("commandes").locator("#rappel_equipe_jours");
+    verifie((await rappel.inputValue()) === "jamais", "une boutique d'avant : éteint d'office");
+    await rappel.selectOption("2");
+    await envoie(section("commandes").getByRole("button", { name: "Enregistrer" }));
+    verifie((await ok()).includes("Réglages enregistrés") && (await journal()).includes("Rappel des commandes qui attendent : jamais → après 2 jours ouvrés"), "allumé, et le journal le dit");
+    await rappel.scrollIntoViewIfNeeded();
+    await capture(page, "gestion-reglage-rappel");
+    await rappel.selectOption("jamais");
+    await envoie(section("commandes").getByRole("button", { name: "Enregistrer" }));
+    verifie((await journal()).includes("Rappel des commandes qui attendent : après 2 jours ouvrés → jamais"), "et éteint de nouveau");
+  });
+
   await etape("tout le journal : ce que chacun a fait, vue par vue, et ce que SkanEcom a touché", async () => {
     await page.goto(`${C}/gestion/maymar/reglages/journal`, { waitUntil: "networkidle" });
     verifie((await journal()).includes("Compte client : obligatoire → invité possible"), "le changement d'à l'instant y est");
@@ -2303,9 +2316,19 @@ if (section("2")) {
     await page.goto(`${C}/gestion/maymar/equipe`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#email"));
     await tape(page, comptable);
+    await clic(page, page.locator("#nom-membre"));
+    await tape(page, "Sonia Mejri");
     await clic(page, page.locator(".role-choix", { hasText: "Lecture seule" }));
     await envoie(page.getByRole("button", { name: "Inviter" }));
     const lien = (await page.locator("#lien-acces").inputValue()).trim();
+    // Son nom signe ses gestes, pas son adresse (alpha, mourad N012) : donné à l'invitation, changé dans la liste.
+    const elle = page.locator(".membre", { hasText: comptable });
+    verifie((await elle.locator(".membre-nom").innerText()).trim() === "Sonia Mejri", "la liste montre son nom, l'adresse dessous");
+    await clic(page, elle.getByRole("button", { name: "Changer le nom de Sonia Mejri" }));
+    await elle.getByLabel("Son nom").fill("Sonia Mejri Ben Amor");
+    await capture(page, "gestion-equipe-nom");
+    await envoie(elle.getByRole("dialog").getByRole("button", { name: "Enregistrer" }));
+    verifie((await ok()).includes("« Sonia Mejri Ben Amor »") && (await elle.locator(".membre-nom").innerText()).trim() === "Sonia Mejri Ben Amor", `« ${await ok()} »`);
     const bureau = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
     const p = await bureau.newPage();
     t.espion(p, "comptable", attendue);

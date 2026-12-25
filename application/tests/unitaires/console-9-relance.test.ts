@@ -99,6 +99,7 @@ describe("il dit avoir payé (alpha, console N123)", () => {
     expect(R.payeeDite({ le: "2027-02-08", moyen: "virement", reference: "VIR 8841" })).toBe("payée par virement le 8 février 2027 (VIR 8841)");
     expect(R.payeeDite({ le: "2027-02-01", moyen: "especes" })).toBe("payée en espèces le 1er février 2027");
     expect(R.payeeDite({ le: "2027-02-01", moyen: "autre", reference: null })).toBe("payée le 1er février 2027");
+    expect(R.commentPayee({ le: "2027-02-08", moyen: "cheque", reference: null })).toBe("par chèque le 8 février 2027");
   });
 });
 

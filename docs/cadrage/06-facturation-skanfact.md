@@ -236,8 +236,13 @@ Le jour où il l'accepte, « À passer à la main » disparaît, sauf pour les a
 
 Deux autres points relevés le 23/12, à demander en même temps :
 
-- **Le PDF d'une facture** : l'API ne le donne pas. Le commerçant lit le numéro, le montant et le RIB dans son backoffice
-  et dans l'e-mail, pas la pièce elle-même.
+- **Le PDF d'une facture** (alpha, mourad N066) : l'API ne le donne pas, et rien n'est construit contre une adresse qui
+  n'existe pas. Il manque un seul appel, en lecture : `GET …/factures/:facture/pdf`, avec le geste
+  `ventes.pieces.voir` que la clé a déjà, qui rend le document tel que SkanFact l'imprime (`application/pdf`), et un
+  404 pour une pièce encore en brouillon. En attendant, le commerçant lit le numéro, le montant et le RIB dans son
+  backoffice et dans l'e-mail ; il demande le PDF d'un geste depuis Abonnement (un ticket déjà écrit), et la console le
+  joint à la main (Boutiques → Facturation → « Joindre le PDF »), pris dans SkanFact. Le jour où l'appel existe, seule
+  la route `gestion/[slug]/abonnement/facture` change : le PDF joint à la main d'abord, sinon celui de SkanFact.
 - **Le timbre fiscal** : SkanFact ajoute 1 dinar à chaque facture de contrat. SkanEcom le dit partout où un prix
   d'abonnement se lit ; à savoir pour qui convient d'un prix tout compris.
 

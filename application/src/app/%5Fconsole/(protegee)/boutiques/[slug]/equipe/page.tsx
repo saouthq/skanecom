@@ -166,8 +166,8 @@ export default async function Equipe({ params, searchParams }: {
                               {m.double_auth ? "double authentification active" : "double authentification pas encore activée"}
                             </span>
                           ) : null}
-                          {m.nom !== undefined && !m.nom_choisi ? <NomDuMembre userId={m.user_id} adresse={adresse} nom={m.nom} action={`${action}/nommer`} /> : null}
                         </p>
+                        {m.nom !== undefined && !m.nom_choisi ? <div className="membre-infos"><NomDuMembre userId={m.user_id} adresse={adresse} nom={m.nom} action={`${action}/nommer`} /></div> : null}
                       </div>
                     </div>
                     {!superAdmin && engage(m.role) ? (

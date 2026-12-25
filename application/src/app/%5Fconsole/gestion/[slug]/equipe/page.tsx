@@ -163,11 +163,11 @@ export default async function EquipeBoutique({
                               {m.double_auth ? "double authentification active" : "double authentification pas encore activée"}
                             </span>
                           ) : null}
-                          {/* Sans nom, son adresse signe tout ce qu'elle fait (alpha, mourad N012). */}
-                          {m.vous && !m.nom_choisi ? <Link href={`/gestion/${slug}/compte#nom`} className="btn-lien">Écrire votre nom</Link>
-                            : gere && m.nom !== undefined && !m.nom_choisi && !m.vous
-                              ? <NomDuMembre userId={m.user_id} adresse={adresse} nom={m.nom} action={`${action}/nommer`} /> : null}
                         </p>
+                        {/* Sans nom, son adresse signe tout ce qu'elle fait (alpha, mourad N012). */}
+                        {m.vous && !m.nom_choisi ? <div className="membre-infos"><Link href={`/gestion/${slug}/compte#nom`} className="btn-lien">Écrire votre nom</Link></div>
+                          : gere && m.nom !== undefined && !m.nom_choisi && !m.vous
+                            ? <div className="membre-infos"><NomDuMembre userId={m.user_id} adresse={adresse} nom={m.nom} action={`${action}/nommer`} /></div> : null}
                       </div>
                     </div>
                     {gere ? (

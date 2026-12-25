@@ -387,6 +387,15 @@ await etape("« À surveiller » rangé : ce qui presse, à plus tard d'un geste
   const pressants = page.locator(".pl-vigilance-liste > li");
   const avant = await pressants.count();
   verifie(avant > 0 && (await pressants.first().getAttribute("data-niveau")) !== "info", `ce qui presse d'abord : ${avant} ligne(s), sans les simples informations`);
+  // Une boutique, une ligne ; ce qu'elle a d'autre est replié dessous (alpha, console N125).
+  const surveillees = await pressants.locator("> .pl-signal b").allInnerTexts();
+  verifie(surveillees.length === avant && new Set(surveillees).size === avant, `une ligne par boutique, jamais deux (${surveillees.join(", ")})`);
+  const plis = page.locator(".pl-autres");
+  if (await plis.count()) {
+    await clic(page, plis.first().locator("summary"));
+    verifie(await plis.first().locator("li").first().isVisible(), `« ${(await plis.first().locator("summary").innerText()).trim()} » : ce qu'elle a d'autre, d'un geste`);
+    await clic(page, plis.first().locator("summary"));
+  }
   const badge = Number(await page.locator(".app-cote .app-nav-compte").innerText());
   verifie(badge === avant, `la navigation compte ce qui presse (${badge})`);
   const infos = page.locator(".pl-infos");
@@ -395,16 +404,19 @@ await etape("« À surveiller » rangé : ce qui presse, à plus tard d'un geste
   await clic(page, infos.locator("summary"));
   verifie(await infos.locator(".pl-puce", { hasText: "Maymar" }).first().isVisible(), "dépliées : un genre par ligne, ses boutiques en pastilles");
   // Mettre la ligne des commandes à confirmer à plus tard, au clavier.
-  const ligne = pressants.filter({ hasText: "à confirmer" }).first();
-  await clic(page, ligne.locator(".pl-plus-tard > summary"));
+  const ligne = pressants.filter({ has: page.locator("> .pl-signal", { hasText: "à confirmer" }) }).first();
+  const mise = (await ligne.locator("> .pl-signal .pl-vigilance-lien").innerText()).trim();
+  await clic(page, ligne.locator("> .pl-signal .pl-plus-tard > summary"));
   await page.keyboard.press("Tab");
   verifie((await page.evaluate(() => document.activeElement?.textContent)) === "Jusqu'à demain", "Tab entre dans le menu : « Jusqu'à demain »");
   await envoie(page, () => page.keyboard.press("Enter"));
   verifie((await page.locator(".pl-vigilance-retour").innerText()).includes("il reviendra"), `« ${await page.locator(".pl-vigilance-retour").innerText()} »`);
-  verifie(await pressants.count() === avant - 1 && (await page.locator(".pl-reportes summary").innerText()).includes("1 mis à plus tard"),
-    "la ligne quitte ce qui presse et passe dans « mis à plus tard »");
+  // Sa boutique garde sa ligne si autre chose y presse : c'est ce signal-là qui part.
+  const restent = await pressants.count();
+  verifie(!(await pressants.locator(".pl-vigilance-lien").allInnerTexts()).some((x) => x.trim() === mise) && (await page.locator(".pl-reportes summary").innerText()).includes("1 mis à plus tard"),
+    "le signal quitte ce qui presse et passe dans « mis à plus tard »");
   const compteur = page.locator(".app-cote .app-nav-compte");
-  verifie((await compteur.count() ? Number(await compteur.innerText()) : 0) === avant - 1, "le compteur de la navigation suit");
+  verifie((await compteur.count() ? Number(await compteur.innerText()) : 0) === restent, "le compteur de la navigation suit");
   await capture(page, "console-accueil-plus-tard");
   await clic(page, page.locator(".pl-reportes > summary"));
   await envoie(page, page.locator(".pl-reportes").getByRole("button", { name: "Reprendre" }));
@@ -1167,12 +1179,14 @@ await etape("inviter le propriétaire : la console rend un lien à lui envoyer",
 
 await etape("inviter une personne pour confirmer les commandes", async () => {
   await page.locator("#email").fill(APPELS);
+  await page.locator("#nom-membre").fill("Amel Ben Salah");
   await clic(page, page.locator(".role-choix", { hasText: "Confirmation" }));
   await envoie(page, page.getByRole("button", { name: "Inviter" }));
   await page.waitForURL(new RegExp(`/equipe\\?ok=`));
   await page.waitForLoadState("networkidle");
   lienAppels = await lienAffiche();
   verifie(lienAppels !== lienGerant && (await page.locator("#t-lien").innerText()).includes(APPELS), "un autre lien, le sien");
+  verifie((await ligneDe(APPELS).locator(".membre-nom").innerText()).trim() === "Amel Ben Salah", "dans la liste, elle porte son nom (alpha, mourad N012) ; son adresse dessous");
 });
 
 await etape("une personne déjà dans l'équipe n'est pas réinvitée", async () => {
@@ -2088,11 +2102,30 @@ await etape("facturation : une facture échue se relance d'un e-mail relu ; fait
   const lettre = await dernierCourriel(GERANT);
   verifie(lettre?.texte.includes(f.numero) && espaces(lettre.texte).includes("60,000"), `l'e-mail est parti (« ${lettre?.sujet} »), la relance gardée avec sa date`);
   await capture(page, "console-facturation-relance");
-  const ligne = page.locator(".fa-suite", { hasText: "Ne pas payer, repousser" }).filter({ has: page.locator(`input[name=numero][value="${f.numero}"]`) });
-  await clic(page, ligne.locator("summary"));
+  const ligne = page.locator(".fa-suite", { has: page.locator(`#suivi-${f.numero}`) });
+  // « Je l'ai payée » : noté, la relance s'arrête, la facture reste due (alpha, console N123).
+  await clic(page, ligne.locator("summary", { hasText: "Il dit avoir payé" }));
+  await ligne.getByLabel(/^Référence/).fill("VIR 88120");
+  await clic(page, ligne.getByRole("button", { name: "Noter" }));
+  await page.getByText(/^Il dit l'avoir payée/).waitFor();
+  verifie(/VIR 88120/.test(await ligne.innerText()) && /reste due/.test(await ligne.innerText()) && !(await relancer.locator("summary", { hasText: "Préparer l'e-mail" }).count()),
+    "il dit avoir payé : la date, le moyen, la référence ; plus de relance, et elle reste due");
+  await capture(page, "console-facturation-dite-payee", true);
+  await clic(page, ligne.getByRole("button", { name: "Finalement, il n'a pas payé" }));
+  await page.getByText(/^Il dit l'avoir payée/).waitFor({ state: "detached" });
+  verifie((await relancer.locator("summary", { hasText: "Préparer l'e-mail" }).count()) === 1, "finalement non : la relance revient");
+  // « Ne pas la payer » : le mot se relit avant de partir, comme la relance (console N124).
+  const avantMot = await dernierCourriel(GERANT);
+  await clic(page, ligne.locator("summary", { hasText: "Ne pas payer, repousser" }));
   await ligne.locator("select[name=genre]").selectOption("ne_pas_payer");
   await ligne.getByLabel(/^Un mot/).fill("Elle est en double, nous l'annulons.");
-  await clic(page, ligne.getByRole("button", { name: "Enregistrer" }));
+  await clic(page, ligne.getByRole("button", { name: "Relire l'e-mail avant l'envoi" }));
+  const aRelire = page.locator(".fa-a-relire");
+  await aRelire.waitFor();
+  verifie((await aRelire.getByLabel("Message").inputValue()).includes("Elle est en double") && (await dernierCourriel(GERANT))?.sujet === avantMot?.sujet && !(await page.getByText("Dit : ne pas la payer").count()),
+    "l'e-mail se montre d'abord : rien n'est encore enregistré ni parti");
+  await capture(page, "console-facturation-a-relire", true);
+  await clic(page, aRelire.getByRole("button", { name: "Enregistrer et envoyer" }));
   await page.getByText("Dit : ne pas la payer").waitFor();
   verifie(/Plus rien d'échu/.test(await relancer.innerText()), "elle n'est plus en retard : il n'y a plus personne à relancer");
   const mot = await dernierCourriel(GERANT);
@@ -2329,12 +2362,15 @@ await etape("un prospect noté au clavier, à relancer aujourd'hui", async () =>
   await clic(page, page.locator("#pr-action-neuf")); await tape(page, "Montrer la démonstration");
   const jour = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
   await page.locator("#pr-le-neuf").fill(jour);
+  await clic(page, page.locator("#nouveau .pr-plus > summary"));
+  await page.locator("#pr-note-neuf").fill("Vend des coffrets, veut un site avant l'Aïd.");
   await envoie(page, page.getByRole("button", { name: "Ajouter le prospect" }));
   const ligne = page.locator(".pr-ligne", { hasText: `Parfumerie ${SUFFIXE}` });
   const texte = await ligne.innerText();
   verifie(texte.includes("À contacter") && texte.includes("+216 20 555 111") && texte.includes("Beauté"), `la ligne : ${texte.replace(/\s+/g, " ").slice(0, 110)}…`);
   verifie((await ligne.locator(".pr-prochaine").getAttribute("data-echeance")) === "aujourdhui" && texte.includes("(aujourd'hui)"), "la relance du jour, signalée");
   verifie((await page.locator(".app-cote").getByRole("link", { name: /Prospects/ }).innerText()).includes("1"), "le menu compte les prospects à relancer");
+  verifie(texte.includes("Vend des coffrets, veut un site avant l'Aïd."), "ce qu'on a noté se lit sur sa carte, sans rien ouvrir (alpha, console N128)");
   verifie(await ligne.getByRole("link", { name: "Appeler" }).getAttribute("href") === "tel:+21620555111", "« Appeler » : le numéro au format international");
   await capture(page, "console-prospects", true);
 });
@@ -2359,6 +2395,8 @@ await etape("l'étape avance d'un choix ; « Créer sa boutique » ouvre l'assis
   await continuer(2);
   await clic(page, page.getByRole("button", { name: "Créer la boutique" }));
   await page.waitForURL(new RegExp(`/boutiques/parfumerie-${SUFFIXE}`));
+  verifie((await page.locator("#notes").innerText()).includes("Vend des coffrets") && (await page.locator("#notes").innerText()).includes("Avant d'être client"),
+    "sa note de prospect le suit : la fiche de sa boutique la garde, dans « Suivi »");
   await page.goto(`${CONSOLE}/prospects?etape=gagne`, { waitUntil: "networkidle" });
   const gagne = await page.locator(".pr-ligne", { hasText: `Parfumerie ${SUFFIXE}` }).innerText();
   verifie(gagne.includes("Gagné") && gagne.includes(`Sa boutique : Parfumerie ${SUFFIXE}`), "gagné, sa boutique rattachée");
@@ -2676,6 +2714,9 @@ await etape("les revenus : sans prix fixé, rien n'est compté ; les démonstrat
   verifie(boutiques.includes("Maymar") && !["Maison Selma", "Dar Alia", "Yasmine Beauté"].some((n) => boutiques.includes(n)),
     "par boutique : les clientes, pas les démonstrations");
   verifie(boutiques.includes("Choisir sa formule") && boutiques.includes("Non reliée"), "sans formule : l'invitation à la choisir ; sans SkanFact : « Non reliée »");
+  // Mois par mois, en remontant : facturé, encaissé, reste dû à la fin du mois (alpha, console N093).
+  const livre = page.locator('section[aria-labelledby="t-mois"]');
+  verifie(/Facturé[\s\S]*Encaissé[\s\S]*Reste dû/i.test(await livre.innerText()), "mois par mois : facturé, encaissé, reste dû à la fin du mois");
   await capture(page, "console-revenus", true);
 });
 

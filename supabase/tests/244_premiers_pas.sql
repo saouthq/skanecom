@@ -33,8 +33,8 @@ select tests.service();
 select ok(public.console_creer_boutique(tests.id('proprio_b'), 'neuve-244', 'Neuve', 'neuve-244.exemple.tn') is not null, 'la boutique se crée');
 reset role;
 select is((select jsonb_object_agg(r.cle, r.valeur) from public.reglages r join plateforme.boutiques b on b.id = r.boutique_id where b.slug = 'neuve-244'),
-          '{"commande.courriel_equipe": true, "commande.courriels_client": true, "commande.annulation_client": true, "contact.adresse_visite": false}'::jsonb,
-          'l''équipe est prévenue, la cliente aussi, elle peut annuler ; et l''adresse du siège n''est pas un magasin (…_promesses_de_la_boutique)');
+          '{"commande.courriel_equipe": true, "commande.courriels_client": true, "commande.annulation_client": true, "contact.adresse_visite": false, "commande.rappel_equipe_jours": "2"}'::jsonb,
+          'l''équipe est prévenue (et rappelée après deux jours ouvrés), la cliente aussi, elle peut annuler ; et l''adresse du siège n''est pas un magasin (…_promesses_de_la_boutique)');
 select is((select count(*)::int from public.reglages r where r.boutique_id = tests.id('A') and r.cle = 'commande.courriel_equipe'), 0, 'celles qui existent gardent leurs réglages');
 select is((select statut::text from plateforme.boutiques where slug = 'neuve-244'), 'en_preparation', 'elle naît en préparation');
 

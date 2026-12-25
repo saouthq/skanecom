@@ -37,8 +37,10 @@ export function relanceDite(r: RelanceLue, maintenant: number): string {
 
 /** Comment il dit avoir payé. */
 export const MOYENS: Record<Moyen, string> = { virement: "par virement", versement: "par versement à la banque", cheque: "par chèque", especes: "en espèces", autre: "autrement" };
+/** « par virement le 8 février 2027 (VIR 8841) » */
+export const commentPayee = (d: DitePayee): string => `${d.moyen === "autre" ? "" : `${MOYENS[d.moyen]} `}le ${jourEntier(d.le)}${d.reference ? ` (${d.reference})` : ""}`;
 /** « payée par virement le 8 février 2027 (VIR 8841) » */
-export const payeeDite = (d: DitePayee): string => `payée ${d.moyen === "autre" ? "" : `${MOYENS[d.moyen]} `}le ${jourEntier(d.le)}${d.reference ? ` (${d.reference})` : ""}`;
+export const payeeDite = (d: DitePayee): string => `payée ${commentPayee(d)}`;
 
 /** La personne, sans son rôle : la fiche écrit « Mourad Khelil, patron », et la lettre commençait par « Bonjour Mourad Khelil, patron, ». */
 export const sansRole = (nom: string | null | undefined): string | null => {

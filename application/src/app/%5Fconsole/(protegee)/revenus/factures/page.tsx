@@ -90,7 +90,7 @@ function Livre({ titre, vide, tetes, n, children }: { titre: string; vide: strin
   return (
     <section className="carte carte-plate rv-bloc" aria-label={titre}>
       <header className="rv-tete"><h2>{titre}</h2>{n ? null : <p className="aide">{vide}</p>}</header>
-      {n ? <div className="defile"><table className="tableau rv-tableau"><thead><tr>{tetes.map((x, i) => <th key={i} className={i === 3 ? "rv-n" : undefined}>{x}</th>)}</tr></thead><tbody>{children}</tbody></table></div> : null}
+      {n ? <div className="defile"><table className="tableau rv-tableau rv-serre"><thead><tr>{tetes.map((x, i) => <th key={i} className={i === 3 ? "rv-n" : undefined}>{x}</th>)}</tr></thead><tbody>{children}</tbody></table></div> : null}
     </section>
   );
 }

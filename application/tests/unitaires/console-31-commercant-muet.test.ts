@@ -114,6 +114,16 @@ describe("il dit avoir payé (alpha, console N123)", () => {
   });
 });
 
+describe("ce qu'une facture échue pèse dans la liste (alpha, console N125)", () => {
+  test("le montant échu en dinars, pas celui d'une autre devise, range la ligne", () => {
+    const echue = (soldes: { devise: string; echu: string }[]) => boutique("khelil", { facturation: {
+      client: "c", raison_sociale: "Khelil", situation: { soldes }, lue_le: null, echeance: "2027-01-07", numero: "FAC-2027-001" } as unknown as LignePilotage["facturation"] });
+    const argent = (soldes: { devise: string; echu: string }[]) => vigilances([echue(soldes)], LUNDI).find((v) => v.type === "facturation")?.argent;
+    expect(argent([{ devise: "EUR", echu: "90.00" }, { devise: "TND", echu: "773.190" }])).toBe(773190);
+    expect(argent([{ devise: "EUR", echu: "90.00" }])).toBe(0);
+  });
+});
+
 describe("« À surveiller » : une ligne par boutique", () => {
   const s = (cle: string, niveau: Vigilance["niveau"], b: LignePilotage | null, argent?: number, depuis?: string): Vigilance => ({ cle, niveau, type: cle.split(":")[1], boutique: b, texte: cle, href: "/", argent, depuis });
   const m = boutique("maymar"), r = boutique("rim"), k = boutique("khelil");

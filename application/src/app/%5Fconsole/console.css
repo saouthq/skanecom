@@ -1416,6 +1416,7 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .mt-gabarit { d
 .fa-a-relire { padding: 1rem; border: 1px solid var(--ui-bord); border-inline-start: 3px solid var(--ui-ambre); border-radius: var(--ui-r); }
 .fa-consigne-forms { display: grid; gap: 1.25rem; margin-block-end: .5rem; }
 .fa-consigne-forms > form + form { padding-block-start: 1.25rem; border-block-start: 1px solid var(--ui-bord-leger); }
+#relancer > .message { margin-block-end: .75rem; }
 .fa-relances { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
 .fa-relances > li { display: grid; grid-template-columns: auto 1fr; gap: .5rem; overflow-wrap: anywhere; }
 .fa-relances svg { margin-block-start: .1875rem; color: var(--ui-vert); }
@@ -2294,7 +2295,15 @@ summary.cs-resume:hover .cs-chevron { background: var(--ui-doux); color: var(--u
   .dr-groupe > legend { padding-inline: 1rem; }
   .dr-etat { margin-block-start: .125rem; }
 }
+/* « Et sur votre téléphone… » (réglages des commandes) : la cloche se lit sur la ligne, pas au-dessus. */
+.rg-prevenir > svg { display: inline-block; vertical-align: -.125em; margin-inline-end: .125rem; }
 .rv-propre { display: block; font-size: .75rem; }
+/* Au téléphone, les montants d'un mois se lisent sans faire glisser le tableau : le texte passe à la ligne, jamais un numéro ni une somme. */
+@media (max-width: 47.99rem) {
+  .console .rv-serre :is(th, td) { padding-inline: .5rem; }
+  .console .rv-serre :is(th, td):first-child { padding-inline-start: 1.25rem; }
+  .console .rv-serre th, .console .rv-serre td:not(:first-child), .console .rv-serre td .rv-propre, .console .rv-serre td:first-child a { white-space: normal; }
+}
 
 /* L'assistant « Nouvelle boutique » : les modules à activer dès la création. */
 .nb-modules > legend .aide { display: block; font-weight: 400; margin-block-start: .125rem; }

@@ -176,6 +176,14 @@ export default async function PageAbonnement({ params, searchParams }: {
                             <a className="btn-lien ab-facture-pdf" href={`/gestion/${slug}/abonnement/facture?${new URLSearchParams({ numero: x.numero })}`} download>
                               <Icone nom="telecharger" taille={14} /> Télécharger la facture en PDF
                             </a>
+                          ) : x.numero && x.consigne?.genre !== "ne_pas_payer" && !boutique.support_jusqu_a ? (
+                            // SkanFact ne donne le PDF à personne d'autre qu'à SkanEcom (06-facturation-skanfact.md, § 6 bis) : il se demande.
+                            <Link className="btn-lien ab-facture-pdf" href={`/gestion/${slug}/assistance/nouveau?${new URLSearchParams({
+                              categorie: "abonnement", sujet: `Ma facture ${x.numero} en PDF`, depuis: `/gestion/${slug}/abonnement`,
+                              texte: `Bonjour, il me faut la facture ${x.numero} en PDF pour ma comptabilité.`,
+                            })}`}>
+                              <Icone nom="message" taille={14} /> Demander cette facture en PDF
+                            </Link>
                           ) : null}
                         </li>
                       );
@@ -203,7 +211,7 @@ export default async function PageAbonnement({ params, searchParams }: {
             ) : null}
             {f ? (
               <div className="carte-pied ab-pied">
-                <p className="aide">{a.payer ? "Pour recevoir une facture en PDF ou poser une question, écrivez à SkanEcom." : "Pour régler une facture, en recevoir une copie ou poser une question, écrivez à SkanEcom."}</p>
+                <p className="aide">{a.payer ? "Le PDF d'une facture n'arrive pas encore tout seul : demandez-le, SkanEcom le joint sur cette page. Une question ? Écrivez à SkanEcom." : "Pour régler une facture, en recevoir une copie ou poser une question, écrivez à SkanEcom."}</p>
                 {ecrire("Facture") ? (
                   <a href={ecrire("Facture")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
                 ) : null}

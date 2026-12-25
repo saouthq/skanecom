@@ -263,9 +263,9 @@ function MoisParMois({ livre, deCote }: { livre: LivreDesMois; deCote: boolean }
   const lignes = (l: LivreDesMois["mois"], enCours: boolean) => l.map((x, i) => (
     <tr key={x.mois}>
       <td className="font-medium"><Link href={`/revenus/factures?mois=${x.mois.slice(0, 7)}`}>{nomMois(x.mois)}</Link>{enCours && i === 0 ? <span className="aide rv-propre">en cours</span> : null}</td>
-      <td className="rv-n">{x.facture ? tnd(x.facture) : <span className="discret">—</span>}{x.annulees ? <span className="aide rv-propre">sans {pluriel(x.annulees, "facture à ne pas payer", "factures à ne pas payer")}</span> : null}</td>
-      <td className="rv-n">{x.encaisse ? tnd(x.encaisse) : <span className="discret">—</span>}</td>
-      <td className="rv-n">{x.du ? tnd(x.du) : <span className="discret">—</span>}</td>
+      <td className="rv-n">{x.facture ? formateMontant(x.facture) : <span className="discret">—</span>}{x.annulees ? <span className="aide rv-propre">sans {pluriel(x.annulees, "facture à ne pas payer", "factures à ne pas payer")}</span> : null}</td>
+      <td className="rv-n">{x.encaisse ? formateMontant(x.encaisse) : <span className="discret">—</span>}</td>
+      <td className="rv-n">{x.du ? formateMontant(x.du) : <span className="discret">—</span>}</td>
     </tr>
   ));
   const tete = <thead><tr><th>Mois</th><th className="rv-n">Facturé</th><th className="rv-n">Encaissé</th><th className="rv-n">Reste dû le dernier soir</th></tr></thead>;
@@ -275,11 +275,11 @@ function MoisParMois({ livre, deCote }: { livre: LivreDesMois; deCote: boolean }
         <h2 id="t-mois">Mois par mois</h2>
         <p className="aide">{limitesDuLivre(livre)}{deCote ? " Ce que vous avez mis de côté n'y est pas." : ""}</p>
       </header>
-      <div className="defile"><table className="tableau rv-tableau">{tete}<tbody>{lignes(livre.mois.slice(0, 12), true)}</tbody></table></div>
+      <div className="defile"><table className="tableau rv-tableau rv-serre">{tete}<tbody>{lignes(livre.mois.slice(0, 12), true)}</tbody></table></div>
       {livre.mois.length > 12 ? (
         <details className="rv-avant">
           <summary>Les mois d&apos;avant</summary>
-          <div className="defile"><table className="tableau rv-tableau">{tete}<tbody>{lignes(livre.mois.slice(12), false)}</tbody></table></div>
+          <div className="defile"><table className="tableau rv-tableau rv-serre">{tete}<tbody>{lignes(livre.mois.slice(12), false)}</tbody></table></div>
         </details>
       ) : null}
     </section>

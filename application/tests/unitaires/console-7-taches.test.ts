@@ -108,6 +108,7 @@ let erreurDroits = false;
 let duJour: unknown = null;
 let retards: unknown = 0;
 let erreurRetards = false;
+let erreurAttente = false;
 let messagesDus: unknown[][] = [];
 let erreurDuJour = false;
 let erreurFermetures = false;
@@ -129,6 +130,7 @@ beforeEach(() => {
   duJour = null;
   retards = 0;
   erreurRetards = false;
+  erreurAttente = false;
   messagesDus = [];
   erreurDuJour = false;
   erreurFermetures = false;
@@ -161,6 +163,7 @@ beforeEach(() => {
     if (fn === "commandes_retards_prevenir") {
       return erreurRetards ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(retards);
     }
+    if (fn === "commandes_attente_rappeler" && erreurAttente) return Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 });
     if (fn === "messages_commandes_file") return Response.json(messagesDus.shift() ?? []);
     if (fn === "commandes_expirer") {
       return erreurExpirer ? Response.json({ code: "P0001", message: erreurExpirer, details: null, hint: null }, { status: 400 }) : Response.json(expirees);
@@ -254,6 +257,16 @@ describe("les démonstrations restent fraîches", () => {
     try { await viderFiles("heure"); } finally { console.error = avant; }
     expect(erreurs).toHaveBeenCalledWith("colis en retard :", expect.stringContaining("verrou"));
     expect(notes("courriels")).toHaveLength(2);
+  });
+  test("le rappel des commandes qui attendent rate : c'est écrit, et les files d'après partent (alpha, console N121)", async () => {
+    erreurAttente = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalledWith("commandes qui attendent :", expect.stringContaining("verrou"));
+    expect(rpcs.some((r) => r.fn === "departs_a_rappeler")).toBe(true);
+    expect(notes("courriels")).toHaveLength(1);
   });
   test("un numéro refusé n'arrête pas la file : les autres clients en retard l'apprennent au même tour", async () => {
     process.env.SMS_ENVOI = "twilio:AC1:jeton:+21671000000";
