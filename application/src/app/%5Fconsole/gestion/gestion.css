@@ -360,6 +360,7 @@
 @media (max-width: 40rem) {
   .bo-modif-ligne { grid-template-columns: 5rem auto; justify-content: space-between; padding-block-end: .625rem; border-block-end: 1px solid var(--ui-bord-leger); }
   .bo-modif-ligne .bo-modif-nom, .bo-modif-ligne .bo-modif-champ:not(.bo-modif-qte), .bo-modif-ligne > span.text-petit { grid-column: 1 / -1; }
+  .bo-modif-ligne > .btn-lien { justify-self: end; }
   .bo-modif-actions > .btn { flex: 1 1 100%; }
 }
 
