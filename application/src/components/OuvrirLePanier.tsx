@@ -79,7 +79,7 @@ export function OuvrirLePanier() {
                 <span> · {t.panier.quantiteCourte(ligne.quantite)}</span>
                 {ligne.auPrixPro ? <span> · {t.pro.prixPro}</span> : null}
               </p>
-              <LigneChangee ligne={ligne} />
+              <LigneChangee ligne={ligne} manque={Boolean(manque)} />
               {manque ? <LigneManque ligne={ligne} manque={manque} onRetirer={() => retireDuPanier(ligne.varianteId)} /> : null}
             </div>
           </li>

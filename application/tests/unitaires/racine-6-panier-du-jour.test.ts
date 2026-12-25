@@ -82,6 +82,17 @@ describe("le prix pro, au panier — à lui, et à lui seul", () => {
     // Un « prix pro » qui n'est pas plus bas ne s'applique pas.
     expect(notePrixPro(p, { v1: 200_000 })).toBe(p);
   });
+  test("une promotion passe sous son prix pro, puis finit : il lit chaque fois le prix qu'il payait", () => {
+    // Public 145,500, le sien 100,000. La base ne redonne pas de prix pro tant que la promotion est plus basse.
+    const avant = notePrixPro(panier(ligne({ prixMillimesAjout: 145_500, produitId: "p1" })), { v1: 100_000 });
+    const pendant = metAuJour(avant, [duJour({ prix_millimes: 87_300 })]);
+    expect(auxPrixPro({ v2: 5_000 }, pendant.lignes).lignes[0]).toMatchObject({ prixMillimesAjout: 87_300, prixAvant: 100_000 });
+    expect(auxPrixPro({ v2: 5_000 }, pendant.lignes).lignes[0].auPrixPro).toBeUndefined();
+    // Personne de connecté, ou pas encore su : le prix public d'avant, jamais le sien.
+    expect(auxPrixPro({}, pendant.lignes).lignes[0].prixAvant).toBe(145_500);
+    const apres = notePrixPro(metAuJour(litPanier(serialisePanier(pendant)), [duJour()]), { v1: 100_000 });
+    expect(auxPrixPro({ v1: 100_000 }, apres.lignes).lignes[0]).toMatchObject({ prixMillimesAjout: 100_000, auPrixPro: true, prixAvant: 87_300 });
+  });
   test("déconnecté : rien n'en reste dans le navigateur", () => {
     const p = panier(ligne({ prixPro: 100_000, prixProAvant: 95_000 }), ligne({ varianteId: "v2" }));
     expect(JSON.stringify(oubliePrixPro(p))).not.toContain("prixPro");

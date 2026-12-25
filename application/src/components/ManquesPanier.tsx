@@ -50,12 +50,13 @@ export function useManques(lignes: LignePanier[], actif: boolean): ManquesLus {
 }
 
 /** Ce qu'une ligne a de différent de ce qu'il a connu : son prix (« était à 116, il est à 145,500 »), sa quantité
- *  (« vous en aviez pris 40 »). Deux nombres, rien sur la cause. */
-export function LigneChangee({ ligne }: { ligne: LignePanier }) {
+ *  (« vous en aviez pris 40 »). Deux nombres, rien sur la cause. `manque` : il en est parti d'autres depuis, et la
+ *  ligne le dit déjà (« il n'en reste que 6 ») ; elle ne dit pas deux restes différents. */
+export function LigneChangee({ ligne, manque = false }: { ligne: LignePanier; manque?: boolean }) {
   return (
     <>
       {ligne.prixAvant ? <span className="panier-change">{t.panier.prixChange(formatePrix(ligne.prixAvant), formatePrix(ligne.prixMillimesAjout))}</span> : null}
-      {ligne.dejaPris ? <span className="panier-change">{t.panier.moinsQuAvant(ligne.dejaPris, ligne.quantite)}</span> : null}
+      {ligne.dejaPris && !manque ? <span className="panier-change">{t.panier.moinsQuAvant(ligne.dejaPris, ligne.quantite)}</span> : null}
     </>
   );
 }

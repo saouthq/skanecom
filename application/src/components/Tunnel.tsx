@@ -1731,7 +1731,7 @@ function Recap({
                   <span className="tunnel-ligne-nom">{d?.produit_nom ?? ligne.libelle}</span>
                   {d?.variante_libelle ? <span className="legende">{d.variante_libelle}</span> : null}
                   <span className="legende">{t.commande.quantite(ligne.quantite)}</span>
-                  {fige ? null : <LigneChangee ligne={ligne} />}
+                  {fige ? null : <LigneChangee ligne={ligne} manque={indisponible || reste !== null} />}
                   {d?.precommande && !indisponible ? (
                     <span className="tunnel-ligne-precommande">
                       <Calendrier taille={13} /> {(() => { const j = d.precommande.date_prevue ? jourPrevu(d.precommande.date_prevue) : null; return d.precommande.manque || !j ? t.precommande.aRecevoir(d.precommande.manque ?? ligne.quantite, j) : t.precommande.ligne(j); })()}

@@ -341,7 +341,7 @@ export function BoutonPanier({
                       {t.panier.retirerCourt}
                     </button>
                   </div>
-                  <LigneChangee ligne={ligne} />
+                  <LigneChangee ligne={ligne} manque={Boolean(manque)} />
                   <NoteQuantite note={note?.varianteId === ligne.varianteId ? note.texte : null} />
                   {manque ? <LigneManque ligne={ligne} manque={manque} onRetirer={() => retirer(ligne)} /> : null}
                 </div>

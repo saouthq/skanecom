@@ -118,12 +118,14 @@ export function auxPrixPro(pros: PrixPro, lignes: LignePanier[]): { lignes: Lign
   return {
     lignes: lignes.map((l) => {
       const prix = prixApplique(pros, { id: l.varianteId, prix_millimes: l.prixMillimesAjout });
-      if (prix === l.prixMillimesAjout) return l;
+      // Au prix public : tel quel, sauf si une promotion est passée sous son prix pro (son prix d'avant est le sien).
+      const enPromotion = l.prixPro === prix && Object.keys(pros).length > 0;
+      if (prix === l.prixMillimesAjout && !enPromotion) return l;
       // Ce qui a changé pour lui, c'est son prix à lui : pas le prix public.
       const { prixAvant: _public, ...reste } = l;
       void _public;
       const avant = l.prixPro !== undefined && l.prixPro !== prix ? l.prixPro : l.prixProAvant;
-      return { ...reste, prixMillimesAjout: prix, auPrixPro: true, ...(avant !== undefined && avant !== prix ? { prixAvant: avant } : {}) };
+      return { ...reste, prixMillimesAjout: prix, ...(prix < l.prixMillimesAjout ? { auPrixPro: true } : {}), ...(avant !== undefined && avant !== prix ? { prixAvant: avant } : {}) };
     }),
     pro: lignes.some((l) => (pros[l.varianteId] ?? Infinity) <= l.prixMillimesAjout),
   };

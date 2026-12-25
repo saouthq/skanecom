@@ -100,8 +100,9 @@ export type LignePanier = {
   prixMillimesAjout: number;
   /** Facultatif : le prix public montré ici AVANT que la boutique le change — la ligne le dit (alpha, clients N076). */
   prixAvant?: number;
-  /** Facultatifs : le prix pro montré ici à un pro connecté, et celui d'avant. Ils ne s'affichent que si la base vient
-   *  de redonner ses prix pro à la personne connectée, et s'oublient à la déconnexion (lib/prix-pro.ts). */
+  /** Facultatifs : le prix montré ici à un pro connecté (le sien, ou le public d'une promotion plus basse encore), et
+   *  celui d'avant. Ils ne s'affichent que si la base vient de redonner ses prix pro à la personne connectée, et
+   *  s'oublient à la déconnexion (lib/prix-pro.ts). */
   prixPro?: number;
   prixProAvant?: number;
   /** Facultatif, « Commander à nouveau » : ce qu'il en avait pris, quand il en reste moins (alpha, clients N073). */
@@ -324,6 +325,11 @@ export function metAuJour(panier: Panier, duJour: LigneDuJour[]): Panier {
     if (d.prix_millimes !== l.prixMillimesAjout) {
       suivante.prixAvant = l.prixMillimesAjout;
       suivante.prixMillimesAjout = d.prix_millimes;
+      // Une promotion passe sous son prix pro : c'est elle qu'il paie, et elle qu'il faudra dire quand elle finira.
+      if (l.prixPro !== undefined && d.prix_millimes < l.prixPro) {
+        suivante.prixProAvant = l.prixPro;
+        suivante.prixPro = d.prix_millimes;
+      }
     }
     const memes = suivante.prixMillimesAjout === l.prixMillimesAjout && l.produitId === d.produit_id && minimumLigne(l) === minimumLigne(suivante)
       && JSON.stringify(l.paliers ?? []) === JSON.stringify(paliers);
