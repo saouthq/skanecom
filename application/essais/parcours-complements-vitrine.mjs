@@ -39,7 +39,9 @@ import { creeTesteur } from "./testeur.mjs";
       absente et un fichier qui n'est pas une image sont refusés.
    9. Une boutique fermée puis suspendue (créée par ce parcours, base locale), ses clients gardent suivi et compte :
       sa page dit comment la joindre, et le suivi d'une commande passée
-      (app/_fermee) ; puis elle est retirée.
+      (app/_fermee) ; puis elle est retirée. Ensuite Maison Selma annonce
+      qu'elle ferme dans trois jours (la vitrine et le tunnel le disent), et
+      ferme pendant qu'une cliente valide son panier ; elle rouvre aussitôt.
   10. Les conseils (supabase/seed-conseils.sql, en lecture seule) : la liste
       /conseils et un conseil, chez Escale Bagages (gabarit éditorial) et
       DEWALT Tunisie (technique), au bureau et au téléphone — la une, la
@@ -1056,7 +1058,8 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     await touche(page, page.getByRole("button", { name: "Le dire à la boutique" }));
     const plusVoulu = await attend(async () => sql(`select count(*) from public.commande_demandes where boutique_id = '${boutiqueId}' and genre = 'plus_voulue' and traitee_le is null`) === "1", 8000);
     verifie(plusVoulu, "« Je n'en veux plus » : la boutique l'apprend, la commande n'est pas annulée toute seule");
-    await page.getByText(/vous avez dit que vous n'en voulez plus/).first().waitFor({ timeout: 8000 });
+    // Au suivi, sans se connecter : on ne lui fait pas dire « vous avez dit » (alpha, clients N079).
+    await page.getByText("« Je n'en veux plus » a été dit au suivi, sans se connecter").first().waitFor({ timeout: 8000 });
     verifie(sql(`select statut from public.commandes where boutique_id = '${boutiqueId}'`) === "expediee", "elle reste « Expédiée » : c'est la boutique qui arrête le livreur");
     await capture(page, "cv-colis-plus-voulu-dit");
   });
@@ -1068,7 +1071,9 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
       "la connexion reste, et dit à qui part un code");
     await capture(page, "cv-boutique-fermee-compte");
     const autre = await brut(HOTE_F, "POST", "/commande/passer", { entetes: { "content-type": "application/json" }, corps: "{}" });
-    verifie(autre.status === 404, `une commande postée à une boutique fermée : refusée (HTTP ${autre.status})`);
+    // Une page restée ouverte lit ce refus : la boutique a fermé, et par où la joindre (alpha, console N126).
+    const refus = json(autre);
+    verifie(autre.status === 503 && refus?.raison === "fermee" && refus.joindre?.length === 3, `une commande postée à une boutique fermée : refusée (HTTP ${autre.status}, « ${refus?.message} »)`);
     const panier = await page.goto(`${F}/panier`, { waitUntil: "networkidle" });
     verifie(panier.status() === 404 && (await page.locator("h1").innerText()) === "Atelier Nour a fermé", "le panier mène à la page de fermeture");
   });
@@ -1096,6 +1101,63 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
   });
   await ctx.close();
 }
+
+await etape("Maison Selma ferme dans trois jours : la vitrine le dit, et le tunnel ; elle ferme pendant qu'une cliente valide son panier (alpha, console N126, N128)", async () => {
+  /** Un enregistrement au backoffice, même sans changement : la vitrine se renouvelle aussitôt. */
+  const renouvelle = async () => {
+    await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
+    await t.envoie(g, g.locator("form:has([name='livraison.mode_frais'])").getByRole("button", { name: "Enregistrer" }));
+  };
+  const statut = (x) => sql(`update plateforme.boutiques set statut = '${x}' where id = '${SELMA}'`);
+  const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR", timezoneId: "Africa/Tunis" });
+  const q = await ctx.newPage();
+  // Une commande refusée répond 404 ou 409 : c'est ce qu'on éprouve.
+  t.espion(q, "ferme-en-route", (_url, texte) => /status of (404|409|503)/.test(texte) || /^(404|409|503)$/.test(texte));
+  try {
+    sql(`insert into plateforme.fermetures_prevues (boutique_id, le, annoncer) values ('${SELMA}', (now() at time zone 'Africa/Tunis')::date + 3, true)`);
+    await renouvelle();
+    await q.goto(`${S}/`, { waitUntil: "networkidle" });
+    const ruban = (await q.locator(".ruban-fermeture").innerText()).replace(/\s+/g, " ");
+    verifie(/^Maison Selma ferme le .+ au soir\. Vous pouvez commander jusque-là/.test(ruban), `la vitrine : « ${ruban} »`);
+    verifie(await q.evaluate(() => document.documentElement.scrollWidth) <= 390, "le ruban tient dans la largeur");
+    await capture(q, "cv-ferme-bientot");
+    const v = await pieceEnStock();
+    await q.goto(`${S}/produit/${v.produits.slug}`, { waitUntil: "networkidle" });
+    await choisitDeclinaison(q, v.options);
+    await touche(q, q.locator(".achat .btn-ajout"));
+    await q.locator(".confirmation-ajout").waitFor({ timeout: 5000 });
+    await q.goto(`${S}/commande`, { waitUntil: "networkidle" });
+    await confirmeNumero(q, `27${horloge}`);
+    await remplitAdresse(q, { nom: "Rim Gharbi", adresse: "14 rue de Marseille", ville: "Tunis", gouvernorat: "Tunis" });
+    const avant = (await q.locator(".tunnel-fermeture").innerText()).replace(/\s+/g, " ");
+    verifie(/Votre commande restera suivie ici après\. Pour un échange ou une question, joignez-la avant/.test(avant), `avant de commander : « ${avant} »`);
+    await capture(q, "cv-ferme-bientot-tunnel");
+    await touche(q, q.locator(".tunnel-conditions input[type=checkbox]"));
+    statut("fermee");
+    await touche(q, q.locator(".tunnel-bouton"));
+    const dit = q.locator("[role=alert]", { hasText: "ne prend plus de commandes" }).first();
+    await dit.waitFor({ timeout: 10000 });
+    const phrase = (await dit.innerText()).replace(/\s+/g, " ");
+    verifie(/Maison Selma a fermé et ne prend plus de commandes\. Rien n'a été commandé/.test(phrase), `elle ferme, la cliente valide : « ${phrase} »`);
+    verifie(await q.locator("a[href^='tel:']", { hasText: "Appeler" }).count() > 0, "et par où la joindre");
+    await capture(q, "cv-ferme-en-route");
+    verifie(sql(`select count(*) from public.commandes where boutique_id = '${SELMA}' and contact_telephone like '%27${horloge}'`) === "0", "rien n'est commandé");
+    // Suspendue : elle peut rouvrir, le panier est promis.
+    statut("suspendue");
+    await touche(q, q.locator(".tunnel-bouton"));
+    const garde = q.locator("[role=alert]", { hasText: "Votre panier est gardé : vous le retrouverez ici quand elle rouvrira" }).first();
+    verifie(await garde.waitFor({ timeout: 10000 }).then(() => true, () => false), "suspendue seulement : son panier est gardé, et c'est dit");
+    await capture(q, "cv-suspendue-en-route");
+    statut("active");
+    const passe = await attend(async () => { await q.goto(`${S}/panier`, { waitUntil: "networkidle" }); return (await q.locator(".panier-page-compte").innerText()).trim() === "Panier (1)"; }, 25_000);
+    verifie(passe, "elle rouvre : le panier est toujours là");
+  } finally {
+    statut("active");
+    sql(`delete from plateforme.fermetures_prevues where boutique_id = '${SELMA}'`);
+    await renouvelle();
+    await ctx.close();
+  }
+});
 
 /* ------------------------------------------------------------------ */
 console.log("\n== 10. Les conseils, à la vitrine : la liste et un conseil, dans les deux gabarits, au bureau et au téléphone ==");
