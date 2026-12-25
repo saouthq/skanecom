@@ -24,7 +24,7 @@ export function Cadeau({ action, cadeau, mot, recu, parLivreur, parti, peutChang
         <div className="bo-note-client bo-cadeau">
           <strong>C&apos;est un cadeau</strong>
           <p>{parLivreur ? "L'étiquette ne dit ni le prix, ni ce qu'il y a dans le colis. Le livreur lit le montant sur sa tournée." : "Remettez-le avec le papier sans prix."}</p>
-          {mot ? <p>Mot à joindre : « {mot} »</p> : null}
+          {mot ? <p className="bo-cadeau-mot">{`Mot à joindre : «\u00a0${mot}\u00a0»`}</p> : null}
           <Link href={`${recu}?prix=non`} className="lien"><Icone nom="fichier" taille={14} /> Imprimer le papier sans prix</Link>
         </div>
       ) : null}
@@ -39,6 +39,7 @@ export function Cadeau({ action, cadeau, mot, recu, parLivreur, parti, peutChang
               <textarea id="cadeau-mot" name="mot" rows={2} maxLength={300} defaultValue={mot ?? ""} placeholder="Ex. Joyeux anniversaire Rim ! Karim" aria-describedby="cadeau-aide" />
               <p id="cadeau-aide" className="aide">
                 {parti ? "Le colis est déjà parti avec son étiquette : appelez le livreur."
+                  : cadeau ? "Il s'imprime sur le papier sans prix, à mettre dans le colis."
                   : parLivreur ? "L'étiquette ne dira ni le prix, ni ce qu'il y a dans le colis. Le livreur aura le montant sur sa tournée."
                   : "Le papier à joindre n'aura pas de prix."}
               </p>

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { notesARelire, noteLue, surLEtiquette, versBordereaux } from "@/lib/gestion/cadeau";
+import { notesARelire, noteLue, quiEcrit, surLEtiquette, versBordereaux } from "@/lib/gestion/cadeau";
 import { messagesTournee, type ColisTournee } from "@/lib/gestion/tournee";
+import { fr } from "@/lib/i18n/fr";
 
 /* Un cadeau : ce que lit la personne qui reçoit, et ce que lit le livreur (alpha, Nadia N106). */
 
@@ -33,6 +34,12 @@ describe("ce qui se lit sur le colis", () => {
     const toutes = [{ n: 1, ...karim }, { n: 2, ...karim, note_au_livreur: false }, { n: 3, ...karim, cadeau: true }, { n: 4, ...karim, consigne: "x" }, { n: 5 }];
     expect(notesARelire(toutes).map((x) => x.n)).toEqual([1, 2]);
   });
+
+  test("la note est de qui a commandé, pas de la personne qui reçoit", () => {
+    expect(quiEcrit({ nom: "Rim Ayadi", commande_par: { nom: "Karim Ayadi", telephone: "+21698100200" } })).toBe("Karim Ayadi");
+    expect(quiEcrit({ nom: "Karim Ayadi", commande_par: null })).toBe("Karim Ayadi");
+    expect(quiEcrit({})).toBe("");
+  });
 });
 
 describe("ce que lit le livreur", () => {
@@ -61,5 +68,18 @@ describe("revenir où l'on était", () => {
     expect(versBordereaux("chez-nadia", "etape=a_preparer&vue=autre&x=//ailleurs.tn")).toBe("/gestion/chez-nadia/bordereaux?etape=a_preparer");
     expect(versBordereaux("chez-nadia", "n=CHE-2027-00032&n=<b>&lieu=3f0c1c1e-0000-4000-8000-000000000001")).toBe("/gestion/chez-nadia/bordereaux?n=CHE-2027-00032&lieu=3f0c1c1e-0000-4000-8000-000000000001");
     expect(versBordereaux("chez-nadia", "etape=autre&lieu=la-marsa")).toBe("/gestion/chez-nadia/bordereaux");
+  });
+});
+
+/* La cliente choisit « à la remise » et fait livrer sa sœur : c'est la sœur qui paie (alpha, clients N074). */
+describe("ce que lit qui commande pour une autre personne", () => {
+  test("avant de commander : qui paiera, et combien", () => {
+    expect(lu(fr.recoit.paie("30,500 TND"))).toBe("La personne qui reçoit paiera 30,500 TND au livreur.");
+    expect(fr.recoit.paie(null)).toBe("La personne qui reçoit paiera le livreur.");
+  });
+
+  test("après : la même chose, et son mot tel qu'il l'a écrit", () => {
+    expect(fr.recoit.suitePaie("30,500 TND")).toContain("règle 30,500 TND en espèces au livreur");
+    expect(lu(fr.cadeau.merciMot("Joyeux Aïd Rim. Karim"))).toBe("Votre mot : « Joyeux Aïd Rim. Karim »");
   });
 });

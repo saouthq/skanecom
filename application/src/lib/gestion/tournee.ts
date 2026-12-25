@@ -60,6 +60,10 @@ export function pretsAPartir<T extends Attente>(colis: T[]): { prets: T[]; atten
   const manque = (c: Attente) => Boolean(c.attend || c.attend_arrivage);
   return { prets: colis.filter((c) => !manque(c)), attendent: colis.filter(manque) };
 }
+
+/** Annulée ou refusée pendant qu'une page de tournée restait ouverte : rien à porter, rien à demander au client (alpha, Nadia N108). */
+export const plusAPorter = (c: { statut: string }): boolean => c.statut === "annulee" || c.statut === "refusee";
+
 export const ceQuiManque = (c: Attente) => (c.attend ? `attend ${c.attend}` : "attend son arrivage");
 
 /** Au-delà, un lien WhatsApp trop long s'ouvre vide ou coupé sur certains téléphones : la

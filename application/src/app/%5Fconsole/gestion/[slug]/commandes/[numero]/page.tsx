@@ -680,7 +680,9 @@ export default async function FicheCommande({
       texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null, rien: f.total_millimes === 0 || payeeEnLigne }),
       detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
         : e.commentaire?.startsWith(CORRIGEE_A_SA_DEMANDE) ? e.commentaire.slice(CORRIGEE_A_SA_DEMANDE.length)
-        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(/^(Retour du client|Déduit de ce qu'il devait|De nouveau à régler) : /, "") ?? null,
+        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(/^(Retour du client|Déduit de ce qu'il devait|De nouveau à régler) : /, "")
+          // « Annulée » est déjà le titre de la ligne.
+          .replace(e.apres === "annulee" ? /^Annulée / : /^$/, "") ?? null,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,

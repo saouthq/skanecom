@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icone } from "@/components/console/Icone";
+import { typographie } from "@/lib/typographie";
 import { causesPour, ceQuIlLira, DEVENIRS, type Cause } from "@/lib/gestion/annuler-partie";
 
 /* ============================================================================
@@ -48,7 +49,7 @@ export function AnnulerPartie({ action, statut, retrait, prenom, payee, regle, a
             <legend>Où est le colis ?</legend>
             {DEVENIRS.map((d) => (
               <label key={d.cle} className="choix-carte">
-                <input type="radio" name="colis" value={d.cle} required /> <span><b>{d.titre}</b><span className="aide">{d.detail}</span></span>
+                <input type="radio" name="colis" value={d.cle} required /> <span><b>{d.titre}</b><span className="aide">{typographie(d.detail)}</span></span>
               </label>
             ))}
           </fieldset>

@@ -12,6 +12,7 @@ import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
+import { enNombre } from "@/lib/gestion/mots";
 import { CeQuiSeCompte, VentesDites } from "./VentesDites";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -195,13 +196,13 @@ function CarteCode({ x, boutique, vitrine, maintenant, regle, action }: {
                   <span><b className="tabular-nums">{formateMontant(x.remises_millimes)}</b> TND de remise</span>
                 </>
               ) : <span>Rien de vendu</span>}
-              {/* Un colis refusé a quand même consommé le code : sa limite le compte. */}
-              {x.utilisations > x.commandees ? <span>utilisé {x.utilisations} fois, avec les colis refusés et les commandes rendues</span> : null}
             </span>
           </p>
         ) : (
           <p className="discret">Pas encore utilisé.</p>
         )}
+        {/* Un colis refusé a quand même consommé le code : sa limite le compte. */}
+        {x.utilisations > x.commandees ? <p className="discret">Utilisé {enNombre(x.utilisations)} fois, avec les colis refusés et les commandes rendues.</p> : null}
         {part !== null && x.utilisations > 0 ? (
           <span className="pm-jauge" role="img" aria-label={`${x.utilisations} utilisations sur ${x.limite_utilisations}`}>
             <span style={{ inlineSize: `${part}%` }} />

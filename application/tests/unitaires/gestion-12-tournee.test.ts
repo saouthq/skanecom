@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aEncaisser, bilanLot, ceQuiManque, lienTournee, messagesTournee, ordreTournee, pourquoiRien, pretsAPartir, type ColisTournee } from "@/lib/gestion/tournee";
+import { aEncaisser, bilanLot, ceQuiManque, lienTournee, messagesTournee, ordreTournee, plusAPorter, pourquoiRien, pretsAPartir, type ColisTournee } from "@/lib/gestion/tournee";
 import { messageReprise, repriseEnTournee } from "@/lib/gestion/reprise";
 
 /* La tournée du livreur en message (lib/gestion/tournee.ts) : pour qui n'a pas d'imprimante. */
@@ -12,6 +12,10 @@ const LE = new Date("2026-12-28T08:00:00Z");
 const lu = (x: string) => x.replace(/[\u00a0\u202f]/g, " ");
 
 describe("la tournée du livreur", () => {
+  test("annulée ou refusée depuis : plus rien à porter ; livrée ou en route, son bordereau se réimprime", () => {
+    expect(["annulee", "refusee", "confirmee", "expediee", "livree"].filter((statut) => plusAPorter({ statut }))).toEqual(["annulee", "refusee"]);
+  });
+
   // Mourad N097 : « 8 colis · 594,600 TND », dont un dont la pièce était encore à Sfax ; la liste n'en remettait que 7.
   test("un colis à qui il manque une pièce n'est ni compté, ni dans le total ; il est nommé à part", () => {
     const { prets, attendent } = pretsAPartir([

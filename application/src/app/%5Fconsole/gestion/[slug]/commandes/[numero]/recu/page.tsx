@@ -265,7 +265,7 @@ export default async function Recu({ params, searchParams }: { params: Promise<{
               </tbody>
             </table>
             <footer className="rcu-pied">
-              <p>{typographie(`Une question, un échange ? ${telephoneBoutique ? `Appelez le ${telephoneLisible(telephoneBoutique)}` : `Écrivez à ${boutique.nom}`} et donnez le numéro ${f.numero}.`)}</p>
+              <p>{typographie("Une question, un échange ?")} {telephoneBoutique ? <>Appelez le <span className="whitespace-nowrap">{telephoneLisible(telephoneBoutique)}</span></> : <>Écrivez à {boutique.nom}</>} et donnez le numéro <span className="whitespace-nowrap">{f.numero}</span>.</p>
             </footer>
           </>
         ) : (

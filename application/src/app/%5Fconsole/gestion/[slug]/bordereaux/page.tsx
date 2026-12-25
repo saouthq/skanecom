@@ -15,9 +15,9 @@ import { aRemettre, piecesEnClair, RENDU_PAR, type EchangeLu } from "@/lib/gesti
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { enNombre } from "@/lib/gestion/mots";
-import { aEncaisser as sommeDue, ceQuiManque, lienTournee, messagesTournee, pourquoiRien, pretsAPartir, type Attente } from "@/lib/gestion/tournee";
+import { aEncaisser as sommeDue, ceQuiManque, lienTournee, messagesTournee, plusAPorter, pourquoiRien, pretsAPartir, type Attente } from "@/lib/gestion/tournee";
 import { repriseEnTournee, type Reprise } from "@/lib/gestion/reprise";
-import { notesARelire, surLEtiquette } from "@/lib/gestion/cadeau";
+import { notesARelire, quiEcrit, surLEtiquette } from "@/lib/gestion/cadeau";
 import { CONSIGNER } from "@/lib/gestion/roles";
 import { dateFr } from "@/lib/dates";
 
@@ -155,6 +155,9 @@ export default async function Bordereaux({
   });
   if (error) throw new Error(`Bordereaux illisibles : ${error.message}`);
   const lus = data as Donnees;
+  // Annulée ou refusée depuis que cette adresse a été ouverte : rien à porter, et surtout rien à demander au client (alpha, Nadia N108).
+  const arretees = lus.commandes.filter(plusAPorter);
+  lus.commandes = lus.commandes.filter((c) => !plusAPorter(c));
   if (seule) Object.assign(lus, { commandes: [], retraits: 0, a_retirer: null, a_envoyer: null });
   // Les pièces à reprendre chez des clients : avec les colis à porter, le même livreur y passe.
   const { data: lr } = seule || !numeros?.length
@@ -246,7 +249,7 @@ export default async function Bordereaux({
                   ? `Tout ce qu'il faut sortir des étagères${nomIci ? ` de ${nomIci}` : ""} pour ${nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}, dont ${nRetraits} à retirer au magasin` : `${n} colis`}, article par article. Cochez au fur et à mesure, ou imprimez-la.`
                   : tournee
                     ? "Qui, où, à quel numéro et combien encaisser : le message part sur WhatsApp, ou s'imprime."
-                    : "Deux par feuille A4, à découper et coller sur le colis. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier."}
+                    : "Deux par feuille A4, à découper et coller sur le colis. Dans la boîte d'impression, «\u00a0Enregistrer en PDF\u00a0» en fait un fichier."}
               {d.retraits > 0 && !nRetraits
                 ? ` ${d.retraits} commande${d.retraits > 1 ? "s" : ""} à retirer en magasin : pas de bordereau, elle${d.retraits > 1 ? "s" : ""} attend${d.retraits > 1 ? "ent" : ""} au comptoir.`
                 : ""}
@@ -291,6 +294,15 @@ export default async function Bordereaux({
         </section>
       ) : null}
 
+      {arretees.length ? (
+        <section className="carte bdx-attendent bdx-ecran" aria-labelledby="t-arretees">
+          <h2 id="t-arretees" className="carte-titre-icone"><Icone nom="croix" /> {arretees.length === 1 ? "1 commande n'est plus à livrer" : `${enNombre(arretees.length)} commandes ne sont plus à livrer`}</h2>
+          <ul role="list">
+            {arretees.map((c) => <li key={c.numero}><Link className="lien" href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {c.nom} : {c.statut === "annulee" ? "annulée" : "refusée à la livraison"}</li>)}
+          </ul>
+        </section>
+      ) : null}
+
       {/* Pas prêts : nommés, avec ce qui leur manque, pour qu'on ne les croie pas oubliés. */}
       {attendent.length && !liste ? (
         <section className="carte bdx-attendent bdx-ecran" aria-labelledby="t-attendent">
@@ -310,7 +322,7 @@ export default async function Bordereaux({
           <h2 id="t-cadeaux" className="carte-titre-icone"><Icone nom="cadeau" /> {cadeaux.length === 1 ? "1 cadeau" : `${enNombre(cadeaux.length)} cadeaux`}</h2>
           <p className="discret">
             {cadeaux.length === 1 ? "Son étiquette ne dit" : "Leur étiquette ne dit"} ni le prix, ni ce qu&apos;il y a dans le colis.{" "}
-            {cadeaux.some((c) => pourquoiRien(c) === null) ? <>Le livreur lit le montant dans <Link className="lien" href={adresse("tournee")}>sa tournée</Link> : envoyez-la-lui, ou donnez-la-lui imprimée.</> : null}
+            {cadeaux.some((c) => pourquoiRien(c) === null) ? <>Le livreur lit le montant dans <Link className="lien" href={adresse("tournee")}>sa tournée</Link>{"\u00a0"}: envoyez-la, ou imprimez-la.</> : null}
           </p>
           <ul role="list">
             {cadeaux.map((c) => (
@@ -326,14 +338,15 @@ export default async function Bordereaux({
       {aRelire.length ? (
         <section className="carte bdx-relire bdx-ecran" aria-labelledby="t-notes">
           <h2 id="t-notes" className="carte-titre-icone"><Icone nom="message" /> {aRelire.length === 1 ? "Un client vous a écrit" : `${enNombre(aRelire.length)} clients vous ont écrit`}</h2>
-          <p className="discret">Leur note s&apos;imprime sur l&apos;étiquette, et qui reçoit le colis la lit. Gardez pour vous celle qui n&apos;est pas pour le livreur.</p>
+          <p className="discret">{aRelire.length === 1 ? "Sa note s'imprime sur l'étiquette, et qui reçoit le colis la lit. Gardez-la pour vous si elle n'est pas pour le livreur."
+            : "Leur note s'imprime sur l'étiquette, et qui reçoit le colis la lit. Gardez pour vous celle qui n'est pas pour le livreur."}</p>
           <ul role="list">
             {aRelire.map((c) => {
               const imprimee = c.note_au_livreur !== false;
               return (
                 <li key={c.numero}>
                   <span>
-                    <Link className="lien" href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {c.nom} : « {c.note_client} »
+                    <Link className="lien" href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>, {quiEcrit(c)} : {`«\u00a0${c.note_client}\u00a0»`}
                     {imprimee ? null : <b> Pas imprimée.</b>}
                   </span>
                   {peutOter ? (
@@ -426,7 +439,7 @@ export default async function Bordereaux({
                   <section className="bdx-montant bdx-paye">
                     <p className="bdx-etiquette">Pour le livreur</p>
                     <p className="bdx-somme">Voir la tournée</p>
-                    <p>Ce qu&apos;il y a à demander est sur votre feuille, à la commande {c.numero}.</p>
+                    <p>Ce qu&apos;il y a à demander est sur votre feuille, à la commande <span className="whitespace-nowrap">{c.numero}</span>.</p>
                   </section>
                 ) : (
                 <section className={rendre || aEncaisser ? "bdx-montant" : "bdx-montant bdx-paye"}>

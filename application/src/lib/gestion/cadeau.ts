@@ -11,6 +11,9 @@
    ========================================================================== */
 
 export type PourLeLivreur = {
+  nom?: string;
+  /** Qui a commandé, quand quelqu'un d'autre reçoit. */
+  commande_par?: { nom: string; telephone: string } | null;
   note_client?: string | null;
   /** Ce que la boutique dit au livreur : elle remplace la note du client. */
   consigne?: string | null;
@@ -31,6 +34,9 @@ export function surLEtiquette(c: PourLeLivreur): { consigne: string | null; note
 /** Les notes à relire avant d'imprimer : celles qui vont sur l'étiquette, et celles qu'on en a ôtées. */
 export const notesARelire = <T extends PourLeLivreur>(commandes: T[]): T[] =>
   commandes.filter((c) => !c.cadeau && !c.consigne && Boolean(c.note_client?.trim()));
+
+/** Qui a écrit cette note : qui a commandé, pas la personne qui reçoit le colis. */
+export const quiEcrit = (c: PourLeLivreur): string => c.commande_par?.nom ?? c.nom ?? "";
 
 const NUMERO = /^[A-Z0-9-]{3,40}$/;
 

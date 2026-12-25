@@ -53,8 +53,10 @@
 }
 @media (max-width: 699px) { .bo-recherche-touche { display: none; } }
 @media (min-width: 1100px) {
-  .page-actions:has(.bo-recherche) { flex-wrap: nowrap; align-items: center; }
+  .page-actions:has(.bo-recherche) { align-items: center; }
   .page-actions .bo-recherche { inline-size: 24rem; }
+  /* « À préparer » a quatre boutons : la recherche se serre, et rien ne sort de l'écran d'un portable. */
+  .page-actions:has(> .btn ~ .btn ~ .btn) .bo-recherche { flex: 1 1 12rem; max-inline-size: 24rem; inline-size: auto; }
 }
 
 /* --- La liste : une carte par commande, qui répond au survol et au doigt -- */
@@ -357,7 +359,7 @@
 .bo-modif-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 40rem) {
   .bo-modif-ligne { grid-template-columns: 5rem auto; justify-content: space-between; padding-block-end: .625rem; border-block-end: 1px solid var(--ui-bord-leger); }
-  .bo-modif-ligne .bo-modif-nom, .bo-modif-ligne .bo-modif-champ:not(.bo-modif-qte), .bo-modif-ligne > .text-petit { grid-column: 1 / -1; }
+  .bo-modif-ligne .bo-modif-nom, .bo-modif-ligne .bo-modif-champ:not(.bo-modif-qte), .bo-modif-ligne > span.text-petit { grid-column: 1 / -1; }
   .bo-modif-actions > .btn { flex: 1 1 100%; }
 }
 
@@ -397,16 +399,18 @@
 .console .bo-note-ou .btn-lien { min-block-size: 1.75rem; }
 .bo-cadeau { display: grid; gap: .375rem; background: var(--ui-survol); color: var(--ui-texte); overflow-wrap: anywhere; }
 .bo-cadeau > * { margin: 0 !important; }
+.bo-cadeau-mot { white-space: pre-line; }
 .bo-cadeau > .lien { display: inline-flex; align-items: center; gap: .375rem; justify-self: start; min-block-size: 1.75rem; }
 /* Avant de partir : ce que le client a écrit, au-dessus du bouton qui expédie (clients N072). Calme quand un appel est déjà noté. */
-.bo-avant { display: grid; gap: .625rem; margin: .875rem 0 0; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; list-style: none; }
+.bo-avant { display: grid; gap: .625rem; margin: .875rem 0; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; list-style: none; }
 .bo-avant[data-calme] { background: var(--ui-survol); color: var(--ui-texte-2); }
-.bo-avant p { margin: 0; }
+.bo-avant p { display: flex; gap: .4375rem; align-items: flex-start; margin: 0; }
+.bo-avant p > .icone { margin-block-start: .1875rem; }
 .bo-avant b { font-weight: 600; }
 .bo-avant blockquote { margin: .125rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .bo-avant .lien { display: inline-block; margin-block-start: .25rem; color: inherit; text-decoration: underline; }
-.bo-lot-avant { flex: 1 0 100%; margin: 0; max-block-size: 38vh; overflow-y: auto; overscroll-behavior: contain; font-size: .8125rem; }
-.bo-lot-avant q { display: block; overflow-wrap: anywhere; }
+.bo-lot-avant.bo-avant { flex: 1 0 100%; margin: 0; max-block-size: 38vh; overflow-y: auto; overscroll-behavior: contain; font-size: .8125rem; }
+.bo-lot-avant q { display: block; overflow-wrap: anywhere; quotes: "«\00a0" "\00a0»"; }
 .bo-lot-avant .bo-numero { font-weight: 400; color: inherit; opacity: .8; }
 .bo-role { margin-block-start: .875rem; }
 
@@ -2385,7 +2389,7 @@ a.pg-titre:hover { color: var(--ui-accent); }
 .pm-offre .discret { font-size: .875rem; font-weight: 450; letter-spacing: 0; }
 .pm-aide-avoirs { margin: -.25rem 0 .75rem; }
 .pm-conditions { margin: 0; font-size: .8125rem; color: var(--ui-texte-2); overflow: hidden; }
-.pm-chiffres { display: grid; gap: .375rem; font-size: .8125rem; color: var(--ui-texte-2); overflow: hidden; }
+.pm-chiffres { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; font-size: .8125rem; color: var(--ui-texte-2); overflow: hidden; }
 .pm-chiffres p { margin: 0; }
 .pm-chiffres b { color: var(--ui-texte); font-weight: 600; }
 .pm-jauge { display: block; block-size: 4px; border-radius: 999px; background: var(--ui-doux); overflow: hidden; }
@@ -3527,7 +3531,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .st-retour { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 @media (max-width: 640px) { .st-retour { grid-template-columns: minmax(0, 1fr) auto; } .st-retour .st-dort { grid-column: 1 / -1; } .st-retour .st-retour-geste { grid-column: 1 / -1; } }
 /* Le colis refusé qui revient : le geste qui rend le stock. */
-.bo-retour { display: grid; gap: .75rem; padding-block-start: .875rem; margin-block-start: .25rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.bo-retour { display: grid; gap: .75rem; padding-block-start: .875rem; margin-block-start: .875rem; border-block-start: 1px solid var(--ui-bord-leger); }
 .bo-retour-bouton { inline-size: 100%; justify-content: center; min-block-size: 2.75rem; }
 /* La fiche produit : le stock d'une déclinaison, en chiffre, à droite de son nom. */
 .var-qte { margin-inline-start: auto; font-size: .8125rem; color: var(--ui-texte-2); white-space: nowrap; }
