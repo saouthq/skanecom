@@ -1,19 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { estUnJour, jourLisible } from "@/lib/jours";
+import { finEcrite } from "@/lib/gestion/date-ecrite";
+import { estUnJour, jourLisible, jourTunis } from "@/lib/jours";
+import { typographie } from "@/lib/typographie";
 
 /** Une promotion en cours qui a une fin : son nom, et son dernier jour. */
 export type FinDePromotion = { nom: string; jour: string };
 
 /** Le dernier jour d'un bloc de la vitrine ou de l'annonce : passé ce jour, il s'en va tout seul (alpha, Nadia N104 :
  *  « Soldes jusqu'au 31 janvier » restait en grand en février). Les promotions en cours proposent leur dernier jour. */
-export function DernierJour({ id, valeur, aide, fins = [], changer }: {
+export function DernierJour({ id, valeur, aide, texte, nom, fins = [], changer }: {
   id: string;
+  /** Dans un formulaire qui s'envoie : le nom de son champ. */
+  nom?: string;
   /** « 2027-01-31 », ou rien. */
   valeur: string | undefined;
   /** Ce qui se passe ensuite. */
   aide: string;
+  /** Ce que dit le bloc : « jusqu'au 28 février » y propose de le retirer ce jour-là (alpha, clients N076, console N114). */
+  texte?: string;
   fins?: FinDePromotion[];
   changer: (jour: string | undefined) => void;
 }) {
@@ -22,12 +28,26 @@ export function DernierJour({ id, valeur, aide, fins = [], changer }: {
   const [saisie, setSaisie] = useState(valeur ?? "");
   if ((valeur ?? "") !== vu) { setVu(valeur ?? ""); setSaisie(valeur ?? ""); }
   const poser = (v: string) => { setSaisie(v); if (v === "" || estUnJour(v)) changer(v || undefined); };
-  const proposees = fins.filter((f) => f.jour !== valeur).slice(0, 3);
+  const ecrite = texte ? finEcrite(texte, jourTunis()) : null;
+  const passee = ecrite !== null && ecrite.jour < jourTunis();
+  // La date du texte d'abord ; une promotion qui finit le même jour ne se propose pas deux fois.
+  const proposees = fins.filter((f) => f.jour !== valeur && f.jour !== ecrite?.jour).slice(0, 3);
   return (
     <div className="champ">
       <label htmlFor={id}>Afficher jusqu&apos;au <span className="discret">(facultatif)</span></label>
-      <input id={id} type="date" value={saisie} aria-describedby={`${id}-aide`} onChange={(e) => poser(e.currentTarget.value)} />
+      <input id={id} name={nom} type="date" value={saisie} aria-describedby={`${id}-aide`} onChange={(e) => poser(e.currentTarget.value)} />
       <p id={`${id}-aide`} className="aide">{aide}</p>
+      {/* La zone est toujours là : ce qu'elle dit en cours de frappe s'entend aussi. */}
+      <div className="dj-ecrite" role="status">
+        {!ecrite || ecrite.jour === valeur ? null : passee ? (
+          <p>{typographie(`Votre texte dit « ${ecrite.mots} », et ce jour est passé.`)}</p>
+        ) : (
+          <>
+            <p>{typographie(`Votre texte dit « ${ecrite.mots} ».`)}{valeur ? "" : " Sans dernier jour, il y restera après."}</p>
+            <button type="button" className="btn btn-second btn-petit" onClick={() => changer(ecrite.jour)}>Le retirer après le {jourLisible(ecrite.jour)}</button>
+          </>
+        )}
+      </div>
       {proposees.length ? (
         <p className="dj-fins">
           {proposees.map((f) => (

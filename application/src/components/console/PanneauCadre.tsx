@@ -69,7 +69,7 @@ export function PanneauCadre({
             </p>
           </div>
           {annonce.trim() || reglages["vitrine.annonce_jusquau"] ? (
-            <DernierJour id="pc-annonce-jusquau" valeur={reglages["vitrine.annonce_jusquau"] || undefined} fins={fins}
+            <DernierJour id="pc-annonce-jusquau" valeur={reglages["vitrine.annonce_jusquau"] || undefined} fins={fins} texte={annonce}
               aide={finieLe ? `Finie le ${jourLisible(finieLe)} : vos clients ne la voient plus.` : "Pour une promotion, une fête : ce jour-là compris. Le lendemain, l'annonce s'en va toute seule."}
               changer={(j) => regler("vitrine.annonce_jusquau", j ?? "")} />
           ) : null}

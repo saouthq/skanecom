@@ -4,6 +4,7 @@ import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modul
 import { headers } from "next/headers";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Confirmation } from "@/components/console/Confirmation";
+import { ChampsAnnonce } from "@/components/console/ChampsAnnonce";
 import { ExportEntier } from "@/components/console/ExportEntier";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -1317,16 +1318,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       aide="Vos clients ajoutent la boutique à l'écran d'accueil de leur téléphone, avec votre icône, comme une application. Il faut l'icône d'onglet (Éditeur de la vitrine → Marque)." />
                   </ul>
                   <h3 className="rg-sous-titre">En tête du site</h3>
-                  <div className="champ">
-                    <label htmlFor="annonce">Annonce <span className="discret">(facultatif)</span></label>
-                    <input id="annonce" name="vitrine.annonce" defaultValue={texteDe("vitrine.annonce")} maxLength={140} placeholder="Ex. La collection d'été est arrivée" />
-                    <span className="aide">Une phrase courte, avant les faits de service (paiement à la livraison, délais…). Vide : les faits seuls.</span>
-                  </div>
-                  <div className="champ">
-                    <label htmlFor="annonce-jusquau">Annonce jusqu&apos;au <span className="discret">(facultatif)</span></label>
-                    <input id="annonce-jusquau" name="vitrine.annonce_jusquau" type="date" defaultValue={texteDe("vitrine.annonce_jusquau")} />
-                    <span className="aide">Pour une promotion, une fête : ce jour-là compris. Le lendemain, l&apos;annonce s&apos;en va toute seule. Vide : elle reste.</span>
-                  </div>
+                  <ChampsAnnonce annonce={texteDe("vitrine.annonce")} jusquau={texteDe("vitrine.annonce_jusquau")} />
                   <div className="champ">
                     <label htmlFor="revendeur">Revendeur officiel <span className="discret">(facultatif)</span></label>
                     <input id="revendeur" name="catalogue.revendeur_officiel" defaultValue={texteDe("catalogue.revendeur_officiel")} maxLength={80} placeholder="Ex. Revendeur officiel Atelier Pro" />
