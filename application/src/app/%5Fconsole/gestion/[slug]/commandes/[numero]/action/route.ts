@@ -59,7 +59,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // « À dire au livreur » (bêta, Slim S010) : la note de l'appel rejoint sa consigne, d'abord ; refusée, l'appel n'est pas noté.
       if (f.has("dire_livreur") && note && resultat !== "refus") {
         const avant = texte("consigne_avant");
-        ({ error: erreur } = await sb.rpc("gestion_consigne", { ...base, p_consigne: avant ? `${avant} · ${note}` : note, p_avant: avant ?? "" }));
+        const depart = texte("consigne_depart") ?? avant;
+        ({ error: erreur } = await sb.rpc("gestion_consigne", { ...base, p_consigne: depart ? `${depart} · ${note}` : note, p_avant: avant ?? "" }));
         if (erreur) break;
       }
       ({ error: erreur } = await sb.rpc("gestion_appel", { ...base, p_canal: texte("canal") ?? "appel", p_resultat: resultat, p_note: texte("note") }));
@@ -176,7 +177,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "consigne":
       // Ce que la boutique dit au livreur de cette commande : sur le bordereau et dans la tournée.
       ({ error: erreur } = await sb.rpc("gestion_consigne", { ...base, p_consigne: String(f.get("consigne") ?? ""), p_avant: f.has("consigne_avant") ? String(f.get("consigne_avant") ?? "") : null }));
-      if (!erreur && !texte("consigne")) fait = "consigne-retiree";
+      if (!erreur) fait = !texte("consigne") ? "consigne-retiree" : f.has("parti") ? "consigne-parti" : "consigne";
       break;
     case "lieu": {
       // D'où part la commande (…_lieu_des_commandes) : les pièces réservées suivent, autant que ce lieu en a.
@@ -291,7 +292,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Un message lu, une correction vue : sans réponse écrite (…_ecrire_a_la_boutique).
       if (texte("vu") === "1") {
         ({ error: erreur } = await sb.rpc("gestion_demande_vue", { p_boutique_id: boutique.boutique_id, p_demande_id: id, p_au_livreur: auLivreur }));
-        fait = auLivreur ? "vue-livreur" : "vue";
+        fait = !auLivreur ? "vue" : f.has("parti") ? "consigne-parti" : "vue-livreur";
         break;
       }
       const { data: r, error } = await sb.rpc("gestion_repondre_demande", {

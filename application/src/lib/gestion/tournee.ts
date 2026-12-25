@@ -78,8 +78,8 @@ function colisEnTexte(c: ColisTournee, rang: number): string {
     telephoneLisible(c.telephone),
     c.commande_par ? `Commandé par ${c.commande_par.nom}, ${telephoneLisible(c.commande_par.telephone)}` : null,
     [c.ligne1, c.ligne2, lieu].filter(Boolean).join(", "),
-    c.consigne ? `À savoir : ${c.consigne}` : null,
-    c.note_client?.trim() ? `Note : ${c.note_client.trim().replace(/\s+/g, " ")}` : null,
+    // Une seule consigne, comme sur le bordereau : celle de la boutique remplace la note du client.
+    c.consigne ? `À savoir : ${c.consigne}` : c.note_client?.trim() ? `Note : ${c.note_client.trim().replace(/\s+/g, " ")}` : null,
     c.a_rendre ? `À RENDRE AU CLIENT : ${formatePrix(c.a_rendre)}, en espèces. Rien à encaisser.` : somme > 0 ? `À encaisser : ${formatePrix(somme)}` : rienAEncaisser(c),
     c.a_reprendre ? `À reprendre au client : ${c.a_reprendre}.${c.reprise ? (c.a_rendre ? " Sans elle, ne pas rendre l'argent." : "") : " Sans elle, ne pas remettre le colis."}` : null,
     `Commande ${c.numero}`,

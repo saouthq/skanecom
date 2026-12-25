@@ -110,8 +110,9 @@ function Adresse({ c, titre }: { c: Chez; titre: string }) {
         {/* « Kairouan — Kairouan » : la ville qui porte le nom de son gouvernorat ne le répète pas. */}
         {c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville ?? "") ? <> — {c.gouvernorat}</> : null}
       </p>
-      {c.consigne ? <p className="bdx-note bdx-consigne"><b>Pour le livreur :</b> {c.consigne}</p> : null}
-      {c.note_client ? <p className="bdx-note">« {c.note_client} »</p> : null}
+      {/* Une seule consigne (alpha, Mourad N075) : celle de la boutique remplace la note du client, dont elle est partie. */}
+      {c.consigne ? <p className="bdx-note bdx-consigne"><b>Pour le livreur :</b> {c.consigne}</p>
+        : c.note_client ? <p className="bdx-note">« {c.note_client} »</p> : null}
     </section>
   );
 }

@@ -26,9 +26,10 @@ describe("la tournée du livreur", () => {
     ].join("\n\n"));
   });
 
-  test("ce que la boutique dit au livreur se lit avant la note du client", () => {
+  test("une seule consigne : ce que la boutique dit au livreur remplace la note du client (alpha, Mourad N075)", () => {
     const [m] = messagesTournee("Chez Nadia", [colis({ consigne: "Appeler avant de monter.", note_client: "2e étage" })], LE);
-    expect(lu(m)).toContain("2080 Ariana\nÀ savoir : Appeler avant de monter.\nNote : 2e étage\n");
+    expect(lu(m)).toContain("2080 Ariana\nÀ savoir : Appeler avant de monter.\nÀ encaisser");
+    expect(lu(m)).not.toContain("2e étage");
   });
 
   test("pourquoi rien : l'échange à zéro dinar d'abord, même pour qui règle plus tard", () => {

@@ -110,12 +110,12 @@ function phraseAnnulation(relance: string, maintenant: Date): string {
 }
 
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, auLivreur }: {
+export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, auLivreur, colisParti }: {
   demandes: DemandeLue[]; action: string; peutRepondre: boolean; nomDe: NomDe; maintenant: Date; transporteur: string | null; suivi: string | null; echangeable: boolean;
   /** Pas encore confirmée ; et rien de payé : relancé, le client annule lui-même un jour plus tard. */
   aAppeler: boolean; annuleSeul: boolean;
-  /** Livrée à domicile et pas encore partie : son message peut se recopier pour le livreur. */
-  auLivreur: boolean;
+  /** Livrée à domicile : ce qu'il a dit peut se recopier pour le livreur ; colis parti, il faut aussi l'appeler. */
+  auLivreur: boolean; colisParti: boolean;
 }) {
   return demandes.map((d) => (
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
@@ -150,8 +150,11 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
             <input type="hidden" name="action" value="repondre" />
             <input type="hidden" name="demande" value={d.id} />
             <CaseReponse id={`reponse-${d.id}`} courriel={d.courriel} exemple={EXEMPLE[d.genre]} facultatif={aLire(d.genre)} />
-            {d.genre === "message" && auLivreur ? (
-              <label className="bo-echange-case"><input type="checkbox" name="au_livreur" value="1" /> Le dire aussi au livreur : imprimé sur le bordereau</label>
+            {["message", "retard", "relance"].includes(d.genre) && d.message && auLivreur ? (
+              <label className="bo-echange-case">
+                {colisParti ? <input type="hidden" name="parti" value="1" /> : null}
+                <input type="checkbox" name="au_livreur" value="1" /> Le dire aussi au livreur : {colisParti ? "dans la tournée. Le colis est parti, appelez-le aussi" : "imprimé sur le bordereau"}
+              </label>
             ) : null}
             <div className="bo-boutons">
               {d.genre === "echange" ? (

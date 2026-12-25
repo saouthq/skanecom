@@ -227,6 +227,7 @@ const FAIT: Record<string, string> = {
   "consigne-retiree": "Consigne retirée.",
   vue: "C'est noté : vous l'avez lu.",
   "vue-livreur": "C'est noté : le livreur le lira sur le bordereau et dans la tournée.",
+  "consigne-parti": "Consigne enregistrée. Le colis est déjà parti : appelez aussi le livreur.",
   "pieces-arrivees": "C'est noté : toutes les pièces sont là, la commande peut être préparée.",
   prevenu: "C'est noté : le client est prévenu.",
   repondu: "Réponse enregistrée : le client la lit sur sa commande.",
@@ -562,8 +563,11 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_commande_modifiable", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
     : { data: null };
   // L'adresse aussi, payée à la livraison ; à retirer au magasin, elle peut finalement être livrée (bêta, Slim S033).
-  // Chez le client, et pas encore partie : le bordereau n'est pas imprimé, on peut encore y écrire au livreur.
-  const auLivreur = f.mode_livraison === "domicile" && !f.sur_place && ["a_arbitrer", "recue", "confirmee"].includes(f.statut);
+  // Chez le client : on écrit au livreur jusqu'à la porte (alpha, Nadia N078). Parti, son bordereau est déjà imprimé : l'écran dit de l'appeler.
+  const auLivreur = f.mode_livraison === "domicile" && !f.sur_place && ["a_arbitrer", "recue", "confirmee", "expediee"].includes(f.statut);
+  const colisParti = f.statut === "expediee";
+  // Le bordereau n'imprime qu'une chose, la consigne, sinon la note du client (alpha, Mourad N075) : la première consigne part donc d'elle.
+  const consigneDepart = f.consigne_livreur ?? f.note_client ?? "";
   const adresseModifiable = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee"].includes(f.statut)
     && !f.sur_place && (f.mode_livraison === "domicile" || !estEchange) && (f.mode_paiement === "cod" || (f.mode_paiement === "echeance" && !f.reglement?.regle_millimes));
   const { data: gv } = adresseModifiable ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
@@ -848,7 +852,7 @@ export default async function FicheCommande({
           </section>
         ) : null}
         <DemandesClient demandes={demandes} action={action} peutRepondre={peut(role, CONFIRMER)} nomDe={nomDe} maintenant={maintenant}
-          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} auLivreur={auLivreur}
+          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} auLivreur={auLivreur} colisParti={colisParti}
           aAppeler={aConfirmer} annuleSeul={aConfirmer && !(f.mode_paiement !== "cod" && f.statut_paiement === "paye") && !plusTard?.regle_millimes} />
         {fait ? (
           <p className="message message-succes bo-message" role="status">
@@ -1011,6 +1015,7 @@ export default async function FicheCommande({
                         {auLivreur ? (
                           <label className="bo-echange-case">
                             <input type="hidden" name="consigne_avant" value={f.consigne_livreur ?? ""} />
+                            <input type="hidden" name="consigne_depart" value={consigneDepart} />
                             <input type="checkbox" name="dire_livreur" value="oui" /> À dire au livreur
                           </label>
                         ) : null}
@@ -1691,12 +1696,16 @@ export default async function FicheCommande({
                   <summary>{f.consigne_livreur ? <><Icone nom="crayon" /> Changer ce que lit le livreur</> : <><Icone nom="plus" /> Dire quelque chose au livreur</>} <Icone nom="bas" className="bo-pli-chevron" /></summary>
                   <form action={action} method="post" className="bo-formulaire">
                     <input type="hidden" name="action" value="consigne" />
+                    {colisParti ? <input type="hidden" name="parti" value="1" /> : null}
                     <input type="hidden" name="consigne_avant" value={f.consigne_livreur ?? ""} />
                     <div className="champ">
                       <label htmlFor="consigne">Pour le livreur</label>
-                      <textarea id="consigne" name="consigne" rows={2} maxLength={300} defaultValue={f.consigne_livreur ?? ""}
+                      <textarea id="consigne" name="consigne" rows={2} maxLength={300} defaultValue={consigneDepart}
                         placeholder="Ex. Appeler avant de monter, la sonnette ne marche pas." aria-describedby="consigne-aide" />
-                      <p id="consigne-aide" className="aide">Imprimé sur le bordereau, et dans le message de la tournée. Le client ne le voit pas.</p>
+                      <p id="consigne-aide" className="aide">
+                        {colisParti ? "Le colis est déjà parti : appelez aussi le livreur." : "Imprimé sur le bordereau, et dans le message de la tournée."}
+                        {f.note_client ? " Le livreur lit ceci à la place de la note du client." : ""} Le client ne le voit pas.
+                      </p>
                     </div>
                     <div className="bo-boutons"><button type="submit" className="btn btn-second btn-petit">Enregistrer</button></div>
                   </form>

@@ -1761,7 +1761,7 @@ if (joue("suites")) {
       await mesCommandes(S);
       await clic(cliente, carte(n1).getByRole("button", { name: /Mon colis tarde/ }));
       const f = carte(n1).locator(".compte-dire-formulaire");
-      await f.locator("textarea").fill("On m'avait dit mercredi.");
+      await f.locator("textarea").fill("On m'avait dit mercredi. Je suis malvoyante, appelez avant de monter.");
       await capture(cliente, `suites-${vue}-tarde`);
       await clic(cliente, f.getByRole("button", { name: "Prévenir la boutique" }));
       await carte(n1).locator(".compte-suite", { hasText: "ce colis tarde" }).waitFor({ timeout: 10000 });
@@ -1775,8 +1775,11 @@ if (joue("suites")) {
       const d = gerante.locator(".bo-demande").first();
       verifie(/trouve que ce colis tarde/.test(await plat(d)) && /Rapide-Poste/.test(await plat(d)), "« Aujourd'hui » y mène : la demande en tête de la fiche, avec le livreur à appeler");
       await d.getByLabel("Votre réponse").fill("Pardon pour l'attente : il passe demain matin.");
+      // Le colis est parti : cela se dit encore au livreur, et l'écran rappelle de l'appeler (alpha, Nadia N078).
+      await d.getByLabel(/Le dire aussi au livreur.*Le colis est parti, appelez-le aussi/).check();
       await capture(gerante, `suites-${vue}-demande`);
       await envoie(gerante, d.getByRole("button", { name: "Répondre" }));
+      verifie(/Appelez avant de venir.*Je suis malvoyante/.test(await plat(gerante.locator(".bo-consigne"))), "ce qu'elle a dit rejoint la consigne, même en route");
       verifie(/Votre réponse Pardon pour l'attente/.test(await plat(gerante.locator(".bo-demande").first())), "répondue, une fois");
       verifie(/vous lui avez répondu/.test(await plat(gerante.locator(".bo-prevenir").filter({ hasText: "répondu" }))), "sans adresse e-mail : la fiche propose de le lui dire");
       await mesCommandes(S);
