@@ -75,8 +75,7 @@ select is(tests.appel(), '+21655000111', 'sauf si on l''y a corrigé');
 -- ---------------------------------------------------------------------
 select tests.connecte('proprio_a');
 select is(public.gestion_saisie_client(tests.id('A'), '20 000 009') ->> 'telephone', '+21620000009', 'on cherche par un numéro');
-select is(public.gestion_saisie_client(tests.id('A'), '20 000 009') ->> 'telephone_appel',
-          case when public.gestion_saisie_client(tests.id('A'), '20 000 009') ->> 'connu' = 'true' then '+21655000111' end, 'et l''écran dit celui où il répond');
+select is(public.gestion_saisie_client(tests.id('A'), '20 000 009') ->> 'connu', 'false', 'un compte n''est que « peut-être » le sien : son autre numéro ne se dit pas ici (une fiche sans compte : 457)');
 
 -- Une fiche sans aucune commande ; une autre boutique ; la fonction elle-même.
 reset role;

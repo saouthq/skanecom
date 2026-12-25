@@ -8,7 +8,7 @@
 begin;
 \ir outils.psql
 
-select plan(35);
+select plan(42);
 
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
@@ -223,6 +223,43 @@ select public.gestion_annuler(tests.id('A'), pg_temp.n('laissee'), 'confirmee', 
 select is(pg_temp.sa_fiche(pg_temp.n('sienne')), '40000 0 40000', 'livrée : encaissée ; l''autre annulée : ses 40 sont à lui rendre');
 select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('laissee'), 40000, 'virement');
 select is(pg_temp.sa_fiche(pg_temp.n('sienne')), '40000 0 0', 'rendus : il ne reste que ce qui est livré');
+
+-- ---------------------------------------------------------------------
+-- 9. Ce qui l'entoure : ses articles, le bordereau du livreur, la carte, SkanFact
+-- ---------------------------------------------------------------------
+select is((select x ->> 'motif' from jsonb_array_elements(public.gestion_encaissements(tests.id('A')) -> 'a_recevoir') g, jsonb_array_elements(g -> 'sans_encaisser') x where x ->> 'numero' = pg_temp.n('sienne')),
+  'avance', 'Encaissements : porté par le livreur, rien à lui réclamer, « déjà payé » et non « à échéance »');
+insert into n select 'carte', pg_temp.commande('domicile', '55111333');
+select pg_temp.paye(pg_temp.n('carte'), 40000, 'carte');
+select is(public.gestion_commande_modifiable(tests.id('A'), pg_temp.n('carte')) ->> 'ok', 'true', 'payée d''avance : ses articles se changent encore, l''écart se paie ou se rend');
+select pg_temp.livre(pg_temp.n('carte'));
+reset role;
+select is(private.reste_sur_carte(tests.id('A'), (tests.cmd(pg_temp.n('carte'))).id), 40000::bigint, 'sa carte a payé 40 : c''est ce qu''elle peut reprendre');
+
+-- SkanFact, facture à la confirmation : le paiement reçu avant y part avec elle, et une seule fois.
+insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'skanfact') on conflict (boutique_id, module) do update set actif = true;
+insert into plateforme.skanfact_connexions (boutique_id, entreprise, nom, gestes, cle_chiffree, expire_le, etat, moment)
+values (tests.id('A'), '00000000-0000-4000-8888-00000000e001', 'Essai SARL', '{}', repeat('x', 40), now() + interval '1 year', 'connectee', 'confirmation');
+create function tests.envois(p text) returns text language sql security definer as $$
+  select string_agg(e.genre || case when e.cle like 'reglement-%' then ' ' || (select r.moyen from public.reglements r where 'reglement-' || r.id::text = e.cle) else '' end, ', ' order by e.genre, e.cle)
+    from public.skanfact_envois e where e.boutique_id = tests.id('A') and e.commande_id = (tests.cmd(p)).id and e.etat <> 'annule' $$;
+select tests.connecte('proprio_a');
+insert into n select 'avant', pg_temp.commande('domicile', '55111444');
+reset role;
+update public.commandes set statut = 'recue' where boutique_id = tests.id('A') and numero = pg_temp.n('avant');
+delete from public.skanfact_envois where boutique_id = tests.id('A');
+select tests.connecte('proprio_a');
+select pg_temp.paye(pg_temp.n('avant'), 40000, 'virement');
+select is(tests.envois(pg_temp.n('avant')), null, 'pas encore confirmée : ni facture ni paiement chez SkanFact');
+reset role;
+update public.commandes set statut = 'confirmee' where boutique_id = tests.id('A') and numero = pg_temp.n('avant');
+select is(tests.envois(pg_temp.n('avant')), 'facture, paiement virement', 'confirmée : la facture part, avec le virement déjà reçu');
+select tests.connecte('proprio_a');
+select pg_temp.livre(pg_temp.n('avant'));
+select is(tests.envois(pg_temp.n('avant')), 'facture, paiement virement', 'livrée : pas de second paiement');
+insert into n select 'apres', pg_temp.commande('domicile', '55111555');
+select pg_temp.paye(pg_temp.n('apres'), 40000, 'carte');
+select is(tests.envois(pg_temp.n('apres')), 'facture, paiement carte', 'déjà facturée quand il paie : son paiement y part tout de suite');
 
 select * from finish();
 rollback;
