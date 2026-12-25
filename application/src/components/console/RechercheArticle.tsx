@@ -8,6 +8,7 @@ import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { enNombre } from "@/lib/gestion/mots";
+import { chercheVersions, motsCherches } from "@/lib/gestion/recherche-articles";
 
 /* ============================================================================
    CHERCHER UN ARTICLE — la recherche au clavier de « Saisir une commande » et
@@ -25,8 +26,6 @@ export type Trouvee<V extends VersionCherchee, P extends ProduitCherche<V>> = { 
 
 /** Le stock d'une version, dit autrement que le total de la boutique : ce qu'un magasin en a, et où sont les autres. */
 export type StockDit = { nombre: number; texte: string; ou: string };
-
-const normalise = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function RechercheArticle<V extends VersionCherchee, P extends ProduitCherche<V>>({ id, base, produits, epuisees = false, ajoute, scanne, stockDit }: {
   /** L'identifiant du champ : l'écran y ramène le curseur (une ligne retirée). */
@@ -55,23 +54,11 @@ export function RechercheArticle<V extends VersionCherchee, P extends ProduitChe
   };
 
   // Nom, marque, référence, version — ou son code-barres, en entier.
-  const mots = normalise(recherche.trim()).split(/\s+/).filter(Boolean);
-  const resultats = useMemo(() => {
-    if (mots.length === 0) return [] as Trouvee<V, P>[];
-    const duCode = mots.length === 1 ? trouve(articleDuCode(recherche)) : null;
-    const r: Trouvee<V, P>[] = duCode ? [duCode] : [];
-    for (const p of produits) {
-      for (const d of p.variantes) {
-        if (d.id === duCode?.declinaison.id) continue;
-        const texte = normalise(`${p.nom} ${p.marque ?? ""} ${d.sku} ${d.libelle ?? ""}`);
-        if (mots.every((m) => texte.includes(m))) r.push({ produit: p, declinaison: d });
-        if (r.length >= 8) return r;
-      }
-    }
-    return r;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recherche, produits]);
-  const ouverte = mots.length > 0;
+  const resultats = useMemo<Trouvee<V, P>[]>(
+    () => chercheVersions(produits, recherche, { duCode: articleDuCode(recherche), max: 8 }),
+    [recherche, produits, articleDuCode],
+  );
+  const ouverte = motsCherches(recherche).length > 0;
 
   const prend = (t: Trouvee<V, P>) => {
     if (!epuisees && t.declinaison.stock <= 0) return;

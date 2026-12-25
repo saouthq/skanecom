@@ -8,6 +8,7 @@ import { ScanCode, type Lecture } from "@/components/console/ScanCode";
 import type { ChiffreEchange, EtatEchange } from "@/lib/gestion/echange";
 import { compteDuRendu, libelleRendre, modesDeRendre } from "@/lib/gestion/rendre";
 import { ouAilleurs, vueDuMagasin, type ProduitSaisie } from "@/lib/gestion/saisie";
+import { chercheVersions } from "@/lib/gestion/recherche-articles";
 import { formatePrix } from "@/lib/prix";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { PhraseDuCompte } from "@/components/console/CompteRendu";
@@ -108,11 +109,9 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   const references = useMemo(() => new Map((catalogue ?? []).flatMap((p) => p.variantes.map((v) => [v.sku.toUpperCase(), v.id] as const))), [catalogue]);
   const articleDuCode = useArticleDuCode(`/gestion/${slug}/produits/code`, references);
   const trouves = useMemo(() => {
-    const q = (cherche ?? "").trim().toLowerCase();
+    const q = (cherche ?? "").trim();
     if (!catalogue || q.length < 2) return [];
-    const duCode = articleDuCode(q);
-    const tous = catalogue.flatMap((p) => p.variantes.map((v) => ({ p, v })));
-    return [...tous.filter(({ v }) => v.id === duCode), ...tous.filter(({ p, v }) => v.id !== duCode && `${p.nom} ${p.marque ?? ""} ${v.sku} ${v.libelle ?? ""}`.toLowerCase().includes(q))].slice(0, 6);
+    return chercheVersions(catalogue, q, { duCode: articleDuCode(q), max: 6 }).map(({ produit: p, declinaison: v }) => ({ p, v }));
   }, [catalogue, cherche, articleDuCode]);
 
   function donne(p: ProduitSaisie, v: ProduitSaisie["variantes"][number], quantite = 1) {

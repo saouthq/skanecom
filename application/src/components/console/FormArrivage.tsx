@@ -10,6 +10,7 @@ import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import { QUANTITE } from "@/lib/gestion/quantite";
+import { motsCherches, produitTrouve } from "@/lib/gestion/recherche-articles";
 import type { Arrivage } from "@/lib/gestion/arrivages";
 import { Liste } from "@/components/console/Liste";
 
@@ -80,7 +81,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   const [epuisees, setEpuisees] = useState(Boolean(initiales && Object.keys(initiales).length));
 
   const [tout, setTout] = useState(false);
-  const cherche = filtre.trim().toLowerCase();
+  const cherche = filtre.trim();
+  const mots = motsCherches(cherche);
   // Un code-barres tapé en entier dans le filtre montre son article.
   const duCode = cherche ? articleDuCode(cherche) : null;
   const gros = produits.length > GROS_CATALOGUE;
@@ -92,8 +94,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
         (p) =>
           (!epuisees || p.variantes.some((v) => v.stock <= 0 || quantites[v.id])) &&
           (cherche
-            ? p.variantes.some((v) => v.id === duCode) ||
-              [p.nom, p.marque ?? "", ...p.variantes.map((v) => `${v.sku} ${v.libelle ?? ""}`)].some((x) => x.toLowerCase().includes(cherche))
+            ? p.variantes.some((v) => v.id === duCode) || produitTrouve(mots, p)
             : !gros || tout || epuisees || prioritaire(p) || montres.has(p.id)),
       ),
     // Les quantités ne refont pas la liste : une valeur tapée n'escamote pas sa ligne.

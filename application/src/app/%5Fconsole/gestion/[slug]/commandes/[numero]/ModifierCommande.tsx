@@ -7,6 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { ScanCode, type Lecture } from "@/components/console/ScanCode";
 import { useArticleDuCode } from "@/components/console/CodesBarres";
 import { factureDAbord } from "@/lib/gestion/facture-ou";
+import { chercheVersions } from "@/lib/gestion/recherche-articles";
 import { formatePrix } from "@/lib/prix";
 
 /* ============================================================================
@@ -69,14 +70,10 @@ export function ModifierCommande({ slug, numero, lignes, factureIci = null, peut
   );
   const articleDuCode = useArticleDuCode(`/gestion/${slug}/produits/code`, references);
   const trouves = useMemo(() => {
-    const q = (cherche ?? "").trim().toLowerCase();
+    const q = (cherche ?? "").trim();
     if (!catalogue || q.length < 2) return [];
-    const tous = catalogue.flatMap((p) => p.variantes.map((v) => ({ p, v })));
-    // Un code-barres en entier : son article, en tête.
-    const duCode = articleDuCode(q);
-    const lui = duCode ? tous.filter(({ v }) => v.id === duCode) : [];
-    return [...lui, ...tous.filter(({ p, v }) => v.id !== duCode && [p.nom, p.marque ?? "", v.sku, v.libelle ?? ""].some((x) => x.toLowerCase().includes(q)))]
-      .slice(0, 6);
+    // (un code-barres en entier : son article, en tête)
+    return chercheVersions(catalogue, q, { duCode: articleDuCode(q), max: 6 }).map(({ produit: p, declinaison: v }) => ({ p, v }));
   }, [catalogue, cherche, articleDuCode]);
   // Scanner l'article à ajouter : son code-barres, sinon sa référence.
   const ajoutsLus = useRef<Ajout[]>(ajouts);

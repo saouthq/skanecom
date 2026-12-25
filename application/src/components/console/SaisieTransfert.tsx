@@ -4,10 +4,13 @@ import { useDeferredValue, useId, useMemo, useState, type KeyboardEvent } from "
 import Image from "@/components/ImageFichier";
 import { urlFichier } from "@/lib/photos";
 import { Icone } from "./Icone";
+import { articleDuCode } from "./CodesBarres";
+import { phraseCodeLu } from "@/lib/gestion/inventaire";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { Liste } from "@/components/console/Liste";
 import { MOT_ENTIER, QUANTITE, quantiteIllisible, saisieQuantite } from "@/lib/gestion/quantite";
+import { motsCherches, seLit } from "@/lib/gestion/recherche-articles";
 
 /* ============================================================================
    LE TRANSFERT EN SÉRIE (Stock › Lieux › Transférer des pièces) — réassortir
@@ -44,7 +47,7 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, 
   const [lu, setLu] = useState<string | null>(null);
 
   // (la frappe d'abord, le tri de la liste juste après)
-  const cherche = useDeferredValue(filtre.trim().toLowerCase());
+  const cherche = useDeferredValue(filtre.trim());
   const groupes = useMemo(() => {
     const g: Groupe[] = [];
     lignes.forEach((l, i) => {
@@ -54,9 +57,10 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, 
     });
     return g;
   }, [lignes]);
-  const trouves = useMemo(() => groupes.filter((g) => !cherche
-    || g.lignes[0].nom.toLowerCase().includes(cherche)
-    || g.lignes.some((l) => `${l.sku ?? ""} ${l.libelle ?? ""} ${codes[l.variante_id] ?? ""}`.toLowerCase().includes(cherche))), [groupes, cherche, codes]);
+  const trouves = useMemo(() => {
+    const mots = motsCherches(cherche);
+    return groupes.filter((g) => g.lignes.some((l) => seLit(mots, l.nom, l.sku, l.libelle, codes[l.variante_id])));
+  }, [groupes, cherche, codes]);
   // Soixante articles à la fois ; la dernière pièce scannée passe en tête, où qu'elle soit dans la liste.
   const [montre, setMontre] = useState(PAS_DE_LISTE);
   const [scannee, setScannee] = useState<string | null>(null);
@@ -74,7 +78,12 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, 
   // Chaque lecture ajoute une pièce, jamais plus que le lieu n'en contient.
   const scanne = (code: string): Lecture => {
     const l = parCode.get(code.toUpperCase());
-    if (!l) { const texte = `« ${code} » : rien de tel dans « ${de.nom} ».`; setLu(texte); return { ok: false, texte }; }
+    if (!l) {
+      const texte = `« ${code} » : rien de tel dans « ${de.nom} ».`;
+      const suite = articleDuCode(fiches, code).then((a) => { const t = phraseCodeLu(code, a && { ...a, rayon: null }, `rien de tel dans « ${de.nom} »`); setLu(t); return t; });
+      setLu(texte);
+      return { ok: false, texte, suite };
+    }
     const deja = QUANTITE.test(quantites[l.variante_id] ?? "") ? Number(quantites[l.variante_id]) : 0;
     if (deja >= l.stock) {
       const texte = `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : « ${de.nom} » n'en a que ${l.stock}.`;

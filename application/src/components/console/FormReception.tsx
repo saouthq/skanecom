@@ -9,6 +9,7 @@ import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import { QUANTITE } from "@/lib/gestion/quantite";
+import { motsCherches, produitTrouve } from "@/lib/gestion/recherche-articles";
 import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
@@ -45,7 +46,8 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
   const [tout, setTout] = useState(false);
   const [envoi, setEnvoi] = useState(false);
 
-  const cherche = filtre.trim().toLowerCase();
+  const cherche = filtre.trim();
+  const mots = motsCherches(cherche);
   const gros = produits.length > GROS_CATALOGUE;
   // Un gros catalogue s'ouvre sur ce qui manque (rupture, sous le seuil) et sur ce qui est déjà saisi.
   const prioritaire = (p: ProduitReception) => p.variantes.some((v) => v.stock <= 0 || (v.seuil !== null && v.stock <= v.seuil));
@@ -54,7 +56,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     () =>
       produits.filter((p) =>
         cherche
-          ? [p.nom, p.marque ?? "", ...p.variantes.map((v) => `${v.sku} ${v.libelle ?? ""}`)].some((x) => x.toLowerCase().includes(cherche))
+          ? produitTrouve(mots, p)
           : !gros || tout || prioritaire(p) || saisi(p),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
