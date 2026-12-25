@@ -17,7 +17,10 @@ export const NUMERO_FACTURE = /^(FA|AV)-\d{4}-\d{4,}$/;
 
 export type LigneFacture = {
   genre: "article" | "livraison" | "avoir"; nom: string; detail?: string | null; sku?: string | null;
-  quantite?: number; prix_millimes?: number; remise_millimes?: number; taux: number | null; ht: number; ttc: number;
+  quantite?: number; prix_millimes?: number; remise_millimes?: number;
+  /** Un échange : la part de la remise qui est, en fait, la pièce rendue (…_avoir_d_un_echange). */
+  rendue_millimes?: number;
+  taux: number | null; ht: number; ttc: number;
 };
 export type TauxFacture = { taux: number | null; ttc: number; ht: number };
 export type VendeurFacture = {
@@ -63,6 +66,14 @@ export const jourFacture = (iso: string): string => jourLong(JOUR.format(new Dat
 /** La boutique ne facture pas la TVA : ni taux, ni hors taxe. */
 export const sansTva = (c: Pick<ContenuFacture, "taux">): boolean => c.taux.every((x) => x.taux === null);
 
+/** Ce qui est ôté du prix d'une ligne : la pièce rendue d'un échange, et ce qui est vraiment une remise. Une facture
+ *  d'échange faite avant qu'on les sépare ne le sait pas : la pièce rendue, presque toujours. */
+export function oteDeLaLigne(l: Pick<LigneFacture, "remise_millimes" | "rendue_millimes">, echange: boolean): { rendue: number; remise: number } {
+  const ote = l.remise_millimes ?? 0;
+  const rendue = Math.min(l.rendue_millimes ?? (echange ? ote : 0), ote);
+  return { rendue, remise: ote - rendue };
+}
+
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Un règlement convenu, sur la facture : faite après un retour, ce qui en a été déduit n'est plus à régler. Elle disait
@@ -106,6 +117,7 @@ export function phraseRendu(r: ContenuFacture["rendu"], total = 0): string | nul
   }
   switch (r.mode) {
     case "especes": return x.especes(le);
+    case "carte": return x.carte(le);
     case "virement": return x.virement(le);
     case "avoir": return x.avoir(r.code, le);
     case "deduit": return x.deduit(le);

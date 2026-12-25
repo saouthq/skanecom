@@ -1520,7 +1520,7 @@ export const fr = {
       factureAmorce: "Bonjour, il me faut une facture pour cette commande.\nAu nom de :\nMatricule fiscal :",
       rendu: (somme: string, le: string, comment: string) => `Remboursé le ${le} : ${somme}${comment}.`,
       deduit: (somme: string, le: string) => `Le ${le}, ${somme} déduits de ce que vous deviez.`,
-      comment: { especes: ", en espèces", virement: ", par virement" } as Record<string, string>,
+      comment: { especes: ", en espèces", carte: ", sur votre carte", virement: ", par virement" } as Record<string, string>,
       enAvoir: (code: string | null) => `, en avoir${code ? ` (code ${code}, à taper en commandant)` : ""}`,
     },
     recu: {
@@ -1879,6 +1879,7 @@ export const fr = {
     totalLigneTtc: "Total TTC",
     totalLigne: "Total",
     dontRemise: (montant: string) => `remise ${montant}`,
+    dontRendue: (montant: string) => `pièce rendue déduite ${montant}`,
     totalHt: "Total HT",
     tvaDe: (taux: string, base: string) => `TVA ${taux} sur ${base}`,
     totalTtc: "Total TTC",
@@ -1910,12 +1911,13 @@ export const fr = {
     },
     rendu: {
       especes: (jour: string) => `Rendu en espèces le ${jour}.`,
+      carte: (jour: string) => `Rendu sur la carte le ${jour}.`,
       virement: (jour: string) => `Rendu par virement le ${jour}.`,
       avoir: (code: string | null, jour: string) => `Remis en avoir${code ? ` (${code})` : ""} le ${jour}.`,
       deduit: (jour: string) => `Déduit de ce qui restait à régler, le ${jour}.`,
       /** Une part déduite, le reste rendu : « 27,000 TND déduits de ce qui restait à régler, 80,000 TND rendus en espèces le … ». */
       partie: (somme: string) => `${somme} déduits de ce qui restait à régler.`,
-      reste: { especes: (somme: string, jour: string) => `${somme} rendus en espèces le ${jour}.`, virement: (somme: string, jour: string) => `${somme} rendus par virement le ${jour}.` } as Record<string, (somme: string, jour: string) => string>,
+      reste: { especes: (somme: string, jour: string) => `${somme} rendus en espèces le ${jour}.`, carte: (somme: string, jour: string) => `${somme} rendus sur la carte le ${jour}.`, virement: (somme: string, jour: string) => `${somme} rendus par virement le ${jour}.` } as Record<string, (somme: string, jour: string) => string>,
       resteEnAvoir: (somme: string, code: string | null, jour: string) => `${somme} remis en avoir${code ? ` (${code})` : ""} le ${jour}.`,
     },
   },
@@ -2410,7 +2412,7 @@ export const fr = {
         titre: "Votre commande a changé",
         texte: (numero: string, marque: string) => `${marque} a modifié votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas ce que vous aviez demandé ? Dites-le-nous avant qu'elle parte.`,
         encart: "Ce qui a changé",
-        quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin", livraison: "Livraison" } as Record<string, string>,
+        quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin", livraison: "Livraison", prix: "Prix" } as Record<string, string>,
         /** Il l'a corrigée lui-même : une confirmation ; et du suivi par numéro, une alerte s'il n'y est pour rien (H007). */
         parLui: {
           sujet: (numero: string, marque: string) => `Votre commande ${numero} est corrigée — ${marque}`,
@@ -2675,7 +2677,8 @@ export const fr = {
         magasin: (le: string) => `La boutique a changé le magasin de retrait le ${le}.`,
         contact: (le: string) => `La boutique a corrigé le nom ou le téléphone le ${le}.`,
         livraison: (le: string) => `Depuis le ${le}, elle vous sera livrée.`,
-      } as Record<"adresse" | "contact" | "articles" | "magasin" | "livraison", (le: string) => string>,
+        prix: (le: string) => `La boutique a changé le prix le ${le}.`,
+      } as Record<"adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix", (le: string) => string>,
       // Par lui (ou par qui a son numéro de commande et son téléphone) : sans dire « vous », qui serait parfois faux.
       parLui: {
         adresse: (le: string) => `L'adresse a été corrigée le ${le}, à votre demande.`,
@@ -2785,7 +2788,7 @@ export const fr = {
     rendu: {
       aRendre: (somme: string, comment: string) => `À vous rendre : ${somme}${comment}.`,
       fait: (somme: string, comment: string) => `Rendu : ${somme}${comment}.`,
-      comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", virement: ", par virement" } as Record<string, string>,
+      comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", carte: ", sur votre carte", virement: ", par virement" } as Record<string, string>,
       avoir: (code: string | null) => `, en avoir${code ? ` (code ${code})` : ""}`,
       // Il règle plus tard : rien ne lui est rendu, il doit moins.
       deduit: (somme: string) => `${somme} d'écart sont déduits de ce que vous deviez.`,

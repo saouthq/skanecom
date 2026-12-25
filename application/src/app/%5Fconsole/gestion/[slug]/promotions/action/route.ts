@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 
 const REUSSITES: Record<string, (code: string) => string> = {
-  creer: (c) => `Code ${c} créé : il vaut au tunnel dès son premier jour.`,
+  creer: (c) => `Code ${c} créé : il vaut dès son premier jour, au moment de commander.`,
   enregistrer: (c) => `Code ${c} enregistré.`,
   couper: (c) => `Code ${c} coupé : plus personne ne s'en sert. Les commandes passées gardent leur remise.`,
   reactiver: (c) => `Code ${c} réactivé.`,

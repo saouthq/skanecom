@@ -4,7 +4,7 @@ import { Dits } from "@/components/console/Dits";
 import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { jourFacture, type FactureLue } from "@/lib/factures";
-import type { FactureDeCommande } from "@/lib/gestion/factures";
+import { ceQuiManque, type FactureDeCommande } from "@/lib/gestion/factures";
 import { jourDit } from "@/lib/suites";
 import { quand } from "@/lib/gestion/libelles";
 import { deNom } from "@/lib/de-nom";
@@ -27,9 +27,6 @@ export type EtatFacturation = {
   compte_pro: { raison_sociale: string; matricule_fiscal: string | null } | null;
   facturee: boolean;
 };
-
-const MANQUE: Record<string, string> = { "legal.raison_sociale": "votre raison sociale", "legal.adresse": "votre adresse", "legal.matricule_fiscal": "votre matricule fiscal" };
-const enListe = (mots: string[]) => (mots.length < 2 ? mots.join("") : `${mots.slice(0, -1).join(", ")} et ${mots[mots.length - 1]}`);
 
 export function CarteFacture({ s, fact, slug, numero, statut, total, action, droits, remise, coupe, maintenant }: {
   s: FactureDeCommande; fact: EtatFacturation | null; slug: string; numero: string; statut: string; total: number; action: string;
@@ -219,7 +216,7 @@ function ChampAdresse({ adresse }: { adresse: string | null }) {
 function Empechee({ s, slug, regler }: { s: FactureDeCommande; slug: string; regler: boolean }) {
   const vers = (section: string, texte: string) => (regler ? <> <Link className="lien" href={lienReglages(slug, section)}>{texte}</Link></> : " Demandez à la direction.");
   switch (s.empechee) {
-    case "vendeur": return <p className="message message-attention bo-facture-a-faire"><span>Il manque {enListe(s.manque.map((m) => MANQUE[m] ?? m))} : la loi demande de les lire sur la facture.{vers("legal", "Les écrire")}</span></p>;
+    case "vendeur": { const { phrase, lien } = ceQuiManque(s.manque); return <p className="message message-attention bo-facture-a-faire"><span>{typographie(phrase)}{vers("legal", lien)}</span></p>; }
     case "tva": return <p className="message message-attention bo-facture-a-faire"><span>Un article de la commande, ou la livraison, n&apos;a pas de taux de TVA : la facture serait fausse.{vers("tva", "Indiquer les taux")}</span></p>;
     case "statut": return <p className="aide mt-2">Elle se fait ici, une fois la commande confirmée.</p>;
     case "echange": return <p className="aide mt-2">{typographie("Rien n'a été payé en plus sur cet échange : il ne se facture pas. Tout se lit sur la première commande.")}</p>;

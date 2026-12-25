@@ -23,7 +23,7 @@ function PiecesRendues({ e, slug, ici, peutRanger }: { e: EchangeLu; slug: strin
     <ul className="bo-echange-rendues" role="list">
       {e.rendues.map((p) => (
         <li key={p.id} data-attendue={p.attendue ? "" : undefined}>
-          <span><b>{p.quantite} × {p.nom}{p.libelle ? ` · ${p.libelle}` : ""}</b> <span className="discret">: {etatPieceRendue(p, e.statut)}</span></span>
+          <span><b>{p.quantite} × {p.nom}{p.libelle ? ` · ${p.libelle}` : ""}</b> <span className="discret">: {etatPieceRendue(p, e.statut, e.mode_livraison === "retrait")}</span></span>
           {p.attendue && peutRanger && e.statut === "livree" ? (
             <form action={`${adresse(slug, ici)}/action`} method="post" className="bo-echange-gestes">
               <input type="hidden" name="action" value="piece-echange" />
@@ -71,7 +71,7 @@ function SuiteEchange({ e, slug, ici, id }: { e: EchangeLu; slug: string; ici: s
             </label>
             <label className="champ"><span>Comment</span>
               <Liste name="mode" defaultValue={depart} className="entree" aria-label="Comment l'argent est rendu">
-                {modes.map((m) => <option key={m} value={m}>{libelleRendre(e.doit, m, { especes: "En espèces", virement: "Par virement", avoir: "En avoir" })}</option>)}
+                {modes.map((m) => <option key={m} value={m}>{libelleRendre(e.doit, m, { especes: "En espèces", carte: "Sur sa carte", virement: "Par virement", avoir: "En avoir" })}</option>)}
                 <option value="aucun">Rien n&apos;est rendu</option>
               </Liste>
             </label>

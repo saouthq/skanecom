@@ -117,7 +117,7 @@ const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, stri
   ["a_annuler", { icone: "croix", roles: CONFIRMER, alerte: true, titres: ["Annulation demandée au suivi", "Annulations demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant d'annuler." }],
   ["a_corriger", { icone: "crayon", roles: CONFIRMER, alerte: true, titres: ["Correction demandée au suivi", "Corrections demandées au suivi"], detail: "Demandée sans se connecter : appelez le client avant de l'appliquer." }],
   ["a_prevenir", { icone: "cloche", roles: LIVRER, titres: ["Client à prévenir : c'est prêt", "Clients à prévenir : c'est prêt"], detail: "Sa commande l'attend au magasin, et personne ne le lui a dit." }],
-  ["piece_attendue", { icone: "echange", roles: LIVRER, titres: ["Pièce échangée à récupérer", "Pièces échangées à récupérer"], detail: "Le livreur a remis la nouvelle : il doit vous rapporter l'ancienne." }],
+  ["piece_attendue", { icone: "echange", roles: LIVRER, titres: ["Pièce échangée à récupérer", "Pièces échangées à récupérer"], detail: "Le client a la nouvelle : l'ancienne doit encore vous revenir." }],
   ["reprise", { icone: "camion", roles: LIVRER, ancre: "#reprise", titres: ["Pièce à reprendre chez un client", "Pièces à reprendre chez des clients"], detail: "Le livreur doit y passer : donnez-lui le bordereau, puis enregistrez le retour quand la pièce arrive." }],
   ["echange_a_regler", { icone: "echange", roles: PEUT_SAISIR, titres: ["Échange arrêté à régler", "Échanges arrêtés à régler"], detail: "La nouvelle pièce n'a pas été remise, l'ancienne est chez vous : rendez-la, ou remboursez." }],
   ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
@@ -318,7 +318,9 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     ...(encaisse && encaisse.colis
       ? [{ cle: "encaissements", nombre: encaisse.colis, icone: "billet" as NomIcone, href: `${base}/encaissements`, enCours: true, alerte: encaisse.enRetard,
           titre: "Argent chez les livreurs",
-          detail: `${formateMontant(encaisse.montant)} TND pour ${encaisse.colis} colis livré${encaisse.colis > 1 ? "s" : ""}`
+          // Un seul échange peut faire pencher le compte : le livreur a rendu plus qu'il n'a touché.
+          detail: encaisse.montant < 0 ? `Vous leur devez ${formateMontant(-encaisse.montant)} TND, à déduire de leurs prochains colis.`
+            : `${formateMontant(encaisse.montant)} TND pour ${encaisse.colis} colis livré${encaisse.colis > 1 ? "s" : ""}`
             + (encaisse.enRetard ? ` · le plus ancien attend depuis ${encaisse.jours} jours : réclamez le versement.` : " : à rapprocher au prochain versement.") }]
       : []),
     ...(e.modules.sav !== null

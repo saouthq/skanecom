@@ -22,7 +22,7 @@ export type EtatSujet = {
   /** Personne ne l'a prévenu encore : ni un envoi, ni l'équipe. */
   reste: boolean;
 };
-export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
+export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison" | "prix"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
 export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[] };
 
 export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
@@ -65,7 +65,7 @@ export function pourquoiRien(p: Prevenir, s: EtatSujet): string {
   return "Aucun message n'est parti : c'est à vous de lui dire.";
 }
 
-const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", contact: "le nom ou le téléphone de ", articles: "les articles de ", magasin: "le magasin de retrait de ", livraison: "" };
+const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", contact: "le nom ou le téléphone de ", articles: "les articles de ", magasin: "le magasin de retrait de ", livraison: "", prix: "le prix de " };
 
 /** « Bonjour Sana, ici Maison Selma. Votre commande … a changé : … » : le message prêt à envoyer. */
 export function messageModifiee(c: { prenom: string; boutique: string; numero: string; totalMillimes: number; changement: ChangementLu | null }): string {

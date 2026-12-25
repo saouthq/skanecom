@@ -93,9 +93,11 @@ select tests.connecte('proprio_a');
 select is(pg_temp.dit_doublon(), '', 'celle-ci déjà partie : rien non plus');
 reset role;
 select pg_temp.force(tests.id('commande_a'), 'statut', 'recue');
+-- (moins d'une heure d'écart, c'en serait un : test 358)
+select pg_temp.force((select id from jumelle), 'created_at', (now() - interval '3 hours')::text);
 update public.commande_lignes set quantite = quantite + 1 where commande_id = (select id from jumelle);
 select tests.connecte('proprio_a');
-select is(pg_temp.dit_doublon(), '', 'une pièce de plus : ce n''est pas la même');
+select is(pg_temp.dit_doublon(), '', 'une pièce de plus, des heures plus tard : ce n''est pas la même');
 select ok(not pg_temp.signes() ? 'doublon', 'ni dans la liste');
 select is((select count(*)::integer from jsonb_array_elements(public.gestion_commande(tests.id('A'), pg_temp.num()) -> 'autres') o where o ->> 'numero' = 'JUM-2027-00001'), 1, 'elle reste dans « Ses autres commandes »');
 reset role;

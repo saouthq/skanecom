@@ -146,6 +146,8 @@ export type CatalogueDevis = {
 /** Un client trouvé (gestion_chercher_client). */
 export type ClientTrouve = {
   id: string; nom: string | null; raison_sociale: string | null; telephone: string; email: string | null; compte: boolean;
+  /** Trouvé par le numéro d'une de ses commandes, pas par le sien. */
+  autre_telephone?: string | null;
   nb_commandes: number; nb_refus: number; niveau_risque: "normal" | "surveille" | "bloque"; pro: string | null; reglement: Reglement | null; du: Du | null;
 };
 

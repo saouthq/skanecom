@@ -19,13 +19,15 @@ export type PeutRendre = {
   dettes: { numero: string; du_millimes: number }[];
   /** Ce qui est vraiment entré sur la vente et ses échanges, moins ce qui en est déjà ressorti ; et la même somme sans les avoirs. */
   recu_millimes: number; argent_millimes: number;
+  /** Ce qui peut revenir sur la carte : ce qu'elle a payé, moins ce qui y est déjà revenu (…_carte_dans_les_deux_sens). */
+  carte_millimes?: number;
   /** Et jamais plus que ce que vaut encore la commande. */
   plafond_millimes?: number;
 };
-export type ModeRendu = "deduit" | "especes" | "virement" | "avoir";
+export type ModeRendu = "deduit" | "especes" | "carte" | "virement" | "avoir";
 type Argent = Exclude<ModeRendu, "deduit">;
 
-const COMMENT: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
+const COMMENT: Record<string, string> = { especes: "en espèces", carte: "sur sa carte", virement: "par virement", avoir: "en avoir" };
 
 /** « 80,000 TND rendus en espèces », « 27,000 TND déduits de ce qu'il devait, 80,000 TND rendus en espèces ». */
 export function direRendu(r: Rendu): string {
@@ -41,10 +43,12 @@ export function modesDeRendre(r: PeutRendre | null | undefined, montant: number 
   if (!r) return monnaie(montant ?? 0) ? ["especes", "virement"] : ["especes", "virement", "avoir"];
   if (montant !== null && montant <= r.du_millimes && r.du_millimes > 0) return ["deduit"];
   const reste = Math.max((montant ?? 0) - r.du_millimes, 0);
+  // Payée par carte : sur la carte d'abord, tant que le terminal peut le rendre.
+  const carte: Argent[] = (r.carte_millimes ?? 0) > 0 && reste <= r.carte_millimes! ? ["carte"] : [];
   const argent: Argent[] = r.recu_millimes <= 0 || reste > r.recu_millimes ? []
-    : monnaie(reste) ? ["especes", "virement"]
+    : monnaie(reste) ? [...carte, "especes", "virement"]
     // Ce qu'il a réglé avec un avoir redevient un avoir, jamais de l'argent.
-    : r.argent_millimes <= 0 ? ["avoir"] : ["especes", "virement", "avoir"];
+    : r.argent_millimes <= 0 ? ["avoir"] : [...carte, "especes", "virement", "avoir"];
   return montant === null && r.du_millimes > 0 ? ["deduit", ...argent] : argent;
 }
 

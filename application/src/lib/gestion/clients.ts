@@ -22,6 +22,8 @@ export type LigneClient = {
   nom: string | null;
   raison_sociale: string | null;
   telephone: string;
+  /** Cherché par numéro, et trouvé par celui d'une de ses commandes, pas le sien. */
+  autre_telephone?: string | null;
   email: string | null;
   compte: boolean;
   nb_commandes: number;
@@ -50,6 +52,8 @@ export type FicheClient = {
   raison_sociale: string | null;
   matricule_fiscal: string | null;
   telephone: string;
+  /** Le numéro de sa dernière commande, quand ce n'est pas celui de sa fiche. */
+  telephone_commande?: { telephone: string; numero: string } | null;
   email: string | null;
   compte: boolean;
   nb_commandes: number;

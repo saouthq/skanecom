@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FeuilleFacture } from "@/components/FeuilleFacture";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
-import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type PaiementFacture } from "@/lib/factures";
-import { messageFacture } from "@/lib/gestion/factures";
+import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type DocumentFacture, type PaiementFacture } from "@/lib/factures";
+import { ceQuiManque, messageFacture } from "@/lib/gestion/factures";
 import { t } from "@/lib/i18n";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { documentsOuvrables, phraseFacture, type DocumentDit } from "@/lib/suites";
@@ -25,6 +28,31 @@ describe("la feuille imprimée", () => {
   });
   test("aucune barre de la boutique autour", () => {
     for (const barre of [".ed-annonce", ".te-utilitaire", ".barre-onglets", ".barre-comparaison", ".commande-retrouvee"]) expect(impression("devis-lien")).toContain(barre);
+  });
+});
+
+/* Le RIB et le délai de paiement s'imprimaient sur l'avoir, où le client n'a rien à payer (mourad R2) ; et la pièce
+   rendue d'un échange s'y lisait « remise » (nadia N101). */
+describe("la feuille d'une facture, et de son avoir", () => {
+  const MENTION = "Règlement par virement, RIB 08 000 0000000000000 00";
+  const feuille = (genre: "facture" | "avoir", taux: number | null, echange_de: string | null = null) => clair(renderToStaticMarkup(createElement(FeuilleFacture, { d: {
+    numero: "FA-2026-0001", genre, emise_le: "2026-12-24T10:00:00Z", total_millimes: 24_900, ht_millimes: 20_924, timbre_millimes: 0, client: "Ines", motif: null, jeton: JETON, annulee_par: null, facture: null,
+    commande: "DAR-2", avoirs: [], jeton_facture: null,
+    contenu: {
+      vendeur: { nom: "Dar", raison_sociale: "Dar SARL", adresse: "Tunis", matricule_fiscal: "1234567A/M/000" }, client: { societe: false, nom: "Ines", matricule_fiscal: null, adresse: null, telephone: null },
+      commande: { numero: "DAR-2", cree_le: "2026-12-24T10:00:00Z", livree_le: null, sur_place: true, mode_livraison: "retrait", echange_de },
+      lignes: [{ genre: genre === "avoir" ? "avoir" : "article", nom: "Bottes", quantite: 1, prix_millimes: 92_900, remise_millimes: genre === "avoir" ? 0 : 68_000, ...(echange_de ? { rendue_millimes: 68_000 } : {}), taux, ht: 20_924, ttc: 24_900 }],
+      taux: [{ taux, ttc: 24_900, ht: 20_924 }], mention: MENTION, rendu: null,
+    } } satisfies DocumentFacture })));
+  test("la mention se lit sur la facture, pas sur l'avoir", () => {
+    expect(feuille("facture", 19)).toContain(MENTION);
+    expect(feuille("avoir", 19)).not.toContain("RIB");
+  });
+  test("sauf sans TVA : elle dit pourquoi, et l'avoir le dit aussi", () => expect(feuille("avoir", null)).toContain(MENTION));
+  test("un échange : la pièce rendue est déduite, ce n'est pas une remise", () => {
+    expect(feuille("facture", 19, "DAR-1")).toContain("pièce rendue déduite 68,000");
+    expect(feuille("facture", 19, "DAR-1")).not.toContain("remise 68,000");
+    expect(feuille("facture", 19)).toContain("remise 68,000");
   });
 });
 
@@ -90,15 +118,24 @@ describe("ce que la facture dit du paiement", () => {
     expect(paie({ par_avoir_millimes: 67_000 })).toBe("67,000 TND réglés avec un avoir.");
     expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000 })).toBeNull();
   });
+  test("un échange : la pièce rendue n'est pas une remise, un écart offert en est une", () => {
+    expect(oteDeLaLigne({ remise_millimes: 92_900, rendue_millimes: 68_000 }, true)).toEqual({ rendue: 68_000, remise: 24_900 });
+    // Faite avant qu'on les sépare ; une vente ordinaire ; rien d'ôté.
+    expect(oteDeLaLigne({ remise_millimes: 68_000 }, true)).toEqual({ rendue: 68_000, remise: 0 });
+    expect(oteDeLaLigne({ remise_millimes: 5_000 }, false)).toEqual({ rendue: 0, remise: 5_000 });
+    expect(oteDeLaLigne({}, true)).toEqual({ rendue: 0, remise: 0 });
+  });
   test("un avoir : comment l'argent revient", () => {
     const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)
     expect(phraseRendu({ mode: "especes", le, code: null })).toBe("Rendu en espèces le 25 décembre 2026.");
     expect(phraseRendu({ mode: "virement", le, code: null })).toContain("par virement le 25 décembre");
+    expect(phraseRendu({ mode: "carte", le, code: null })).toBe("Rendu sur la carte le 25 décembre 2026.");
     expect(phraseRendu({ mode: "avoir", le, code: "K7" })).toBe("Remis en avoir (K7) le 25 décembre 2026.");
     expect(phraseRendu({ mode: "deduit", le, code: null })).toBe("Déduit de ce qui restait à régler, le 25 décembre 2026.");
     // Une part déduite, le reste rendu.
     const mixte = (mode: string, code: string | null = null) => clair(phraseRendu({ mode, le, code, deduit_millimes: 27_000 }, 107_000));
     expect(mixte("especes")).toBe("27,000 TND déduits de ce qui restait à régler. 80,000 TND rendus en espèces le 25 décembre 2026.");
+    expect(mixte("carte")).toEndWith("80,000 TND rendus sur la carte le 25 décembre 2026.");
     expect(mixte("virement")).toEndWith("80,000 TND rendus par virement le 25 décembre 2026.");
     expect(mixte("avoir", "K7")).toEndWith("80,000 TND remis en avoir (K7) le 25 décembre 2026.");
     expect(phraseRendu({ mode: "aucun", le, code: null })).toBeNull();
@@ -155,5 +192,16 @@ describe("ce que le client en lit sur sa commande", () => {
   });
   test("ni société, ni document : rien à dire", () => {
     expect(phraseFacture({ societe: null, numero: null, remise_le: null })).toBe("");
+  });
+});
+
+describe("ce qui manque à la boutique pour facturer (alpha, Nadia N102)", () => {
+  test("un seul manque se dit au singulier, et à son genre", () => {
+    expect(ceQuiManque(["legal.matricule_fiscal"])).toEqual({ phrase: "Il manque votre matricule fiscal : la loi demande de le lire sur la facture.", lien: "L'écrire" });
+    expect(ceQuiManque(["legal.adresse"]).phrase).toBe("Il manque votre adresse : la loi demande de la lire sur la facture.");
+  });
+  test("plusieurs, au pluriel", () => {
+    expect(ceQuiManque(["legal.raison_sociale", "legal.adresse", "legal.matricule_fiscal"])).toEqual({
+      phrase: "Il manque votre raison sociale, votre adresse et votre matricule fiscal : la loi demande de les lire sur la facture.", lien: "Les écrire" });
   });
 });

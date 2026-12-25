@@ -123,6 +123,7 @@ export default async function PrixBarres({
             {enCours.map((s) => <CarteOperation key={s.id} s={s} {...commun} />)}
           </ul>
         )}
+        {enCours.some((s) => s.vendues > 0) ? <CeQuiSeCompte /> : null}
       </section>
 
       {regle ? (
@@ -241,11 +242,17 @@ export default async function PrixBarres({
           <ul className="pm-liste" role="list">
             {finies.map((s) => <CarteOperation key={s.id} s={s} {...commun} />)}
           </ul>
+          {finies.some((s) => s.vendues > 0) && !enCours.some((s) => s.vendues > 0) ? <CeQuiSeCompte /> : null}
         </section>
       ) : null}
     </>
   );
 }
+
+/** Ce que veut dire « vendues » : en toutes lettres, une bulle au survol ne se lit pas au téléphone (alpha, Nadia N100). */
+const CeQuiSeCompte = () => (
+  <p className="aide">Les ventes se comptent sans les colis refusés ni les articles rendus. Un échange ne compte pas deux fois : la première vente reste, à son prix.</p>
+);
 
 /** Tous les prix, avant et après : on ne lance pas une remise sur trois exemples (bêta, Slim S032). */
 function AvantApres({ slug, apercu }: { slug: string; apercu: ApercuPrix }) {
@@ -332,6 +339,8 @@ function CarteOperation({ s, vitrine, maintenant, termine, action, actif }: {
             <span className="ligne-points">
               <span><b className="tabular-nums">{s.vendues}</b> pièce{s.vendues > 1 ? "s" : ""} vendue{s.vendues > 1 ? "s" : ""}</span>
               <span><b className="tabular-nums">{formateMontant(s.ventes_millimes)}</b> TND de ventes</span>
+              {/* Pas encore reçu : le colis peut être refusé, et sortir des ventes (alpha, Nadia N100). */}
+              {s.en_route > 0 ? <span>dont <b className="tabular-nums">{formateMontant(s.en_route_millimes)}</b> TND pas encore livrés</span> : null}
             </span>
           </p>
         ) : (

@@ -86,6 +86,13 @@ describe("compteDuVersement : ce que le livreur garde, ce qu'il doit rendre", ()
   test("rien de reçu encore : pas d'écart", () => {
     expect(compteDuVersement(200_000, 3, 7_000, null).ecart).toBeNull();
   });
+  test("des frais plus grands que l'attendu : il ne rend rien, on ne lui doit rien", () => {
+    expect(compteDuVersement(5_000, 1, 7_000, 0)).toEqual({ frais: 5_000, aRendre: 0, ecart: 0 });
+  });
+  test("il a rendu plus qu'il n'a touché : pas d'écart, et ses frais s'ajoutent à ce qu'on lui doit (alpha, Nadia N102)", () => {
+    expect(compteDuVersement(-24_900, 1, 5_000, 0)).toEqual({ frais: 5_000, aRendre: -29_900, ecart: null });
+    expect(compteDuVersement(-24_900, 1, null, null)).toEqual({ frais: 0, aRendre: -24_900, ecart: null });
+  });
 });
 
 describe("numerosColles : le bordereau du livreur, collé tel quel", () => {

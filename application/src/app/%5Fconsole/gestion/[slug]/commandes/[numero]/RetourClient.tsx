@@ -49,6 +49,7 @@ export type RetoursCommande = {
 /** Ce qui est rendu au client avec le retour. */
 const REMBOURSER = {
   especes: "Remboursé en espèces",
+  carte: "Remboursé sur sa carte",
   virement: "Remboursé par virement",
   avoir: "Un avoir : un code à donner au client, valable un an, en une ou plusieurs commandes",
 };
@@ -122,7 +123,6 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
   // La caisse se corrige sur les dernières espèces rendues, échange compris (gestion_sortie_caisse).
   const dernieres = retours.remboursements.filter((r) => r.mode === "especes" && r.montant_millimes > 0).sort((x, y) => y.le.localeCompare(x.le))[0];
   const peut = retours.rendre ?? null;
-  const du = peut?.du_millimes ?? 0;
   const parAvoir = parAvoirDe(peut, retours.par_avoir_millimes ?? 0);
   const surMontant = Boolean(erreur && /montant|On ne rend|rendez|réglé|déduisez/i.test(erreur));
   const revient = (l: (typeof restantes)[number]) => Math.min(demandees?.[l.ligne_id] ?? (!demandees && restantes.length === 1 ? 1 : 0), l.quantite - l.retournees);
@@ -241,7 +241,7 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
                        defaultValue={propose ? formateMontant(propose) : ""}
                        placeholder={`au plus ${formateMontant(auPlus)}`} aria-describedby={surMontant ? "bo-retour-montant-erreur bo-retour-montant-aide" : "bo-retour-montant-aide"} />
                 {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}
-                <span id="bo-retour-montant-aide" className="aide">{toutEnAvoir(peut) ? "Il l'a réglée avec un avoir : il redevient un avoir." : du > 0 ? "" : permis.length ? "Espèces, virement ou avoir." : ""}{parAvoir > 0 && permis.includes("especes") && !toutEnAvoir(peut) ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
+                <span id="bo-retour-montant-aide" className="aide">{toutEnAvoir(peut) ? "Il l'a réglée avec un avoir : il redevient un avoir." : ""}{parAvoir > 0 && permis.includes("especes") && !toutEnAvoir(peut) ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
               </label>
               <CompteRendu rendre={peut} ici={numero} montant="montant_rendu" mode="mode_remboursement" depart={{ montant: propose, mode: depart }} />
               {caisses.length && permis.includes("especes") ? (

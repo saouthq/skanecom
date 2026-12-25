@@ -31,6 +31,16 @@ export type FactureDeCommande = {
   a_faire: { remboursement_id: string | null; montant_millimes: number; /** La part déduite de ce qu'il devait. */ deduit_millimes?: number | null; le: string; raison: RaisonAvoir; mode: string | null }[];
 };
 
+const MANQUE: Record<string, string> = { "legal.raison_sociale": "votre raison sociale", "legal.adresse": "votre adresse", "legal.matricule_fiscal": "votre matricule fiscal" };
+
+/** Ce qui manque à la boutique pour facturer, et le mot du lien qui y mène : un seul manque se dit au singulier (alpha, Nadia N102). */
+export function ceQuiManque(manque: string[]): { phrase: string; lien: string } {
+  const mots = manque.map((m) => MANQUE[m] ?? m);
+  const liste = mots.length < 2 ? mots.join("") : `${mots.slice(0, -1).join(", ")} et ${mots[mots.length - 1]}`;
+  const le = mots.length > 1 ? "les" : manque[0] === "legal.matricule_fiscal" ? "le" : "la";
+  return { phrase: `Il manque ${liste} : la loi demande de ${le} lire sur la facture.`, lien: mots.length > 1 ? "Les écrire" : "L'écrire" };
+}
+
 export type DocumentGere = DocumentFacture & Pick<FactureLue, "envoyee_le" | "envoyee_a"> & { email: string | null; telephone: string | null; vitrine_ouverte: boolean; hote: string | null };
 
 export type LigneRegistre = FactureLue & { commande: string; matricule_fiscal: string | null };

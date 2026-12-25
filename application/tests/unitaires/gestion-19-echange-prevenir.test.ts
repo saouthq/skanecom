@@ -23,6 +23,8 @@ describe("l'écart de prix d'un échange", () => {
     expect(e({ a_encaisser_millimes: 60_000, statut: "livree" })).toBe("60,000 TND d'écart de prix, encaissés.");
     expect(e({ a_encaisser_millimes: 60_000, statut: "refusee" })).toBe("60,000 TND d'écart de prix, non encaissés.");
     expect(e({ a_encaisser_millimes: 60_000, statut: "annulee" })).toContain("non encaissés");
+    // Remis sur place puis annulé : il avait payé, on le lui a rendu.
+    expect(e({ a_encaisser_millimes: 20_800, statut: "annulee", sur_place: true, mode_livraison: "retrait" })).toBe("20,800 TND d'écart de prix, annulés : rien n'est gardé.");
   });
   test("la livraison, seule ou comprise", () => {
     expect(e({ a_encaisser_millimes: 7_000, frais_livraison_millimes: 7_000 })).toBe("7,000 TND de livraison, à encaisser à la livraison.");
@@ -72,6 +74,9 @@ describe("les pièces d'un échange", () => {
   test("où en est celle que le client rend", () => {
     expect(etatPieceRendue(p({ attendue: true }), "expediee")).toBe("le livreur la reprend en livrant");
     expect(etatPieceRendue(p({ attendue: true }), "livree")).toBe("le livreur doit vous la rapporter");
+    // Au retrait, aucun livreur : le client la rapporte (mourad N080).
+    expect(etatPieceRendue(p({ attendue: true }), "expediee", true)).toBe("le client la rapporte en venant");
+    expect(etatPieceRendue(p({ attendue: true }), "livree", true)).toBe("le client doit vous la rapporter");
     expect(etatPieceRendue(p({ remis_en_stock: true }), "livree")).toBe("revenue, remise en vente");
     expect(etatPieceRendue(p(), "livree")).toBe("revenue, pas remise en vente");
     expect(etatPieceRendue(p({ note: "jamais revenue" }), "livree")).toBe("jamais revenue");
@@ -86,6 +91,10 @@ describe("ce que l'écran d'échange envoie, relu", () => {
       expect(lireEchange(x)).toEqual({ p_cle: null, p_lignes: [], p_contre: [], p_raison: null, p_note: null,
         p_remise: { mode: "place", piece: "la", frais: false }, p_ecart: { cadeau: false, mode: null }, p_simuler: true, p_encaisser_attendu: null, p_rendre_attendu: null });
     }
+  });
+  test("remis sur place : comment il paie l'écart (mourad N086)", () => {
+    expect(lireEchange({ ecart: { paye_par: "carte", paye_reference: " ticket 0412 " } }).p_ecart).toEqual({ cadeau: false, mode: null, paye_par: "carte", paye_reference: "ticket 0412" });
+    expect(lireEchange({ ecart: { paye_reference: "seule" } }).p_ecart).toEqual({ cadeau: false, mode: null });
   });
   test("un échange complet", () => {
     expect(lireEchange({ cle: " c-1 ", rendues: [{ ligne_id: A, quantite: "2", remettre: true }, { ligne_id: "x", quantite: 1 }, { ligne_id: B, quantite: 0 }, null],
@@ -151,6 +160,9 @@ describe("prévenir le client", () => {
       .toBe("Bonjour Sana, ici Chez Nadia. Nous avons changé le nom ou le téléphone de votre commande CHE-7 : Zohra, +216 55 310 882 reçoit le colis. Le total ne change pas : 64,000 TND. Est-ce que cela vous convient ?");
     expect(clair(messageModifiee({ ...base, changement: { le, quoi: "livraison", avant: "Retrait au magasin (Nabeul)", apres: "8 rue Ibn Khaldoun, Hammam-Lif", total_avant: 56_000, total_apres: 64_000 } })))
       .toContain("Votre commande CHE-7 vous sera livrée, au lieu du retrait au magasin : 8 rue Ibn Khaldoun, Hammam-Lif. Nouveau total : 64,000 TND, au lieu de 56,000 TND.");
+    // La livraison offerte après coup (alpha, Nadia N099).
+    expect(clair(messageModifiee({ ...base, changement: { le, quoi: "prix", avant: "livraison 8,000 TND", apres: "livraison offerte", total_avant: 72_000, total_apres: 64_000 } })))
+      .toBe("Bonjour Sana, ici Chez Nadia. Nous avons changé le prix de votre commande CHE-7 : livraison offerte. Nouveau total : 64,000 TND, au lieu de 72,000 TND. Est-ce que cela vous convient ?");
     expect(messageModifiee({ ...base, changement: null })).toContain("Nous avons changé votre commande CHE-7.");
     expect(messageReponse({ ...base, reponse: "Il passe demain." })).toBe("Bonjour Sana, ici Chez Nadia, au sujet de votre commande CHE-7. Il passe demain.");
   });

@@ -75,7 +75,7 @@ export type RetourSav = {
     avoir?: { code: string; fin: string | null; solde_millimes: number } }[];
 };
 
-const RENDRE_AU_SAV = { especes: "En espèces", virement: "Par virement", avoir: "Un avoir, valable un an" };
+const RENDRE_AU_SAV = { especes: "En espèces", carte: "Sur sa carte", virement: "Par virement", avoir: "Un avoir, valable un an" };
 
 /** Comment rembourser au SAV : ce que la base accepte pour cette commande (gestion_retour_client), le plus juste d'abord.
  *  Une pièce déjà remboursée sur la commande : « Déjà remboursé » vient en premier. */

@@ -333,9 +333,11 @@
 .bo-sans-coupure { white-space: nowrap; }
 .bo-modif { display: grid; gap: .875rem; flex: 1 1 100%; inline-size: 100%; margin-block: .25rem 1rem; padding: 1rem; border-radius: 10px;
   background: var(--ui-doux); box-shadow: inset 0 0 0 1px var(--ui-bord-leger); }
+/* (dans une tête de carte, l'écart des titres collait le total au bouton) */
+.carte-tete > .bo-modif { gap: .875rem; }
 .bo-modif-titre { margin: 0; }
 .bo-modif-lignes { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; }
-.bo-modif-ligne { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 19rem) 5rem auto; gap: .5rem .75rem; align-items: center; }
+.bo-modif-ligne { display: grid; grid-template-columns: minmax(7.5rem, 1fr) minmax(0, 19rem) 5rem auto; gap: .5rem .75rem; align-items: center; }
 .bo-modif-ligne[data-retiree] .bo-modif-nom { text-decoration: line-through; color: var(--ui-texte-3); }
 .bo-modif-nom { font-weight: 500; min-inline-size: 0; }
 .bo-modif-champ select, .bo-modif-champ input { inline-size: 100%; min-block-size: 2.5rem; }
@@ -869,6 +871,8 @@ button.ph-image:hover .ph-crayon, button.ph-image:focus-visible .ph-crayon { opa
 
 .rg-section-titre { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: 1rem; font-weight: 600; }
 .rg-section { scroll-margin-block-start: 1.5rem; }
+/* Un champ où mène un lien d'une autre page : son libellé reste visible sous la barre du haut. */
+.rg-cible { scroll-margin-block-start: 5rem; }
 .rg-sous-titre { margin-block-start: .5rem; font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ui-texte-3); }
 .rg-sous-titre:first-of-type { margin-block-start: 0; }
 .rg-ancres { display: flex; flex-wrap: wrap; gap: .375rem; }
@@ -1104,6 +1108,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 /* ---- Clients ---- */
 .cl-ligne-lien { grid-template-areas: "img nom prix" "img etat date"; }
 .cl-initiale { grid-area: img; inline-size: 40px; block-size: 40px; border-radius: 999px; font-size: .8125rem; }
+/* Le numéro d'une commande et ses mots : à la ligne plutôt que coupés à 390 px. */
+.cat-ligne-nom > .cl-autre-numero { white-space: normal; }
 .cl-ligne-etat { grid-area: etat; display: flex; flex-wrap: wrap; gap: .375rem; }
 .cl-ligne-cmd { display: none; font-size: .8125rem; color: var(--ui-texte-2); }
 .cl-ligne-date { grid-area: date; justify-self: end; font-size: .8125rem; color: var(--ui-texte-3); white-space: nowrap; }
@@ -1735,6 +1741,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .sc-code-champ .btn { flex: none; }
 .sc-code-pris { margin: 0; font-size: .8125rem; color: var(--ui-vert); }
 .sc-ajustements { align-items: start; margin-block-end: 1rem; }
+.bo-modif .sc-ajustements { margin-block-end: 0; }
 .console .sc-ajustements input:not([type]):disabled { background: var(--ui-survol); border-color: var(--ui-bord-leger); box-shadow: none; }
 .console .opt.sc-offerte { align-self: center; margin-block-start: 1.25rem; }
 .sc-confirmee { margin-block-end: 1rem; }

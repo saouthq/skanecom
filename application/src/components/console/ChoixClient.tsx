@@ -221,7 +221,7 @@ export function ChoixClient({ url, initial = null, ouvrePro, tousPro = false, ve
                   onMouseEnter={() => setActif(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => choisit(c)}>
                 <span className="sc-quoi">
                   <b>{c.nom ?? telephoneLisible(c.telephone)}</b>
-                  <span className="discret">{[societeACote(c), telephoneLisible(c.telephone), c.email].filter(Boolean).join(" · ")}</span>
+                  <span className="discret">{[societeACote(c), telephoneLisible(c.telephone), c.autre_telephone ? `${telephoneLisible(c.autre_telephone)} sur une commande` : null, c.email].filter(Boolean).join(" · ")}</span>
                 </span>
                 {c.pro ? <span className="ui-etat ui-etat-violet">Pro</span> : null}
               </li>

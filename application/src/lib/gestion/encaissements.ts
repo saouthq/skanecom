@@ -72,6 +72,8 @@ export type JourDeCaisse = {
   /** Les espèces d'un client professionnel qui règle plus tard. */
   reglements: number;
   rendu: number; dans_la_caisse: number;
+  /** Rendu sur des cartes ce jour-là : le total du terminal baisse d'autant, pas le tiroir (…_carte_dans_les_deux_sens). */
+  carte_rendue?: number;
 };
 /** La caisse d'un magasin ; sans nom ni id, la seule de la boutique (…_caisse_du_magasin). */
 export type Caisse = Omit<ChoixLieu, "id" | "nom"> & {
@@ -100,11 +102,14 @@ export function joursDepuis(iso: string | null, maintenant = Date.now()): number
 /** Les numéros de commande d'un bordereau collé, une fois chacun ; un rang garde tous ses chiffres (« 1000000 »). */
 export const numerosColles = (texte: string): string[] => [...new Set(texte.toUpperCase().match(/[A-Z0-9]{2,6}-\d{4}-\d{3,}/g) ?? [])];
 
-/** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais, ce qu'il doit rendre, l'écart. */
+/** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais, ce qu'il doit rendre, l'écart.
+ *  Un attendu négatif (un échange où il a rendu plus qu'il n'a touché) n'est pas un versement : pas d'écart à lire, et
+ *  ses frais s'ajoutent à ce qu'on lui doit (« avec ses 5 dinars, c'est −29,900 » : alpha, Nadia N102). */
 export function compteDuVersement(attendu: number, colis: number, fraisColis: number | null, recu: number | null) {
-  const frais = Math.min((fraisColis ?? 0) * colis, Math.max(attendu, 0));
+  const siens = (fraisColis ?? 0) * colis;
+  const frais = attendu < 0 ? siens : Math.min(siens, attendu);
   const aRendre = attendu - frais;
-  return { frais, aRendre, ecart: recu === null ? null : recu - aRendre };
+  return { frais, aRendre, ecart: recu === null || attendu < 0 ? null : recu - aRendre };
 }
 
 /** Où en est un versement : son mot, et sa couleur. */

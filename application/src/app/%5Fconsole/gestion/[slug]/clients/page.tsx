@@ -135,6 +135,8 @@ export default async function Clients({
                   <span className="cat-ligne-nom">
                     <strong>{nomOuNumero(c)}</strong>
                     <span className="tabular-nums">{societeACote(c) ? `${societeACote(c)} · ` : ""}{c.nom ? telephoneLisible(c.telephone) : "Nom pas encore donné"}</span>
+                    {/* Sur sa ligne : à la suite de l'autre, le numéro cherché se coupait. */}
+                    {c.autre_telephone ? <span className="tabular-nums cl-autre-numero">{telephoneLisible(c.autre_telephone)} sur une commande</span> : null}
                   </span>
                   <span className="cl-ligne-etat">
                     {confiance ? <span className={confiance.classe}>{confiance.texte}</span> : null}

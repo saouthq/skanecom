@@ -29,10 +29,12 @@ const REFUS: Record<string, string> = {
 };
 const FAUTIF: Record<string, keyof Contact> = { nom: "nom", facturee: "nom", telephone: "telephone", recoit_nom: "recoit_nom", recoit_telephone: "recoit_telephone" };
 
-export function ModifierContact({ slug, numero, actuel, domicile, factureIci = null, peutAnnulerFacture = false }: {
+export function ModifierContact({ slug, numero, actuel, domicile, compte = false, factureIci = null, peutAnnulerFacture = false }: {
   slug: string; numero: string; actuel: Contact;
   /** Livrée à domicile : quelqu'un d'autre peut recevoir le colis. */
   domicile: boolean;
+  /** Il a un compte : sa fiche garde le numéro avec lequel il se connecte (private.change_telephone ; alpha, Nadia N097). */
+  compte?: boolean;
   /** La facture faite ici, en cours : elle s'annule par un avoir avant de corriger ; et qui lit peut-il le faire ? */
   factureIci?: string | null; peutAnnulerFacture?: boolean;
 }) {
@@ -80,7 +82,7 @@ export function ModifierContact({ slug, numero, actuel, domicile, factureIci = n
   );
   return (
     <form className="bo-modif" aria-labelledby={`${id}-titre`} noValidate onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) void envoyer(); }}>
-      <p id={`${id}-titre`} className="bo-modif-titre"><b>Corriger le nom ou le téléphone</b> — la fiche du client suit.</p>
+      <p id={`${id}-titre`} className="bo-modif-titre"><b>Corriger le nom ou le téléphone</b>{compte ? " de cette commande. Son compte garde l'ancien numéro : c'est avec lui qu'il se connecte." : " : la fiche du client suit."}</p>
       <div className="bo-adresse-champs">
         {champ("nom", "Nom du client", { maxLength: 80 })}
         {champ("telephone", "Son téléphone", { type: "tel", inputMode: "tel", maxLength: 20 })}

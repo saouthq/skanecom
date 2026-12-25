@@ -59,7 +59,7 @@ export type ChiffreEchange = {
 export const piecesEnClair = (pieces: PieceEchange[]): string =>
   pieces.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", ");
 
-export const RENDU_PAR: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
+export const RENDU_PAR: Record<string, string> = { especes: "en espèces", carte: "sur sa carte", virement: "par virement", avoir: "en avoir" };
 
 /** L'écart de prix, en une phrase : ce qu'il reste à encaisser, ou ce qui a été rendu. */
 export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_livraison_millimes" | "offert_millimes" | "rendu" | "statut" | "sur_place" | "mode_livraison" | "reglement">): string {
@@ -73,7 +73,8 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
       return `${quoi}${dont}, ${annule ? "qu'il n'a plus à régler" : reste > 0 ? ouEnEstSaCommande(e.reglement, e.a_encaisser_millimes, formatePrix)
         : (e.reglement.regle_millimes ?? 0) > 0 ? `réglés ${parMoyen(e.reglement.moyen)}` : "qu'il ne doit plus"}.`;
     }
-    if (annule) return `${quoi}${dont}, non encaissés.`;
+    // Remis sur place, il avait payé : l'annulation le lui a rendu.
+    if (annule) return e.sur_place ? `${quoi}${dont}, annulés : rien n'est gardé.` : `${quoi}${dont}, non encaissés.`;
     if (e.statut === "livree") return `${quoi}${dont}, encaissés.`;
     return `${quoi}${dont}, à encaisser ${e.mode_livraison === "retrait" ? "au retrait" : "à la livraison"}.`;
   }
@@ -98,9 +99,10 @@ export const aRemettre = (e: Pick<EchangeLu, "rendu" | "mode_livraison"> | undef
 export const enChemin = (echanges: Pick<EchangeLu, "rendu" | "mode_livraison" | "statut">[] | null | undefined): number =>
   (echanges ?? []).filter((e) => !["livree", "annulee", "refusee"].includes(e.statut)).reduce((s, e) => s + aRemettre(e), 0);
 
-/** Où en est la pièce que le client rend. */
-export function etatPieceRendue(p: PieceRendue, statut: string): string {
+/** Où en est la pièce que le client rend. Au retrait, aucun livreur : c'est lui qui la rapporte (alpha, Mourad N080). */
+export function etatPieceRendue(p: PieceRendue, statut: string, retrait = false): string {
   if (p.gardee) return "le client la garde, rien à reprendre";
+  if (p.attendue && retrait) return statut === "livree" ? "le client doit vous la rapporter" : "le client la rapporte en venant";
   if (p.attendue) return statut === "livree" ? "le livreur doit vous la rapporter" : "le livreur la reprend en livrant";
   if (p.remis_en_stock) return "revenue, remise en vente";
   return p.note?.includes("jamais revenue") ? "jamais revenue" : "revenue, pas remise en vente";
@@ -117,6 +119,7 @@ const MESSAGES: Record<string, string> = {
   cle: "L'échange a expiré : rechargez la page.",
   adresse: "Cette commande n'a pas d'adresse de livraison : remettez la pièce sur place, ou au retrait.",
   retrait: "Cette boutique ne propose pas le retrait au magasin.",
+  paye_par: "Dites comment il paie : espèces, carte, chèque ou virement.",
   magasin: "Choisissez le magasin où le client vient chercher sa pièce.",
   change: "La commande a changé entre-temps : rechargez la fiche avant de recommencer.",
 };
@@ -154,7 +157,11 @@ export function lireEchange(corps: unknown) {
       frais: remise.frais === true,
       ...(typeof remise.lieu === "string" && ID.test(remise.lieu) ? { lieu: remise.lieu } : {}),
     },
-    p_ecart: { cadeau: ecart.cadeau === true, mode: mot(ecart.mode, 20) },
+    p_ecart: {
+      cadeau: ecart.cadeau === true, mode: mot(ecart.mode, 20),
+      // Remis sur place : comment il paie l'écart, comme une vente au comptoir (…_carte_dans_les_deux_sens).
+      ...(mot(ecart.paye_par, 20) ? { paye_par: mot(ecart.paye_par, 20), paye_reference: mot(ecart.paye_reference, 80) } : {}),
+    },
     p_simuler: c.simuler !== false,
     p_encaisser_attendu: entier(c.a_encaisser),
     p_rendre_attendu: entier(c.a_rendre),

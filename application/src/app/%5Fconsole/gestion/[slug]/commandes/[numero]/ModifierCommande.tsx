@@ -7,7 +7,8 @@ import { Icone } from "@/components/console/Icone";
 import { ScanCode, type Lecture } from "@/components/console/ScanCode";
 import { useArticleDuCode } from "@/components/console/CodesBarres";
 import { factureDAbord } from "@/lib/gestion/facture-ou";
-import { formatePrix } from "@/lib/prix";
+import { formateMontant, formatePrix } from "@/lib/prix";
+import { millimes } from "@/lib/console/import";
 
 /* ============================================================================
    MODIFIER LES ARTICLES D'UNE COMMANDE PAS ENCORE PARTIE — à l'appel de
@@ -16,6 +17,8 @@ import { formatePrix } from "@/lib/prix";
    « Voir le nouveau total » chiffre sans rien écrire (le calcul de la
    vitrine, le stock vérifié) ; « Enregistrer » écrit au total vu, puis la
    page se relit (route …/modifier → public.gestion_modifier_commande).
+   La direction y accorde aussi une remise et offre la livraison, comme à la
+   saisie (alpha, Nadia N099) : seules, elles laissent les articles à leur prix.
    ========================================================================== */
 
 export type LigneModifiable = {
@@ -24,6 +27,8 @@ export type LigneModifiable = {
   quantite: number;
   choix: { variante_id: string; libelle: string; disponible: number; prix_millimes: number }[];
 };
+/** La remise et la livraison telles qu'elles sont ; `livraison_offerte` null : rien à livrer (retrait). Direction seule. */
+export type AjustementsLus = { remise_millimes: number; livraison_offerte: boolean | null };
 type Choix = { variante_id: string; quantite: number; retiree: boolean };
 type Ajout = { variante_id: string; quantite: number; nom: string; libelle: string | null; stock: number; prix_millimes: number };
 type Chiffrage = {
@@ -42,13 +47,16 @@ const REFUS: Record<string, string> = {
   code_promo: "Un code promo s'y applique : annulez-la et ressaisissez-la pour la changer.",
   precommande: "Une ligne attend un arrivage : annulez-la et ressaisissez-la pour la changer.",
   vide: "Il faut garder au moins un article : pour tout retirer, annulez la commande.",
+  remise: "La remise dépasse le prix des articles : baissez-la.",
+  hors_zone: "Aucun tarif de livraison pour ce gouvernorat : laissez la livraison offerte, ou réglez ce tarif dans Livraison.",
   echange: "C'est un échange : pour changer la pièce, annulez l'échange, puis refaites-le.",
   role: "Modifier une commande revient à qui la confirme.",
+  ajustement: "La remise et la livraison offerte sont réservées à la direction.",
   session: "Votre session a expiré : reconnectez-vous, puis recommencez.",
 };
 
-export function ModifierCommande({ slug, numero, lignes, factureIci = null, peutAnnulerFacture = false }: {
-  slug: string; numero: string; lignes: LigneModifiable[];
+export function ModifierCommande({ slug, numero, lignes, ajustements = null, factureIci = null, peutAnnulerFacture = false }: {
+  slug: string; numero: string; lignes: LigneModifiable[]; ajustements?: AjustementsLus | null;
   /** La facture faite ici, en cours : elle s'annule par un avoir avant de corriger ; et qui lit peut-il le faire ? */
   factureIci?: string | null; peutAnnulerFacture?: boolean;
 }) {
@@ -56,6 +64,11 @@ export function ModifierCommande({ slug, numero, lignes, factureIci = null, peut
   const [ouvert, setOuvert] = useState(false);
   const [choix, setChoix] = useState<Choix[]>(() => lignes.map((l) => ({ variante_id: l.variante_id, quantite: l.quantite, retiree: false })));
   const [chiffrage, setChiffrage] = useState<Chiffrage | null>(null);
+  const remiseLue = ajustements?.remise_millimes ? formateMontant(ajustements.remise_millimes) : "";
+  const [remise, setRemise] = useState(remiseLue);
+  const [offerte, setOfferte] = useState(ajustements?.livraison_offerte === true);
+  const remiseMillimes = millimes(remise) ?? 0;
+  const remiseIllisible = Number.isNaN(remiseMillimes);
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // Un article en plus : le catalogue de la saisie, chargé au premier « Ajouter un article ».
@@ -123,7 +136,8 @@ export function ModifierCommande({ slug, numero, lignes, factureIci = null, peut
     setMessage(null);
   };
   const gardees = choix.filter((c) => !c.retiree);
-  const inchange = ajouts.length === 0 && choix.every((c, i) => !c.retiree && c.variante_id === lignes[i].variante_id && c.quantite === lignes[i].quantite);
+  const memePrix = !ajustements || (remiseMillimes === ajustements.remise_millimes && offerte === (ajustements.livraison_offerte === true));
+  const inchange = memePrix && ajouts.length === 0 && choix.every((c, i) => !c.retiree && c.variante_id === lignes[i].variante_id && c.quantite === lignes[i].quantite);
   // Les lignes envoyées : celles gardées, plus les ajouts (une déclinaison déjà là voit sa quantité grandir).
   const envoyees = [...gardees, ...ajouts].reduce<{ variante_id: string; quantite: number }[]>((t, l) => {
     const deja = t.find((x) => x.variante_id === l.variante_id);
@@ -136,7 +150,8 @@ export function ModifierCommande({ slug, numero, lignes, factureIci = null, peut
     setMessage(null);
     const r = await fetch(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}/modifier`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lignes: envoyees, simuler, total: chiffrage?.total_millimes ?? null }),
+      body: JSON.stringify({ lignes: envoyees, simuler, total: chiffrage?.total_millimes ?? null,
+        ...(ajustements ? { ajustements: { remise_millimes: String(remiseMillimes), ...(ajustements.livraison_offerte === null ? {} : { livraison_offerte: offerte }) } } : {}) }),
     }).then((x) => x.json() as Promise<Chiffrage>).catch(() => ({ ok: false, raison: "erreur" }) as Chiffrage);
     setEnvoi(false);
     if (!r.ok) {
@@ -160,14 +175,14 @@ export function ModifierCommande({ slug, numero, lignes, factureIci = null, peut
   if (!ouvert) {
     return (
       <button type="button" className="btn btn-second btn-petit" onClick={() => setOuvert(true)}>
-        <Icone nom="crayon" taille={14} /> Modifier les articles
+        <Icone nom="crayon" taille={14} /> {ajustements ? "Modifier les articles ou le prix" : "Modifier les articles"}
       </button>
     );
   }
 
   return (
     <div className="bo-modif" role="group" aria-labelledby="bo-modif-titre">
-      <p id="bo-modif-titre" className="bo-modif-titre"><b>Modifier les articles</b> — avant le départ, à la demande du client.</p>
+      <p id="bo-modif-titre" className="bo-modif-titre"><b>{ajustements ? "Modifier les articles ou le prix" : "Modifier les articles"}</b>, avant le départ du colis.</p>
       <ul className="bo-modif-lignes" role="list">
         {lignes.map((l, i) => {
           const c = choix[i];
@@ -241,6 +256,26 @@ export function ModifierCommande({ slug, numero, lignes, factureIci = null, peut
         </div>
       )}
 
+      {ajustements ? (
+        <div className="sc-grille sc-ajustements">
+          <div className="champ">
+            <label htmlFor={`remise-${numero}`}>Remise accordée <span className="facultatif">(TND)</span></label>
+            <input id={`remise-${numero}`} inputMode="decimal" autoComplete="off" placeholder="0,000" value={remise}
+                   aria-invalid={remiseIllisible || undefined} aria-describedby={`remise-aide-${numero}`}
+                   onChange={(e) => { setRemise(e.target.value); setChiffrage(null); setMessage(null); }} />
+            <p id={`remise-aide-${numero}`} className={remiseIllisible ? "sc-erreur-champ" : "aide"}>
+              {remiseIllisible ? "Un montant en dinars, par exemple 10 ou 9,500." : "Retirée du prix des articles."}
+            </p>
+          </div>
+          {ajustements.livraison_offerte === null ? null : (
+            <label className="opt sc-offerte">
+              <input type="checkbox" checked={offerte} onChange={(e) => { setOfferte(e.target.checked); setChiffrage(null); setMessage(null); }} />
+              Livraison offerte
+            </label>
+          )}
+        </div>
+      ) : null}
+
       {message ? <p className="bo-modif-refus" role="alert">{message}</p> : null}
       {chiffrage?.ok ? (
         <dl className="bo-modif-total liste-def" aria-live="polite">
@@ -264,12 +299,13 @@ export function ModifierCommande({ slug, numero, lignes, factureIci = null, peut
             <Icone nom="coche" taille={16} /> Enregistrer la modification
           </button>
         ) : (
-          <button type="button" className="btn btn-primaire" disabled={envoi || inchange || envoyees.length === 0} aria-busy={envoi || undefined} onClick={() => void envoyer(true)}>
+          <button type="button" className="btn btn-primaire" disabled={envoi || inchange || remiseIllisible || envoyees.length === 0} aria-busy={envoi || undefined} onClick={() => void envoyer(true)}>
             Voir le nouveau total
           </button>
         )}
         <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setChiffrage(null); setMessage(null);
-          setChoix(lignes.map((l) => ({ variante_id: l.variante_id, quantite: l.quantite, retiree: false }))); setAjouts([]); setCherche(null); }}>Annuler</button>
+          setChoix(lignes.map((l) => ({ variante_id: l.variante_id, quantite: l.quantite, retiree: false }))); setAjouts([]); setCherche(null);
+          setRemise(remiseLue); setOfferte(ajustements?.livraison_offerte === true); }}>Annuler</button>
       </div>
       {envoyees.length === 0 ? <p className="aide">Il faut garder au moins un article : pour tout retirer, annulez la commande.</p> : null}
     </div>

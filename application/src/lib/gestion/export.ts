@@ -35,9 +35,9 @@ const CANAUX: Record<string, string> = {
 };
 const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "Retrait en magasin", comptoir: "Vendue au comptoir" };
 const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", retrait: "Payée au retrait", comptoir: "Payée au comptoir",
-  especes: "Rendu en espèces", virement: "Rendu par virement", avoir: "Rendu en avoir",
+  especes: "Rendu en espèces", carte: "Rendu sur la carte", virement: "Rendu par virement", avoir: "Rendu en avoir",
   // Il réglait plus tard : tout, ou une part, s'est déduite de ce qu'il devait.
-  deduit: "Déduit de ce qu'il devait", deduit_especes: "Déduit, le reste rendu en espèces", deduit_virement: "Déduit, le reste rendu par virement", deduit_avoir: "Déduit, le reste rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "À échéance" };
+  deduit: "Déduit de ce qu'il devait", deduit_especes: "Déduit, le reste rendu en espèces", deduit_carte: "Déduit, le reste rendu sur la carte", deduit_virement: "Déduit, le reste rendu par virement", deduit_avoir: "Déduit, le reste rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "À échéance" };
 const PAYEES_PAR = Object.fromEntries(PAYE_PAR.map((m) => [m.cle, m.libelle]));
 const MOYENS_REGLEMENT = Object.fromEntries(MOYENS.map((m) => [m.cle, m.libelle]));
 const STATUTS_PAIEMENT: Record<string, string> = { en_attente: "En attente", paye: "Payé", echoue: "Échoué", rembourse: "Remboursé" };

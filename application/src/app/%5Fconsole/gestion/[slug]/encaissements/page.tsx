@@ -14,7 +14,7 @@ import { formateMontant } from "@/lib/prix";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
-import { joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
+import { compteDuVersement, joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
 import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Encaissements" };
@@ -51,7 +51,13 @@ function CaisseDuSoir({ m }: { m: Caisse }) {
         {c.reglements ? rang("Réglé par des professionnels", c.reglements) : null}
         {c.rendu ? rang("Rendu à des clients", c.rendu, "− ") : null}
       </dl>
-      {ailleurs.length ? <p className="ec-caisse-ailleurs">Pas dans la caisse : {ailleurs.map(([k, dit], i) => <span key={k}>{i ? ", " : ""}<b className="tabular-nums">{formateMontant(c[k])}</b> {dit}</span>)}.</p> : null}
+      {ailleurs.length || c.carte_rendue ? (
+        <p className="ec-caisse-ailleurs">
+          Pas dans la caisse : {ailleurs.map(([k, dit], i) => <span key={k}>{i ? ", " : ""}<b className="tabular-nums">{formateMontant(c[k])}</b> {dit}</span>)}
+          {/* Ce que le terminal a rendu : son total du soir en est diminué, pas le tiroir (alpha, Mourad N086). */}
+          {c.carte_rendue ? <span>{ailleurs.length ? ", et " : ""}<b className="tabular-nums">{formateMontant(c.carte_rendue)}</b> rendus sur des cartes</span> : null}.
+        </p>
+      ) : null}
       <p className="ec-caisse-pied">Hier : <b className="tabular-nums">{formateMontant(m.hier.dans_la_caisse)}</b> en espèces. Sur 30 jours : <b className="tabular-nums">{formateMontant(m.trente_millimes)}</b>{n ? `, ${[m.ventes ? `${m.ventes} vente${m.ventes > 1 ? "s" : ""}` : "", m.retraits ? `${m.retraits} retrait${m.retraits > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")}` : ""}.</p>
     </article>
   );
@@ -84,6 +90,8 @@ export default async function EncaissementsPage({
   const maintenant = new Date();
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(maintenant);
 
+  // Ses frais par colis, connus de son dernier versement : ce qu'il rend après eux (négatif, ce qu'on lui doit).
+  const aRendre = (g: Encaissements["a_recevoir"][number]) => compteDuVersement(g.total_millimes, g.nombre, g.frais_colis_millimes ?? null, null).aRendre;
   const chez = e.a_recevoir.reduce((s, g) => s + g.total_millimes, 0);
   const colis = e.a_recevoir.reduce((s, g) => s + g.nombre, 0);
   const plusAncien = e.a_recevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant.getTime())), 0);
@@ -167,8 +175,8 @@ export default async function EncaissementsPage({
 
         <section className={`tb-chiffres${pros ? " ec-chiffres-quatre" : ""}`} aria-label="L'argent en un coup d'œil">
           <article className="carte tb-chiffre tb-chiffre-fort">
-            <p className="tb-libelle">Chez les livreurs</p>
-            <p className="tb-valeur"><Compteur valeur={chez + manque} format="montant" /> <span>TND</span></p>
+            <p className="tb-libelle">{chez + manque < 0 ? "Vous devez aux livreurs" : "Chez les livreurs"}</p>
+            <p className="tb-valeur"><Compteur valeur={Math.abs(chez + manque)} format="montant" /> <span>TND</span></p>
             <p className="tb-detail">
               {colis ? `${colis} colis livré${colis > 1 ? "s" : ""}, pas encore reversé${colis > 1 ? "s" : ""}` : manque ? "tous les colis sont reversés" : "tout est reversé"}
               {colis && plusAncien >= 1 ? ` · le plus ancien il y a ${plusAncien} j` : ""}
@@ -217,8 +225,8 @@ export default async function EncaissementsPage({
                     {g.nombre} colis à reverser · livré{g.nombre > 1 ? "s" : ""} depuis le {JOUR.format(g.plus_ancienne ? new Date(g.plus_ancienne) : maintenant)}
                   </p>
                 </div>
-                <p className="ec-groupe-total tabular-nums"><small>à reverser</small><span>{formateMontant(g.total_millimes)} <span className="discret">TND</span></span>
-                  {g.frais_colis_millimes ? <small>{formateMontant(g.total_millimes - Math.min(g.frais_colis_millimes * g.nombre, g.total_millimes))} après ses frais</small> : null}</p>
+                <p className="ec-groupe-total tabular-nums"><small>{g.total_millimes < 0 ? "vous lui devez" : "à reverser"}</small><span>{formateMontant(Math.abs(g.total_millimes))} <span className="discret">TND</span></span>
+                  {g.total_millimes < 0 ? <small>{g.frais_colis_millimes ? `${formateMontant(-aRendre(g))} avec ses frais, ` : ""}à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{formateMontant(aRendre(g))} après ses frais</small> : null}</p>
               </div>
               {saisit ? (
                 <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />

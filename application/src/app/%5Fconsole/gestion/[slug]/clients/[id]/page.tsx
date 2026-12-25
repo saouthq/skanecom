@@ -90,6 +90,7 @@ export default async function FicheClientBackoffice({
             {c.nom ? <span className="tabular-nums">{telephoneLisible(c.telephone)}</span> : "Nom pas encore donné"}
             {" · "}{c.compte ? "compte client" : c.nb_commandes ? "commande en invité" : "pas encore de commande"}
             {c.email ? <> · {c.email}</> : null}
+            {c.telephone_commande ? <> · <a className="lien tabular-nums" href={lienAppel(c.telephone_commande.telephone)}>{telephoneLisible(c.telephone_commande.telephone)}</a> sur sa dernière commande</> : null}
             {" · client depuis "}{quand(c.depuis, maintenant).replace(/ à .*/, "")}
           </>
         }

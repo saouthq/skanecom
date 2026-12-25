@@ -81,7 +81,7 @@ export function nomPage(chemin: string, nom: string | null = null): string {
     case "produit": return `Fiche ${lisible(reste)}`;
     case "catalogue": return "Tout le catalogue";
     case "recherche": return "Recherche";
-    case "commande": return reste === "merci" ? "Commande passée (merci)" : "Commande (tunnel)";
+    case "commande": return reste === "merci" ? "Commande passée (merci)" : "Page de commande";
     case "panier": return "Panier repris";
     case "compte": return "Mon compte";
     case "favoris": return "Mes favoris";

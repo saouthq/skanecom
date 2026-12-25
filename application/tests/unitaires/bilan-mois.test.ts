@@ -47,6 +47,12 @@ describe("reservesDuMois : ce que le chiffre ne compte pas", () => {
     const r = reservesDuMois(mois({ refusees: 2, ventes_couvertes_millimes: 700_000, livreurs: { ...mois().livreurs, manque_millimes: 9_000, sans_frais: 4 } }), montant, suivi).join(" ");
     for (const x of ["encore 9 TND", "4 colis dont on ne sait pas", "2 colis refusés", "200 TND de ventes sans prix d'achat"]) expect(r).toContain(x);
   });
+  test("un colis perdu n'est pas revenu (nadia N095)", () => {
+    expect(reservesDuMois(mois({ refusees: 8, colis_perdus: 1 }), montant, suivi)[0]).toBe("Ce mois-là, 8 colis refusés, dont 1 perdu : si le livreur vous fait payer le retour, ce n'est pas déduit, ni ce que valait le colis perdu.");
+    const deux = reservesDuMois(mois({ refusees: 2, colis_perdus: 2 }), montant, suivi)[0];
+    expect(deux).toStartWith("Ce mois-là, 2 colis perdus : ");
+    expect(deux).toEndWith("ni ce que valaient les colis perdus.");
+  });
   test("les prix d'achat réservés à la direction ne se confondent pas avec « pas suivis »", () => {
     expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false }).join(" ")).toContain("réservés à la direction");
     expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: false, lisible: false }).join(" ")).toContain("ne sont pas suivis");

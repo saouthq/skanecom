@@ -101,6 +101,8 @@ describe("ce que le client lit sous sa commande", () => {
       .toBe("La boutique a changé l'adresse le 28 décembre. Avant : 12 rue de Marseille, Tunis. Total : 67,000 TND, maintenant 64,000 TND.");
     expect(phraseChangement({ le, quoi: "magasin", total_avant: 1, total_apres: 1 })).toBe("La boutique a changé le magasin de retrait le 28 décembre.");
     expect(phraseChangement({ le, quoi: "articles" })).toBe("La boutique a changé les articles le 28 décembre.");
+    expect(clair(phraseChangement({ le, quoi: "prix", avant: "livraison 8,000 TND", apres: "livraison offerte", total_avant: 98_000, total_apres: 90_000 })))
+      .toBe("La boutique a changé le prix le 28 décembre. Avant : livraison 8,000 TND. Maintenant : livraison offerte. Total : 98,000 TND, maintenant 90,000 TND.");
   });
   test("ce qu'elle porte maintenant, et si c'est lui qui l'a corrigée (bêta, Hajer H021, H007)", () => {
     const le = "2026-12-28T10:00:00Z";

@@ -9,7 +9,7 @@ import { AxeJours, BulleJour, bordDe } from "@/components/console/JourParJour";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
-import { sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { calculConfirmation, colisRefuses, sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
@@ -169,7 +169,7 @@ export default async function TableauDeBord({
               <p className="tb-libelle">Taux de confirmation</p>
               <p className="tb-valeur">{c.taux_confirmation != null ? <Compteur valeur={c.taux_confirmation} format="pourcent" /> : pourcent(null)}</p>
               <p className="tb-detail tb-detail-lignes">
-                <span>{c.confirmees} confirmée{(c.confirmees ?? 0) > 1 ? "s" : ""}</span>
+                {calculConfirmation({ recues: c.recues ?? 0, confirmees: c.confirmees ?? 0, a_confirmer: c.a_confirmer ?? 0, confirmees_d_emblee: c.confirmees_d_emblee }).map((x) => <span key={x}>{x}</span>)}
                 {c.confirmation_minutes != null ? <span>la moitié en moins de {duree(c.confirmation_minutes)}</span> : null}
               </p>
               <Evolution maintenant={c.taux_confirmation} avant={p.taux_confirmation} points />
@@ -178,7 +178,7 @@ export default async function TableauDeBord({
               <p className="tb-libelle">Refus à la livraison</p>
               <p className="tb-valeur">{c.taux_refus != null ? <Compteur valeur={c.taux_refus} format="pourcent" /> : pourcent(null)}</p>
               <p className="tb-detail tb-detail-lignes">
-                {c.refusees ? <><span>{c.refusees} colis revenu{(c.refusees ?? 0) > 1 ? "s" : ""}</span><span>{formateMontant(c.perdu_millimes ?? 0)} TND non encaissés</span></> : "aucun colis revenu"}
+                {c.refusees ? <><span>{colisRefuses(c.refusees, c.colis_perdus)}</span><span>{formateMontant(c.perdu_millimes ?? 0)} TND non encaissés</span></> : "aucun colis refusé"}
               </p>
               <Evolution maintenant={c.taux_refus} avant={p.taux_refus} inverse points />
             </article>
@@ -375,7 +375,7 @@ export default async function TableauDeBord({
                   <div><dt>Livré</dt><dd className="tabular-nums">{formateMontant(periode.remis.montant_millimes)} <span>TND</span></dd><dd className="discret">{periode.remis.nombre} commande{periode.remis.nombre > 1 ? "s" : ""} livrée{periode.remis.nombre > 1 ? "s" : ""} ces jours-là</dd>{ventilation(periode.argent).length > 1 ? <dd className="discret">{ventilation(periode.argent).map(([l, m]) => `${l.toLowerCase()} ${formateMontant(m)}`).join(" · ")}</dd> : null}</div>
                   <div><dt>Commandes passées</dt><dd className="tabular-nums">{periode.recues.toLocaleString("fr-FR")}</dd><dd className="discret">panier moyen {formateMontant(periode.panier_moyen_millimes)} TND</dd></div>
                   <div><dt>Encore en cours</dt><dd className="tabular-nums">{periode.en_cours}</dd><dd className="discret">{periode.en_cours ? `${formateMontant(periode.en_cours_millimes)} TND à venir` : "tout est arrivé au bout"}</dd></div>
-                  <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison` : "aucun refus"}</dd></div>
+                  <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison${periode.colis_perdus ? `, dont ${periode.colis_perdus} colis perdu${periode.colis_perdus > 1 ? "s" : ""}` : ""}` : "aucun refus"}</dd></div>
                 </dl>
                 {REGLER.includes(boutique.role) ? (
                   <a className="btn btn-second btn-petit" href={`/gestion/${slug}/export/commandes?${new URLSearchParams({ du: periode.du, au: periode.au })}`} download>

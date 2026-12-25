@@ -2421,11 +2421,60 @@ if (section("3")) {
     await capture(page, "gestion-telephone-modifier");
     await page.getByRole("button", { name: "Enregistrer la modification" }).tap();
     await page.waitForURL(/fait=modifiee/);
-    verifie((await message(page)).includes("Articles modifiés"), `« ${await message(page)} »`);
+    verifie((await message(page)).includes("Commande modifiée"), `« ${await message(page)} »`);
     const ligne = (await page.locator(".bo-article").first().innerText()).replace(/\s+/g, " ");
     verifie(/Gris/.test(ligne) && /^2 /.test(ligne), `la fiche suit : ${ligne.slice(0, 80)}`);
     verifie((await page.locator(".bo-journal").innerText()).includes("Modifiée : 1 × Valise cabine business"), "le journal garde avant → après");
     verifie(await page.locator(".bo-modif").count() === 0, "l'éditeur s'est refermé");
+  });
+
+  // « Je vous offre la livraison » : sur la même commande, sans l'annuler (alpha, Nadia N099). La remise est à la direction.
+  await etape("et la livraison, offerte après coup, avec une remise", async () => {
+    verifie(await page.getByRole("button", { name: "Modifier les articles", exact: true }).count() === 1, "l'employé des appels change les articles, pas le prix");
+    const ctxD = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR" });
+    const d = await ctxD.newPage();
+    t.espion(d, "prix-telephone", attendue);
+    // La double authentification enregistrée en section 2 se retire : elle est de nouveau proposée, et cette scène n'en parle pas.
+    await sansDoubleAuthentification("gerant@maymar.test");
+    await connexion(d, "gerant@maymar.test", true);
+    await d.waitForURL(/double-authentification/, { timeout: 15000 });
+    await d.getByRole("button", { name: "Plus tard" }).tap();
+    await entre(d, "maymar");
+    await d.goto(new URL(page.url()).origin + new URL(page.url()).pathname, { waitUntil: "networkidle" });
+    const total = () => d.locator(".bo-totaux .bo-total dd").innerText().then((x) => x.replace(/\s+/g, " "));
+    const depart = await total();
+    const voir = d.getByRole("button", { name: "Voir le nouveau total" });
+    const change = async (offerte, remise) => {
+      await d.getByLabel("Livraison offerte").setChecked(offerte);
+      await d.getByLabel(/^Remise accordée/).fill(remise);
+      await voir.tap();
+      await d.locator(".bo-modif-total").waitFor();
+    };
+    // L'éditeur se ferme avant que la fiche se relise : c'est son total qui dit qu'elle est à jour, la deuxième fois aussi
+    // (l'adresse porte déjà « modifiée »).
+    const enregistre = async (attendu) => {
+      await d.getByRole("button", { name: "Enregistrer la modification" }).tap();
+      await d.locator(".bo-totaux .bo-total dd", { hasText: attendu }).waitFor({ timeout: 15000 });
+    };
+    await d.getByRole("button", { name: "Modifier les articles ou le prix" }).tap();
+    verifie(await voir.isDisabled(), "rien de changé : rien à chiffrer");
+    await d.getByLabel(/^Remise accordée/).fill("dix");
+    verifie(await voir.isDisabled() && (await d.locator(".bo-modif .sc-erreur-champ").innerText()).includes("Un montant en dinars"), "une remise illisible : dite sous le champ");
+    await change(true, "5");
+    const vu = (await d.locator(".bo-modif-total").innerText()).replace(/\s+/g, " ");
+    verifie(/Livraison.*Offerte/i.test(vu) && /Remise.*−5,000/.test(vu), `le chiffrage : ${vu}`);
+    verifie(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde au téléphone");
+    await d.getByLabel(/^Remise accordée/).scrollIntoViewIfNeeded();
+    await capture(d, "gestion-telephone-ajuster");
+    await enregistre(vu.match(/→ (\S+)/)[1]);
+    const journal = (await d.locator(".bo-journal").innerText()).replace(/\s+/g, " ");
+    verifie(/livraison offerte, remise de 5,000/.test(journal), "l'historique le dit, avant et après");
+    await d.getByRole("button", { name: "Modifier les articles ou le prix" }).tap();
+    await change(false, "");
+    await enregistre(depart.split(" ")[0]);
+    verifie(await total() === depart, `les deux retirées, le prix revient : ${await total()}`);
+    await ctxD.close();
+    await page.reload({ waitUntil: "networkidle" });
   });
 
   await etape("et une autre adresse : chez sa sœur, à Sfax", async () => {
@@ -5185,6 +5234,9 @@ if (section("11")) {
     await page.goto(`${R}/legal`, { waitUntil: "networkidle" });
     const champ = page.getByLabel(/^Échanges et retours/);
     verifie((await champ.inputValue()).includes("sous 14 jours") && (await plat(page.locator("#echanges-aide"))).includes("vient du modèle de départ"), "le champ montre la phrase du modèle, et dit d'où elle vient");
+    // Le réglage de l'échange en ligne vit dans une autre page : on y va d'ici (alpha, Nadia N085).
+    const enLigne = page.locator("#echanges-aide").getByRole("link", { name: "l'allumer" });
+    verifie(await enLigne.getAttribute("href") === "/gestion/maison-selma/reglages/commandes#echange-en-ligne", "éteint, l'échange demandé en ligne est à un lien d'ici");
     await champ.fill("Échange sous 3 jours, article non porté");
     await page.locator("#adresse_legale").fill("14 rue de l'Olivier, 4011 Hammam Sousse");
     await enregistre("legal");

@@ -1795,7 +1795,8 @@ if (joue("suites")) {
       await envoie(gerante, d.getByRole("button", { name: /C'est vu/ }));
       verifie(/Appelez avant de venir/.test(await plat(gerante.locator(".bo-consigne"))), "lu, et recopié pour le livreur");
       await gerante.goto(`${C}/gestion/maison-selma/bordereaux?n=${n1}`, { waitUntil: "networkidle" });
-      verifie(/Pour le livreur : Appelez avant de venir/.test(await plat(gerante.locator(".bdx-consigne"))), "le bordereau l'imprime");
+      const lue = await plat(gerante.locator(".bdx-note"));
+      verifie(/^Pour le livreur : Appelez avant 18h svp, .* · Appelez avant de venir, je descends\.$/.test(lue), `le bordereau n'imprime qu'elle, partie de la note de la cliente : « ${lue} »`);
       await capture(gerante, `suites-${vue}-consigne`);
     });
 
@@ -1808,7 +1809,7 @@ if (joue("suites")) {
       await mesCommandes(S);
       await clic(cliente, carte(n1).getByRole("button", { name: /Mon colis tarde/ }));
       const f = carte(n1).locator(".compte-dire-formulaire");
-      await f.locator("textarea").fill("On m'avait dit mercredi.");
+      await f.locator("textarea").fill("On m'avait dit mercredi. Je suis malvoyante, appelez avant de monter.");
       await capture(cliente, `suites-${vue}-tarde`);
       await clic(cliente, f.getByRole("button", { name: "Prévenir la boutique" }));
       await carte(n1).locator(".compte-suite", { hasText: "ce colis tarde" }).waitFor({ timeout: 10000 });
@@ -1822,8 +1823,11 @@ if (joue("suites")) {
       const d = gerante.locator(".bo-demande").first();
       verifie(/trouve que ce colis tarde/.test(await plat(d)) && /Rapide-Poste/.test(await plat(d)), "« Aujourd'hui » y mène : la demande en tête de la fiche, avec le livreur à appeler");
       await d.getByLabel("Votre réponse").fill("Pardon pour l'attente : il passe demain matin.");
+      // Le colis est parti : cela se dit encore au livreur, et l'écran rappelle de l'appeler (alpha, Nadia N078).
+      await d.getByLabel(/Le dire aussi au livreur\. Le colis est parti : appelez-le aussi/).check();
       await capture(gerante, `suites-${vue}-demande`);
       await envoie(gerante, d.getByRole("button", { name: "Répondre" }));
+      verifie(/Appelez avant de venir.*Je suis malvoyante/.test(await plat(gerante.locator(".bo-consigne"))), "ce qu'elle a dit rejoint la consigne, même en route");
       verifie(/Votre réponse Pardon pour l'attente/.test(await plat(gerante.locator(".bo-demande").first())), "répondue, une fois");
       verifie(/vous lui avez répondu/.test(await plat(gerante.locator(".bo-prevenir").filter({ hasText: "répondu" }))), "sans adresse e-mail : la fiche propose de le lui dire");
       await mesCommandes(S);
@@ -2114,6 +2118,59 @@ if (joue("suites")) {
         "la pièce arrive : le retour est déjà rempli");
       await envoie(gerante, retour.getByRole("button", { name: "Enregistrer le retour" }));
       verifie(await gerante.locator(".bo-reprise").count() === 0 && /20,000 TND rendus/.test(await plat(gerante.locator(".bo-retours"))), "enregistré, la reprise est faite");
+    });
+
+    // La caisse du soir compte les cartes à part : l'écart d'un échange payé par carte n'est pas dans le tiroir (alpha, Mourad N086).
+    await etape("au comptoir, tout par carte : l'écart d'un échange, puis la pièce rendue, remboursée sur la carte", async () => {
+      const [polo] = await lis(`variantes?boutique_id=eq.${SELMA}&sku=eq.SEL14-BLE-M&select=id`);
+      const qui = { nom: "Hichem Ayari", telephone: vue === "tel" ? "+21620700001" : "+21620700002" };
+      const lignes = [{ variante_id: polo.id, quantite: 1 }]; const comptoir = { mode: "comptoir" }; const parCarte = { paye_par: "carte" };
+      const c = await selma("gestion_chiffrer_saisie", { p_boutique_id: SELMA, p_telephone: qui.telephone, p_lignes: lignes, p_livraison: comptoir, p_ajustements: parCarte });
+      const vente = await selma("gestion_saisir_commande", { p_boutique_id: SELMA, p_cle_idempotence: `carte-${vue}-${Date.now()}`, p_canal: "magasin", p_client: qui, p_lignes: lignes,
+        p_livraison: comptoir, p_ajustements: parCarte, p_confirmee: true, p_note: null, p_total_attendu_millimes: c.total_millimes });
+      await fiche("maison-selma", vente.numero);
+      await clic(gerante, gerante.locator(".bo-echange-ouvrir"));
+      const e = gerante.locator("#echange");
+      await e.locator("select").first().selectOption({ index: 1 });
+      await clic(gerante, e.getByRole("button", { name: "Un autre article" }));
+      await e.locator("input[type=search]").fill("SEL12-BLA-M");
+      await clic(gerante, e.locator(".bo-modif-trouves button").first());
+      const ecart = e.locator(".bo-echange-ecart");
+      await ecart.getByText("Il paie l'écart").waitFor({ timeout: 10000 });
+      await ecart.getByLabel("Par carte").check({ force: true });
+      await ecart.scrollIntoViewIfNeeded();
+      await capture(gerante, `suites-${vue}-ecart-par-carte`);
+      await clic(gerante, e.getByRole("button", { name: "Enregistrer l'échange" }));
+      await gerante.waitForURL(/fait=echange/, { timeout: 15000 });
+      await gerante.waitForLoadState("networkidle");
+      verifie(/40,000 TND payés au comptoir, par carte/.test(await plat(gerante.locator("main"))), "l'écart, 40,000 TND, est noté payé par carte");
+      await clic(gerante, gerante.locator("#retour summary"));
+      const f = gerante.locator("#retour .bo-retour-form");
+      verifie(await f.locator("select[name=mode_remboursement]").inputValue() === "carte", "elle a payé par carte : on propose d'abord de rendre dessus");
+      await f.locator("select[name=raison]").selectOption("avis");
+      await capture(gerante, `suites-${vue}-rendre-sur-la-carte`);
+      await envoie(gerante, f.getByRole("button", { name: "Enregistrer le retour" }));
+      verifie(/rendus sur sa carte/.test(await plat(gerante.locator(".bo-retours"))), "rendu sur sa carte, et la fiche le dit");
+      await gerante.goto(`${C}/gestion/maison-selma/encaissements`, { waitUntil: "networkidle" });
+      const caisse = await plat(gerante.locator(".ec-caisses"));
+      verifie(/par carte, et \S+ rendus sur des cartes/.test(caisse), `la caisse du soir le dit à part : « ${caisse.slice(0, 160)}… »`);
+    });
+
+    await etape("recommandée dans la minute, deux au lieu d'une : la fiche demande laquelle garder", async () => {
+      const [polo] = await lis(`variantes?boutique_id=eq.${SELMA}&sku=eq.SEL14-BLA-L&select=id`);
+      const qui = { nom: "Yosra Mejri", telephone: vue === "tel" ? "+21620700003" : "+21620700004" };
+      const numeros = [];
+      for (const quantite of [1, 2]) {
+        const lignes = [{ variante_id: polo.id, quantite }];
+        const c = await selma("gestion_chiffrer_saisie", { p_boutique_id: SELMA, p_telephone: qui.telephone, p_lignes: lignes, p_livraison: domicile, p_ajustements: {} });
+        numeros.push((await selma("gestion_saisir_commande", { p_boutique_id: SELMA, p_cle_idempotence: `deux-${vue}-${quantite}-${Date.now()}`, p_canal: "telephone", p_client: qui, p_lignes: lignes,
+          p_livraison: domicile, p_ajustements: {}, p_confirmee: false, p_note: null, p_total_attendu_millimes: c.total_millimes })).numero);
+      }
+      await fiche("maison-selma", numeros[1]);
+      const mot = await plat(gerante.locator(".message", { hasText: "Commandée deux fois" }));
+      verifie(mot.includes(`${numeros[0]} a les mêmes articles, en autre quantité`) && /Demandez à Yosra laquelle garder/.test(mot), `« ${mot} »`);
+      verifie(/Au nom de Yosra Mejri/.test(await plat(gerante.locator("main"))), "« de Yosra », pas « d'Yosra »");
+      for (const n of numeros) await selma("gestion_annuler", { p_boutique_id: SELMA, p_numero: n, p_statut_attendu: "recue", p_motif: "Essai" }).catch(() => {});
     });
 
     await etape("au magasin : prête, qui la prévient ? et la facture de la société, à remettre", async () => {
