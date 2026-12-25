@@ -445,6 +445,8 @@ p.compte-suite.legende { font-size: .875rem; }
 
 /* --- Pendant le chargement (squelettes), et s'il échoue ---------------------- */
 .compte-tableau.squelette { pointer-events: none; }
+/* Des blocs à taille fixe : un texte agrandi élargissait la page le temps du chargement. */
+.compte-tableau.squelette > div { min-inline-size: 0; overflow: hidden; }
 .sq-menu .compte-moi-texte { gap: .375rem; }
 .sq-nav { display: flex; gap: .5rem; overflow: hidden; }
 .sq-nav .sq { block-size: 2.5rem !important; border-radius: 999px; }

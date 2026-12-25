@@ -117,7 +117,7 @@
 }
 
 /* Compacte (une fiche, un rayon) : la couverture à côté du texte. */
-.conseil-carte[data-forme="compacte"] .conseil-carte-lien { grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+.conseil-carte[data-forme="compacte"] .conseil-carte-lien { grid-template-columns: calc(7.5 * var(--pas)) minmax(0, 1fr); gap: var(--pas); align-items: center; }
 .conseil-carte[data-forme="compacte"] .conseil-carte-image { aspect-ratio: 4 / 3; }
 .conseil-carte[data-forme="compacte"] .conseil-carte-initiale { font-size: 2.25rem; }
 .conseil-carte[data-forme="compacte"] .conseil-carte-titre { font-size: calc(1.25rem * var(--echelle-titres, 1)); }

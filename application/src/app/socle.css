@@ -1419,7 +1419,7 @@ html:has(#q-entete) .recherche-page[data-terme] { display: none; }
 /* Trier les résultats, garder l'en-stock : une rangée de puces, au doigt. */
 .recherche-tri {
   display: flex; gap: .5rem; margin-block-start: 1rem; overflow-x: auto; scrollbar-width: none;
-  margin-inline: calc(var(--gouttiere, 1rem) * -1); padding-inline: var(--gouttiere, 1rem);
+  margin-inline: calc(var(--theme-marge) * -1); padding-inline: var(--theme-marge);
 }
 .recherche-tri::-webkit-scrollbar { display: none; }
 .recherche-tri a {

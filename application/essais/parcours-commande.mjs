@@ -2374,13 +2374,40 @@ if (joue("texte")) {
       const recap = page.locator(".tunnel-recap-bascule");
       if (await recap.isVisible()) { await recap.tap(); await tient("la commande, récapitulatif ouvert"); }
       await capture(page, `texte-${hote}-commande`, true);
-      for (const [chemin, ou] of [["/compte", "le compte"], ["/suivi", "le suivi"], ["/contact", "la page Contact"]]) {
+      for (const [chemin, ou] of [["/compte", "le compte"], ["/suivi", "le suivi"], ["/contact", "la page Contact"], ["/recherche?q=moins de 500", "la recherche et ses tris"]]) {
         await page.goto(V + chemin, { waitUntil: "networkidle" });
         await tient(ou);
+      }
+      // Une fiche qui se termine par des conseils : leur carte sortait de l'écran.
+      if (hote === "valises") for (const f of fiches) {
+        await page.goto(V + f, { waitUntil: "networkidle" });
+        if (await page.locator('.conseil-carte[data-forme="compacte"]').count()) { await tient("une fiche et ses conseils"); break; }
       }
       await contexte.close();
     });
   }
+  await etape("Texte à 200 % sur un téléphone, structure Studio (studio) : la photo ne recouvre plus le nom", async () => {
+    const V = t.adresse("studio.localhost");
+    const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+    const page = await contexte.newPage();
+    const reglage = await contexte.newCDPSession(page);
+    await reglage.send("Page.enable");
+    await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+    for (const [chemin, ou] of [["/", "l'accueil"], ["/catalogue", "les réalisations"], ["/contact", "la page Contact"]]) {
+      await page.goto(V + chemin, { waitUntil: "networkidle" });
+      await pause(350);
+      const m = await page.evaluate(mesure);
+      verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
+      if (chemin !== "/") continue;
+      const caches = await page.locator(".st-domaine").evaluateAll((l) => l.filter((e) => {
+        const photo = e.querySelector(".st-domaine-photo")?.getBoundingClientRect(); const portee = document.createRange(); portee.selectNodeContents(e.querySelector(".st-domaine-nom"));
+        return photo && [...portee.getClientRects()].some((r) => r.right > photo.left + 1 && r.left < photo.right && r.bottom > photo.top + 1 && r.top < photo.bottom - 1);
+      }).length);
+      verifie(caches === 0, `aucune photo sur le nom d'un domaine (${caches})`);
+      await capture(page, "texte-studio-accueil", true);
+    }
+    await contexte.close();
+  });
 }
 
 await navigateur.close();

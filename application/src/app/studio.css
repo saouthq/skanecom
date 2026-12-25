@@ -320,6 +320,13 @@ html[data-structure="studio"][data-cartes="ombre"] .st-projet-lien { box-shadow:
 .st-domaine-n { white-space: nowrap; grid-row: 2; align-self: start; padding-block-start: .25rem; font-size: 1rem; color: var(--theme-encre-doux); }
 .st-domaine-photo { grid-area: 1 / 2 / span 2; inline-size: 6.5rem; }
 .st-domaine-photo .cadre-image { aspect-ratio: 4 / 3 !important; border-radius: var(--theme-radius-net); }
+/* Texte agrandi (réglage du téléphone) : la photo recouvrait la fin des noms. Elle passe dessous. */
+@media (max-width: 19em) {
+  .st-domaine { grid-template-columns: minmax(0, 1fr); }
+  .st-domaine-nom { overflow-wrap: break-word; }
+  .st-domaine-n { grid-row: auto; }
+  .st-domaine-photo { grid-area: auto; inline-size: min(100%, 13rem); margin-block-start: .5rem; }
+}
 .st-domaine:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 2px; }
 @media (min-width: 900px) {
   .st-domaines[data-photos] { display: grid; align-content: center; min-block-size: 42vw; }
