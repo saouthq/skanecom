@@ -86,8 +86,12 @@ describe("compteDuVersement : ce que le livreur garde, ce qu'il doit rendre", ()
   test("rien de reçu encore : pas d'écart", () => {
     expect(compteDuVersement(200_000, 3, 7_000, null).ecart).toBeNull();
   });
-  test("des frais plus grands que l'attendu : il ne rend rien, on ne lui doit rien", () => {
-    expect(compteDuVersement(5_000, 1, 7_000, 0)).toEqual({ frais: 5_000, aRendre: 0, ecart: 0 });
+  test("des frais plus grands que ce qu'il a encaissé : on les lui doit, ils ne s'effacent pas", () => {
+    expect(compteDuVersement(5_000, 1, 7_000, 0)).toEqual({ frais: 7_000, aRendre: -2_000, ecart: null });
+  });
+  test("cinq courses à 5 dont trois sans rien à encaisser, et 8 de retour : le compte est bon sans tricher (Nadia N109, Mourad N096)", () => {
+    expect(compteDuVersement(100_000, 5, 5_000, 67_000, 8_000)).toEqual({ frais: 33_000, aRendre: 67_000, ecart: 0 });
+    expect(compteDuVersement(100_000, 5, null, 90_000, 8_000)).toEqual({ frais: 8_000, aRendre: 92_000, ecart: -2_000 });
   });
   test("il a rendu plus qu'il n'a touché : pas d'écart, et ses frais s'ajoutent à ce qu'on lui doit (alpha, Nadia N102)", () => {
     expect(compteDuVersement(-24_900, 1, 5_000, 0)).toEqual({ frais: 5_000, aRendre: -29_900, ecart: null });
@@ -121,6 +125,9 @@ describe("etatVersement : ce qui se lit au journal", () => {
     expect(v({ ecart_millimes: -9_000, solde_le: "2026-12-05" })).toEqual({ texte: "-9 TND, plus attendus", ton: "" });
     expect(v({ ecart_millimes: 2_000 })).toEqual({ texte: "+2 TND", ton: "bleu" });
     expect(v({ ecart_millimes: -2_000 })).toEqual({ texte: "-2 TND", ton: "rouge" });
+  });
+  test("ses frais dits après coup, sans tarif par colis : ce qui reste est un écart, plus des frais à noter (Mourad N096)", () => {
+    expect(v({ ecart_millimes: -2_000, frais_colis_millimes: null, autres_frais_millimes: 8_000 })).toEqual({ texte: "-2 TND", ton: "rouge" });
   });
   test("ses frais jamais notés : ce qu'il a retenu n'est pas un manque (Mourad R6)", () => {
     expect(v({ ecart_millimes: -9_000, frais_colis_millimes: null })).toEqual({ texte: "9 TND retenus, frais non notés", ton: "" });

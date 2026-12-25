@@ -59,6 +59,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return vers(`${page}?fait=solde${ici}#t-versements`);
   }
 
+  // « Il manque 8,000 » n'était que le retour d'un colis refusé : dit après coup (…_frais_par_colis ; alpha, Mourad N096).
+  if (texte("geste") === "ecart-en-frais") {
+    const montant = millimes(texte("montant") ?? "");
+    if (montant === null || Number.isNaN(montant)) return versAvecErreur(page, messageEncaissement("autres_frais", ""), suite);
+    const { data, error } = await sb.rpc("gestion_ecart_en_frais", {
+      p_boutique_id: boutique.boutique_id, p_versement_id: texte("versement"), p_montant_millimes: montant, p_raison: texte("raison"),
+    });
+    if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message), suite);
+    const r = data as { montant_millimes: number; reste_millimes: number };
+    return vers(`${page}?fait=en_frais&montant=${r.montant_millimes}&reste=${r.reste_millimes}${ici}#t-versements`);
+  }
+
   // Un chèque ou une traite porté à la banque, ou coché trop vite (…_caisse_du_magasin).
   if (texte("geste") === "porter") {
     const fait = texte("fait") !== "0";
@@ -98,6 +110,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Ce qu'il garde par colis : vide, on ne le dit pas (l'écart le mêle alors au reste).
   const frais = texte("frais_colis") === null ? null : millimes(texte("frais_colis")!);
   if (frais !== null && Number.isNaN(frais)) return versAvecErreur(page, messageEncaissement("frais", ""), suite);
+  // Ce qui n'est pas « par colis » (le retour d'un refus…), avec sa raison.
+  const autres = texte("autres_frais") === null ? null : millimes(texte("autres_frais")!);
+  if (autres !== null && Number.isNaN(autres)) return versAvecErreur(page, messageEncaissement("autres_frais", ""), suite);
   const { data, error } = await sb.rpc("gestion_enregistrer_versement", {
     p_boutique_id: boutique.boutique_id,
     p_transporteur: texte("transporteur"),
@@ -107,9 +122,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_reference: texte("reference"),
     p_note: texte("note"),
     ...(frais !== null ? { p_frais_colis_millimes: frais } : {}),
+    ...(autres ? { p_autres_frais_millimes: autres, p_autres_frais_raison: texte("autres_raison") } : {}),
   });
   if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message), suite);
   const r = data as { nombre: number; ecart_millimes: number };
-  const manque = frais !== null && r.ecart_millimes < 0 ? `&manque=${-r.ecart_millimes}` : "";
+  const manque = (frais !== null || autres) && r.ecart_millimes < 0 ? `&manque=${-r.ecart_millimes}` : "";
   return vers(`${page}?fait=verse&n=${r.nombre}&ecart=${r.ecart_millimes}${manque}${ici}#t-versements`);
 }

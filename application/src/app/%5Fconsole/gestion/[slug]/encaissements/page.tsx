@@ -129,6 +129,11 @@ export default async function EncaissementsPage({
         {messages.fait === "solde" ? (
           <p className="message message-succes" role="status">C&apos;est noté : cet argent n&apos;est plus attendu. L&apos;écart reste au journal.</p>
         ) : null}
+        {messages.fait === "en_frais" ? (
+          <p className="message message-succes" role="status">
+            {formateMontant(Number(messages.montant) || 0)} TND comptés dans les frais du livreur{Number(messages.reste) > 0 ? ` : il reste un écart de ${formateMontant(Number(messages.reste))}.` : " : le compte est bon."}
+          </p>
+        ) : null}
         {messages.fait === "annule" ? (
           <p className="message message-succes" role="status">Versement annulé : ses colis sont de nouveau à recevoir.</p>
         ) : null}
@@ -198,10 +203,10 @@ export default async function EncaissementsPage({
                   </p>
                 </div>
                 <p className="ec-groupe-total tabular-nums"><small>{g.total_millimes < 0 ? "vous lui devez" : "à reverser"}</small><span>{formateMontant(Math.abs(g.total_millimes))} <span className="discret">TND</span></span>
-                  {g.total_millimes < 0 ? <small>{g.frais_colis_millimes ? `${formateMontant(-aRendre(g))} avec ses frais, ` : ""}à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{formateMontant(aRendre(g))} après ses frais</small> : null}</p>
+                  {g.total_millimes < 0 ? <small>{g.frais_colis_millimes ? `${formateMontant(-aRendre(g))} avec ses frais, ` : ""}à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{aRendre(g) < 0 ? `vous lui devez ${formateMontant(-aRendre(g))} avec ses frais` : `${formateMontant(aRendre(g))} après ses frais`}</small> : null}</p>
               </div>
               {saisit ? (
-                <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />
+                <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} sansEncaisser={g.sans_encaisser} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />
               ) : (
                 <ul className="ec-colis ec-colis-lecture">
                   {g.commandes.map((c) => (
@@ -210,6 +215,7 @@ export default async function EncaissementsPage({
                       <span className="ec-colis-montant tabular-nums">{formateMontant(c.total_millimes)} <span className="discret">TND</span></span>
                     </li>
                   ))}
+                  {g.sans_encaisser?.length ? <li className="ec-colis-ligne"><span className="discret">Et {g.sans_encaisser.length} colis porté{g.sans_encaisser.length > 1 ? "s" : ""} sans rien à encaisser.</span></li> : null}
                 </ul>
               )}
             </section>

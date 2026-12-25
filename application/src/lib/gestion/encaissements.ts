@@ -15,6 +15,13 @@ export type ColisARecevoir = {
   rendu_millimes?: number | null;
   livree_le: string | null;
   suivi: string | null;
+  /** Porté sans rien à encaisser (…_frais_par_colis) : pourquoi. */
+  motif?: "refuse" | "en_ligne" | "echeance" | "echange";
+};
+
+/** Pourquoi un colis porté ne rapporte rien : il se coche dans le versement si le livreur en compte la course. */
+export const SANS_ENCAISSER: Record<NonNullable<ColisARecevoir["motif"]>, string> = {
+  refuse: "refusé, rapporté", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
 };
 
 export type GroupeARecevoir = {
@@ -25,6 +32,8 @@ export type GroupeARecevoir = {
   /** Ce qu'il garde par colis, dit à son dernier versement ; null : jamais dit (…_frais_du_livreur). */
   frais_colis_millimes?: number | null;
   commandes: ColisARecevoir[];
+  /** Portés sans rien à encaisser depuis deux mois, dans aucun versement (alpha, Nadia N109). */
+  sans_encaisser?: ColisARecevoir[];
 };
 
 /** L'argent arrivé après coup sur un versement incomplet, déjà compté dans le reçu. */
@@ -40,6 +49,9 @@ export type Versement = {
   ecart_millimes: number;
   frais_colis_millimes?: number | null;
   frais_millimes?: number;
+  /** Parmi ses frais, ce qui n'est pas « par colis » (le retour d'un refus…), et pourquoi (…_frais_par_colis). */
+  autres_frais_millimes?: number;
+  autres_frais_raison?: string | null;
   /** Ce qu'il doit encore ; 0 si le compte est bon, si ses frais ne sont pas dits, ou si on ne l'attend plus. */
   manque_millimes?: number;
   complements?: Complement[];
@@ -110,14 +122,14 @@ export function joursDepuis(iso: string | null, maintenant = Date.now()): number
 /** Les numéros de commande d'un bordereau collé, une fois chacun ; un rang garde tous ses chiffres (« 1000000 »). */
 export const numerosColles = (texte: string): string[] => [...new Set(texte.toUpperCase().match(/[A-Z0-9]{2,6}-\d{4}-\d{3,}/g) ?? [])];
 
-/** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais, ce qu'il doit rendre, l'écart.
- *  Un attendu négatif (un échange où il a rendu plus qu'il n'a touché) n'est pas un versement : pas d'écart à lire, et
- *  ses frais s'ajoutent à ce qu'on lui doit (« avec ses 5 dinars, c'est −29,900 » : alpha, Nadia N102). */
-export function compteDuVersement(attendu: number, colis: number, fraisColis: number | null, recu: number | null) {
-  const siens = (fraisColis ?? 0) * colis;
-  const frais = attendu < 0 ? siens : Math.min(siens, attendu);
+/** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais (tant par colis porté, et les autres),
+ *  ce qu'il doit rendre, l'écart. À rendre négatif (un échange où il a rendu plus qu'il n'a touché, des courses sans rien
+ *  à encaisser) : c'est la boutique qui lui doit, et ce n'est pas un versement ; pas d'écart à lire (« avec ses 5 dinars,
+ *  c'est −29,900 » : alpha, Nadia N102). */
+export function compteDuVersement(attendu: number, colis: number, fraisColis: number | null, recu: number | null, autres = 0) {
+  const frais = (fraisColis ?? 0) * colis + autres;
   const aRendre = attendu - frais;
-  return { frais, aRendre, ecart: recu === null || attendu < 0 ? null : recu - aRendre };
+  return { frais, aRendre, ecart: recu === null || aRendre < 0 ? null : recu - aRendre };
 }
 
 /** « Écart sur 30 jours » : le montant et ce qu'il veut dire. Ce qui manque ne se sait que des versements dont les frais
@@ -139,12 +151,12 @@ export function ecartTrenteJours(t: TrenteJours, montant: (m: number) => string)
 }
 
 /** Où en est un versement : son mot, et sa couleur. */
-export function etatVersement(v: Pick<Versement, "ecart_millimes" | "manque_millimes" | "solde_le" | "annule_le" | "frais_colis_millimes">, montant: (m: number) => string): { texte: string; ton: "" | "vert" | "rouge" | "bleu" } {
+export function etatVersement(v: Pick<Versement, "ecart_millimes" | "manque_millimes" | "solde_le" | "annule_le" | "frais_colis_millimes" | "autres_frais_millimes">, montant: (m: number) => string): { texte: string; ton: "" | "vert" | "rouge" | "bleu" } {
   if (v.annule_le) return { texte: "Annulé", ton: "" };
   if (v.manque_millimes) return { texte: `Il manque ${montant(v.manque_millimes)}`, ton: "rouge" };
   if (v.ecart_millimes === 0) return { texte: "Le compte est bon", ton: "vert" };
   if (v.solde_le) return { texte: `${montant(v.ecart_millimes)}, plus attendus`, ton: "" };
-  if (v.ecart_millimes < 0 && v.frais_colis_millimes === null) return { texte: `${montant(-v.ecart_millimes)} retenus, frais non notés`, ton: "" };
+  if (v.ecart_millimes < 0 && v.frais_colis_millimes === null && !v.autres_frais_millimes) return { texte: `${montant(-v.ecart_millimes)} retenus, frais non notés`, ton: "" };
   return { texte: `${v.ecart_millimes > 0 ? "+" : ""}${montant(v.ecart_millimes)}`, ton: v.ecart_millimes < 0 ? "rouge" : "bleu" };
 }
 
@@ -156,6 +168,11 @@ const MESSAGES: Record<string, string> = {
   deja: "Un de ces colis a déjà été rapproché entre-temps : la liste est à jour.",
   transporteur: "Un de ces colis est passé par un autre livreur.",
   negatif: "Ces colis ont rendu au client plus qu'ils n'ont rapporté : cochez-les avec les prochains colis de ce livreur, l'argent rendu s'en déduit.",
+  frais_trop: "Ses frais dépassent ce qu'il a encaissé sur ces colis : cochez-les avec ses prochains, ils s'en déduiront.",
+  rien: "Il n'y avait rien à encaisser sur ces colis : ce qu'un client professionnel a réglé se note plus bas, « Dû par les professionnels ».",
+  autres_frais: "Les autres frais sont illisibles : un montant en dinars.",
+  raison: "Dites à quoi correspondent ces frais (120 caractères au plus).",
+  ecart_frais: "C'est plus que l'écart de ce versement.",
   commande: "Un de ces colis n'est plus à recevoir : la liste est à jour.",
   versement: "Ce versement a déjà été annulé.",
   frais: "Ce que le livreur garde par colis est illisible : un montant en dinars, 1 000 au plus.",

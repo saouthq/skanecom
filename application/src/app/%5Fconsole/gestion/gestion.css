@@ -1501,6 +1501,12 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   padding: 1rem var(--ec-marge); border-block-start: 1px solid var(--ui-bord);
 }
 @media (min-width: 700px) and (max-width: 1099px) { .ec-saisie { grid-template-columns: 1fr 1fr; } }
+/* « Autres frais » : ouverts quand il en compte, sur leur propre rangée. */
+.ec-saisie > .ec-autres { grid-column: 1 / -1; justify-self: start; margin-block: -.375rem -.25rem; }
+.ec-saisie > .ec-raison { grid-column: span 2; }
+.ec-en-frais .ec-complement { justify-content: flex-start; }
+.ec-en-frais .ec-raison { flex: 1 1 14rem; inline-size: auto; }
+.ec-en-frais .aide { flex: 1 1 100%; margin: 0; }
 .ec-pied {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem;
   padding: .875rem var(--ec-marge); border-block-start: 1px solid var(--ui-bord); background: var(--ui-survol);
@@ -1519,6 +1525,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   .ec-colis-montant { grid-column: 3; grid-row: 1 / span 2; }
   .ec-saisie { grid-template-columns: 1fr 1fr; gap: .5rem .75rem; padding-block: .625rem; }
   .ec-saisie .champ { gap: .25rem; }
+  .ec-saisie > .ec-raison { grid-column: auto; }
   .ec-saisie label { font-size: .75rem; }
   .ec-saisie .facultatif { display: none; }
   .ec-saisie input { min-block-size: 2.5rem; }
